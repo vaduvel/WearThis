@@ -1,0 +1,11 @@
+# Owner actions for remaining PFIE v1.1 gates
+
+| Gate | Owner action | Current behavior |
+|---|---|---|
+| A28 physical benchmarks | Connect and unlock the iPhone 17 Pro by USB. Confirm Trust This Computer and Developer Mode if prompted. Leave the phone available for MobAI, Instruments and a signed build. | The iPhone 13 Pro was available and passed the offline workflow suite. The 17 Pro in the device inventory is a simulator. |
+| A27 FashionCLIP release | Approve a local evaluation build with the INT8 artifact for the iPhone 17 Pro. Provide varied owner-approved phone photos and independently confirmed style, pattern and formality labels. Review the upstream redistribution notices before approving a bundle that includes weights. | The 114-image Mac evaluation and numeric parity passed. The app ships with FashionCLIP disabled and without weights. |
+| Outfit quality and taste | Provide a local directory with consented photos from at least five distinct wardrobes, with participant permission for the designated blind reviewers. Assign enough reviewers and scenarios for at least 100 independent outfit ratings. Provide dated real preference pairs for held-out comparison where available. | The evaluation tooling and rubric are ready. Mac FashionCLIP image labels and synthetic QA fixtures do not supply user preference or outfit ratings. |
+| WeatherKit | If desired, authorize WeatherKit for `ro.wearthis.ios` with an eligible Apple Developer Program team. Enable the service for that App ID and make a provisioning profile with the WeatherKit entitlement available. | The app accepts manual temperature, rain, season and where the outfit will be worn. There is no location prompt or weather network request in the current build. [Apple configuration](https://developer.apple.com/help/account/services/weatherkit). |
+| GitHub Actions | Confirm the private repository's CI budget before setting `WEARTHIS_HOSTED_CI=true` and dispatching the workflow. | The workflow is opt-in. The equivalent local tests have run. [GitHub-hosted runner billing](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). |
+
+The app's ordinary operation requires no owner action. All closed gates above are independent of using the signed offline build on the connected iPhone.

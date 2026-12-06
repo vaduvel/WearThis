@@ -1,5 +1,15 @@
 # WearThis · Personal Fashion Intelligence Engine
 
+## v1.1 changes
+
+The app remains SwiftUI with one canonical local manifest. `FashionSearch` checks hard roles, garment availability, explicit restrictions and locks first. The calendar season affects ranking unless the user selects strict filtering. Small complete template products are enumerated, while the beam and optional layers use bounded quotas and a recovery pass. Excluded and shown combinations are removed before the final regeneration preferences. The result reports the difference between impossible eligibility and a limited search.
+
+Fashion scoring uses contextual warmth and rain, compatibility tables keyed by garment role and subtype, adjacency among known styles and weighted OKLab palettes. The database keeps optional confirmed pattern, texture, material, formality, silhouette and garment length as user-entered attributes. Model hints require photo and category version agreement and explicit confirmation. They remain off in the current release configuration.
+
+The taste log retains canonical event identities, JSON feature encodings, owner actions and optional categorical context. Style, color and combination feedback targets those feature families. Formality learning applies to the occasion. Thermal and weather feedback applies to matching known conditions. Reported repetition affects a short rotation window. The versioned checkpoint sidecar stores an integrity-checked prefix, legal weight scope and evidence counters. Background replay regenerates derived state for large histories and restarts safely after a damaged or outdated checkpoint.
+
+Packing uses one set of distinct garments and counts clothing reuse within calendar-ordered laundry periods. A bounded refinement removes a garment only while preserving covered dates, locks, thresholds and allowed uses. Calendar publication uses the existing conflict review. No wardrobe photos, precise locations or personal style data are sent to a service. [Implementation report](V1_1_IMPLEMENTATION_REPORT.md), [data and model notes](MODEL_AND_LICENSES.md).
+
 ## What goes through PFIE
 
 Wardrobe, Today, Plan and reminders still use the same SwiftUI views, garment UUIDs, JPEGs, date keys and store. The additional algorithms live in the app target under [Fashion](../../WearThis/Fashion).
