@@ -72,6 +72,17 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["wardrobe-fashion-tools"].waitForExistence(timeout: 10))
         app.buttons["wardrobe-fashion-tools"].tap()
         app.buttons["fashion-packing"].tap()
+        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'packing-day-'")).firstMatch
+        scrollTo(day, in: app)
+        day.tap()
+        let override = app.switches["packing-day-conditions"].switches.firstMatch
+        let toggle = override.exists ? override : app.switches["packing-day-conditions"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "1")
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        app.buttons["Gata"].tap()
         let generate = app.buttons["packing-generate"]
         scrollTo(generate, in: app)
         XCTAssertTrue(generate.isHittable)

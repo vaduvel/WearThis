@@ -6,6 +6,8 @@ struct PackingRequest: Equatable, Sendable {
     var maxUses: [FashionRole: Int] = [:]
     var mustPack: Set<UUID> = []
     var lockedByDay: [CalendarDay: Set<UUID>] = [:]
+    var destination: String?
+    var laundryAfterDays: Int?
 
     func useLimit(_ role: FashionRole) -> Int {
         if let explicit = maxUses[role] { return max(1, explicit) }
@@ -38,6 +40,7 @@ struct PackingPlan: Sendable {
     let gaps: [CalendarDay: Gap]
     let transitions: Int
     let approximate: Bool
+    var itemsSavedByRefinement = 0
 
     func plannedLooks(for request: PackingRequest) -> [PlannedLook] {
         let contexts = Dictionary(grouping: request.days, by: \.day)
@@ -54,25 +57,40 @@ enum FashionPacking {
     static let transitionLimit = 5_000
 
     private struct Bag {
+        struct Use: Hashable {
+            let item: UUID
+            let laundryPeriod: Int
+        }
+
         var items: Set<UUID>
-        var uses: [UUID: Int] = [:]
+        var uses: [Use: Int] = [:]
         var assignments: [CalendarDay: OutfitCandidate] = [:]
         var sets: Set<Set<UUID>> = []
         var score = 0.0
         var key = ""
     }
 
-    static func plan(_ request: PackingRequest, with engine: OutfitRecommender) -> PackingPlan {
+    static func plan(_ request: PackingRequest, with engine: OutfitRecommender, refine: Bool = true) -> PackingPlan {
         let days = Set(request.days.map(\.day))
-        let available = Set(engine.wardrobe.filter { $0.isAvailable && $0.fashionRole != .unknown }.map(\.id))
+        let pieces = Dictionary(uniqueKeysWithValues: engine.wardrobe.map { ($0.id, $0) })
+        let available = Set(pieces.values.filter { $0.isAvailable && $0.fashionRole != .unknown }.map(\.id))
         func blocked(_ reason: PackingPlan.Gap) -> PackingPlan {
             PackingPlan(outfits: [:], checklist: [], gaps: Dictionary(uniqueKeysWithValues: days.map { ($0, reason) }),
                         transitions: 0, approximate: false)
         }
         guard days.count == request.days.count, (1...14).contains(days.count), (3...30).contains(request.maxItems),
-              request.mustPack.count <= request.maxItems else { return blocked(.invalidLimits) }
+              request.mustPack.count <= request.maxItems, request.laundryAfterDays.map({ (1...14).contains($0) }) ?? true
+        else { return blocked(.invalidLimits) }
         guard request.mustPack.isSubset(of: available) else { return blocked(.unavailablePiece) }
         let limits = Dictionary(uniqueKeysWithValues: engine.wardrobe.map { ($0.id, request.useLimit($0.fashionRole)) })
+        let periods = Dictionary(uniqueKeysWithValues: days.sorted().enumerated().map { index, day in
+            (day, index / (request.laundryAfterDays ?? days.count))
+        })
+        let clothingRoles: Set<FashionRole> = [.top, .bottom, .onePiece, .midLayer]
+        let washable = Set(pieces.values.filter { clothingRoles.contains($0.fashionRole) }.map(\.id))
+        func useKey(_ id: UUID, _ day: CalendarDay) -> Bag.Use {
+            Bag.Use(item: id, laundryPeriod: washable.contains(id) ? periods[day, default: 0] : 0)
+        }
         var candidates: [CalendarDay: [OutfitCandidate]] = [:]
         var gaps: [CalendarDay: PackingPlan.Gap] = [:]
         for context in request.days {
@@ -86,6 +104,19 @@ enum FashionPacking {
             let first = candidates[a, default: []].count
             let second = candidates[b, default: []].count
             return first == second ? a < b : first < second
+        }
+        func adding(_ candidate: OutfitCandidate, ids: Set<UUID>, key: String, on day: CalendarDay, to bag: Bag) -> Bag? {
+            let merged = bag.items.union(ids)
+            guard merged.count <= request.maxItems,
+                  ids.allSatisfy({ bag.uses[useKey($0, day), default: 0] < limits[$0, default: 0] }) else { return nil }
+            var edited = bag
+            edited.items = merged
+            edited.assignments[day] = candidate
+            for id in ids { edited.uses[useKey(id, day), default: 0] += 1 }
+            let isNew = edited.sets.insert(ids).inserted
+            edited.score += candidate.score - 0.12 * Double(merged.count - bag.items.count) - (isNew ? 0 : 0.08)
+            edited.key += key + ";"
+            return edited
         }
         var beam = [Bag(items: request.mustPack)]
         var transitions = 0
@@ -101,27 +132,66 @@ enum FashionPacking {
                     if transitions >= transitionLimit { break }
                     if transitions.isMultiple(of: 32), Task.isCancelled { return blocked(.recommendation(.cancelled)) }
                     transitions += 1
-                    let ids = outfit.ids
-                    let merged = bag.items.union(ids)
-                    guard merged.count <= request.maxItems,
-                          ids.allSatisfy({ bag.uses[$0, default: 0] < limits[$0, default: 0] }) else { continue }
-                    var edited = bag
-                    edited.items = merged
-                    edited.assignments[day] = outfit.candidate
-                    for id in ids { edited.uses[id, default: 0] += 1 }
-                    let isNew = edited.sets.insert(ids).inserted
-                    edited.score += outfit.candidate.score - 0.12 * Double(merged.count - bag.items.count) - (isNew ? 0 : 0.08)
-                    edited.key += outfit.key + ";"
-                    next.append(edited)
+                    if let edited = adding(outfit.candidate, ids: outfit.ids, key: outfit.key, on: day, to: bag) {
+                        next.append(edited)
+                    }
                 }
             }
             beam = Array(next.sorted(by: better).prefix(12))
         }
-        let best = beam.first ?? Bag(items: request.mustPack)
+        var best = beam.first ?? Bag(items: request.mustPack)
+        let initialCount = best.items.count
+        if refine && !best.assignments.isEmpty {
+            let protected = request.lockedByDay.values.reduce(request.mustPack) { $0.union($1) }
+            func meanQuality(_ bag: Bag) -> Double {
+                let values = bag.assignments.keys.sorted().compactMap { bag.assignments[$0]?.quality.score }
+                return values.reduce(0, +) / Double(max(1, values.count))
+            }
+            let minimum = meanQuality(best) - 0.05
+            let refinedUntil = min(transitionLimit, transitions + 420)
+            for _ in 0..<2 {
+                let removable = best.items.subtracting(protected).sorted { $0.uuidString < $1.uuidString }
+                var improvement: Bag?
+                for item in removable {
+                    if transitions >= refinedUntil || Task.isCancelled { break }
+                    let reduced = best.items.subtracting([item])
+                    var trial: Bag? = Bag(items: request.mustPack)
+                    for day in ordering {
+                        guard let original = best.assignments[day], let previous = trial else { continue }
+                        if !original.outfit.pieces.contains(item) {
+                            trial = adding(original, ids: original.outfit.pieces, key: original.id, on: day, to: previous)
+                        }
+                    }
+                    for day in ordering {
+                        guard let original = best.assignments[day], original.outfit.pieces.contains(item),
+                              let previous = trial else { continue }
+                        var substitutions: [Bag] = []
+                        for option in candidates[day, default: []] {
+                            if transitions >= refinedUntil { break }
+                            transitions += 1
+                            let ids = option.outfit.pieces
+                            guard ids.isSubset(of: reduced) else { continue }
+                            if let edited = adding(option, ids: ids, key: option.id, on: day, to: previous) {
+                                substitutions.append(edited)
+                            }
+                        }
+                        trial = substitutions.min(by: better)
+                    }
+                    guard let trial, trial.assignments.count == best.assignments.count, trial.items.count < best.items.count,
+                          meanQuality(trial) >= minimum else { continue }
+                    if let current = improvement, !better(trial, current) { continue }
+                    improvement = trial
+                }
+                guard let improvement else { break }
+                best = improvement
+            }
+        }
+        if Task.isCancelled { return blocked(.recommendation(.cancelled)) }
         for day in days where best.assignments[day] == nil && gaps[day] == nil {
             gaps[day] = transitions >= transitionLimit ? .searchBudget : .limits
         }
-        return PackingPlan(outfits: best.assignments, checklist: best.items, gaps: gaps, transitions: transitions, approximate: true)
+        return PackingPlan(outfits: best.assignments, checklist: best.items, gaps: gaps, transitions: transitions,
+                           approximate: true, itemsSavedByRefinement: initialCount - best.items.count)
     }
 
     private static func better(_ first: Bag, _ second: Bag) -> Bool {

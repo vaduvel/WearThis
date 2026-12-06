@@ -397,13 +397,28 @@ struct TasteSnapshot: Codable, Sendable, Equatable {
 }
 
 struct StyleObservation: Sendable {
+    struct Pair<Value: Hashable & Sendable>: Hashable, Sendable {
+        let first: Value
+        let second: Value
+    }
+
+    struct OccasionStyle: Sendable {
+        let occasion: Occasion
+        let style: FashionStyle
+        let outfits: Int
+    }
+
     let outfits: Int
     let wear: Int
     let colors: [GarmentColor]
     let styles: [FashionStyle]
     let occasion: Occasion?
+    let colorCombinations: [Pair<GarmentColor>]
+    let garmentCombinations: [Pair<UUID>]
+    let byOccasion: [OccasionStyle]
 
-    init(history: TasteHistory, endingOn end: CalendarDay, windowDays: Int, before offset: Int = 0) {
+    init(history: TasteHistory, endingOn end: CalendarDay, windowDays: Int, before offset: Int = 0,
+         ownedIDs: Set<UUID> = []) {
         let last = end.adding(-offset)
         let first = last.adding(1 - windowDays)
         var daysByOutfit: Set<String> = []
@@ -411,13 +426,42 @@ struct StyleObservation: Sendable {
         var colorShares: [String: Double] = [:]
         var styleShares: [String: Double] = [:]
         var occasions: [Occasion: Int] = [:]
+        var occasionOutfits: [Occasion: Set<String>] = [:]
+        var occasionStyles: [Occasion: [String: Double]] = [:]
+        var colorPairs: [String: Set<String>] = [:]
+        var garmentPairs: [String: Set<String>] = [:]
+        func decodePair<Value: Hashable & Sendable>(_ token: String, as decode: (String) -> Value?) -> Pair<Value>? {
+            let values = token.split(separator: "|").compactMap { part -> Value? in
+                guard let separator = part.firstIndex(of: ":") else { return nil }
+                return decode(String(part[part.index(after: separator)...]))
+            }
+            guard values.count == 2 else { return nil }
+            return Pair(first: values[0], second: values[1])
+        }
         for (event, strength) in history.evidence() where event.kind.usesPositiveCap && event.day >= first && event.day <= last {
             let key = "\(event.day.id)/\(event.signature)"
             if event.kind == .worn { worn.insert(key) }
             if daysByOutfit.insert(key).inserted, let occasion = event.occasion { occasions[occasion, default: 0] += 1 }
+            if let occasion = event.occasion { occasionOutfits[occasion, default: []].insert(key) }
             for (feature, share) in event.features.values {
                 if feature.hasPrefix("color/") { colorShares[String(feature.dropFirst(6)), default: 0] += strength * share }
-                if feature.hasPrefix("style/") { styleShares[String(feature.dropFirst(6)), default: 0] += strength * share }
+                if feature.hasPrefix("style/") {
+                    let token = String(feature.dropFirst(6))
+                    styleShares[token, default: 0] += strength * share
+                    if let occasion = event.occasion { occasionStyles[occasion, default: [:]][token, default: 0] += strength * share }
+                }
+                if feature.hasPrefix("colorPair/"),
+                   let pair = decodePair(String(feature.dropFirst(10)), as: GarmentColor.init(rawValue:)),
+                   pair.first != .other, pair.second != .other {
+                    let ordered = [pair.first.rawValue, pair.second.rawValue].sorted()
+                    colorPairs["color:\(ordered[0])|color:\(ordered[1])", default: []].insert(key)
+                }
+                if feature.hasPrefix("itemPair/"),
+                   let pair = decodePair(String(feature.dropFirst(9)), as: UUID.init(uuidString:)),
+                   ownedIDs.contains(pair.first), ownedIDs.contains(pair.second) {
+                    let ordered = [pair.first.uuidString, pair.second.uuidString].sorted()
+                    garmentPairs["item:\(ordered[0])|item:\(ordered[1])", default: []].insert(key)
+                }
             }
         }
         func rankedKeys(_ shares: [String: Double]) -> [String] {
@@ -428,6 +472,18 @@ struct StyleObservation: Sendable {
         colors = Array(rankedKeys(colorShares).compactMap(GarmentColor.init(rawValue:)).prefix(3))
         styles = Array(rankedKeys(styleShares).compactMap(FashionStyle.init(rawValue:)).prefix(3))
         occasion = occasions.sorted { a, b in a.value == b.value ? a.key.rawValue < b.key.rawValue : a.value > b.value }.first?.key
+        func repeated(_ counts: [String: Set<String>]) -> [String] {
+            Array(rankedKeys(counts.mapValues { Double($0.count) }).filter { counts[$0, default: []].count >= 2 }.prefix(3))
+        }
+        colorCombinations = repeated(colorPairs).compactMap { decodePair($0, as: GarmentColor.init(rawValue:)) }
+        garmentCombinations = repeated(garmentPairs).compactMap { decodePair($0, as: UUID.init(uuidString:)) }
+        byOccasion = Occasion.allCases.compactMap { occasion in
+            let count = occasionOutfits[occasion, default: []].count
+            guard count >= 3, let style = rankedKeys(occasionStyles[occasion, default: [:]]).first.flatMap(FashionStyle.init(rawValue:)) else {
+                return nil
+            }
+            return OccasionStyle(occasion: occasion, style: style, outfits: count)
+        }
     }
 }
 

@@ -70,6 +70,7 @@ struct FashionToolboxTests {
         #expect(assessment.combinationCount == 2)
         #expect(assessment.baselineCount == 2)
         #expect(assessment.similar.map(\.id) == [wardrobe[0].id])
+        #expect(assessment.redundancy == .closelyMatched)
         #expect(Set(assessment.examples.map(\.coreIDs)).count == assessment.examples.count)
         #expect(assessment.examples.allSatisfy { $0.outfit.pieces.contains(candidate.id) && $0.outfit.isComplete(in: wardrobe + [candidate]) })
         #expect(assessment.matchingOwnedIDs.isSubset(of: Set(wardrobe.map(\.id))))
@@ -78,6 +79,7 @@ struct FashionToolboxTests {
         #expect(missing.combinationCount == 0)
         #expect(missing.examples.isEmpty)
         #expect(missing.issue != nil)
+        #expect(missing.redundancy == .unknown)
     }
 
     @Test func packingCoversSevenDaysWithEightPiecesAndHonorsLocks() throws {
@@ -132,6 +134,55 @@ struct FashionToolboxTests {
         #expect(plan.checklist.count == 3)
         let missing = PackingRequest(days: days, mustPack: [UUID()])
         #expect(FashionPacking.plan(missing, with: engine).gaps.values.allSatisfy { $0 == .unavailablePiece })
+    }
+
+    @Test func laundryResetsClothingLimitsInDateOrderAndLeavesFootwearLimitsInPlace() {
+        let wardrobe = [
+            Garment(name: "Cămașă", category: .shirts, color: .white),
+            Garment(name: "Chinos", category: .trousers, color: .navy),
+            Garment(name: "Mocasini", category: .shoes, color: .brown),
+        ]
+        let day = fashionDay("2027-07-07")
+        let days = (0..<3).reversed().map { RecommendationContext(day: day.adding($0), occasion: .vacation) }
+        let engine = OutfitRecommender(wardrobe: wardrobe)
+        var request = PackingRequest(days: days, maxItems: 3, maxUses: [.top: 1, .bottom: 1, .footwear: 3],
+                                     lockedByDay: [day: [wardrobe[0].id]], destination: "Brașov")
+        #expect(FashionPacking.plan(request, with: engine).outfits.count == 1)
+        request.laundryAfterDays = 1
+        let cleaned = FashionPacking.plan(request, with: engine)
+        #expect(cleaned.outfits.count == 3)
+        #expect(cleaned.checklist.count == 3)
+        #expect(cleaned.plannedLooks(for: request).first?.selection.keptIDs == [wardrobe[0].id])
+        request.maxUses[.footwear] = 2
+        #expect(FashionPacking.plan(request, with: engine).outfits.count == 2)
+    }
+
+    @Test func packingRefinementReducesBagWithoutLosingDaysOrBreakingLocks() {
+        let wardrobe = [
+            Garment(name: "Cămașă", category: .shirts, color: .white, style: .formal),
+            Garment(name: "Tricou polo", category: .shirts, color: .white, style: .casual),
+            Garment(name: "Chinos", category: .trousers, color: .navy),
+            Garment(name: "Mocasini", category: .shoes, color: .brown),
+        ]
+        let day = fashionDay("2027-07-07")
+        let events = RecommendationContext(day: day, occasion: .event, conditions: .init(dressCode: .businessFormal))
+        let errands = RecommendationContext(day: day.adding(1), occasion: .errands, conditions: .init(dressCode: .sport))
+        let engine = OutfitRecommender(wardrobe: wardrobe)
+        let request = PackingRequest(days: [events, errands], maxItems: 4, mustPack: [wardrobe[2].id],
+                                     lockedByDay: [day: [wardrobe[3].id]])
+        let initial = FashionPacking.plan(request, with: engine, refine: false)
+        let improved = FashionPacking.plan(request, with: engine)
+        let before = initial.outfits.values.reduce(0) { $0 + $1.quality.score } / 2
+        let after = improved.outfits.values.reduce(0) { $0 + $1.quality.score } / 2
+        #expect(initial.outfits.count == 2)
+        #expect(improved.outfits.count == initial.outfits.count)
+        #expect(improved.itemsSavedByRefinement == 1)
+        #expect(improved.checklist.count == initial.checklist.count - 1)
+        #expect(improved.outfits[day]?.outfit.pieces.contains(wardrobe[3].id) == true)
+        #expect(improved.checklist.contains(wardrobe[2].id))
+        #expect(after >= before - 0.05)
+        #expect(improved.transitions <= FashionPacking.transitionLimit)
+        print("PFIE_PACK_REFINEMENT before=\(initial.checklist.count) after=\(improved.checklist.count) mean_quality_delta=\(after - before) transitions=\(improved.transitions)")
     }
 
     @MainActor @Test func packingCalendarHandlesConflictsRetriesAndWriteFailure() throws {

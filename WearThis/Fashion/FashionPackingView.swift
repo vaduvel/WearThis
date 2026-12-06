@@ -9,6 +9,8 @@ struct PackingView: View {
     @State private var topUses = 2
     @State private var bottomUses = 3
     @State private var shoeUses: Int?
+    @State private var destination = ""
+    @State private var laundryAfterDays: Int?
     @State private var mustPack: Set<UUID> = []
     @State private var lockedByDay: [CalendarDay: Set<UUID>] = [:]
     @State private var occasions: [CalendarDay: Occasion] = [:]
@@ -30,13 +32,17 @@ struct PackingView: View {
         }
         var limits: [FashionRole: Int] = [.top: topUses, .onePiece: topUses, .bottom: bottomUses]
         if let shoeUses { limits[.footwear] = shoeUses }
+        let label = destination.trimmingCharacters(in: .whitespacesAndNewlines)
         return PackingRequest(days: contexts, maxItems: maxItems, maxUses: limits, mustPack: mustPack,
-                              lockedByDay: lockedByDay.filter { days.contains($0.key) })
+                              lockedByDay: lockedByDay.filter { days.contains($0.key) },
+                              destination: label.isEmpty ? nil : label, laundryAfterDays: laundryAfterDays)
     }
 
     var body: some View {
         Form {
             Section("Călătorie") {
+                TextField("Destinație (opțional)", text: $destination)
+                    .accessibilityIdentifier("packing-destination")
                 DatePicker("Prima zi", selection: $start, in: CalendarDay.today.date..., displayedComponents: .date)
                 Stepper("\(dayCount) zile", value: $dayCount, in: 1...14)
                 Stepper("Maximum \(maxItems) piese", value: $maxItems, in: 3...30)
@@ -54,6 +60,10 @@ struct PackingView: View {
                         Text("În toate zilele").tag(Int?.none)
                         ForEach(1...14, id: \.self) { Text("\($0) zile").tag(Optional($0)) }
                     }
+                    Picker("Spăl hainele", selection: $laundryAfterDays) {
+                        Text("Fără spălare").tag(Int?.none)
+                        ForEach(1...13, id: \.self) { Text("La fiecare \($0) zile").tag(Optional($0)) }
+                    }
                 }
             }
             Section("Zile") {
@@ -64,6 +74,7 @@ struct PackingView: View {
                         LabeledContent(day.label.capitalizedFirst, value: (occasions[day] ?? .vacation).title)
                             .frame(minHeight: 44)
                     }
+                    .accessibilityIdentifier("packing-day-\(day.id)")
                 }
             }
             Section {
@@ -130,7 +141,7 @@ struct PackingView: View {
     }
 
     @ViewBuilder private func report(_ plan: PackingPlan) -> some View {
-        Section("Ținute pentru călătorie") {
+        Section(request.destination.map { "Ținute pentru \($0)" } ?? "Ținute pentru călătorie") {
             Text("\(plan.outfits.count) din \(days.count) zile acoperite")
                 .accessibilityIdentifier("packing-coverage")
             ForEach(days) { day in
@@ -215,8 +226,15 @@ private struct PackingDayEditor: View {
                     Toggle("Condiții specifice zilei", isOn: Binding {
                         conditions != nil
                     } set: { conditions = $0 ? defaultConditions : nil })
+                    .accessibilityIdentifier("packing-day-conditions")
                 }
-                if let manual = Binding($conditions) { FashionConditionsForm(conditions: manual, day: day) }
+                if conditions != nil {
+                    FashionConditionsForm(conditions: Binding {
+                        conditions ?? defaultConditions
+                    } set: {
+                        if conditions != nil { conditions = $0 }
+                    }, day: day)
+                }
             }
             .scrollContentBackground(.hidden)
             .background(WearStyle.canvas)

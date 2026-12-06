@@ -240,6 +240,26 @@ struct FashionTasteTests {
         #expect(reconsidered.candidates.first?.outfit.pieces.contains(first.id) == true)
     }
 
+    @Test func styleEvolutionUsesRepeatedOwnedPairsAndSeparateOccasionEvidence() {
+        let wardrobe = fashionFixture()
+        let items = [wardrobe[1], wardrobe[2], wardrobe[3]]
+        let features = TasteFeatures(pieces: items.map { FashionPiece($0) })
+        let wish = TasteFeatures(["color/pink": 0.3, "style/formal": 0.2])
+        var history = TasteHistory()
+        for index in 0..<3 {
+            history.record(event("office-wear-\(index)", index, day: index, kind: .worn, features: features))
+            history.record(event("vacation-not-for-me-\(index)", index + 10, day: index, occasion: .vacation, kind: .dislike, features: wish))
+        }
+        let owned = Set(items.dropLast().map(\.id))
+        let report = StyleObservation(history: history, endingOn: fashionDay("2027-01-08"), windowDays: 30, ownedIDs: owned)
+        #expect(report.wear == 3)
+        #expect(!report.colors.contains(.pink))
+        #expect(!report.colorCombinations.isEmpty)
+        #expect(report.garmentCombinations.count == 1)
+        #expect(report.byOccasion.map(\.occasion) == [.office])
+        #expect(report.byOccasion.first?.outfits == 3)
+    }
+
     private func event(_ source: String, _ sequence: Int, day offset: Int, occasion: Occasion = .office,
                        kind: TasteEvent.Kind, features: TasteFeatures) -> TasteEvent {
         let day = fashionDay("2027-01-01").adding(offset)

@@ -29,7 +29,7 @@ struct WardrobeOptimizerView: View {
                 }
                 ForEach(suggestions) { item in
                     NavigationLink {
-                        VersatilityView(item: item, day: day, styleGarment: styleGarment)
+                        VersatilityView(item: item, day: day, seasonal: seasonal, styleGarment: styleGarment)
                     } label: {
                         HStack(spacing: 10) {
                             GarmentPhoto(garment: item.garment).frame(width: 42, height: 55).accessibilityHidden(true)
@@ -60,9 +60,14 @@ struct WardrobeOptimizerView: View {
 private struct VersatilityView: View {
     let item: FashionToolbox.WardrobeOpportunity
     let day: CalendarDay
+    let seasonal: Bool
     let styleGarment: (Garment) -> Void
     @Environment(WardrobeStore.self) private var store
     @State private var result: FashionToolbox.Versatility?
+    @State private var choosingConditions = false
+    @State private var override: FashionConditions?
+
+    private var conditions: FashionConditions { override ?? .init(allSeasons: !seasonal) }
 
     var body: some View {
         List {
@@ -71,7 +76,10 @@ private struct VersatilityView: View {
                     if result.count == 0 {
                         Text(result.issue?.title ?? "Nu am găsit combinații suficient de potrivite.")
                     } else {
-                        Text("Cel puțin \(result.count) combinații potrivite găsite")
+                        Text(result.approximate
+                             ? "Cel puțin \(result.count) combinații potrivite găsite"
+                             : "\(result.count) combinații potrivite găsite")
+                            .accessibilityIdentifier("optimizer-combinations")
                         ForEach(result.examples) { FashionLookRow(candidate: $0, wardrobe: store.garments) }
                     }
                 } else {
@@ -79,15 +87,22 @@ private struct VersatilityView: View {
                 }
                 Button("Pornește de la această piesă", systemImage: "pin") { styleGarment(item.garment) }
                     .frame(minHeight: 44)
+                Button("Condiții pentru combinații", systemImage: "slider.horizontal.3") { choosingConditions = true }
+                    .frame(minHeight: 44)
             }
         }
         .scrollContentBackground(.hidden)
         .background(WearStyle.canvas)
         .navigationTitle(item.garment.title)
         .navigationBarTitleDisplayMode(.inline)
-        .task {
+        .sheet(isPresented: $choosingConditions) {
+            FashionConditionsSheet(day: day, onApply: { override = $0 }, conditions: conditions)
+        }
+        .task(id: conditions) {
+            result = nil
             let engine = store.recommender
-            let worker = Task.detached(priority: .userInitiated) { FashionToolbox.versatility(of: item.id, in: engine, on: day) }
+            let selection = conditions
+            let worker = Task.detached(priority: .userInitiated) { FashionToolbox.versatility(of: item.id, in: engine, on: day, conditions: selection) }
             let value = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
             if !Task.isCancelled { result = value }
         }
@@ -124,7 +139,8 @@ struct PurchasePreviewView: View {
             } footer: {
                 Text("Poza rămâne în această previzualizare până alegi să o adaugi în Dulap.")
             }
-            if let garment = Binding($preview)?.garment {
+            if let current = preview {
+                let garment = previewBinding(for: current)
                 Section("Detalii") {
                     Picker("Categorie", selection: garment.category) {
                         ForEach(GarmentCategory.importCategories) { Text($0.title).tag($0) }
@@ -153,6 +169,9 @@ struct PurchasePreviewView: View {
                             .frame(minHeight: 44)
                             .disabled(loading != nil || comparing != nil)
                             .accessibilityIdentifier("purchase-add")
+                        Button("Șterge previzualizarea", systemImage: "xmark", action: discard)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("purchase-discard")
                     }
                 }
             }
@@ -188,12 +207,18 @@ struct PurchasePreviewView: View {
                 Text("Nu am găsit combinații potrivite cu dulapul actual.").accessibilityIdentifier("purchase-count")
                 if let issue = result.issue { Text(issue.title).font(.footnote).foregroundStyle(WearStyle.secondary) }
             } else {
-                Text("Cel puțin \(result.combinationCount) combinații cu \(result.matchingOwnedIDs.count) piese din dulapul tău")
+                Text(result.lowerBound
+                     ? "Cel puțin \(result.combinationCount) combinații găsite cu \(result.matchingOwnedIDs.count) piese din dulapul tău"
+                     : "\(result.combinationCount) combinații găsite cu \(result.matchingOwnedIDs.count) piese din dulapul tău")
                     .accessibilityIdentifier("purchase-count")
                 ForEach(result.examples) { candidate in
                     FashionLookRow(candidate: candidate, wardrobe: store.garments + [garment], previewID: garment.id, previewImage: previewImage)
                 }
             }
+        }
+        Section {
+            Text(result.redundancy.title)
+                .accessibilityIdentifier("purchase-redundancy")
         }
         if !result.similar.isEmpty {
             Section("Piese asemănătoare pe care le ai") {
@@ -205,6 +230,25 @@ struct PurchasePreviewView: View {
                 }
             }
         }
+    }
+
+    private func previewBinding(for current: PurchasePreview) -> Binding<Garment> {
+        Binding {
+            guard let preview, preview.saveID == current.saveID else { return current.garment }
+            return preview.garment
+        } set: { edited in
+            if preview?.saveID == current.saveID { preview?.garment = edited }
+        }
+    }
+
+    private func discard() {
+        loading?.cancel()
+        loading = nil
+        invalidateComparison()
+        preview = nil
+        previewImage = nil
+        message = nil
+        added = false
     }
 
     private func prepare(_ source: GarmentImportSource) {

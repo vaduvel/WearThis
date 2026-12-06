@@ -51,6 +51,9 @@ enum FashionToolbox {
             return WardrobeOpportunity(garment: garment, signal: count == 0 ? .noRecordedWear : .rarelyRecorded, recordedDays: count)
         }.sorted {
             if $0.recordedDays != $1.recordedDays { return $0.recordedDays < $1.recordedDays }
+            if $0.garment.wearableSeasons.count != $1.garment.wearableSeasons.count, season != nil {
+                return $0.garment.wearableSeasons.count < $1.garment.wearableSeasons.count
+            }
             let order = $0.garment.title.localizedCompare($1.garment.title)
             return order == .orderedSame ? $0.id.uuidString < $1.id.uuidString : order == .orderedAscending
         }
@@ -62,14 +65,17 @@ enum FashionToolbox {
         let count: Int
         let examples: [OutfitCandidate]
         let issue: RecommendationIssue?
+        let approximate: Bool
     }
 
-    static func versatility(of id: UUID, in recommender: OutfitRecommender, on day: CalendarDay) -> Versatility {
-        let context = RecommendationContext(day: day, conditions: .init(allSeasons: true))
+    static func versatility(of id: UUID, in recommender: OutfitRecommender, on day: CalendarDay,
+                            conditions: FashionConditions = .init(allSeasons: true)) -> Versatility {
+        let context = RecommendationContext(day: day, conditions: conditions)
         let neutral = OutfitRecommender(wardrobe: recommender.wardrobe, profiles: recommender.profiles)
         let found = neutral.result(for: .init(context: context, requiredIDs: [id], limit: 30, minimumQuality: strongMatch, mode: .optimizer))
         let qualified = found.candidates.filter { $0.quality.score >= strongMatch }
-        return Versatility(count: qualified.count, examples: Array(qualified.prefix(3)), issue: found.issue)
+        return Versatility(count: qualified.count, examples: Array(qualified.prefix(3)), issue: found.issue,
+                           approximate: found.approximate || qualified.count == 30)
     }
 
     struct SimilarPiece: Identifiable, Sendable {
@@ -79,11 +85,26 @@ enum FashionToolbox {
     }
 
     struct PurchaseAssessment: Sendable {
+        enum Redundancy: Equatable, Sendable {
+            case unknown, noCloseMatch, similar, closelyMatched
+
+            var title: String {
+                switch self {
+                case .unknown: "Dulapul are prea puține detalii pentru a compara piese similare."
+                case .noCloseMatch: "Piesele comparabile din dulap arată diferit."
+                case .similar: "Ai deja o piesă asemănătoare."
+                case .closelyMatched: "Una dintre piesele tale oferă deja o combinație apropiată de culoare și stil."
+                }
+            }
+        }
+
         let examples: [OutfitCandidate]
         let combinationCount: Int
         let matchingOwnedIDs: Set<UUID>
         let baselineCount: Int
         let similar: [SimilarPiece]
+        let redundancy: Redundancy
+        let lowerBound: Bool
         let issue: RecommendationIssue?
     }
 
@@ -111,18 +132,28 @@ enum FashionToolbox {
             let without = FashionScoring.quality(sameBase, context: context)
             return candidate.quality.score - without.score >= 0.02
         }
-        let similar = current.compactMap { item -> SimilarPiece? in
-            guard let affinity = similarity(prospective, item), affinity >= 0.68 else { return nil }
+        let comparable = current.compactMap { item -> SimilarPiece? in
+            guard let affinity = similarity(prospective, item) else { return nil }
             return SimilarPiece(garment: item.garment, similarity: affinity)
         }.sorted { a, b in a.similarity == b.similarity ? a.id.uuidString < b.id.uuidString : a.similarity > b.similarity }
+        let redundancy: PurchaseAssessment.Redundancy
+        switch comparable.first?.similarity {
+        case .some(0.86...): redundancy = .closelyMatched
+        case .some(0.68...): redundancy = .similar
+        case .some: redundancy = .noCloseMatch
+        case nil: redundancy = .unknown
+        }
+        let similar = comparable.filter { $0.similarity >= 0.68 }
         let matching = Set(qualifying.flatMap { $0.outfit.garmentIDs }).subtracting([hypothetical.id])
         return PurchaseAssessment(examples: Array(qualifying.prefix(5)), combinationCount: qualifying.count,
                                   matchingOwnedIDs: matching, baselineCount: baseline.candidates.filter { $0.quality.score >= strongMatch }.count,
-                                  similar: Array(similar.prefix(5)), issue: found.issue)
+                                  similar: Array(similar.prefix(5)), redundancy: redundancy,
+                                  lowerBound: found.approximate || found.candidates.count == 50, issue: found.issue)
     }
 
     private static func similarity(_ first: FashionPiece, _ second: FashionPiece) -> Double? {
-        guard first.role == second.role, first.role != .unknown else { return nil }
+        guard first.role == second.role, first.role != .unknown,
+              first.garment.category.outfitCategory == second.garment.category.outfitCategory else { return nil }
         var values: [(Double, Double)] = []
         if let first = first.subtype, let second = second.subtype { values.append((0.45, first == second ? 1 : 0)) }
         if !first.palette.isEmpty, !second.palette.isEmpty {
@@ -133,7 +164,8 @@ enum FashionToolbox {
                 }
             }
             let difference = (distance(first.palette, second.palette) + distance(second.palette, first.palette)) / 2
-            values.append((0.35, FashionRules.clamp(1 - difference / 0.25)))
+            values.append((first.paletteVerified && second.paletteVerified ? 0.35 : 0.18,
+                           FashionRules.clamp(1 - difference / 0.25)))
         }
         if let style = FashionScoring.similarity(first.styles, second.styles) { values.append((0.20, style)) }
         guard values.count >= 2 else { return nil }

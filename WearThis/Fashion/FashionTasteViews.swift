@@ -140,7 +140,8 @@ struct StyleEvolutionView: View {
     var body: some View {
         let history = store.tasteHistory
         let today = CalendarDay.today
-        let current = StyleObservation(history: history, endingOn: today, windowDays: period)
+        let wardrobes = Dictionary(uniqueKeysWithValues: store.garments.map { ($0.id, $0.title) })
+        let current = StyleObservation(history: history, endingOn: today, windowDays: period, ownedIDs: Set(wardrobes.keys))
         let previous = StyleObservation(history: history, endingOn: today, windowDays: period, before: period)
         let records = store.wearHistory.filter { $0.day >= today.adding(1 - period) && $0.day <= today }
         Form {
@@ -169,6 +170,18 @@ struct StyleEvolutionView: View {
                     if !current.colors.isEmpty { LabeledContent("Culori observate", value: current.colors.map(\.title).joined(separator: ", ")) }
                     if !current.styles.isEmpty { LabeledContent("Stiluri observate", value: current.styles.map(\.title).joined(separator: ", ")) }
                     if let occasion = current.occasion { LabeledContent("Ocazia întâlnită cel mai des", value: occasion.title) }
+                    if !current.colorCombinations.isEmpty {
+                        LabeledContent("Culori purtate sau apreciate împreună",
+                                       value: current.colorCombinations.map { "\($0.first.title) și \($0.second.title)" }.joined(separator: ", "))
+                    }
+                    ForEach(current.garmentCombinations, id: \.self) { pair in
+                        if let first = wardrobes[pair.first], let second = wardrobes[pair.second] {
+                            LabeledContent("Piese alese împreună", value: "\(first) și \(second)")
+                        }
+                    }
+                    ForEach(current.byOccasion, id: \.occasion) { evidence in
+                        LabeledContent(evidence.occasion.title, value: "\(evidence.style.title) · \(evidence.outfits) alegeri")
+                    }
                     if previous.outfits >= 5 {
                         LabeledContent("Alegeri în perioada anterioară", value: previous.outfits.formatted())
                         if let previousColor = previous.colors.first, let currentColor = current.colors.first, previousColor != currentColor {
