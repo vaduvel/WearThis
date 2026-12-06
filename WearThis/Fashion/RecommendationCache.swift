@@ -45,13 +45,17 @@ extension RecommendationRequest {
         encoder.outputFormatting = .sortedKeys
         let contextKey = (try? encoder.encode(context)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         let model = FashionFeatures.fashionCLIPEnabled ? FashionCLIPInput.modelVersion : "rules"
-        let parts = [
+        let contextParts = [
             String(revision), String(FashionRules.version), String(TasteFeatures.version), model, contextKey, mode.rawValue,
             key(requiredIDs), key(excludedIDs), poolIDs.map(key) ?? "*", previous.map { key($0.pieces) } ?? "",
-            avoiding.suffix(7).map { key($0.pieces) }.joined(separator: ";"), shown.map(key).sorted().joined(separator: ";"),
-            key(preferredIDs), String(limit), String(minimumQuality),
         ]
-        let payload = parts.map { "\($0.utf8.count):\($0)" }.joined()
+        let varietyParts = [
+            avoiding.suffix(7).map { key($0.pieces) }.joined(separator: ";"),
+            shown.map(key).sorted().joined(separator: ";"),
+            key(preferredIDs), excludedOutfits.map(key).sorted().joined(separator: ";"),
+            String(limit), String(minimumQuality), String(operationLimit),
+        ]
+        let payload = (contextParts + varietyParts).map { "\($0.utf8.count):\($0)" }.joined()
         return SHA256.hash(data: Data(payload.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }

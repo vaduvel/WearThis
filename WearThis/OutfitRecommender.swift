@@ -73,12 +73,11 @@ struct OutfitRecommender: OutfitRecommending {
         let context = context ?? RecommendationContext(day: .today, occasion: selection.outfit.occasion, conditions: .init(allSeasons: true))
         return pieces.compactMap { candidate -> (FashionPiece, Double)? in
             guard candidate.garment.isAvailable, candidate.role == piece.role, !selection.outfit.pieces.contains(candidate.id),
+                  FashionEligibility.allows(candidate, in: context),
                   FashionTemplate.isComplete(remaining + [candidate]) else { return nil }
-            return (candidate, FashionScoring.quality(remaining + [candidate], context: context).score)
+            let outfit = remaining + [candidate]
+            return (candidate, FashionScoring.quality(outfit, context: context).score - FashionScoring.seasonalPenalty(outfit, context: context))
         }.sorted { first, second in
-            let firstSeasonal = first.0.isSeasonal(context.season)
-            let secondSeasonal = second.0.isSeasonal(context.season)
-            if firstSeasonal != secondSeasonal { return firstSeasonal }
             if first.1 != second.1 { return first.1 > second.1 }
             let order = first.0.garment.title.localizedCompare(second.0.garment.title)
             return order == .orderedSame ? first.0.id.uuidString < second.0.id.uuidString : order == .orderedAscending
@@ -91,7 +90,7 @@ struct OutfitRecommender: OutfitRecommending {
         let quality = FashionScoring.quality(selected, context: context)
         var reasons = FashionScoring.reasons(selected, quality: quality, context: context)
         if quality.score < FashionRules.qualityFloor { reasons.insert(.limitedMatch, at: 0) }
-        if taste.eventCount > 0, taste.preference(TasteFeatures(pieces: selected), for: context.occasion) > 0.5005 {
+        if taste.eventCount > 0, taste.preference(TasteFeatures(pieces: selected), in: context) > 0.5005 {
             reasons.insert(.personalPreference, at: 0)
         }
         return reasons

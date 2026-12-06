@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum FashionRules {
-    static let version = 1
+    static let version = 2
     static let beamWidth = 40
     static let poolLimit = 20
     static let completeLimit = 120
@@ -99,11 +99,13 @@ enum FashionReason: Equatable, Sendable {
     case missingColdLayer
     case limitedMatch
     case personalPreference
+    case retainedSelection
+    case suitableTemperature
 
     var title: String {
         switch self {
         case .seasonal(let season): "Piese potrivite pentru sezonul ales (\(season.title.lowercased()))."
-        case .includesOtherSeason: "Ținuta include o piesă aleasă din alt sezon."
+        case .includesOtherSeason: "Ținuta include piese din alt sezon."
         case .coordinatedColors: "Culorile cunoscute ale pieselor se potrivesc între ele."
         case .suitableFormality: "Piesele cu stil identificat se potrivesc ocaziei."
         case .addedLayer: "Include un strat suplimentar pentru condițiile alese."
@@ -112,6 +114,8 @@ enum FashionReason: Equatable, Sendable {
         case .missingColdLayer: "Verifică dacă ai nevoie de o geacă sau de încă un strat."
         case .limitedMatch: "Este cea mai apropiată combinație dintre opțiunile disponibile."
         case .personalPreference: "Ține cont de alegerile tale anterioare."
+        case .retainedSelection: "Include piesele pe care ai ales să le păstrezi."
+        case .suitableTemperature: "Grosimea pieselor se potrivește temperaturii alese."
         }
     }
 }
@@ -162,6 +166,14 @@ struct FashionRotation: Sendable {
 }
 
 enum FashionScoring {
+    static func seasonalPenalty(_ pieces: [FashionPiece], context: RecommendationContext) -> Double {
+        guard let season = context.season else { return 0 }
+        let weight = context.effectiveTemperature != nil || context.conditions.exposure == .indoor ? 0.025 : 0.10
+        let mismatch = pieces.filter { !$0.isSeasonal(season) }
+            .reduce(0.0) { $0 + ($1.role.isCore ? 1 : 0.35) }
+        return min(0.24, weight * mismatch)
+    }
+
     static func quality(_ pieces: [FashionPiece], context: RecommendationContext) -> FashionQuality {
         let core = pieces.filter { $0.role != .accessory }
         var styleSum = 0.0
@@ -222,10 +234,14 @@ enum FashionScoring {
         }
         if needsLayers(context) && pieces.contains(where: { $0.role == .outerwear || $0.role == .midLayer }) {
             reasons.append(.addedLayer)
-        } else if (context.conditions.temperature == .cold || context.conditions.rain) && context.conditions.exposure != .indoor {
+        } else if ((context.effectiveTemperature ?? 22) < 12 || context.conditions.rain) && context.conditions.exposure != .indoor {
             reasons.append(.missingColdLayer)
         }
-        if (context.conditions.rain || context.conditions.temperature == .cold)
+        if context.effectiveTemperature != nil, context.conditions.exposure != .indoor,
+           let weather = quality.weather, weather >= 0.84 {
+            reasons.append(.suitableTemperature)
+        }
+        if (context.conditions.rain || (context.effectiveTemperature ?? 22) < 12)
             && pieces.contains(where: { $0.role == .footwear || $0.role == .outerwear })
             && pieces.filter({ $0.role == .footwear || $0.role == .outerwear }).contains(where: {
                 context.conditions.rain ? $0.garment.fashionAttributes?.rainSuitable == nil : $0.warmth == nil
@@ -262,7 +278,7 @@ enum FashionScoring {
         guard context.conditions.exposure != .indoor else { return nil }
         let warmth = pieces.filter { $0.role != .footwear && $0.role != .accessory }
         let known = warmth.compactMap(\.warmth)
-        guard let temperature = context.conditions.temperature?.celsius else {
+        guard let temperature = context.effectiveTemperature else {
             return context.conditions.rain ? rainFit(pieces) : nil
         }
         let target: ClosedRange<Int>
@@ -287,7 +303,7 @@ enum FashionScoring {
 
     private static func needsLayers(_ context: RecommendationContext) -> Bool {
         guard context.conditions.exposure != .indoor else { return false }
-        if let temperature = context.conditions.temperature { return temperature == .cool || temperature == .cold }
+        if let temperature = context.effectiveTemperature { return temperature < 20 }
         return context.season == .winter
     }
 

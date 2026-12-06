@@ -67,6 +67,90 @@ struct FashionTasteTests {
         #expect(learner.preference(transfer, for: .office) > learner.preference(before, for: .office))
     }
 
+    @Test func structuredReasonsLearnOnlyFromAppropriateEvidence() {
+        let day = fashionDay("2027-01-03")
+        let context = RecommendationContext(day: day, occasion: .office, conditions: .init(temperature: .cool, rain: true, exposure: .outdoor))
+        var dry = context
+        dry.conditions.rain = false
+        var cold = context
+        cold.conditions.temperature = .cold
+        var indoors = context
+        indoors.conditions.exposure = .indoor
+        let items = fashionFixture()
+        let outfit = Outfit(occasion: .office, garmentIDs: [items[1].id, items[2].id, items[3].id])
+        let probe = TasteFeatures([
+            "style/classic": 0.14, "color/green": 0.12, "colorPair/top:green|bottom:black": 0.12,
+            "item/one": 0.20, "itemPair/top:one|bottom:two": 0.14, "details/top:formality:2": 0.10,
+            "thermal/layers": 0.18, "comfort/top:2": 0.18, "weather/footwear:false": 0.16,
+        ])
+        func learner(_ reason: OutfitFeedbackReason, in context: RecommendationContext? = nil) -> TasteSnapshot {
+            var history = TasteHistory()
+            history.setVote(.dislike, outfit: outfit, day: day, at: day.date, features: probe, reason: reason,
+                            context: context.map(TasteFeedbackContext.init))
+            return TasteSnapshot(history: history)
+        }
+        let style = learner(.style)
+        #expect(style.preference(.init(["style/classic": 0.14]), for: .office) < 0.5)
+        #expect(style.preference(.init(["color/green": 0.12]), for: .office) == 0.5)
+        let color = learner(.color)
+        #expect(color.preference(.init(["color/green": 0.12]), for: .office) < 0.5)
+        #expect(color.preference(.init(["style/classic": 0.14]), for: .office) == 0.5)
+        let combination = learner(.combination)
+        #expect(combination.preference(.init(["item/one": 0.20]), for: .office) == 0.5)
+        #expect(combination.preference(.init(["itemPair/top:one|bottom:two": 0.14]), for: .office) < 0.5)
+        let formality = learner(.formality)
+        #expect(formality.preference(probe, for: .office) < 0.5)
+        #expect(formality.preference(probe, for: .event) == 0.5)
+        #expect(formality.personalWeight == 0)
+        #expect(formality.personalWeight(in: context) > 0)
+        #expect(learner(.tooWarm, in: context).preference(probe, in: context) < 0.5)
+        #expect(learner(.tooWarm, in: context).preference(probe, in: cold) == 0.5)
+        #expect(learner(.tooCold, in: context).preference(probe, in: context) > 0.5)
+        #expect(learner(.comfort, in: context).preference(probe, in: context) < 0.5)
+        #expect(learner(.comfort, in: context).preference(probe, in: indoors) == 0.5)
+        #expect(learner(.comfort) == .empty)
+        let weather = learner(.weather, in: context)
+        #expect(weather.preference(probe, in: context) < 0.5)
+        #expect(weather.preference(probe, in: dry) == 0.5)
+        #expect(weather.preference(probe, for: .office) == 0.5)
+        for reason in [OutfitFeedbackReason.unavailable, .notToday, .other] {
+            #expect(learner(reason, in: context) == .empty)
+        }
+        let rotation = learner(.alreadyWorn, in: context)
+        #expect(rotation.preference(probe, in: context) == 0.5)
+        #expect(rotation.repeatPenalty(for: outfit, in: context) > 0)
+        #expect(rotation.repeatPenalty(for: outfit, in: .init(day: day.adding(4))) == 0)
+        #expect(rotation.repeatPenalty(for: outfit, in: .init(day: day.adding(-1))) == 0)
+    }
+
+    @MainActor @Test func structuredFeedbackReplacesVotesAndRestoresAcrossRelaunch() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let items = fashionFixture()
+        for item in items.prefix(4) { try store.save(item, photo: nil) }
+        let outfit = Outfit(occasion: .office, garmentIDs: [items[1].id, items[2].id, items[3].id])
+        let day = fashionDay("2027-01-03")
+        let context = RecommendationContext(day: day, occasion: .office, conditions: .init(temperature: .hot))
+        try store.vote(.dislike, for: outfit, on: day, at: day.date)
+        let legacy = try #require(store.tasteHistory.vote(for: outfit))
+        #expect(legacy.reason == nil)
+        #expect(store.tasteSnapshot.personalWeight > 0)
+        try store.vote(.dislike, for: outfit, on: day, reason: .unavailable, context: context)
+        let replacement = try #require(store.tasteHistory.vote(for: outfit))
+        try store.vote(.dislike, for: outfit, on: day, reason: .unavailable, context: context)
+        #expect(store.tasteHistory.events == [replacement])
+        #expect(legacy.sourceAction == replacement.sourceAction)
+        #expect(store.tasteSnapshot == .empty)
+        let reopened = WardrobeStore(directory: directory)
+        #expect(reopened.tasteHistory.events == [replacement])
+        #expect(reopened.availableGarments == reopened.garments)
+        #expect(reopened.wearHistory.isEmpty)
+        try reopened.revokeTasteEvent(replacement.id)
+        #expect(reopened.tasteHistory.events.isEmpty)
+        #expect(reopened.tasteSnapshot == .empty)
+    }
+
     @MainActor @Test func actualActionsPersistOnceAndUndoKeepsTheWardrobeIntact() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

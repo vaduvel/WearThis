@@ -24,6 +24,106 @@ func fashionFixture() -> [Garment] {
 }
 
 struct FashionEngineTests {
+    @Test func shownOfficeLookDoesNotHideTheOnlyRemainingCompleteAlternative() throws {
+        let shirt = Garment(name: "Cămașă", category: .shirts)
+        let tee = Garment(name: "Tricou", category: .shirts, style: .casual)
+        let bottom = Garment(name: "Chinos", category: .trousers)
+        let shoes = Garment(name: "Mocasini", category: .shoes)
+        let context = RecommendationContext(day: fashionDay("2027-07-07"), occasion: .office)
+        let shown = Set([shirt.id, bottom.id, shoes.id])
+        let engine = OutfitRecommender(wardrobe: [shirt, tee, bottom, shoes])
+        let result = engine.result(for: .init(context: context, requiredIDs: [shoes.id], shown: [shown]))
+        let candidate = try #require(result.candidates.first)
+        #expect(candidate.outfit.pieces == [tee.id, bottom.id, shoes.id])
+        #expect(result.issue == nil)
+    }
+
+    @Test func smallSearchCanReachItemsAfterTheBeamPoolAndExhaustsOnlyAfterAllAreExcluded() throws {
+        let tops = (1...25).map { indexedGarment($0, name: "Cămașă", category: .shirts) }
+        let bottom = indexedGarment(100, name: "Chinos", category: .trousers)
+        let shoe = indexedGarment(200, name: "Mocasini", category: .shoes)
+        let engine = OutfitRecommender(wardrobe: tops + [bottom, shoe])
+        let context = RecommendationContext(day: fashionDay("2027-07-07"), occasion: .errands)
+        let shown = Set(tops.dropLast().map { Set([$0.id, bottom.id, shoe.id]) })
+        let last = Set([try #require(tops.last).id, bottom.id, shoe.id])
+        let result = engine.result(for: .init(context: context, shown: shown, mode: .regenerate))
+        #expect(result.candidates.first?.outfit.pieces == last)
+        #expect(!result.approximate)
+        let exhausted = engine.result(for: .init(context: context, shown: shown, excludedOutfits: [last], mode: .regenerate))
+        #expect(exhausted.issue == .exhausted)
+        let bounded = engine.result(for: .init(context: context, shown: shown, mode: .regenerate, operationLimit: 1))
+        #expect(bounded.issue == .searchLimit)
+        #expect(bounded.operations == 1)
+    }
+
+    @Test func boundedRecoveryLooksBeyondThePrunedCorePoolAndPreservesLocks() throws {
+        let tops = (1...25).map { indexedGarment($0, name: "Cămașă", category: .shirts) }
+        let bottoms = (101...125).map { indexedGarment($0, name: "Chinos", category: .trousers) }
+        let shoe = indexedGarment(201, name: "Mocasini", category: .shoes)
+        let wardrobe = tops + bottoms + [shoe]
+        let shown = Set(tops.prefix(20).flatMap { top in bottoms.map { Set([top.id, $0.id, shoe.id]) } })
+        let context = RecommendationContext(day: fashionDay("2027-07-07"), occasion: .office)
+        let request = RecommendationRequest(context: context, requiredIDs: [shoe.id], shown: shown, mode: .regenerate)
+        let result = OutfitRecommender(wardrobe: wardrobe).result(for: request)
+        let candidate = try #require(result.candidates.first)
+        #expect(!shown.contains(candidate.outfit.pieces))
+        #expect(candidate.outfit.pieces.contains(shoe.id))
+        #expect(candidate.outfit.isComplete(in: wardrobe))
+        #expect(result.approximate)
+        #expect(result.operations <= FashionRules.operationsLimit)
+        #expect(result == OutfitRecommender(wardrobe: wardrobe.reversed()).result(for: request))
+    }
+
+    @Test func recoveryCanUseAnAccessoryOutsideTheInitialExpansion() throws {
+        let dress = indexedGarment(1, name: "Rochie", category: .dress)
+        let shoe = indexedGarment(2, name: "Mocasini", category: .shoes)
+        let bags = (11...15).map { indexedGarment($0, name: "Geantă", category: .accessory) }
+        let base: Set<UUID> = [dress.id, shoe.id]
+        let excluded = Set(bags.dropLast().map { base.union([$0.id]) }).union([base])
+        let context = RecommendationContext(day: fashionDay("2027-07-07"), occasion: .event)
+        let engine = OutfitRecommender(wardrobe: [dress, shoe] + bags)
+        let result = engine.result(for: .init(context: context, requiredIDs: [dress.id], shown: excluded))
+        let last = try #require(bags.last)
+        #expect(result.candidates.first?.outfit.pieces == base.union([last.id]))
+        #expect(engine.result(for: .init(context: context, requiredIDs: [bags[0].id, bags[1].id])).issue == .invalidLockCombination)
+    }
+
+    @MainActor @Test func cancelledSearchDoesNotReturnPartialRecommendations() async {
+        let engine = OutfitRecommender(wardrobe: fashionFixture())
+        let request = RecommendationRequest(context: .init(day: fashionDay("2027-07-07")))
+        let task = Task { @MainActor in engine.result(for: request) }
+        task.cancel()
+        let result = await task.value
+        #expect(result.issue == .cancelled)
+        #expect(result.candidates.isEmpty)
+    }
+
+    @Test func knownConditionsCanOverrideCalendarBiasWhileStrictSeasonRemainsExplicit() {
+        let shirt = Garment(name: "Cămașă", category: .shirts, color: .navy, style: .formal, seasons: [.summer],
+                            fashionAttributes: FashionAttributes(warmth: 0))
+        let sweater = Garment(name: "Pulover", category: .sweaters, color: .navy, style: .formal, seasons: [.winter],
+                              fashionAttributes: FashionAttributes(warmth: 3))
+        let bottom = Garment(name: "Pantaloni de costum", category: .trousers, color: .gray,
+                             fashionAttributes: FashionAttributes(warmth: 2))
+        let shoes = Garment(name: "Mocasini", category: .shoes, color: .brown)
+        let engine = OutfitRecommender(wardrobe: [shirt, sweater, bottom, shoes])
+        let winter = fashionDay("2027-01-03")
+        let summer = fashionDay("2027-08-03")
+        func top(_ day: CalendarDay, _ conditions: FashionConditions) -> Set<UUID>? {
+            engine.result(for: .init(context: .init(day: day, occasion: .office, conditions: conditions))).candidates.first?.outfit.pieces
+        }
+        #expect(top(winter, .init())?.contains(sweater.id) == true)
+        #expect(top(winter, .init(exposure: .outdoor, temperatureCelsius: 31))?.contains(shirt.id) == true)
+        #expect(top(winter, .init(exposure: .outdoor, strictSeason: true, temperatureCelsius: 31))?.contains(sweater.id) == true)
+        #expect(top(summer, .init(exposure: .outdoor, temperatureCelsius: 2))?.contains(sweater.id) == true)
+        #expect(top(summer, .init(seasonOverride: .winter, strictSeason: true))?.contains(sweater.id) == true)
+        let outdoor = RecommendationContext(day: winter, conditions: .init(exposure: .outdoor, temperatureCelsius: 19, warmthPreference: .warmer))
+        #expect(outdoor.effectiveTemperature == 16)
+        var indoor = outdoor
+        indoor.conditions.exposure = .indoor
+        #expect(FashionScoring.quality([shirt, bottom, shoes].map { FashionPiece($0) }, context: indoor).weather == nil)
+    }
+
     @Test func seasonsResolveAtLocalMidnightAndAcrossDST() throws {
         let boundary = try #require(ISO8601DateFormatter().date(from: "2027-03-01T00:15:00Z"))
         let bucharest = try #require(TimeZone(identifier: "Europe/Bucharest"))
@@ -138,7 +238,7 @@ struct FashionEngineTests {
         var washing = Garment(name: "Tricou", category: .shirts, color: .white)
         washing.unavailable = true
         let wardrobe = items + [sold, washing]
-        let context = RecommendationContext(day: fashionDay("2027-12-23"), occasion: .office)
+        let context = RecommendationContext(day: fashionDay("2027-12-23"), occasion: .office, conditions: .init(strictSeason: true))
         let request = RecommendationRequest(context: context, requiredIDs: [items[3].id, items[6].id, items[7].id, items[8].id])
         let engine = OutfitRecommender(wardrobe: wardrobe)
         let result = engine.result(for: request)
@@ -152,12 +252,18 @@ struct FashionEngineTests {
         }
         #expect(engine.result(for: RecommendationRequest(context: context, requiredIDs: [sold.id])).issue == .lockedItemUnavailable)
         #expect(engine.result(for: RecommendationRequest(context: context, requiredIDs: [items[0].id, items[1].id])).issue == .invalidLockCombination)
-        let anchored = engine.result(for: RecommendationRequest(context: context, requiredIDs: [items[4].id, items[5].id]))
+        let strictAnchor = engine.result(for: RecommendationRequest(context: context, requiredIDs: [items[4].id, items[5].id]))
+        #expect(strictAnchor.issue == .strictSeasonConflict(.winter))
+        var soft = context
+        soft.conditions.strictSeason = false
+        let anchored = engine.result(for: RecommendationRequest(context: soft, requiredIDs: [items[4].id, items[5].id]))
         let dress = try #require(anchored.candidates.first)
         #expect(Set([items[4].id, items[5].id]).isSubset(of: dress.outfit.pieces))
         #expect(dress.reasons.contains(.includesOtherSeason))
         #expect(!dress.outfit.pieces.contains(items[2].id))
-        #expect(engine.replacements(for: items[1].id, in: .init(outfit: result.candidates[0].outfit), context: context).contains(items[0]))
+        let selection = OutfitSelection(outfit: result.candidates[0].outfit)
+        #expect(!engine.replacements(for: items[1].id, in: selection, context: context).contains(items[0]))
+        #expect(engine.replacements(for: items[1].id, in: selection, context: soft).contains(items[0]))
     }
 
     @Test func missingDataAndQualityFloorAreExplicit() throws {
@@ -165,7 +271,7 @@ struct FashionEngineTests {
         let shoe = Garment(category: .shoes)
         let context = RecommendationContext(day: fashionDay("2027-07-07"))
         let unready = OutfitRecommender(wardrobe: [dress]).result(for: .init(context: context))
-        #expect(unready.issue == .insufficientWardrobe([.footwear], season: .summer))
+        #expect(unready.issue == .insufficientWardrobe([.footwear], season: nil))
         #expect(unready.candidates.isEmpty)
         let result = OutfitRecommender(wardrobe: [dress, shoe, Garment(category: .dress)]).result(for: .init(context: context, minimumQuality: 1))
         let best = try #require(result.candidates.first)
@@ -252,5 +358,11 @@ struct FashionEngineTests {
             context.fill(CGRect(x: 40, y: 0, width: 24, height: 64))
         }
         return context.makeImage()
+    }
+
+    private func indexedGarment(_ index: Int, name: String, category: GarmentCategory) -> Garment {
+        var item = Garment(name: name, category: category, color: .gray)
+        item.id = UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index))!
+        return item
     }
 }

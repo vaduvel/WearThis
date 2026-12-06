@@ -2,9 +2,10 @@ import SwiftUI
 
 struct OutfitFeedback: View {
     let outfit: Outfit
-    let day: CalendarDay
+    let context: RecommendationContext
     @Environment(WardrobeStore.self) private var store
     @State private var failed = false
+    @State private var choosingReason = false
 
     var body: some View {
         let current = store.tasteHistory.vote(for: outfit)
@@ -14,6 +15,12 @@ struct OutfitFeedback: View {
                 VStack(alignment: .leading, spacing: 4) { votes(current) }
             }
             if let current {
+                if let reason = current.reason {
+                    Text(reason.title)
+                        .font(.footnote)
+                        .foregroundStyle(WearStyle.secondary)
+                        .accessibilityIdentifier("outfit-feedback-reason")
+                }
                 Button("Anulează feedbackul", systemImage: "arrow.uturn.backward") {
                     update { try store.revokeTasteEvent(current.id) }
                 }
@@ -27,7 +34,27 @@ struct OutfitFeedback: View {
                     .foregroundStyle(WearStyle.secondary)
             }
         }
-        .onChange(of: outfit) { _, _ in failed = false }
+        .sheet(isPresented: $choosingReason) {
+            NavigationStack {
+                List {
+                    Button("Fără motiv") { dislike(because: nil) }
+                        .accessibilityIdentifier("feedback-no-reason")
+                    ForEach(OutfitFeedbackReason.allCases) { reason in
+                        Button(reason.title) { dislike(because: reason) }
+                            .accessibilityIdentifier("feedback-reason-\(reason.rawValue)")
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .background(WearStyle.canvas)
+                .navigationTitle("Ce ai schimba?")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Închide") { choosingReason = false } } }
+            }
+        }
+        .onChange(of: outfit) { _, _ in
+            choosingReason = false
+            failed = false
+        }
     }
 
     @ViewBuilder private func votes(_ current: TasteEvent?) -> some View {
@@ -37,12 +64,21 @@ struct OutfitFeedback: View {
 
     private func vote(_ vote: TasteVote, selected: Bool, symbol: String) -> some View {
         Button(vote.title, systemImage: selected ? symbol + ".fill" : symbol) {
-            update { try store.vote(vote, for: outfit, on: day) }
+            if vote == .dislike {
+                choosingReason = true
+            } else {
+                update { try store.vote(vote, for: outfit, on: context.day) }
+            }
         }
         .font(.subheadline.weight(.semibold))
         .frame(minHeight: 44)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("outfit-vote-\(vote.rawValue)")
+    }
+
+    private func dislike(because reason: OutfitFeedbackReason?) {
+        choosingReason = false
+        update { try store.vote(.dislike, for: outfit, on: context.day, reason: reason, context: context) }
     }
 
     private func update(_ action: () throws -> Void) {
@@ -147,6 +183,7 @@ struct StyleEvolutionView: View {
                         List(history.events.reversed()) { event in
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(event.kind.title)
+                                if let reason = event.reason { Text(reason.title).font(.footnote) }
                                 Text(event.timestamp.formatted(date: .abbreviated, time: .omitted))
                                     .font(.footnote).foregroundStyle(WearStyle.secondary)
                             }

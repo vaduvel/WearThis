@@ -6,6 +6,65 @@ enum TasteVote: String, Codable, Equatable, Sendable {
     var title: String { self == .like ? "Îmi place" : "Nu îmi place" }
 }
 
+enum OutfitFeedbackReason: String, CaseIterable, Codable, Identifiable, Sendable {
+    case style, color, combination, formality, comfort, tooWarm, tooCold, weather, unavailable, alreadyWorn, notToday, other
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        self = Self(rawValue: value) ?? .other
+    }
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .style: "Stilul"
+        case .color: "Culorile"
+        case .combination: "Combinația de piese"
+        case .formality: "Codul vestimentar"
+        case .comfort: "Confortul"
+        case .tooWarm: "Prea călduroasă"
+        case .tooCold: "Prea răcoroasă"
+        case .weather: "Vremea"
+        case .unavailable: "O piesă este indisponibilă"
+        case .alreadyWorn: "Am purtat-o deja"
+        case .notToday: "Altă dată"
+        case .other: "Alt motiv"
+        }
+    }
+
+    fileprivate func matches(_ key: String) -> Bool {
+        switch self {
+        case .style: key.hasPrefix("style/")
+        case .color: key.hasPrefix("color/") || key.hasPrefix("colorPair/")
+        case .combination: key.hasPrefix("itemPair/") || key.hasPrefix("subtypePair/") || key.hasPrefix("colorPair/")
+        case .formality: key.hasPrefix("details/") && key.contains(":formality:")
+        case .comfort: key.hasPrefix("comfort/")
+        case .tooWarm, .tooCold: key.hasPrefix("thermal/")
+        case .weather: key.hasPrefix("weather/") || key.hasPrefix("comfort/")
+        case .unavailable, .alreadyWorn, .notToday, .other: false
+        }
+    }
+}
+
+struct TasteFeedbackContext: Codable, Equatable, Sendable {
+    let temperature: FashionTemperature?
+    let exposure: FashionExposure
+    let rain: Bool
+
+    init(_ context: RecommendationContext) {
+        temperature = context.conditions.currentTemperature.map(FashionTemperature.bucket(for:))
+        exposure = context.conditions.exposure
+        rain = context.conditions.rain
+    }
+
+    fileprivate var comfortKey: String? { temperature.map { "\(exposure.rawValue)/\($0.rawValue)" } }
+
+    fileprivate var weatherKey: String? {
+        guard exposure != .indoor, rain || temperature != nil else { return nil }
+        return "weather/\(exposure.rawValue)/\(temperature?.rawValue ?? "unknown")/\(rain)"
+    }
+}
+
 struct TasteFeatures: Codable, Equatable, Sendable {
     static let version = 1
     let values: [String: Double]
@@ -63,7 +122,23 @@ struct TasteFeatures: Codable, Equatable, Sendable {
         if FashionTemplate.isComplete(pieces) {
             add([core.contains(where: { $0.role == .onePiece }) ? "onePiece" : "separates"], weight: 0.04, group: "template")
         }
+        for piece in pieces where piece.role != .accessory {
+            if let warmth = piece.warmth {
+                features["comfort/\(piece.role.rawValue):\(warmth)", default: 0] += 0.12
+                features["thermal/warmth", default: 0] += Double(warmth) * 0.06
+            }
+            if piece.role == .midLayer || piece.role == .outerwear {
+                features["thermal/layers", default: 0] += 0.16
+            }
+            if let rain = piece.garment.fashionAttributes?.rainSuitable {
+                features["weather/\(piece.role.rawValue):\(rain)", default: 0] += 0.16
+            }
+        }
         self.init(features)
+    }
+
+    fileprivate func selecting(_ includes: (String) -> Bool) -> Self {
+        .init(values.filter { includes($0.key) })
     }
 
     func difference(from other: Self) -> Self {
@@ -108,6 +183,8 @@ struct TasteEvent: Codable, Equatable, Sendable, Identifiable {
     let features: TasteFeatures
     var featureVersion = TasteFeatures.version
     var targetDay: CalendarDay?
+    var reason: OutfitFeedbackReason?
+    var context: TasteFeedbackContext?
 }
 
 struct TasteHistory: Codable, Equatable, Sendable {
@@ -120,14 +197,21 @@ struct TasteHistory: Codable, Equatable, Sendable {
         events.append(event)
     }
 
-    mutating func setVote(_ vote: TasteVote, outfit: Outfit, day: CalendarDay, at timestamp: Date, features: TasteFeatures) {
+    mutating func setVote(_ vote: TasteVote, outfit: Outfit, day: CalendarDay, at timestamp: Date, features: TasteFeatures,
+                          reason: OutfitFeedbackReason? = nil, context: TasteFeedbackContext? = nil) {
         guard enabled else { return }
         let source = Self.voteSource(for: outfit)
         let kind: TasteEvent.Kind = vote == .like ? .like : .dislike
-        if events.contains(where: { $0.sourceAction == source && $0.kind == kind }) { return }
+        let reason = vote == .dislike ? reason : nil
+        let context = reason == nil ? nil : context
+        if events.contains(where: {
+            $0.sourceAction == source && $0.kind == kind && $0.reason == reason && $0.context == context
+                && (reason != .alreadyWorn || $0.targetDay == day)
+        }) { return }
         events.removeAll { $0.sourceAction == source }
         record(TasteEvent(sourceAction: source, timestamp: timestamp, day: CalendarDay(timestamp), occasion: outfit.occasion,
-                          signature: outfit.fashionSignature, kind: kind, features: features, targetDay: day))
+                          signature: outfit.fashionSignature, kind: kind, features: features, targetDay: day,
+                          reason: reason, context: context))
     }
 
     func vote(for outfit: Outfit) -> TasteEvent? {
@@ -195,29 +279,83 @@ struct TasteSnapshot: Sendable, Equatable {
     static let empty = TasteSnapshot(history: TasteHistory())
     private var global = Scope()
     private var occasions: [Occasion: Scope] = [:]
+    private var contexts: [String: Scope] = [:]
+    private var reportedRepeats: [String: CalendarDay] = [:]
     private(set) var eventCount = 0
 
     init(history: TasteHistory) {
         guard history.enabled else { return }
         for (event, strength) in history.evidence() {
-            let target = event.kind == .dislike ? 0.0 : 1.0
-            global.update(event.features, label: target, strength: strength)
-            if let occasion = event.occasion {
-                occasions[occasion, default: Scope()].update(event.features, label: target, strength: strength)
-            }
-            eventCount += 1
+            apply(event, strength: strength)
         }
+    }
+
+    private mutating func apply(_ event: TasteEvent, strength: Double) {
+        let reason = event.kind == .dislike ? event.reason : nil
+        let features = event.features.selecting { key in
+            reason?.matches(key) ?? !(key.hasPrefix("weather/") || key.hasPrefix("thermal/") || key.hasPrefix("comfort/"))
+        }
+        if reason == .alreadyWorn {
+            if let day = event.targetDay { reportedRepeats[event.signature] = max(reportedRepeats[event.signature] ?? day, day) }
+            return
+        }
+        guard !features.values.isEmpty else { return }
+        let target = event.kind == .dislike && reason != .tooCold ? 0.0 : 1.0
+        switch reason {
+        case .comfort, .tooWarm, .tooCold, .weather:
+            guard let context = event.context else { return }
+            let key = reason == .weather ? context.weatherKey : context.comfortKey.map { "comfort/" + $0 }
+            guard let key else { return }
+            contexts[key, default: Scope()].update(features, label: target, strength: strength)
+        case .formality:
+            guard let occasion = event.occasion else { return }
+            occasions[occasion, default: Scope()].update(features, label: target, strength: strength)
+        case .style, .color, .combination, nil:
+            global.update(features, label: target, strength: strength)
+            if let occasion = event.occasion {
+                occasions[occasion, default: Scope()].update(features, label: target, strength: strength)
+            }
+        case .unavailable, .alreadyWorn, .notToday, .other:
+            return
+        }
+        eventCount += 1
     }
 
     var personalWeight: Double { 0.35 * global.evidence / (global.evidence + 12) }
     var evidenceStrength: Double { global.evidence }
 
     func preference(_ features: TasteFeatures, for occasion: Occasion?) -> Double {
-        guard global.evidence > 0 else { return 0.5 }
         let baseline = global.probability(features)
         guard let occasion, let scope = occasions[occasion] else { return baseline }
         let mix = 0.5 * scope.evidence / (scope.evidence + 8)
         return (1 - mix) * baseline + mix * scope.probability(features)
+    }
+
+    func personalWeight(in context: RecommendationContext) -> Double {
+        let occasionEvidence = context.occasion.flatMap { occasions[$0]?.evidence } ?? 0
+        let contextualEvidence = matchingScopes(context).reduce(0) { $0 + $1.evidence }
+        let evidence = max(global.evidence, occasionEvidence) + contextualEvidence
+        return 0.35 * evidence / (evidence + 12)
+    }
+
+    func preference(_ features: TasteFeatures, in context: RecommendationContext) -> Double {
+        let baseline = preference(features, for: context.occasion)
+        return matchingScopes(context).reduce(baseline) { score, scope in
+            let mix = 0.5 * scope.evidence / (scope.evidence + 4)
+            return (1 - mix) * score + mix * scope.probability(features)
+        }
+    }
+
+    func repeatPenalty(for outfit: Outfit, in context: RecommendationContext) -> Double {
+        guard !reportedRepeats.isEmpty, let day = reportedRepeats[outfit.fashionSignature],
+              day <= context.day, context.day <= day.adding(3) else { return 0 }
+        return 0.045
+    }
+
+    private func matchingScopes(_ context: RecommendationContext) -> [Scope] {
+        guard !contexts.isEmpty else { return [] }
+        let key = TasteFeedbackContext(context)
+        return [key.comfortKey.map { "comfort/" + $0 }, key.weatherKey].compactMap { $0.flatMap { contexts[$0] } }
     }
 }
 
@@ -258,7 +396,8 @@ struct StyleObservation: Sendable {
 
 @MainActor
 protocol TasteLearning: AnyObject {
-    func vote(_ vote: TasteVote, for outfit: Outfit, on day: CalendarDay, at timestamp: Date) throws
+    func vote(_ vote: TasteVote, for outfit: Outfit, on day: CalendarDay, at timestamp: Date,
+              reason: OutfitFeedbackReason?, context: RecommendationContext?) throws
     func revokeTasteEvent(_ id: UUID) throws
     var tasteSnapshot: TasteSnapshot { get }
 }

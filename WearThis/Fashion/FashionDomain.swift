@@ -205,6 +205,36 @@ enum FashionTemperature: String, CaseIterable, Codable, Identifiable, Sendable {
         case .cold: 3
         }
     }
+
+    static func bucket(for celsius: Double) -> Self {
+        switch celsius {
+        case 28...: .hot
+        case 20..<28: .mild
+        case 12..<20: .cool
+        default: .cold
+        }
+    }
+}
+
+enum FashionWarmthPreference: String, CaseIterable, Codable, Identifiable, Sendable {
+    case lighter, standard, warmer
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .lighter: "Prefer haine mai ușoare"
+        case .standard: "Fără preferință"
+        case .warmer: "Prefer haine mai călduroase"
+        }
+    }
+
+    var temperatureAdjustment: Double {
+        switch self {
+        case .lighter: 3
+        case .standard: 0
+        case .warmer: -3
+        }
+    }
 }
 
 enum FashionExposure: String, CaseIterable, Codable, Identifiable, Sendable {
@@ -254,6 +284,14 @@ struct FashionConditions: Codable, Equatable, Sendable {
     var exposure: FashionExposure = .mixed
     var dressCode: FashionDressCode?
     var strictDressCode = false
+    var strictSeason: Bool?
+    var temperatureCelsius: Int?
+    var warmthPreference: FashionWarmthPreference?
+
+    var currentTemperature: Double? {
+        if let temperatureCelsius, (-55...60).contains(temperatureCelsius) { return Double(temperatureCelsius) }
+        return temperature?.celsius
+    }
 }
 
 struct RecommendationContext: Codable, Equatable, Sendable {
@@ -263,6 +301,11 @@ struct RecommendationContext: Codable, Equatable, Sendable {
     var conditions = FashionConditions()
 
     var season: WearSeason? { conditions.allSeasons ? nil : conditions.seasonOverride ?? day.season }
+    var requiredSeason: WearSeason? { conditions.strictSeason == true ? season : nil }
+
+    var effectiveTemperature: Double? {
+        conditions.currentTemperature.map { $0 + (conditions.warmthPreference?.temperatureAdjustment ?? 0) }
+    }
 
     var targetFormality: Double? {
         if let dressCode = conditions.dressCode { return dressCode.formality }

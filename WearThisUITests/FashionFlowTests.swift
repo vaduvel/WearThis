@@ -32,6 +32,13 @@ final class FashionFlowTests: XCTestCase {
         like.tap()
         XCTAssertTrue(like.isSelected)
         XCTAssertTrue(app.buttons["outfit-undo-feedback"].exists)
+        let dislike = app.buttons["outfit-vote-dislike"]
+        dislike.tap()
+        let colorReason = app.buttons["feedback-reason-color"]
+        XCTAssertTrue(colorReason.waitForExistence(timeout: 5))
+        colorReason.tap()
+        XCTAssertTrue(element("outfit-feedback-reason", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(dislike.isSelected)
         app.tabBars.buttons["Dulap"].tap()
         app.buttons["wardrobe-fashion-tools"].tap()
         app.buttons["fashion-style-profile"].tap()

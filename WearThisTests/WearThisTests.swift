@@ -88,7 +88,8 @@ struct WearThisTests {
         let generator = OutfitRecommender(wardrobe: wardrobe)
         let eligible = generator.suggestions(for: .office, changing: current, avoiding: [current, current])
         try #require(!eligible.isEmpty)
-        #expect(eligible.allSatisfy { $0.garmentIDs.contains(wardrobe[4].id) })
+        #expect(generator.suggestions(for: .office).first?.garmentIDs.contains(wardrobe[4].id) == true)
+        #expect(eligible.first?.garmentIDs.contains(wardrobe[5].id) == true)
         let deliberatelyKept = generator.suggestions(for: .office, keeping: [wardrobe[5].id])
         #expect(deliberatelyKept.first?.garmentIDs.contains(wardrobe[5].id) == true)
 

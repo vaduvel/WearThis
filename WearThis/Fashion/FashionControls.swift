@@ -159,7 +159,22 @@ struct FashionConditionsForm: View {
             } else {
                 conditions.seasonOverride = nil
             }
+            if value == .all { conditions.strictSeason = nil }
         }
+    }
+
+    private var strictSeason: Binding<Bool> {
+        Binding { conditions.strictSeason == true } set: { conditions.strictSeason = $0 ? true : nil }
+    }
+
+    private var exactTemperature: Binding<Bool> {
+        Binding { conditions.temperatureCelsius != nil } set: { enabled in
+            conditions.temperatureCelsius = enabled ? Int(conditions.currentTemperature ?? 20) : nil
+        }
+    }
+
+    private var warmth: Binding<FashionWarmthPreference> {
+        Binding { conditions.warmthPreference ?? .standard } set: { conditions.warmthPreference = $0 == .standard ? nil : $0 }
     }
 
     var body: some View {
@@ -170,9 +185,26 @@ struct FashionConditionsForm: View {
                 Text("Toate sezoanele").tag(SeasonSelection.all)
             }
             .accessibilityIdentifier("fashion-context-season")
-            Picker("Cum e afară", selection: $conditions.temperature) {
-                Text("Nespecificat").tag(FashionTemperature?.none)
-                ForEach(FashionTemperature.allCases) { Text($0.title).tag(Optional($0)) }
+            if !conditions.allSeasons {
+                Toggle("Doar piese de sezon", isOn: strictSeason)
+                    .accessibilityIdentifier("fashion-context-strict-season")
+            }
+            Toggle("Introdu temperatura în grade", isOn: exactTemperature)
+            if let temperature = conditions.temperatureCelsius {
+                Stepper("\(temperature) °C", value: Binding {
+                    conditions.temperatureCelsius ?? temperature
+                } set: {
+                    conditions.temperatureCelsius = $0
+                }, in: -55...60)
+                .accessibilityIdentifier("fashion-context-temperature")
+            } else {
+                Picker("Cum e afară", selection: $conditions.temperature) {
+                    Text("Nespecificat").tag(FashionTemperature?.none)
+                    ForEach(FashionTemperature.allCases) { Text($0.title).tag(Optional($0)) }
+                }
+            }
+            Picker("Confort termic", selection: warmth) {
+                ForEach(FashionWarmthPreference.allCases) { Text($0.title).tag($0) }
             }
             Picker("Unde mergi", selection: $conditions.exposure) {
                 ForEach(FashionExposure.allCases) { Text($0.title).tag($0) }

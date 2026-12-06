@@ -54,7 +54,7 @@ struct OutfitEditor: View {
             }
             outfitAlternatives
             if let context, FashionFeatures.pfieEnabled, store.tasteHistory.enabled {
-                OutfitFeedback(outfit: selection.outfit, day: context.day)
+                OutfitFeedback(outfit: selection.outfit, context: context)
             }
         }
         .sheet(item: $replacing) { current in
@@ -231,39 +231,32 @@ struct OutfitEditor: View {
         return selection.keptIDs.isEmpty ? "Altă ținută" : "Înlocuiește piesele libere"
     }
 
-    private func candidates(for original: OutfitSelection, excluding shown: Set<Set<UUID>>) async -> [Outfit] {
+    private func candidates(for original: OutfitSelection, excluding shown: Set<Set<UUID>>) async -> RecommendationResult? {
         let context = context ?? RecommendationContext(day: .today, occasion: original.outfit.occasion, conditions: .init(allSeasons: true))
         let request = RecommendationRequest(context: context, requiredIDs: original.keptIDs, previous: original.outfit,
                                             avoiding: store.recent + avoiding, shown: shown, mode: .regenerate)
         let engine = store.recommender
-        let result = await engine.recommend(request)
-        guard !Task.isCancelled, selection == original, engine.revision == store.recommendationRevision else { return [] }
-        let options = result.candidates.map(\.outfit).filter { $0.isComplete(in: store.garments) }
-        guard let best = options.first else { return [] }
-        let free = original.outfit.pieces.subtracting(original.keptIDs)
-        let replaced = free.subtracting(best.garmentIDs).count
-        return options.filter { free.subtracting($0.garmentIDs).count == replaced }
+        var result = await engine.recommend(request)
+        guard !Task.isCancelled, selection == original, engine.revision == store.recommendationRevision else { return nil }
+        result.candidates.removeAll { !$0.outfit.isComplete(in: store.garments) }
+        return result
     }
 
     private func nextOptions() async -> [Outfit] {
         let original = selection
         let revision = store.recommendationRevision
         if exhausted { shown.removeAll() }
-        let options = await candidates(for: original, excluding: shown)
-        guard !Task.isCancelled, selection == original, revision == store.recommendationRevision else { return [] }
-        if options.isEmpty {
-            let possible = shown.isEmpty ? [] : await candidates(for: original, excluding: [])
-            guard !Task.isCancelled, selection == original, revision == store.recommendationRevision else { return [] }
-            exhausted = !possible.isEmpty
-            if exhausted {
-                message = "Ai parcurs variantele disponibile pentru selecția ta."
-            } else if selection.keptIDs.isEmpty {
-                message = "Dulapul are o singură combinație disponibilă pentru această ocazie."
-            } else {
-                message = "Aceasta este singura combinație cu piesele păstrate. Eliberează una ca să cauți alta."
+        guard let result = await candidates(for: original, excluding: shown) else { return [] }
+        if let issue = result.issue {
+            exhausted = issue == .exhausted && !shown.isEmpty
+            if issue == .searchLimit && !shown.isEmpty {
+                guard let retry = await candidates(for: original, excluding: []),
+                      !Task.isCancelled, selection == original, revision == store.recommendationRevision else { return [] }
+                exhausted = !retry.candidates.isEmpty
             }
+            message = issue.title
         }
-        return options
+        return result.candidates.map(\.outfit)
     }
 
     private func regenerate() {

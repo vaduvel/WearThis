@@ -195,11 +195,13 @@ final class WardrobeStore: TasteLearning {
         if updated != data { try commit(updated) }
     }
 
-    func vote(_ vote: TasteVote, for outfit: Outfit, on day: CalendarDay, at timestamp: Date = Date()) throws {
+    func vote(_ vote: TasteVote, for outfit: Outfit, on day: CalendarDay, at timestamp: Date = Date(),
+              reason: OutfitFeedbackReason? = nil, context: RecommendationContext? = nil) throws {
         guard tasteHistory.enabled else { return }
         guard outfit.isComplete(in: garments) else { throw SelectionError.incomplete }
         var updated = data
-        updated.taste.setVote(vote, outfit: outfit, day: day, at: timestamp, features: tasteFeatures(outfit))
+        updated.taste.setVote(vote, outfit: outfit, day: day, at: timestamp, features: tasteFeatures(outfit),
+                             reason: reason, context: context.map(TasteFeedbackContext.init))
         if updated != data { try commit(updated) }
     }
 
@@ -605,7 +607,8 @@ final class WardrobeStore: TasteLearning {
                 if !existing.selection.outfit.isComplete(in: updated.garments),
                    soldIDs.isDisjoint(with: existing.selection.outfit.pieces),
                    let repaired = generator.repair(
-                       existing.selection, context: RecommendationContext(day: day, occasion: .office), avoiding: history
+                       existing.selection, context: RecommendationContext(day: day, occasion: .office,
+                                                                           conditions: existing.conditions ?? .init()), avoiding: history
                    ) {
                     existing.selection = repaired
                 }
