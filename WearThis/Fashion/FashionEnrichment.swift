@@ -8,7 +8,6 @@ struct FashionSemanticHints: Codable, Equatable, Sendable {
     let styleAffinities: [FashionStyle: Double]
     let patternLabel: String?
     var formality: FashionFormalityHint?
-    var embedding: [Float]?
 
     var pattern: FashionPattern? {
         switch patternLabel {
@@ -25,13 +24,6 @@ struct FashionSemanticHints: Codable, Equatable, Sendable {
         }.prefix(2).map(\.key))
     }
 
-    static func similarity(_ first: FashionSemanticHints, _ second: FashionSemanticHints) -> Double? {
-        guard first.modelVersion == second.modelVersion,
-              let a = first.embedding, let b = second.embedding,
-              a.count == FashionCLIPInput.dimension, b.count == a.count else { return nil }
-        let score = Double(vDSP.dot(a, b))
-        return score.isFinite ? max(-1, min(1, score)) : nil
-    }
 }
 
 enum FashionFormalityHint: String, CaseIterable, Codable, Identifiable, Sendable {
@@ -65,7 +57,7 @@ enum FashionSemanticPolicy {
     private static let minimumScore = 0.16
     private static let margin = 0.03
 
-    static func hints(from results: [SemanticPrototypeScore], category: GarmentCategory, embedding: [Float]) -> FashionSemanticHints {
+    static func hints(from results: [SemanticPrototypeScore], category: GarmentCategory) -> FashionSemanticHints {
         func top(_ group: String, allowed: Set<String>? = nil) -> SemanticPrototypeScore? {
             let eligible = results.filter { $0.group == group && $0.score.isFinite && (allowed?.contains($0.label) ?? true) }
                 .sorted { a, b in a.score == b.score ? a.label < b.label : a.score > b.score }
@@ -83,8 +75,7 @@ enum FashionSemanticPolicy {
         return FashionSemanticHints(modelVersion: FashionCLIPInput.modelVersion,
                                     subtype: top("subtype", allowed: subtypes).flatMap { FashionSubtype(rawValue: $0.label) },
                                     styleAffinities: styles, patternLabel: top("pattern")?.label,
-                                    formality: top("formality").flatMap { FashionFormalityHint(rawValue: $0.label) },
-                                    embedding: embedding)
+                                    formality: top("formality").flatMap { FashionFormalityHint(rawValue: $0.label) })
     }
 }
 
@@ -158,7 +149,7 @@ actor FashionCLIPProvider {
         let scores = resources.prototypes.map { prototype in
             SemanticPrototypeScore(group: prototype.group, label: prototype.label, score: Double(vDSP.dot(embedding, prototype.vector)))
         }
-        return FashionSemanticPolicy.hints(from: scores, category: input.category, embedding: embedding)
+        return FashionSemanticPolicy.hints(from: scores, category: input.category)
     }
 
     func unload() {

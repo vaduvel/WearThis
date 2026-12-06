@@ -86,7 +86,7 @@ struct FashionRuntimeTests {
             .init(group: "pattern", label: "striped", score: 0.10),
             .init(group: "pattern", label: "floral", score: 0.05),
         ]
-        let hints = FashionSemanticPolicy.hints(from: scores, category: .shirts, embedding: [])
+        let hints = FashionSemanticPolicy.hints(from: scores, category: .shirts)
         #expect(hints.subtype == .dressShirt)
         #expect(hints.styles.isEmpty)
         #expect(hints.formality == .formal)
