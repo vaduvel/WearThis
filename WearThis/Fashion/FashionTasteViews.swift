@@ -21,11 +21,14 @@ struct OutfitFeedback: View {
                         .foregroundStyle(WearStyle.secondary)
                         .accessibilityIdentifier("outfit-feedback-reason")
                 }
-                Button("Anulează feedbackul", systemImage: "arrow.uturn.backward") {
+                Button {
                     update { try store.revokeTasteEvent(current.id) }
+                } label: {
+                    Label("Anulează feedbackul", systemImage: "arrow.uturn.backward")
+                        .font(.footnote.weight(.semibold))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .font(.footnote.weight(.semibold))
-                .frame(minHeight: 44)
                 .accessibilityIdentifier("outfit-undo-feedback")
             }
             if failed {
@@ -63,15 +66,18 @@ struct OutfitFeedback: View {
     }
 
     private func vote(_ vote: TasteVote, selected: Bool, symbol: String) -> some View {
-        Button(vote.title, systemImage: selected ? symbol + ".fill" : symbol) {
+        Button {
             if vote == .dislike {
                 choosingReason = true
             } else {
                 update { try store.vote(vote, for: outfit, on: context.day) }
             }
+        } label: {
+            Label(vote.title, systemImage: selected ? symbol + ".fill" : symbol)
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .font(.subheadline.weight(.semibold))
-        .frame(minHeight: 44)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("outfit-vote-\(vote.rawValue)")
     }

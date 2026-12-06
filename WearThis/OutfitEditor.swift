@@ -130,16 +130,19 @@ struct OutfitEditor: View {
                     .accessibilityIdentifier("outfit-message")
             }
             if let previous {
-                Button("Revino la varianta anterioară", systemImage: "arrow.uturn.backward") {
+                Button {
                     shown.insert(selection.outfit.pieces)
                     selection = previous
                     comparison?.wrappedValue = previousComparison
                     self.previous = nil
                     exhausted = false
                     message = nil
+                } label: {
+                    Label("Revino la varianta anterioară", systemImage: "arrow.uturn.backward")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
                 .disabled(choosingWithAI || !previous.outfit.isComplete(in: store.garments))
                 .accessibilityIdentifier("outfit-undo")
             }

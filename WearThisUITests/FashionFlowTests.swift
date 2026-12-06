@@ -29,10 +29,12 @@ final class FashionFlowTests: XCTestCase {
         let like = app.buttons["outfit-vote-like"]
         scrollTo(like, in: app)
         XCTAssertTrue(like.isHittable)
+        XCTAssertGreaterThanOrEqual(like.frame.height, 44)
         like.tap()
         XCTAssertTrue(like.isSelected)
         XCTAssertTrue(app.buttons["outfit-undo-feedback"].exists)
         let dislike = app.buttons["outfit-vote-dislike"]
+        XCTAssertGreaterThanOrEqual(dislike.frame.height, 44)
         dislike.tap()
         let colorReason = app.buttons["feedback-reason-color"]
         XCTAssertTrue(colorReason.waitForExistence(timeout: 5))
@@ -50,10 +52,14 @@ final class FashionFlowTests: XCTestCase {
 
     @MainActor func testChangingOccasionWithAVisibleOutfitReloadsTheEditor() {
         let app = launch("-wearthis-qa-seasonal-fixture")
-        XCTAssertTrue(app.buttons["swap-shoes"].waitForExistence(timeout: 10))
+        let shoes = app.buttons["swap-shoes"]
+        let menu = app.buttons["today-occasion"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        scrollTo(shoes, in: app)
+        XCTAssertTrue(shoes.isHittable)
 
         for option in ["Cumpărături", "Eveniment", "Birou"] {
-            let menu = app.buttons["today-occasion"]
+            scrollTo(menu, in: app, towardTop: true)
             XCTAssertTrue(menu.isHittable)
             menu.tap()
             app.buttons[option].tap()
@@ -61,7 +67,8 @@ final class FashionFlowTests: XCTestCase {
             let selectedMenu = app.buttons.matching(identifier: "today-occasion")
                 .matching(NSPredicate(format: "label CONTAINS %@", option)).firstMatch
             XCTAssertTrue(selectedMenu.waitForExistence(timeout: 10))
-            XCTAssertTrue(app.buttons["swap-shoes"].waitForExistence(timeout: 10))
+            scrollTo(shoes, in: app)
+            XCTAssertTrue(shoes.isHittable)
             XCTAssertEqual(app.state, .runningForeground)
         }
     }
@@ -111,10 +118,14 @@ final class FashionFlowTests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    @MainActor private func scrollTo(_ target: XCUIElement, in app: XCUIApplication) {
+    @MainActor private func scrollTo(_ target: XCUIElement, in app: XCUIApplication, towardTop: Bool = false) {
         for _ in 0..<10 {
             if target.isHittable { return }
-            app.swipeUp(velocity: .slow)
+            if towardTop {
+                app.swipeDown(velocity: .slow)
+            } else {
+                app.swipeUp(velocity: .slow)
+            }
         }
     }
 }
