@@ -1,0 +1,499 @@
+import Foundation
+import Testing
+import UIKit
+@testable import WearThis
+
+struct SmartImportTests {
+    @Test func automaticReviewOffersSupportedFieldsWithoutARequiredCategory() throws {
+        var draft = emptyDraft
+        draft.updateAssessment(assessment(), apply: true)
+        let garment = draft.garment
+        #expect(garment.category == .trousers)
+        #expect(garment.fashionAttributes?.subtype == .jeans)
+        #expect(garment.color == .blue)
+        #expect(garment.fashionAttributes?.secondaryColors == [.white])
+        #expect(garment.fashionAttributes?.pattern == .stripes)
+        #expect(garment.fashionAttributes?.styles == [.casual])
+        #expect(garment.fashionAttributes?.formality == .casual)
+        #expect(garment.fashionAttributes?.material == nil)
+        #expect(garment.fashionAttributes?.fit == nil)
+        #expect(garment.fashionAttributes?.silhouette == nil)
+        #expect(garment.attributeProvenance?[.category]?.source == .visionModel)
+        #expect(garment.attributeProvenance?[.color]?.source == .colorAnalysis)
+        #expect(garment.attributeProvenance?[.name]?.source == .ruleInference)
+        let committed = draft.confirmed(at: date)
+        #expect(committed.attributeProvenance?[.category]?.source == .userConfirmed)
+        #expect(committed.attributeProvenance?[.category]?.original?.modelVersion == FashionCLIPInput.semanticRevision)
+        #expect(committed.attributeProvenance?[.category]?.updatedAt == date)
+    }
+
+    @Test func everyEditableFieldPersistsThroughConfirmationEvenWhenAProposalDisagrees() throws {
+        var draft = emptyDraft
+        draft.updateAssessment(assessment(), apply: true)
+        var edited = draft.garment
+        edited.name = "Cămașa mea"
+        edited.style = .formal
+        edited.category = .shirts
+        edited.color = .pink
+        edited.seasons = [.spring, .summer]
+        edited.unavailable = true
+        edited.fashionAttributes = .init(subtype: .polo, pattern: .floral, warmth: 0, rainSuitable: false,
+                                         styles: [.classic, .formal], size: "S", material: "In",
+                                         fit: "Lejer", silhouette: .relaxed, length: .cropped,
+                                         texture: .textured, formality: .formal, secondaryColors: [.red, .brown])
+        draft.edit(edited, at: date)
+        draft.updateAssessment(assessment(revision: draft.assessment?.evidence.photoRevision ?? UUID(),
+                                          category: .shoes, color: .green), apply: true)
+        let committed = draft.confirmed()
+        for field in GarmentAttribute.allCases {
+            #expect(committed.attributeValue(field) == edited.attributeValue(field), "\(field)")
+            #expect(committed.attributeProvenance?[field]?.source == .userEdited, "\(field)")
+        }
+        let decoded = try JSONDecoder().decode(Garment.self, from: JSONEncoder().encode(committed))
+        #expect(decoded == committed)
+    }
+
+    @Test func categoryChangesKeepEditedColorRankCompatibleSubtypesAndRecomputeInferredSeasons() throws {
+        var draft = emptyDraft
+        let observation = assessment(subtype: .shorts)
+        draft.updateAssessment(observation, apply: true)
+        #expect(draft.garment.seasons == [.summer])
+        var revised = draft.garment
+        revised.color = .pink
+        draft.edit(revised, at: date)
+        draft = GarmentAttributeDraft(garment: draft.confirmed(), existing: true)
+        draft.updateAssessment(observation, apply: false)
+        revised = draft.garment
+        revised.category = .shirts
+        draft.edit(revised, at: date)
+        #expect(draft.garment.category == .shirts)
+        #expect(draft.garment.fashionAttributes?.subtype == .dressShirt)
+        #expect(!draft.subtypeAlternatives.contains(.shorts))
+        #expect(draft.garment.color == .pink)
+        #expect(draft.garment.seasons == [.summer])
+        #expect(draft.assessment?.evidence == observation.evidence)
+        #expect(draft.garment.attributeProvenance?[.subtype]?.original?.categoryScope == .shirts)
+
+        var unsaved = emptyDraft
+        unsaved.updateAssessment(observation, apply: true)
+        var change = unsaved.garment
+        change.category = .shirts
+        unsaved.edit(change)
+        #expect(unsaved.garment.seasons == nil)
+        #expect(unsaved.garment.name == "Cămașă elegantă")
+    }
+
+    @Test func uncertaintyAndMissingModelLeaveCategoryBlankAndKeepColorAnalysis() {
+        let photo = assessment()
+        let weak = GarmentPhotoAssessment(evidence: photo.evidence,
+                                         scores: [.init(group: "category", label: "trousers", score: 0.21),
+                                                  .init(group: "category", label: "shirts", score: 0.20)],
+                                         palette: photo.palette, paletteEstimated: true)
+        var draft = emptyDraft
+        draft.updateAssessment(weak, apply: true)
+        #expect(draft.garment.category == .unknown)
+        #expect(draft.categoryAlternatives == [.trousers, .shirts])
+        #expect(draft.garment.color == .blue)
+        #expect(draft.garment.fashionAttributes?.secondaryColors == nil)
+        let fallback = GarmentPhotoAssessment(evidence: photo.evidence, scores: [], palette: photo.palette, paletteEstimated: false)
+        draft.updateAssessment(fallback, apply: true)
+        #expect(draft.garment.category == .unknown)
+        #expect(draft.categoryAlternatives.isEmpty)
+        #expect(draft.garment.color == .blue)
+    }
+
+    @MainActor @Test func correctionsCommitOnceAndPersistAcrossRestartWithoutTrainingTaste() throws {
+        let directory = workspace()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let bytes = try makePhoto(0).original
+        var draft = emptyDraft
+        let photo = assessment()
+        draft.updateAssessment(photo, apply: true)
+        #expect(store.classificationHistory.events.isEmpty)
+        try store.save(draft.confirmed(), photo: bytes, evidence: photo.evidence)
+        #expect(store.classificationHistory.events.isEmpty)
+        let baseline = try #require(store.garments.first)
+        draft = .init(garment: baseline, existing: true)
+        draft.updateAssessment(photo, apply: false)
+        var edited = draft.garment
+        edited.category = .shirts
+        draft.edit(edited, at: date)
+        #expect(store.classificationHistory.events.isEmpty)
+        try store.save(draft.confirmed(), photo: nil)
+        try store.save(draft.confirmed(), photo: nil)
+
+        let reopened = WardrobeStore(directory: directory)
+        let event = try #require(reopened.classificationHistory.events.first)
+        #expect(reopened.classificationHistory.events.count == 1)
+        #expect(event.attribute == .category)
+        #expect(event.originalSuggestion == "trousers")
+        #expect(event.correctedValue == "shirts")
+        #expect(event.photoRevision == baseline.photoID)
+        #expect(reopened.tasteHistory == store.tasteHistory)
+        #expect(reopened.tasteHistory.events.isEmpty)
+        try reopened.undoClassificationCorrection(event.id)
+        #expect(WardrobeStore(directory: directory).classificationHistory.events.isEmpty)
+        #expect(reopened.garments.first?.category == .shirts)
+    }
+
+    @MainActor @Test func subtypeCorrectionRequiresTheSameCategoryAndNewPhotoInvalidatesPriorEvidence() throws {
+        let directory = workspace()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        var draft = emptyDraft
+        let photo = assessment()
+        draft.updateAssessment(photo, apply: true)
+        var adjusted = draft.garment
+        adjusted.setAttribute(.subtype, value: FashionSubtype.chinos.rawValue)
+        draft.edit(adjusted, at: date)
+        try store.save(draft.confirmed(), photo: makePhoto(0).original, evidence: photo.evidence)
+        let old = try #require(store.garments.first)
+        #expect(store.classificationHistory.events.map(\.attribute) == [.subtype])
+        #expect(store.classificationHistory.events.first?.categoryScope == .trousers)
+
+        var replacement = GarmentAttributeDraft(garment: old, existing: true)
+        replacement.replacePhoto()
+        let next = assessment(category: .shirts, color: .green)
+        replacement.updateAssessment(next, apply: false)
+        #expect(replacement.garment.fashionAttributes?.subtype == .chinos)
+        #expect(replacement.garment.attributeProvenance?[.subtype]?.original == nil)
+        #expect(replacement.suggestions[.category]?.value == "shirts")
+        try store.save(replacement.confirmed(), photo: makePhoto(1).original, evidence: next.evidence)
+
+        let saved = try #require(store.garments.first)
+        #expect(saved.id == old.id)
+        #expect(saved.photoID != old.photoID)
+        let oldURL = try #require(store.photoURL(for: old, thumbnail: false))
+        #expect(!FileManager.default.fileExists(atPath: oldURL.path))
+        #expect(store.classificationHistory.evidence(for: old.photoID) == nil)
+        #expect(store.classificationHistory.events.isEmpty)
+        #expect(saved.category == .trousers)
+        #expect(saved.fashionAttributes?.subtype == .chinos)
+        try store.remove(saved)
+        #expect(store.classificationHistory.evidence(for: saved.photoID) == nil)
+    }
+
+    @Test func reanalysisComparesConfirmedInformationUntilTheUserChoosesAReplacement() throws {
+        let assessment = assessment()
+        var draft = emptyDraft
+        draft.updateAssessment(assessment, apply: true)
+        let committed = draft.confirmed()
+        draft = .init(garment: committed, existing: true)
+        let alternativePhoto = self.assessment(revision: assessment.evidence.photoRevision, category: .shirts, color: .green)
+        draft.updateAssessment(alternativePhoto, apply: false)
+        #expect(draft.garment == committed)
+        #expect(draft.suggestions[.category]?.value == "shirts")
+        #expect(draft.suggestions[.color]?.value == "green")
+        draft.useSuggestion(.color, at: date)
+        #expect(draft.garment.color == .green)
+        #expect(draft.garment.category == .trousers)
+        #expect(draft.garment.attributeProvenance?[.color]?.source == .userConfirmed)
+    }
+
+    @Test func boundedCosineEvidenceChangesOnlyRelevantRankingsAndRejectsConflicts() {
+        let query = evidence(dimension: 0, leading: 1)
+        let base = [
+            SemanticPrototypeScore(group: "category", label: "shirts", score: 0.21),
+            SemanticPrototypeScore(group: "category", label: "outerwear", score: 0.20),
+            SemanticPrototypeScore(group: "category", label: "trousers", score: 0.18)
+        ]
+        let neighbors = [evidence(dimension: 1), evidence(dimension: 2), evidence(dimension: 3)]
+        var history = GarmentCorrectionHistory()
+        learn(.outerwear, evidence: neighbors[0], in: &history)
+        #expect(adjust(base, query: query, history: history) == base)
+        learn(.outerwear, evidence: neighbors[1], in: &history)
+        let changed = adjust(base, query: query, history: history)
+        #expect(changed[1].score > base[1].score)
+        #expect(changed[1].score - base[1].score <= GarmentCorrectionEngine.maximumAdjustment)
+        #expect(changed[0] == base[0])
+        #expect(changed[2] == base[2])
+        #expect(adjust(base, query: evidence(dimension: 200, leading: 0), history: history) == base)
+        let subtype = GarmentCorrectionEngine.adjusted(base, query: query, attribute: .subtype,
+                                                       category: .outerwear, history: history)
+        #expect(subtype == base)
+        learn(.trousers, evidence: neighbors[2], in: &history)
+        #expect(adjust(base, query: query, history: history) == base)
+        history.revoke(history.events.last!.id)
+        history.enabled = false
+        #expect(adjust(base, query: query, history: history) == base)
+    }
+
+    @Test func duplicateExamplesAndIncompatibleModelVersionsCannotCreateLearningEvidence() {
+        var history = GarmentCorrectionHistory()
+        let first = evidence(dimension: 1, digest: "same-photo")
+        let sameFile = evidence(dimension: 2, digest: "same-photo")
+        let obsolete = evidence(dimension: 3, version: "obsolete")
+        let nearTwin = evidence(dimension: 1)
+        for example in [first, sameFile, obsolete, nearTwin] {
+            learn(.outerwear, evidence: example, in: &history)
+        }
+        #expect(history.events.count == 2)
+        #expect(history.evidence(for: obsolete.photoRevision) == nil)
+        let scores = [SemanticPrototypeScore(group: "category", label: "shirts", score: 0.24),
+                      .init(group: "category", label: "outerwear", score: 0.23)]
+        #expect(adjust(scores, query: evidence(dimension: 0, leading: 1), history: history) == scores)
+    }
+
+    @Test func evidenceAndCorrectionHistoryRemainBounded() {
+        var history = GarmentCorrectionHistory()
+        for index in 1...250 {
+            learn(.outerwear, evidence: evidence(dimension: index), in: &history)
+        }
+        #expect(history.evidence.count <= GarmentCorrectionHistory.maxEvidence)
+        #expect(history.events.count == GarmentCorrectionHistory.maxEvents)
+        #expect(history.events.allSatisfy { history.evidence(for: $0.photoRevision) != nil })
+    }
+
+    @MainActor @Test func resettingAndDisablingClassificationPreserveTheWardrobeCalendarAndTaste() throws {
+        let directory = workspace()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let photo = assessment(category: .shirts)
+        var draft = emptyDraft
+        draft.updateAssessment(photo, apply: true)
+        var item = draft.garment
+        item.category = .dress
+        draft.edit(item)
+        try store.save(draft.confirmed(), photo: makePhoto(0).original, evidence: photo.evidence)
+        let dress = try #require(store.garments.first)
+        let shoe = Garment(category: .shoes)
+        try store.save(shoe, photo: nil)
+        let selection = OutfitSelection(outfit: .init(occasion: .office, garmentIDs: [dress.id, shoe.id]))
+        try store.chooseToday(selection)
+        try store.vote(.like, for: selection.outfit, on: .today)
+        try store.saveLooks([.init(day: CalendarDay.today.adding(1), selection: selection)])
+        let before = store.data
+        try store.setClassificationLearning(false)
+        #expect(store.tasteHistory.enabled)
+        #expect(store.classificationHistory.events.count == 1)
+        let further = assessment(category: .shirts)
+        draft = emptyDraft
+        draft.updateAssessment(further, apply: true)
+        item = draft.garment
+        item.category = .sweaters
+        draft.edit(item)
+        try store.save(draft.confirmed(), photo: makePhoto(1).original, evidence: further.evidence)
+        #expect(store.classificationHistory.events.count == 1)
+        try store.resetClassificationLearning()
+        #expect(store.classificationHistory.events.isEmpty)
+        #expect(!store.classificationHistory.enabled)
+        #expect(store.garments.contains(dress))
+        #expect(store.wearHistory == before.wearHistory)
+        #expect(store.plan == before.plan)
+        #expect(store.tasteHistory == before.taste)
+        try store.clearClassificationAnalysis()
+        #expect(store.classificationHistory.evidence.isEmpty)
+        #expect(store.garments.first?.category == dress.category)
+        #expect(store.garments.first?.name == dress.name)
+        let url = try #require(store.photoURL(for: dress, thumbnail: false))
+        #expect(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @MainActor @Test func offlineMixedBatchMakesOnlyValidMixedGarmentsAndUsesExplicitBulkSelection() async throws {
+        let directory = workspace()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory, importProvider: FashionCLIPProvider(enabled: false))
+        let batch = GarmentImportBatch(requiresDuplicateReview: true)
+        let sources = try (0..<20).map { index in
+            let photo = try makePhoto(index)
+            return GarmentImportSource { photo }
+        }
+        await batch.add(sources, context: store.smartImportContext)
+        #expect(batch.entries.count == 20)
+        #expect(batch.readyCount == 0)
+        #expect(batch.entries.allSatisfy { $0.draft.garment.color == .blue })
+        let ids = batch.entries.map(\.id)
+        batch.setCategory(.shirts, for: Set(ids[0..<7]))
+        batch.setCategory(.trousers, for: Set(ids[7..<11]))
+        batch.setCategory(.dress, for: Set(ids[11..<14]))
+        batch.setCategory(.outerwear, for: Set(ids[14..<16]))
+        batch.setCategory(.shoes, for: Set(ids[16..<18]))
+        #expect(batch.entries.suffix(2).allSatisfy { $0.category == .unknown })
+        #expect(batch.readyCount == 18)
+        #expect(try batch.save(to: store) == 18)
+        #expect(batch.entries.map(\.id) == Array(ids.suffix(2)))
+        #expect(store.garments.count(where: { $0.category == .shirts }) == 7)
+        #expect(store.garments.count(where: { $0.category == .trousers }) == 4)
+        #expect(store.garments.count(where: { $0.category == .dress }) == 3)
+        #expect(store.garments.count(where: { $0.category == .outerwear }) == 2)
+        #expect(store.garments.count(where: { $0.category == .shoes }) == 2)
+        batch.discard()
+        #expect(WardrobeStore(directory: directory).garments.count == 18)
+    }
+
+    @MainActor @Test func rejectsUnreviewedDuplicatesInBatchAndAgainstTheWardrobe() async throws {
+        let directory = workspace()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let batch = GarmentImportBatch(requiresDuplicateReview: true)
+        let photo = try makePhoto(0)
+        await batch.add([GarmentImportSource { photo }, GarmentImportSource { photo }], category: .shoes,
+                        context: store.smartImportContext)
+        #expect(batch.readyCount == 1)
+        let duplicate = try #require(batch.entries.last)
+        #expect(batch.isDuplicate(duplicate))
+        #expect(try batch.save(to: store) == 1)
+        #expect(try batch.save(to: store) == 0)
+        batch.keepDuplicate(duplicate.id)
+        #expect(try batch.save(to: store) == 1)
+        let next = GarmentImportBatch(requiresDuplicateReview: true)
+        await next.add([GarmentImportSource { photo }], category: .shoes, context: store.smartImportContext)
+        #expect(next.readyCount == 0)
+        #expect(next.isDuplicate(try #require(next.entries.first)))
+    }
+
+    @MainActor @Test func cancellingAWorkingOrCorrectedDraftDoesNotSavePhotosOrLearn() async throws {
+        let directory = workspace()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let batch = GarmentImportBatch()
+        let photo = try makePhoto(0)
+        await batch.add([GarmentImportSource { photo }], category: .shirts)
+        let entry = try #require(batch.entries.first)
+        var draft = emptyDraft
+        draft.updateAssessment(assessment(), apply: true)
+        var corrected = draft.garment
+        corrected.category = .shoes
+        draft.edit(corrected)
+        batch.setDraft(draft, for: entry.id)
+        batch.discard()
+        #expect(batch.entries.isEmpty)
+        #expect(try batch.save(to: store) == 0)
+        #expect(store.garments.isEmpty)
+        #expect(store.classificationHistory.events.isEmpty)
+
+        let pending = Task {
+            await batch.add([GarmentImportSource {
+                try await Task.sleep(for: .seconds(2))
+                return photo
+            }])
+        }
+        while !batch.isWorking { await Task.yield() }
+        pending.cancel()
+        batch.discard()
+        await pending.value
+        #expect(batch.entries.isEmpty)
+        #expect(!batch.isWorking)
+    }
+
+    @MainActor @Test func corruptedSidecarIsRecoveredWithoutLossOfGarmentsOrLearningPreference() throws {
+        let directory = workspace()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let garment = Garment(name: "Geantă", category: .accessory)
+        try store.save(garment, photo: nil)
+        try store.setClassificationLearning(false)
+        let manifest = directory.appending(path: "wardrobe.json")
+        let body = try Data(contentsOf: manifest)
+        var json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        json["classification"] = ["enabled": false, "events": ["truncated"], "evidence": "invalid"]
+        var rows = try #require(json["garments"] as? [[String: Any]])
+        rows[0]["attributeProvenance"] = "invalid"
+        json["garments"] = rows
+        try JSONSerialization.data(withJSONObject: json).write(to: manifest, options: .atomic)
+        let recovered = WardrobeStore(directory: directory)
+        #expect(!recovered.storageUnavailable)
+        #expect(recovered.garments.first?.title == "Geantă")
+        #expect(recovered.classificationHistory.events.isEmpty)
+        #expect(!recovered.classificationHistory.enabled)
+        #expect(recovered.tasteHistory.enabled)
+    }
+
+    @MainActor @Test func recategorizationFlagsAnInvalidRecurringOutfitUntilExplicitRepairAndKeepsWearHistory() throws {
+        let directory = workspace()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let top = Garment(category: .shirts)
+        let alternate = Garment(category: .shirts)
+        let bottom = Garment(category: .trousers)
+        let shoes = Garment(category: .shoes)
+        for item in [top, alternate, bottom, shoes] { try store.save(item, photo: nil) }
+        let initial = OutfitSelection(outfit: .init(occasion: .office, garmentIDs: [top.id, bottom.id, shoes.id]))
+        let tomorrow = CalendarDay.today.adding(1)
+        try store.chooseToday(initial)
+        var data = store.data
+        data.schedule.weekdays = [tomorrow.weekday]
+        data.plan = [.init(day: tomorrow, selection: initial, recurring: true)]
+        try store.commit(data)
+        let revision = store.recommendationRevision
+        var changed = top
+        changed.category = .skirts
+        #expect(store.affectedPlannedDates(for: changed) == [tomorrow])
+        try store.save(changed, photo: nil)
+        try store.refreshSchedule()
+        let reopened = WardrobeStore(directory: directory)
+        let scheduled = try #require(reopened.plannedLook(on: tomorrow))
+        #expect(scheduled.selection == initial)
+        #expect(scheduled.requiresCategoryReview == true)
+        #expect(!scheduled.selection.outfit.isComplete(in: reopened.garments))
+        #expect(store.recommendationRevision > revision)
+        #expect(reopened.wearHistory == data.wearHistory)
+        #expect(reopened.garments.first { $0.id == top.id }?.fashionRole == .bottom)
+        let repaired = OutfitSelection(outfit: .init(occasion: .office, garmentIDs: [alternate.id, bottom.id, shoes.id]))
+        try reopened.editLook(.init(day: tomorrow, selection: repaired), editedFrom: initial.outfit)
+        #expect(reopened.plannedLook(on: tomorrow)?.selection == repaired)
+        #expect(reopened.plannedLook(on: tomorrow)?.requiresCategoryReview != true)
+    }
+
+    private let date = Date(timeIntervalSince1970: 1_000)
+    private var emptyDraft: GarmentAttributeDraft { .init(garment: .init(category: .unknown)) }
+
+    private func assessment(revision: UUID = UUID(), category: GarmentCategory = .trousers, color: GarmentColor = .blue,
+                            subtype: FashionSubtype = .jeans) -> GarmentPhotoAssessment {
+        let secondCategory = category == .shirts ? GarmentCategory.trousers : .shirts
+        let scores = [
+            SemanticPrototypeScore(group: "category", label: category.rawValue, score: 0.32),
+            .init(group: "category", label: secondCategory.rawValue, score: 0.22),
+            .init(group: "subtype", label: subtype.rawValue, score: 0.33),
+            .init(group: "subtype", label: "chinos", score: 0.22),
+            .init(group: "subtype", label: "dressShirt", score: 0.30),
+            .init(group: "subtype", label: "tee", score: 0.21),
+            .init(group: "pattern", label: "striped", score: 0.25),
+            .init(group: "pattern", label: "solid", score: 0.20),
+            .init(group: "formality", label: "casual", score: 0.28),
+            .init(group: "formality", label: "formal", score: 0.20),
+            .init(group: "style", label: "casual", score: 0.29),
+            .init(group: "style", label: "classic", score: 0.21)
+        ]
+        var vector = Array(repeating: Float(0), count: FashionCLIPInput.dimension)
+        vector[0] = 1
+        return .init(evidence: .init(photoRevision: revision, digest: revision.uuidString, vector: vector), scores: scores,
+                     palette: [.init(rgb: 0x28519E, fraction: 0.8, color: color), .init(rgb: 0xFFFFFF, fraction: 0.2, color: .white)],
+                     paletteEstimated: false)
+    }
+
+    private func evidence(dimension: Int, leading: Float = 0.93, digest: String = UUID().uuidString,
+                          version: String = FashionCLIPInput.semanticRevision) -> GarmentVisualEvidence {
+        var vector = Array(repeating: Float(0), count: FashionCLIPInput.dimension)
+        vector[0] = leading
+        if dimension != 0 { vector[dimension] = sqrt(1 - leading * leading) }
+        return .init(photoRevision: UUID(), digest: digest, vector: vector, modelVersion: version)
+    }
+
+    private func learn(_ category: GarmentCategory, evidence: GarmentVisualEvidence, in history: inout GarmentCorrectionHistory) {
+        let proposal = GarmentAttributeProposal(value: "shirts", source: .visionModel,
+                                                photoRevision: evidence.photoRevision, modelVersion: evidence.modelVersion)
+        let item = Garment(category: category, photoID: evidence.photoRevision,
+                           attributeProvenance: [.category: .init(source: .userEdited, updatedAt: date, original: proposal)])
+        history.register(evidence)
+        history.recordCommittedEdits(item, previous: nil, at: date)
+    }
+
+    private func adjust(_ scores: [SemanticPrototypeScore], query: GarmentVisualEvidence,
+                        history: GarmentCorrectionHistory) -> [SemanticPrototypeScore] {
+        GarmentCorrectionEngine.adjusted(scores, query: query, attribute: .category, category: nil, history: history)
+    }
+
+    @MainActor private func makePhoto(_ index: Int) throws -> PreparedGarmentPhoto {
+        let data = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 48)).jpegData(withCompressionQuality: 0.9) { context in
+            UIColor(hue: CGFloat(index) / 24, saturation: 0.8, brightness: 0.8, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 40, height: 48))
+        }
+        return .init(original: data, cutout: nil, palette: [.init(rgb: 0x2050A0, fraction: 1, color: .blue)])
+    }
+
+    private func workspace() -> URL {
+        .temporaryDirectory.appending(path: "smart-import-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+    }
+}

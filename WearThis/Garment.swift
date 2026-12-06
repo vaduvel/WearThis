@@ -122,6 +122,8 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
     var sold: Bool?
     var seasons: Set<WearSeason>?
     var fashionAttributes: FashionAttributes?
+    var attributeProvenance: [GarmentAttribute: GarmentAttributeRecord]?
+    var photoDigest: String?
 
     var isSold: Bool { sold == true }
     var isAvailable: Bool { unavailable != true && !isSold }
@@ -137,5 +139,24 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
         return terms.allSatisfy {
             searchable.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
         }
+    }
+}
+
+extension Garment {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        category = try values.decode(GarmentCategory.self, forKey: .category)
+        color = try values.decode(GarmentColor.self, forKey: .color)
+        style = try values.decode(GarmentStyle.self, forKey: .style)
+        photoID = try values.decodeIfPresent(UUID.self, forKey: .photoID)
+        unavailable = try values.decodeIfPresent(Bool.self, forKey: .unavailable)
+        addedOn = try values.decodeIfPresent(CalendarDay.self, forKey: .addedOn)
+        sold = try values.decodeIfPresent(Bool.self, forKey: .sold)
+        seasons = try values.decodeIfPresent(Set<WearSeason>.self, forKey: .seasons)
+        fashionAttributes = try values.decodeIfPresent(FashionAttributes.self, forKey: .fashionAttributes)
+        attributeProvenance = try? values.decodeIfPresent([GarmentAttribute: GarmentAttributeRecord].self, forKey: .attributeProvenance)
+        photoDigest = try? values.decodeIfPresent(String.self, forKey: .photoDigest)
     }
 }

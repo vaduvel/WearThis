@@ -95,6 +95,7 @@ struct OutfitFeedback: View {
 
 struct FashionToolsHome: View {
     let styleGarment: (Garment) -> Void
+    let reviewPlan: (CalendarDay) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(WardrobeStore.self) private var store
     @State private var clearing = false
@@ -105,6 +106,12 @@ struct FashionToolsHome: View {
             List {
                 NavigationLink(destination: StyleEvolutionView()) { Label("Profilul de stil", systemImage: "heart.text.clipboard") }
                     .accessibilityIdentifier("fashion-style-profile")
+                NavigationLink {
+                    ClassificationSettings(styleGarment: styleGarment, reviewPlan: reviewPlan)
+                } label: {
+                    Label("Clasificare inteligentă", systemImage: "viewfinder")
+                }
+                .accessibilityIdentifier("classification-settings")
                 NavigationLink(destination: WardrobeOptimizerView(styleGarment: styleGarment)) {
                     Label("Redescoperă piese", systemImage: "hanger")
                 }

@@ -8,6 +8,8 @@ struct GarmentFileImport {
     var seasons: Set<WearSeason>?
     var palette: [FashionSwatch]?
     var paletteEstimated = false
+    var reviewed: Garment?
+    var evidence: GarmentVisualEvidence?
 }
 
 struct GarmentImportSource {
@@ -35,6 +37,13 @@ struct GarmentImportSource {
     }
 }
 
+final class GarmentPhotoWorkspace: Sendable {
+    let directory = FileManager.default.temporaryDirectory
+        .appending(path: "wearthis-edit-\(UUID().uuidString)", directoryHint: .isDirectory)
+
+    deinit { try? FileManager.default.removeItem(at: directory) }
+}
+
 struct StagedGarmentPhoto: Sendable {
     struct Image: Sendable {
         let full: URL
@@ -53,11 +62,14 @@ struct StagedGarmentPhoto: Sendable {
     let directory: URL
     let palette: [FashionSwatch]
     let paletteEstimated: Bool
+    let revision = UUID()
+    let digest: String
 
     init(_ prepared: PreparedGarmentPhoto, in workspace: URL) throws {
         directory = workspace.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         palette = prepared.palette
         paletteEstimated = prepared.paletteEstimated
+        digest = GarmentVisualEvidence.fingerprint(prepared.original)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         do {
             original = try Image(data: prepared.original, name: "original", directory: directory)
@@ -74,56 +86,125 @@ struct StagedGarmentPhoto: Sendable {
 }
 
 struct GarmentImportEntry: Identifiable {
-    let id = UUID()
-    var category: GarmentCategory
-    var seasons: Set<WearSeason>?
+    var id: UUID { draft.garment.id }
+    var category: GarmentCategory { draft.garment.category }
+    var seasons: Set<WearSeason>? { draft.garment.seasons }
+    var draft: GarmentAttributeDraft
     var photo: StagedGarmentPhoto?
     var useOriginal = false
     var failed = false
+    var processing = false
+    var allowDuplicate = false
     fileprivate var source: GarmentImportSource?
 
     var image: StagedGarmentPhoto.Image? {
         useOriginal ? photo?.original : photo?.cutout ?? photo?.original
+    }
+
+}
+
+struct GarmentImportContext: Sendable {
+    let analyzer: GarmentPhotoAnalysis
+    var history = GarmentCorrectionHistory()
+    var existingDigests: Set<String> = []
+
+    func assess(_ photo: StagedGarmentPhoto, cached: GarmentVisualEvidence? = nil) async -> GarmentPhotoAssessment {
+        await analyzer.assess(at: photo.original.full, revision: photo.revision, digest: photo.digest,
+                              palette: photo.palette, estimated: photo.paletteEstimated, cached: cached, history: history)
     }
 }
 
 @MainActor
 @Observable
 final class GarmentImportBatch {
+    static let maximumPhotos = 24
+
     private(set) var entries: [GarmentImportEntry] = []
     private(set) var isWorking = false
+    private var operation = UUID()
+    private var existingDigests: Set<String> = []
+    private let requiresDuplicateReview: Bool
     private let directory = FileManager.default.temporaryDirectory
         .appending(path: "wearthis-import-\(UUID().uuidString)", directoryHint: .isDirectory)
 
+    init(requiresDuplicateReview: Bool = false) { self.requiresDuplicateReview = requiresDuplicateReview }
+
     deinit { try? FileManager.default.removeItem(at: directory) }
 
-    var readyCount: Int { entries.lazy.filter { $0.image != nil }.count }
+    var readyCount: Int { entries.count(where: isReady) }
 
-    func add(_ sources: [GarmentImportSource], category: GarmentCategory, seasons: Set<WearSeason>? = nil) async {
-        guard !isWorking, !sources.isEmpty else { return }
-        isWorking = true
-        defer { isWorking = false }
-        let additions = sources.map { GarmentImportEntry(category: category, seasons: seasons, source: $0) }
-        entries += additions
-        for entry in additions { await load(entry.id) }
+    func isDuplicate(_ entry: GarmentImportEntry) -> Bool {
+        guard let digest = entry.photo?.digest else { return false }
+        if existingDigests.contains(digest) { return true }
+        return entries.prefix(while: { $0.id != entry.id }).contains { $0.photo?.digest == digest }
     }
 
-    func retry(_ id: UUID, replacingWith source: GarmentImportSource? = nil) async {
+    func isReady(_ entry: GarmentImportEntry) -> Bool {
+        entry.image != nil && entry.category != .unknown && !entry.failed && !entry.processing
+            && (!requiresDuplicateReview || !isDuplicate(entry) || entry.allowDuplicate)
+    }
+
+    func entry(_ id: UUID) -> GarmentImportEntry? { entries.first { $0.id == id } }
+
+    func add(_ sources: [GarmentImportSource], category: GarmentCategory = .unknown, seasons: Set<WearSeason>? = nil,
+             context: GarmentImportContext = .init(analyzer: .init(provider: FashionCLIPProvider(enabled: false)))) async {
+        guard !isWorking, !sources.isEmpty, entries.count < Self.maximumPhotos else { return }
+        let current = begin(context)
+        defer { finish(current) }
+        let additions = sources.prefix(Self.maximumPhotos - entries.count).map { source in
+            var draft = GarmentAttributeDraft(garment: Garment(category: .unknown))
+            var garment = draft.garment
+            garment.category = category
+            garment.seasons = seasons
+            draft.edit(garment)
+            return GarmentImportEntry(draft: draft, source: source)
+        }
+        entries += additions
+        for entry in additions {
+            guard isCurrent(current) else { break }
+            await load(entry.id, operation: current, context: context)
+        }
+    }
+
+    func retry(_ id: UUID, replacingWith source: GarmentImportSource? = nil,
+               context: GarmentImportContext = .init(analyzer: .init(provider: FashionCLIPProvider(enabled: false))),
+               compareOnly: Bool = false) async {
         guard !isWorking, let index = index(of: id) else { return }
         if let source { entries[index].source = source }
-        isWorking = true
-        defer { isWorking = false }
-        await load(id)
+        let current = begin(context)
+        defer { finish(current) }
+        if entries[index].source != nil {
+            await load(id, operation: current, context: context)
+        } else if let photo = entries[index].photo {
+            entries[index].processing = true
+            let assessment = await context.assess(photo, cached: entries[index].draft.assessment?.evidence)
+            guard isCurrent(current), let index = self.index(of: id) else { return }
+            entries[index].draft.updateAssessment(assessment, apply: !compareOnly)
+            entries[index].processing = false
+        }
+    }
+
+    func setDraft(_ draft: GarmentAttributeDraft, for id: UUID) {
+        guard let index = index(of: id) else { return }
+        entries[index].draft = draft
     }
 
     func setCategory(_ category: GarmentCategory, for id: UUID) {
         guard let index = index(of: id) else { return }
-        entries[index].category = category
+        var garment = entries[index].draft.garment
+        garment.category = category
+        entries[index].draft.edit(garment)
+    }
+
+    func setCategory(_ category: GarmentCategory, for selected: Set<UUID>) {
+        for id in selected { setCategory(category, for: id) }
     }
 
     func setSeasons(_ seasons: Set<WearSeason>?, for id: UUID) {
         guard let index = index(of: id) else { return }
-        entries[index].seasons = seasons
+        var garment = entries[index].draft.garment
+        garment.seasons = seasons
+        entries[index].draft.edit(garment)
     }
 
     func setOriginal(_ original: Bool, for id: UUID) {
@@ -131,19 +212,45 @@ final class GarmentImportBatch {
         entries[index].useOriginal = original
     }
 
+    func keepDuplicate(_ id: UUID) {
+        guard let index = index(of: id) else { return }
+        entries[index].allowDuplicate = true
+    }
+
+    func keepPriorPhoto(_ id: UUID) {
+        guard !isWorking, let index = index(of: id), entries[index].photo != nil else { return }
+        entries[index].source = nil
+        entries[index].failed = false
+    }
+
     func remove(_ id: UUID) {
-        guard !isWorking, let index = index(of: id) else { return }
+        guard let index = index(of: id) else { return }
         let entry = entries.remove(at: index)
         if let photo = entry.photo { try? FileManager.default.removeItem(at: photo.directory) }
     }
 
+    func interrupt() {
+        operation = UUID()
+        isWorking = false
+        markInterrupted()
+    }
+
+    func discard() {
+        interrupt()
+        for id in entries.map(\.id) { remove(id) }
+    }
+
     func save(to store: WardrobeStore) throws -> Int {
         guard !isWorking else { return 0 }
-        let ready = entries.compactMap { entry -> GarmentFileImport? in
-            guard let url = entry.image?.full else { return nil }
+        existingDigests = store.smartImportContext.existingDigests
+        let ready = entries.filter(isReady).compactMap { entry -> GarmentFileImport? in
+            guard let image = entry.image, let photo = entry.photo else { return nil }
+            let evidence = entry.draft.assessment?.evidence
+                ?? GarmentVisualEvidence(photoRevision: photo.revision, digest: photo.digest, vector: nil)
             return GarmentFileImport(
-                id: entry.id, category: entry.category, photoURL: url,
-                seasons: entry.seasons, palette: entry.photo?.palette, paletteEstimated: entry.photo?.paletteEstimated ?? false
+                id: entry.id, category: entry.category, photoURL: image.full, seasons: entry.seasons,
+                palette: photo.palette, paletteEstimated: photo.paletteEstimated,
+                reviewed: entry.draft.confirmed(), evidence: evidence
             )
         }
         let saved = try store.importGarments(ready)
@@ -153,20 +260,57 @@ final class GarmentImportBatch {
 
     private func index(of id: UUID) -> Int? { entries.firstIndex { $0.id == id } }
 
-    private func load(_ id: UUID) async {
+    private func begin(_ context: GarmentImportContext) -> UUID {
+        isWorking = true
+        operation = UUID()
+        existingDigests = context.existingDigests
+        return operation
+    }
+
+    private func finish(_ current: UUID) {
+        guard operation == current else { return }
+        isWorking = false
+        if Task.isCancelled { markInterrupted() }
+    }
+
+    private func markInterrupted() {
+        for index in entries.indices {
+            if entries[index].processing || entries[index].source != nil { entries[index].failed = true }
+            entries[index].processing = false
+        }
+    }
+
+    private func isCurrent(_ current: UUID) -> Bool { operation == current && !Task.isCancelled }
+
+    private func load(_ id: UUID, operation: UUID, context: GarmentImportContext) async {
         guard let index = index(of: id), let source = entries[index].source else { return }
         entries[index].failed = false
+        entries[index].processing = true
         let workspace = directory
         do {
             let data = try await source.prepare()
+            guard isCurrent(operation) else { return }
             let photo = try await Task.detached(priority: .userInitiated) {
                 try StagedGarmentPhoto(data, in: workspace)
             }.value
-            if let previous = entries[index].photo { try? FileManager.default.removeItem(at: previous.directory) }
+            let assessment = await context.assess(photo)
+            guard isCurrent(operation), let index = self.index(of: id) else {
+                try? FileManager.default.removeItem(at: photo.directory)
+                return
+            }
+            if let previous = entries[index].photo {
+                try? FileManager.default.removeItem(at: previous.directory)
+                entries[index].draft.replacePhoto()
+            }
+            entries[index].draft.updateAssessment(assessment, apply: true)
             entries[index].photo = photo
+            entries[index].allowDuplicate = false
             entries[index].source = nil
+            entries[index].processing = false
         } catch {
+            guard isCurrent(operation), let index = self.index(of: id) else { return }
             entries[index].failed = true
+            entries[index].processing = false
         }
     }
 }

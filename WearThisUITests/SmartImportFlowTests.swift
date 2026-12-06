@@ -1,0 +1,153 @@
+import XCTest
+
+final class SmartImportFlowTests: XCTestCase {
+    @MainActor func testSinglePhotoManualCorrectionAndSaveInLightMode() {
+        let app = launch(style: "Light")
+        openImport(app)
+        snapshot("Smart Import Light – photo entry")
+        app.buttons["smart-import-qa-photos"].tap()
+
+        let photo = element("import-garment-photo", in: app)
+        XCTAssertTrue(photo.waitForExistence(timeout: 12))
+        XCTAssertTrue(element("smart-import-missing-category", in: app).exists)
+        let confirm = app.buttons["import-confirm"]
+        XCTAssertFalse(confirm.isEnabled)
+        snapshot("Smart Import Light – single review")
+        choose(.category, "Pantaloni și blugi", in: app)
+        choose(.subtype, "Blugi", in: app)
+        choose(.category, "Bluze și cămăși", in: app)
+        let type = app.buttons["garment-subtype"]
+        XCTAssertEqual(type.value as? String, "Necunoscut")
+        choose(.subtype, "Cămașă elegantă", in: app)
+        let name = app.textFields["garment-name"]
+        reveal(name, in: app)
+        name.tap()
+        name.typeText("Test Smart Import")
+        app.keyboards.buttons["Done"].firstMatch.tapIfHittable()
+        reveal(confirm, in: app)
+        XCTAssertTrue(confirm.isEnabled)
+        XCTAssertGreaterThanOrEqual(confirm.frame.height, 44)
+        confirm.tap()
+        XCTAssertTrue(element("import-saved-confirmation", in: app).waitForExistence(timeout: 8))
+        app.buttons["import-done"].tap()
+        XCTAssertTrue(element("wardrobe-add", in: app).waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Test Smart Import")).firstMatch.exists)
+    }
+
+    @MainActor func testMixedBatchBulkSelectionAndDarkAppearance() {
+        let app = launch(style: "Dark", extra: ["-wearthis-qa-import-three"])
+        openImport(app)
+        app.buttons["smart-import-qa-photos"].tap()
+        let select = app.buttons["import-select-rows"]
+        XCTAssertTrue(select.waitForExistence(timeout: 12))
+        waitUntilEnabled(select)
+        snapshot("Smart Import Dark – batch review")
+        select.tap()
+        app.buttons["import-item-1"].tap()
+        let bulk = app.buttons["import-bulk-category"]
+        XCTAssertTrue(bulk.isEnabled)
+        bulk.tap()
+        app.buttons["Încălțăminte"].tap()
+        XCTAssertTrue(app.buttons["import-item-1"].label.contains("Încălțăminte"))
+        XCTAssertFalse(app.buttons["import-item-2"].label.contains("Încălțăminte"))
+        reveal(app.buttons["import-item-2"], in: app)
+        app.buttons["import-item-2"].tap()
+        XCTAssertTrue(element("import-garment-photo", in: app).waitForExistence(timeout: 5))
+        choose(.category, "Rochii", in: app)
+        snapshot("Smart Import Dark – individual correction")
+        app.buttons["Gata"].tap()
+        app.buttons["import-confirm"].tap()
+        XCTAssertTrue(element("import-review", in: app).waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["import-confirm"].isEnabled)
+        app.buttons["Închide"].tap()
+        app.buttons["Renunță"].tap()
+        XCTAssertTrue(app.buttons["wardrobe-add"].waitForExistence(timeout: 8))
+    }
+
+    @MainActor func testAccessibilitySizeKeepsCategoryAndSaveReachable() {
+        let app = launch(style: "Dark", extra: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        openImport(app)
+        let start = app.buttons["import-select-photos"]
+        reveal(start, in: app)
+        XCTAssertTrue(start.isHittable)
+        XCTAssertGreaterThanOrEqual(start.frame.height, 44)
+        let sample = app.buttons["smart-import-qa-photos"]
+        reveal(sample, in: app)
+        sample.tap()
+        XCTAssertTrue(element("import-garment-photo", in: app).waitForExistence(timeout: 12))
+        choose(.category, "Accesorii", in: app)
+        let confirm = app.buttons["import-confirm"]
+        XCTAssertTrue(confirm.isHittable)
+        XCTAssertTrue(confirm.isEnabled)
+        XCTAssertGreaterThanOrEqual(confirm.frame.height, 44)
+        snapshot("Smart Import Dark – accessibility XXXL")
+        confirm.tap()
+        XCTAssertTrue(element("import-saved-confirmation", in: app).waitForExistence(timeout: 8))
+    }
+
+    private enum Field: String {
+        case category = "import-item-category"
+        case subtype = "garment-subtype"
+    }
+
+    @MainActor private func choose(_ field: Field, _ value: String, in app: XCUIApplication) {
+        let control = app.buttons[field.rawValue]
+        reveal(control, in: app, above: app.buttons["import-confirm"])
+        XCTAssertTrue(control.isHittable)
+        XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        control.tap()
+        let choice = app.buttons[value]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        if !choice.isHittable { reveal(choice, in: app) }
+        choice.tap()
+    }
+
+    @MainActor private func launch(style: String, extra: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-wearthis-qa-smart-import", "-wearthis-qa-import-\(style.lowercased())"] + extra
+        app.launch()
+        return app
+    }
+
+    @MainActor private func openImport(_ app: XCUIApplication) {
+        app.tabBars.buttons["Dulap"].tap()
+        XCTAssertTrue(app.buttons["wardrobe-add"].waitForExistence(timeout: 8))
+        app.buttons["wardrobe-add"].tap()
+        XCTAssertTrue(app.buttons["import-select-photos"].waitForExistence(timeout: 8))
+    }
+
+    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication, above footer: XCUIElement? = nil) {
+        for _ in 0..<8 {
+            let belowFooter = footer?.exists == true && element.frame.maxY >= (footer?.frame.minY ?? 0) - 7
+            if element.isHittable && !belowFooter { return }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.44))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+        }
+    }
+
+    @MainActor private func waitUntilEnabled(_ element: XCUIElement) {
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 15), .completed)
+    }
+
+    @MainActor private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    @MainActor private func snapshot(_ name: String) {
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+}
+
+private extension XCUIElement {
+    @MainActor func tapIfHittable() {
+        if isHittable { tap() }
+    }
+}

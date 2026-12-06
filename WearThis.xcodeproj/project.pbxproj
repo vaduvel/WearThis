@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		000A7DE8F805CEE83C8344CD /* GarmentPhotoAssessment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AFB31AF0D1D77F9F02661D8 /* GarmentPhotoAssessment.swift */; };
 		0189D3D36FC435D79279CF4D /* RecommendationCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B6D70886BA799AA76005335 /* RecommendationCache.swift */; };
 		05F62348D521AACA3B94B564 /* ImportAndWearHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FB82E7A36747EB6E34D642A /* ImportAndWearHistoryTests.swift */; };
 		078BD65BEFCB6F00000888F9 /* FashionDrafts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E9EB51762A43B512153894 /* FashionDrafts.swift */; };
@@ -18,11 +19,14 @@
 		2215E0B22BE4E68A262A1857 /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = F83E9EF59CB78ACDBBFA724C /* Appearance.swift */; };
 		22F74EDACFAF391D5E33D267 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A8CC9A60C22D28C2741C85E /* TodayView.swift */; };
 		23CF5B245A774733ADBD1972 /* FashionDomain.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00C116C7D6B894C0B081273 /* FashionDomain.swift */; };
+		3196F0F4FEC0528D0B744123 /* SmartImportQA.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78F01A8D41C9366515FA46E4 /* SmartImportQA.swift */; };
 		338B07669E832DB87E1BED2E /* GarmentImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0ADEF1730266BAFCF97D56 /* GarmentImages.swift */; };
 		33F7E42CC5FEE85A879CFEB3 /* FashionEnrichment.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0636BD1844BF87B7888A48 /* FashionEnrichment.swift */; };
 		40DC1366C55A29C8C5C66C5C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 676C12BFD199121309137BFB /* Assets.xcassets */; };
+		417617607B1447E90A6D76C2 /* GarmentAttributeDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8950A47BCE077AEA80D92EF /* GarmentAttributeDraft.swift */; };
 		43E739785BDE7DDA329611E9 /* FashionCompatibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70963B5C0B4BC7F4A3E71DED /* FashionCompatibility.swift */; };
 		47E8EA2B9F78C1E7027B871D /* AppleOutfitChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A3750F45A42B9A120774580 /* AppleOutfitChoice.swift */; };
+		520832F732C95759E1C91161 /* GarmentAttributeFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95064CCCFF05133DD45116C8 /* GarmentAttributeFields.swift */; };
 		5450929B2F062EB517485C2A /* FashionControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B342CC2C7C9B54BB3D5550 /* FashionControls.swift */; };
 		5479DCCD58CA63306984843E /* WardrobeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC6F5CFF579531735DE4D22A /* WardrobeView.swift */; };
 		5CCE812F94888C72085B5582 /* GarmentImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A449192F746D0159FF29E52 /* GarmentImport.swift */; };
@@ -36,6 +40,8 @@
 		7FD065FD3AB37C5B7DCC4A33 /* Garment.swift in Sources */ = {isa = PBXBuildFile; fileRef = C619BF5CCE3DA06CC272F07D /* Garment.swift */; };
 		81BEAD7C9CF50F198FCD00D8 /* FashionFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F3B97DB7298E65A887D2A45 /* FashionFeatures.swift */; };
 		85A8B178DC9AD86CC3977B8F /* WearThisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F184C2D367C8B77707A1AC73 /* WearThisTests.swift */; };
+		89C7B18A301DC84B30FC37A6 /* ClassificationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66CDAD6FA62ACD9B359196E3 /* ClassificationSettings.swift */; };
+		8C8E6DB7D9E4463549F4BEC8 /* SmartImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19DBEB62F2D90B2E4535806B /* SmartImportTests.swift */; };
 		8D3101CC47D6730860F2C04A /* WardrobeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDC4D8025D382866E67A30C4 /* WardrobeStore.swift */; };
 		9451EF0C1CAD4F77F8FC1187 /* FashionReplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93A4A0996E3049A8A875A585 /* FashionReplayTests.swift */; };
 		9C13118098E49D3B08ED9327 /* WearHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DD6BA178AF92A4E4812E71D /* WearHistory.swift */; };
@@ -47,7 +53,9 @@
 		D6DD7FFCEBB2A9E673950852 /* FashionRuntimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA6083C44454A724DEAA53BE /* FashionRuntimeTests.swift */; };
 		DCF97A9C4D5BC2B3D096AC9A /* TasteReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6154B683548CEAFCDE12E1F3 /* TasteReplay.swift */; };
 		DD5B8077F770BD3DD5D5BAB2 /* WardrobeImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BA4293BAF758234BD737C37 /* WardrobeImportView.swift */; };
+		E85E122DF3B613F370C95443 /* SmartImportFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF401ECCF320445513FE3F43 /* SmartImportFlowTests.swift */; };
 		F002B33D94B81DDF7E93AF1A /* OfficeCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 471A4E8B95BBBF982190C6E2 /* OfficeCalendar.swift */; };
+		F1A61C32A1B19BC7978945BA /* GarmentCorrectionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B43553010865657517C2061D /* GarmentCorrectionEngine.swift */; };
 		F2A7CCA5838B8121550D50A1 /* WearThisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B985C4CB7717DE90CD86698A /* WearThisApp.swift */; };
 		F2B2E866FE12813A0B0BB3DF /* PlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63CB1DD661B0564F577CDB43 /* PlanView.swift */; };
 		F4132270C3CA02A9A4BDECBD /* FashionEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23D23FF45FB7F15C3AC0470 /* FashionEngineTests.swift */; };
@@ -72,6 +80,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		0AFB31AF0D1D77F9F02661D8 /* GarmentPhotoAssessment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GarmentPhotoAssessment.swift; sourceTree = "<group>"; };
+		19DBEB62F2D90B2E4535806B /* SmartImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartImportTests.swift; sourceTree = "<group>"; };
 		1A0ADEF1730266BAFCF97D56 /* GarmentImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GarmentImages.swift; sourceTree = "<group>"; };
 		1FB82E7A36747EB6E34D642A /* ImportAndWearHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportAndWearHistoryTests.swift; sourceTree = "<group>"; };
 		353AF75674C36EB5C96DF0AF /* FashionTasteViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionTasteViews.swift; sourceTree = "<group>"; };
@@ -84,6 +94,7 @@
 		6154B683548CEAFCDE12E1F3 /* TasteReplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasteReplay.swift; sourceTree = "<group>"; };
 		62B7FB9C40DD19F0CD53FF76 /* WearThis.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WearThis.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		63CB1DD661B0564F577CDB43 /* PlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanView.swift; sourceTree = "<group>"; };
+		66CDAD6FA62ACD9B359196E3 /* ClassificationSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClassificationSettings.swift; sourceTree = "<group>"; };
 		676C12BFD199121309137BFB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		6A449192F746D0159FF29E52 /* GarmentImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GarmentImport.swift; sourceTree = "<group>"; };
 		6A8CC9A60C22D28C2741C85E /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
@@ -92,6 +103,7 @@
 		6C8716AC7EA0E546A3D6B948 /* OutfitEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitEditor.swift; sourceTree = "<group>"; };
 		70963B5C0B4BC7F4A3E71DED /* FashionCompatibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionCompatibility.swift; sourceTree = "<group>"; };
 		76EF24555283DD4DE55CDBB5 /* FashionPackingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionPackingView.swift; sourceTree = "<group>"; };
+		78F01A8D41C9366515FA46E4 /* SmartImportQA.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartImportQA.swift; sourceTree = "<group>"; };
 		7D83B384615A03F37340BF3C /* WearHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WearHistoryView.swift; sourceTree = "<group>"; };
 		7DD6BA178AF92A4E4812E71D /* WearHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WearHistory.swift; sourceTree = "<group>"; };
 		865685C3D7818E182E8B44D0 /* FashionCLIPInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionCLIPInput.swift; sourceTree = "<group>"; };
@@ -99,21 +111,25 @@
 		937634E32E3BEB95795D883C /* FashionScoring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionScoring.swift; sourceTree = "<group>"; };
 		93A4A0996E3049A8A875A585 /* FashionReplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionReplayTests.swift; sourceTree = "<group>"; };
 		94B5A6E0DB96CC0CB1017CB0 /* OutfitRecommender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitRecommender.swift; sourceTree = "<group>"; };
+		95064CCCFF05133DD45116C8 /* GarmentAttributeFields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GarmentAttributeFields.swift; sourceTree = "<group>"; };
 		9D454227C7B44F25C572C163 /* FashionTasteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionTasteTests.swift; sourceTree = "<group>"; };
 		9F3B97DB7298E65A887D2A45 /* FashionFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionFeatures.swift; sourceTree = "<group>"; };
 		AA0636BD1844BF87B7888A48 /* FashionEnrichment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionEnrichment.swift; sourceTree = "<group>"; };
 		AC6F5CFF579531735DE4D22A /* WardrobeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeView.swift; sourceTree = "<group>"; };
 		B00C116C7D6B894C0B081273 /* FashionDomain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionDomain.swift; sourceTree = "<group>"; };
+		B43553010865657517C2061D /* GarmentCorrectionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GarmentCorrectionEngine.swift; sourceTree = "<group>"; };
 		B6C17AFB19A4BA02F8FC496A /* FashionToolViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionToolViews.swift; sourceTree = "<group>"; };
 		B90CF848B4C11ECBED0560B4 /* FashionColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionColor.swift; sourceTree = "<group>"; };
 		B94852629E32E7E224FA820B /* Outfit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outfit.swift; sourceTree = "<group>"; };
 		B985C4CB7717DE90CD86698A /* WearThisApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WearThisApp.swift; sourceTree = "<group>"; };
+		BF401ECCF320445513FE3F43 /* SmartImportFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartImportFlowTests.swift; sourceTree = "<group>"; };
 		C23D23FF45FB7F15C3AC0470 /* FashionEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionEngineTests.swift; sourceTree = "<group>"; };
 		C3B611E9F7E63CEA22CA4856 /* OfficeReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfficeReminders.swift; sourceTree = "<group>"; };
 		C619BF5CCE3DA06CC272F07D /* Garment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Garment.swift; sourceTree = "<group>"; };
 		CA6083C44454A724DEAA53BE /* FashionRuntimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionRuntimeTests.swift; sourceTree = "<group>"; };
 		CDC4D8025D382866E67A30C4 /* WardrobeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeStore.swift; sourceTree = "<group>"; };
 		D789C7EBEEDB4C1FF7C2E765 /* FashionRecommendation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionRecommendation.swift; sourceTree = "<group>"; };
+		D8950A47BCE077AEA80D92EF /* GarmentAttributeDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GarmentAttributeDraft.swift; sourceTree = "<group>"; };
 		E32029CC0FBBF66210309994 /* FashionToolboxTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionToolboxTests.swift; sourceTree = "<group>"; };
 		E4B342CC2C7C9B54BB3D5550 /* FashionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionControls.swift; sourceTree = "<group>"; };
 		E6E9EB51762A43B512153894 /* FashionDrafts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionDrafts.swift; sourceTree = "<group>"; };
@@ -126,6 +142,7 @@
 		0EE4C9BFC1D43A7044CC72F4 /* Fashion */ = {
 			isa = PBXGroup;
 			children = (
+				66CDAD6FA62ACD9B359196E3 /* ClassificationSettings.swift */,
 				865685C3D7818E182E8B44D0 /* FashionCLIPInput.swift */,
 				B90CF848B4C11ECBED0560B4 /* FashionColor.swift */,
 				70963B5C0B4BC7F4A3E71DED /* FashionCompatibility.swift */,
@@ -142,6 +159,10 @@
 				353AF75674C36EB5C96DF0AF /* FashionTasteViews.swift */,
 				5EC000EC2985C1F5E5D6F8D8 /* FashionToolbox.swift */,
 				B6C17AFB19A4BA02F8FC496A /* FashionToolViews.swift */,
+				D8950A47BCE077AEA80D92EF /* GarmentAttributeDraft.swift */,
+				95064CCCFF05133DD45116C8 /* GarmentAttributeFields.swift */,
+				B43553010865657517C2061D /* GarmentCorrectionEngine.swift */,
+				0AFB31AF0D1D77F9F02661D8 /* GarmentPhotoAssessment.swift */,
 				6B6D70886BA799AA76005335 /* RecommendationCache.swift */,
 				6154B683548CEAFCDE12E1F3 /* TasteReplay.swift */,
 			);
@@ -162,6 +183,7 @@
 			isa = PBXGroup;
 			children = (
 				4D0BF82C5AFA48DBA765D60F /* FashionFlowTests.swift */,
+				BF401ECCF320445513FE3F43 /* SmartImportFlowTests.swift */,
 			);
 			path = WearThisUITests;
 			sourceTree = "<group>";
@@ -175,6 +197,7 @@
 				9D454227C7B44F25C572C163 /* FashionTasteTests.swift */,
 				E32029CC0FBBF66210309994 /* FashionToolboxTests.swift */,
 				1FB82E7A36747EB6E34D642A /* ImportAndWearHistoryTests.swift */,
+				19DBEB62F2D90B2E4535806B /* SmartImportTests.swift */,
 				F184C2D367C8B77707A1AC73 /* WearThisTests.swift */,
 			);
 			path = WearThisTests;
@@ -205,6 +228,7 @@
 				6C8716AC7EA0E546A3D6B948 /* OutfitEditor.swift */,
 				94B5A6E0DB96CC0CB1017CB0 /* OutfitRecommender.swift */,
 				63CB1DD661B0564F577CDB43 /* PlanView.swift */,
+				78F01A8D41C9366515FA46E4 /* SmartImportQA.swift */,
 				6A8CC9A60C22D28C2741C85E /* TodayView.swift */,
 				4BA4293BAF758234BD737C37 /* WardrobeImportView.swift */,
 				CDC4D8025D382866E67A30C4 /* WardrobeStore.swift */,
@@ -331,6 +355,7 @@
 				C24EB61F16F420789468D2E5 /* FashionTasteTests.swift in Sources */,
 				A02A24F6A76859CA1DA25F67 /* FashionToolboxTests.swift in Sources */,
 				05F62348D521AACA3B94B564 /* ImportAndWearHistoryTests.swift in Sources */,
+				8C8E6DB7D9E4463549F4BEC8 /* SmartImportTests.swift in Sources */,
 				85A8B178DC9AD86CC3977B8F /* WearThisTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -341,6 +366,7 @@
 			files = (
 				2215E0B22BE4E68A262A1857 /* Appearance.swift in Sources */,
 				47E8EA2B9F78C1E7027B871D /* AppleOutfitChoice.swift in Sources */,
+				89C7B18A301DC84B30FC37A6 /* ClassificationSettings.swift in Sources */,
 				9D7B72E4C4F5C1F99BE4062D /* FashionCLIPInput.swift in Sources */,
 				148967FCC114D6DBD34AF05F /* FashionColor.swift in Sources */,
 				43E739785BDE7DDA329611E9 /* FashionCompatibility.swift in Sources */,
@@ -358,8 +384,12 @@
 				184DD34842E845A1AB1D0D8E /* FashionToolViews.swift in Sources */,
 				69D6F9EC7B560FB66EFDF6F3 /* FashionToolbox.swift in Sources */,
 				7FD065FD3AB37C5B7DCC4A33 /* Garment.swift in Sources */,
+				417617607B1447E90A6D76C2 /* GarmentAttributeDraft.swift in Sources */,
+				520832F732C95759E1C91161 /* GarmentAttributeFields.swift in Sources */,
+				F1A61C32A1B19BC7978945BA /* GarmentCorrectionEngine.swift in Sources */,
 				338B07669E832DB87E1BED2E /* GarmentImages.swift in Sources */,
 				5CCE812F94888C72085B5582 /* GarmentImport.swift in Sources */,
+				000A7DE8F805CEE83C8344CD /* GarmentPhotoAssessment.swift in Sources */,
 				F002B33D94B81DDF7E93AF1A /* OfficeCalendar.swift in Sources */,
 				C4E6A5A6480CBA7B52DE6C32 /* OfficeReminders.swift in Sources */,
 				15CE516C8E566AB07C6A17DD /* Outfit.swift in Sources */,
@@ -367,6 +397,7 @@
 				6650C484BC487C62EF63F6DB /* OutfitRecommender.swift in Sources */,
 				F2B2E866FE12813A0B0BB3DF /* PlanView.swift in Sources */,
 				0189D3D36FC435D79279CF4D /* RecommendationCache.swift in Sources */,
+				3196F0F4FEC0528D0B744123 /* SmartImportQA.swift in Sources */,
 				DCF97A9C4D5BC2B3D096AC9A /* TasteReplay.swift in Sources */,
 				22F74EDACFAF391D5E33D267 /* TodayView.swift in Sources */,
 				DD5B8077F770BD3DD5D5BAB2 /* WardrobeImportView.swift in Sources */,
@@ -383,6 +414,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1AC9B6C087E5B72AC780DE47 /* FashionFlowTests.swift in Sources */,
+				E85E122DF3B613F370C95443 /* SmartImportFlowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

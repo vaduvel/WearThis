@@ -204,6 +204,7 @@ struct FashionAttributes: Codable, Equatable, Sendable {
     var length: FashionLength?
     var texture: FashionTexture?
     var formality: FashionFormalityHint?
+    var secondaryColors: Set<GarmentColor>?
 }
 
 enum FashionSilhouette: String, CaseIterable, Codable, Identifiable, Sendable {

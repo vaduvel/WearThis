@@ -39,3 +39,28 @@ PUBLIC_FIXTURES=.build/validation/pfie/v1_1/open-images
 The public crops are useful for parity and broad category checks. They do not measure format-specific phone performance or independently establish style, pattern and formality usefulness.
 
 [License and measured smoke results](../../docs/pfie/MODEL_AND_LICENSES.md)
+
+## Smart Import
+
+The comparator uses the exact Swift classifier on the 114 public validation crops, reports broad and subtype precision, and runs five held-out folds for correction replay. It requires a generated fixture manifest and a compiled Core ML artifact.
+
+```sh
+SMART_IMPORT_MODELS=.build/smart-import/models
+mkdir -p "$SMART_IMPORT_MODELS"
+xcrun coremlcompiler compile "$PFIE_DIR/models/FashionCLIP-int8.mlpackage" "$SMART_IMPORT_MODELS"
+tools/pfie-model/evaluate_smart_import.sh \
+  "$SMART_IMPORT_MODELS/FashionCLIP-int8.mlmodelc" \
+  "$PFIE_DIR/models/FashionCLIP-prototypes.json" "$PUBLIC_FIXTURES/manifest.json" \
+  > .build/smart-import/evaluation.json
+```
+
+For local verification, copy the built Debug app to an ignored directory and pass the copy to the staging tool. An optional fourth argument bundles up to 20 public test photos and their credits. The tool verifies the INT8 weight checksum and re-signs the modified copy with its original development identity or an ad-hoc signature for Simulator. The app expects an Apple Development profile for physical installation.
+
+```sh
+tools/pfie-model/stage_smart_import.sh \
+  "$SMART_IMPORT_MODELS/FashionCLIP-int8.mlmodelc" \
+  "$PFIE_DIR/models/FashionCLIP-prototypes.json" \
+  ".build/smart-import/device/WearThis.app" "$PUBLIC_FIXTURES/manifest.json"
+```
+
+In a provisioned Debug build, launch with `-wearthis-qa-smart-import -wearthis-smart-import-model` for the isolated wardrobe, actual-photo fixture button and local timings. Add `-wearthis-qa-import-one` for one fixture. `-wearthis-qa-wardrobe=<UUID>` keeps the same isolated wardrobe across QA relaunches. Debug metrics are under the local app container at `Documents/SmartImport-QA/metrics.txt`. A standard build excludes the test entry point, fixtures, and model resources. [Smart Import report](../../docs/pfie/SMART_IMPORT_IMPLEMENTATION.md).

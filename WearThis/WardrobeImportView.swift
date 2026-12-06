@@ -5,14 +5,18 @@ import SwiftUI
 struct WardrobeImportView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(WardrobeStore.self) private var store
-    @State private var batch = GarmentImportBatch()
+    @State private var batch = GarmentImportBatch(requiresDuplicateReview: true)
     @State private var category: GarmentCategory?
     @State private var seasons: Set<WearSeason>?
     @State private var photos: [PhotosPickerItem] = []
     @State private var editing: GarmentImportEntry?
     @State private var takingPhoto = false
     @State private var confirmClose = false
+    @State private var selectingRows = false
+    @State private var marked: Set<UUID> = []
+    @State private var work: Task<Void, Never>?
     @State private var savedCount = 0
     @State private var storageMessage: String?
 
@@ -23,211 +27,323 @@ struct WardrobeImportView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    if finished {
-                        WearConfirmation(sticker: .memojiPeace) {
-                            Text(savedTitle)
-                                .accessibilityAddTraits(.isHeader)
-                                .accessibilityIdentifier("import-saved-confirmation")
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        if finished {
+                            WearConfirmation(sticker: .memojiPeace) {
+                                Text(savedTitle)
+                                    .accessibilityAddTraits(.isHeader)
+                                    .accessibilityIdentifier("import-saved-confirmation")
+                            }
+                        } else if batch.entries.isEmpty {
+                            start
+                        } else if let single = batch.entries.first, batch.entries.count == 1 {
+                            SmartImportEntryReview(batch: batch, id: single.id) { batch.remove(single.id) }
+                            if !batch.isWorking { sourceButtons }
+                        } else {
+                            batchReview
                         }
-                    } else if let category {
-                        batchContent(for: category)
-                    } else {
-                        categoryPicker
                     }
+                    .padding(WearStyle.gutter)
                 }
-                .padding(WearStyle.gutter)
+                .scrollDismissesKeyboard(.interactively)
+                footer
             }
-            .background(WearStyle.canvas.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+            .foregroundStyle(WearStyle.editorialInk)
+            .background(WearStyle.editorialCanvas.ignoresSafeArea())
             .navigationTitle("Adaugă haine")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Închide", action: close)
-                        .disabled(batch.isWorking)
                 }
             }
             .alert("Renunți la pozele rămase în lot?", isPresented: $confirmClose) {
                 Button("Continuă importul", role: .cancel) {}
-                Button("Renunță", role: .destructive) { dismiss() }
+                Button("Renunță", role: .destructive) {
+                    work?.cancel()
+                    batch.discard()
+                    dismiss()
+                }
             }
             .fullScreenCover(isPresented: $takingPhoto) {
                 GarmentCamera { captured in
                     takingPhoto = false
-                    if let captured, let category {
-                        let initialSeasons = seasons
-                        Task { await batch.add([.camera(captured)], category: category, seasons: initialSeasons) }
-                    }
+                    if let captured { load([.camera(captured)]) }
                 }
                 .ignoresSafeArea()
             }
             .sheet(item: $editing) { entry in
-                ImportEntryEditor(batch: batch, id: entry.id)
+                SmartImportEntrySheet(batch: batch, id: entry.id)
             }
             .onChange(of: photos) { _, selected in
-                guard let category, !selected.isEmpty else { return }
+                guard !selected.isEmpty else { return }
                 photos = []
-                let initialSeasons = seasons
-                Task { await batch.add(selected.map(GarmentImportSource.library), category: category, seasons: initialSeasons) }
+                load(selected.map(GarmentImportSource.library))
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background && batch.isWorking {
+                    work?.cancel()
+                    batch.interrupt()
+                }
             }
         }
-        .interactiveDismissDisabled(batch.isWorking || !batch.entries.isEmpty)
+        .tint(WearStyle.editorialAccent)
+        .interactiveDismissDisabled(!batch.entries.isEmpty)
+    }
+
+    private var start: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            SmartImportHeading(title: "Adaugă în dulap",
+                               detail: typeSize.isAccessibilitySize ? nil : "Alege fotografii, apoi confirmă detaliile.")
+            sourcePanel
+            #if DEBUG
+            if SmartImportQA.active {
+                Button("Încarcă fotografiile de test") { load(SmartImportQA.sources()) }
+                    .buttonStyle(WearButton(primary: false, editorial: true))
+                    .accessibilityIdentifier("smart-import-qa-photos")
+            }
+            #endif
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Categorie opțională")
+                    .font(WearStyle.editorialTitle)
+                    .accessibilityAddTraits(.isHeader)
+                categoryPicker
+            }
+            if let category {
+                SmartImportCard {
+                    GarmentSeasonLink(title: "Sezoanele lotului", suggested: Garment(category: category).suggestedSeasons, seasons: $seasons)
+                }
+            }
+        }
+    }
+
+    private var sourcePanel: some View {
+        VStack(spacing: 16) {
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: "tshirt")
+                    .font(.system(size: 38, weight: .light))
+                    .foregroundStyle(WearStyle.editorialAccent)
+                    .accessibilityHidden(true)
+                VStack(spacing: 6) {
+                    Text("Fotografiază o piesă")
+                        .font(WearStyle.editorialTitle)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Un fundal simplu ajută analiza locală.")
+                        .foregroundStyle(WearStyle.editorialSecondary)
+                }
+                .multilineTextAlignment(.center)
+            }
+            sourceButtons
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(WearStyle.editorialSurface, in: RoundedRectangle(cornerRadius: 24))
+        .overlay {
+            RoundedRectangle(cornerRadius: 24)
+                .strokeBorder(WearStyle.editorialStrongBorder, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     private var categoryPicker: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            WearHeader(title: "Alege categoria")
+        ImportChipLayout() {
+            ForEach(GarmentCategory.importCategories) { option in
+                let selected = option == category
+                Button {
+                    category = selected ? nil : option
+                    seasons = nil
+                } label: {
+                    Text(chipTitle(option))
+                        .font(.subheadline.weight(.medium))
+                        .multilineTextAlignment(.leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 44)
+                        .foregroundStyle(selected ? WearStyle.editorialOnPrimary : WearStyle.editorialSecondary)
+                        .background(selected ? WearStyle.editorialPrimary : WearStyle.editorialSurface, in: Capsule())
+                        .overlay { Capsule().strokeBorder(WearStyle.editorialBorder).allowsHitTesting(false) }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.title)
+                .accessibilityHint("Setează categoria pentru fotografiile pe care urmează să le alegi")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("import-category-\(option.rawValue)")
+            }
+        }
+    }
+
+    private func chipTitle(_ category: GarmentCategory) -> String {
+        switch category {
+        case .shirts: "Bluze"
+        case .sweaters: "Pulovere"
+        case .trousers: "Pantaloni"
+        case .skirts: "Fuste"
+        case .dress: "Rochii"
+        case .outerwear: "Geci și paltoane"
+        case .shoes: "Pantofi"
+        case .accessory: "Accesorii"
+        default: category.title
+        }
+    }
+
+    private var batchReview: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SmartImportHeading(title: "Verifică pozele",
+                               detail: "\(batch.readyCount) din \(batch.entries.count) piese gata de adăugat",
+                               identifier: "import-review")
+            if batch.isWorking {
+                ProgressView("Se pregătesc pozele…")
+                    .accessibilityIdentifier("import-batch-progress")
+            }
+            if savedCount > 0 {
+                Text(savedTitle).font(.subheadline.weight(.semibold))
+            }
+            batchActions
             LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(GarmentCategory.importCategories) { category in
+                ForEach(Array(batch.entries.enumerated()), id: \.element.id) { index, entry in
                     Button {
-                        self.category = category
-                        seasons = nil
-                    } label: {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Image(systemName: category.symbol)
-                                .font(.title2)
-                                .foregroundStyle(WearStyle.accent)
-                                .accessibilityHidden(true)
-                            Text(category.title)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(WearStyle.ink)
-                                .fixedSize(horizontal: false, vertical: true)
+                        if selectingRows {
+                            if marked.remove(entry.id) == nil { marked.insert(entry.id) }
+                        } else {
+                            editing = entry
                         }
-                        .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
-                        .padding(14)
-                        .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 16))
-                        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(WearStyle.border).allowsHitTesting(false) }
+                    } label: {
+                        entryTile(entry)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("import-category-\(category.rawValue)")
+                    .accessibilityLabel("Poza \(index + 1), \(entry.category.title)")
+                    .accessibilityValue(status(entry))
+                    .accessibilityHint(selectingRows ? "Selectează această piesă pentru lot" : "Editează detaliile piesei")
+                    .accessibilityAddTraits(marked.contains(entry.id) ? .isSelected : [])
+                    .accessibilityIdentifier("import-item-\(index + 1)")
                 }
             }
+            if !batch.isWorking && batch.entries.count < GarmentImportBatch.maximumPhotos { sourceButtons }
         }
     }
 
-    private func batchContent(for category: GarmentCategory) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if batch.entries.isEmpty {
-                WearHeader(title: category.title)
-                Text("O poză pentru fiecare piesă.")
-                    .foregroundStyle(WearStyle.secondary)
-                seasonLink(for: category)
-                sourceButtons
-                Button("Schimbă categoria") { self.category = nil }
-                    .frame(minHeight: 44)
-                    .disabled(batch.isWorking)
-            } else {
-                WearHeader(title: "Verifică pozele", detail: category.title)
-                    .accessibilityIdentifier("import-review")
-                if savedCount > 0 {
-                    Text(savedTitle)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(WearStyle.ink)
-                }
-                if batch.isWorking {
-                    ProgressView("Se pregătesc pozele…")
-                        .font(.footnote)
-                }
-                LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(Array(batch.entries.enumerated()), id: \.element.id) { index, entry in
-                        Button { editing = entry } label: {
-                            VStack(alignment: .leading, spacing: 0) {
-                                ImportPreview(url: entry.image?.thumbnail)
-                                    .aspectRatio(1, contentMode: .fit)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(entry.category.title)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(WearStyle.ink)
-                                    Text(WearSeason.label(for: entry.seasons ?? Garment(category: entry.category).suggestedSeasons))
-                                        .font(.caption)
-                                        .foregroundStyle(WearStyle.secondary)
-                                    Label(
-                                        entry.failed ? "Verifică poza" : "Editează",
-                                        systemImage: entry.failed ? "exclamationmark.circle" : "pencil"
-                                    )
-                                    .font(.caption)
-                                    .foregroundStyle(WearStyle.accent)
-                                }
-                                .padding(10)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 14))
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
-                            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(WearStyle.border).allowsHitTesting(false) }
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(batch.isWorking)
-                        .accessibilityLabel("Poza \(index + 1), \(entry.category.title)")
-                        .accessibilityValue(entry.failed ? "Necesită reîncercare" : WearSeason.label(for: entry.seasons ?? Garment(category: entry.category).suggestedSeasons))
-                        .accessibilityHint("Deschide opțiunile pentru această piesă")
-                        .accessibilityIdentifier("import-item-\(index + 1)")
+    private var batchActions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { bulkButtons }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 0) { bulkButtons }
+        }
+        .disabled(batch.isWorking)
+    }
+
+    @ViewBuilder private var bulkButtons: some View {
+        Button(selectingRows ? "Gata" : "Selectează piese") {
+            selectingRows.toggle()
+            marked = []
+        }
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("import-select-rows")
+        if selectingRows {
+            Menu("Categorie pentru \(marked.count) piese") {
+                ForEach(GarmentCategory.importCategories) { option in
+                    Button(option.title) {
+                        batch.setCategory(option, for: marked)
+                        selectingRows = false
+                        marked = []
                     }
                 }
-                seasonLink(for: category)
-                sourceButtons
             }
+            .frame(minHeight: 44)
+            .disabled(marked.isEmpty)
+            .accessibilityIdentifier("import-bulk-category")
         }
     }
 
-    private func seasonLink(for category: GarmentCategory) -> some View {
-        GarmentSeasonLink(title: batch.entries.isEmpty ? "Sezoanele lotului" : "Sezoane pentru poze noi",
-                          suggested: Garment(category: category).suggestedSeasons, seasons: $seasons)
-            .padding(.horizontal, 12)
-            .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 12))
-            .disabled(batch.isWorking)
+    private func entryTile(_ entry: GarmentImportEntry) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SmartImportPreview(url: entry.image?.thumbnail)
+                .aspectRatio(1, contentMode: .fit)
+                .overlay(alignment: .topTrailing) {
+                    if selectingRows {
+                        Image(systemName: marked.contains(entry.id) ? "checkmark.circle.fill" : "circle")
+                            .font(.title2)
+                            .foregroundStyle(WearStyle.editorialPrimary)
+                            .padding(8)
+                            .background(WearStyle.editorialSurface, in: Circle())
+                            .padding(8)
+                            .accessibilityHidden(true)
+                    }
+                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.draft.garment.title)
+                    .font(WearStyle.editorialTitle)
+                    .foregroundStyle(WearStyle.editorialInk)
+                if let subtype = entry.draft.garment.fashionAttributes?.subtype, subtype.definition.title != entry.draft.garment.title {
+                    Text(subtype.definition.title).font(.caption)
+                }
+                Text(status(entry)).font(.caption).foregroundStyle(WearStyle.editorialAccent)
+            }
+            .padding(12)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(WearStyle.editorialSurface, in: RoundedRectangle(cornerRadius: 20))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(WearStyle.editorialBorder).allowsHitTesting(false) }
+    }
+
+    private func status(_ entry: GarmentImportEntry) -> String {
+        if entry.processing { return "Se analizează" }
+        if entry.failed { return "Poza necesită reîncercare" }
+        if entry.photo == nil { return "În așteptare" }
+        if batch.isDuplicate(entry) && !entry.allowDuplicate { return "Posibil duplicat" }
+        if entry.category == .unknown { return "Alege categoria" }
+        return "Gata de adăugat"
     }
 
     private var sourceButtons: some View {
         VStack(spacing: 8) {
-            PhotosPicker(selection: $photos, maxSelectionCount: 16, selectionBehavior: .ordered,
-                         matching: .images, preferredItemEncoding: .compatible) {
-                Label("Alege poze", systemImage: "photo.on.rectangle")
+            PhotosPicker(selection: $photos, maxSelectionCount: max(1, GarmentImportBatch.maximumPhotos - batch.entries.count),
+                         selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .compatible) {
+                Label("Alege din Fotografii", systemImage: "plus")
             }
-            .buttonStyle(WearButton(primary: batch.entries.isEmpty))
+            .buttonStyle(WearButton(primary: batch.entries.isEmpty, editorial: true))
             .accessibilityIdentifier("import-select-photos")
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button("Fotografiază", systemImage: "camera") { takingPhoto = true }
-                    .buttonStyle(WearButton(primary: false))
+                Button("Deschide camera", systemImage: "camera") { takingPhoto = true }
+                    .buttonStyle(WearButton(primary: false, editorial: true))
                     .accessibilityIdentifier("import-camera")
             }
         }
         .disabled(batch.isWorking)
     }
 
-    @ViewBuilder
-    private var footer: some View {
+    @ViewBuilder private var footer: some View {
         if finished || !batch.entries.isEmpty {
             VStack(spacing: 8) {
                 if finished {
-                    Button("Adaugă altă categorie") {
+                    Button("Adaugă alte piese") {
                         savedCount = 0
                         category = nil
                         seasons = nil
                         storageMessage = nil
                     }
-                    .buttonStyle(WearButton(primary: false))
+                    .buttonStyle(WearButton(primary: false, editorial: true))
                     .accessibilityIdentifier("import-another-category")
                     Button("Mergi la Dulap") { dismiss() }
-                        .buttonStyle(WearButton())
+                        .buttonStyle(WearButton(editorial: true))
                         .accessibilityIdentifier("import-done")
                 } else {
-                    let count = batch.readyCount
                     if let storageMessage {
                         Text(storageMessage)
                             .font(.footnote)
-                            .foregroundStyle(WearStyle.secondary)
+                            .foregroundStyle(WearStyle.editorialSecondary)
                     }
-                    Button(addTitle(count), action: save)
-                        .buttonStyle(WearButton())
-                        .disabled(count == 0 || batch.isWorking)
+                    Button(confirmTitle, action: save)
+                        .buttonStyle(WearButton(editorial: true))
+                        .disabled(batch.readyCount == 0 || batch.isWorking || selectingRows)
                         .accessibilityIdentifier("import-confirm")
                 }
             }
             .padding(.horizontal, WearStyle.gutter)
-            .padding(.vertical, 12)
-            .background(WearStyle.canvas)
+            .padding(.vertical, 8)
+            .background(WearStyle.editorialCanvas)
         }
     }
 
@@ -235,16 +351,36 @@ struct WardrobeImportView: View {
         savedCount == 1 ? "Ai adăugat o piesă" : "Ai adăugat \(savedCount) piese"
     }
 
-    private func addTitle(_ count: Int) -> String {
-        switch count {
-        case 0: "Nicio piesă gata de adăugat"
-        case 1: "Adaugă 1 piesă"
-        default: "Adaugă \(count) piese"
+    private var confirmTitle: String {
+        if batch.entries.count == 1 { return "Adaugă în dulap" }
+        let count = batch.readyCount
+        if count == 0 { return "Nicio piesă gata de adăugat" }
+        return count == 1 ? "Adaugă o piesă" : "Adaugă \(count) piese"
+    }
+
+    private func load(_ sources: [GarmentImportSource]) {
+        let selectedCategory = category ?? .unknown
+        let selectedSeasons = seasons
+        let context = store.smartImportContext
+        work = Task {
+            #if DEBUG
+            await SmartImportQA.measureImport {
+                await batch.add(sources, category: selectedCategory, seasons: selectedSeasons, context: context)
+                return batch.entries.count(where: { $0.photo != nil })
+            }
+            #else
+            await batch.add(sources, category: selectedCategory, seasons: selectedSeasons, context: context)
+            #endif
         }
     }
 
     private func close() {
-        if batch.entries.isEmpty { dismiss() } else { confirmClose = true }
+        if batch.entries.isEmpty {
+            work?.cancel()
+            dismiss()
+        } else {
+            confirmClose = true
+        }
     }
 
     private func save() {
@@ -252,114 +388,233 @@ struct WardrobeImportView: View {
             let count = try batch.save(to: store)
             savedCount += count
             storageMessage = nil
-            if count > 0 {
-                AccessibilityNotification.Announcement(savedTitle).post()
-            }
+            if count > 0 { AccessibilityNotification.Announcement(savedTitle).post() }
         } catch {
-            storageMessage = "Lotul nu a putut fi salvat. Pozele sunt încă aici. Încearcă din nou."
+            storageMessage = "Piesele nu au putut fi salvate. Pozele sunt încă aici. Încearcă din nou."
         }
     }
 }
 
-private struct ImportPreview: View {
-    let url: URL?
+private struct ImportChipLayout: Layout {
+    private let gap: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width + gap }
+        let frames = frames(for: subviews, width: width)
+        return CGSize(width: width, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (frame, subview) in zip(frames(for: subviews, width: bounds.width), subviews) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          anchor: .topLeading, proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(for subviews: Subviews, width: CGFloat) -> [CGRect] {
+        var offset = CGPoint.zero
+        var rowHeight: CGFloat = 0
+        return subviews.map { item in
+            let ideal = item.sizeThatFits(.unspecified)
+            let size = ideal.width <= width ? ideal : item.sizeThatFits(.init(width: width, height: nil))
+            if offset.x > 0 && offset.x + size.width > width {
+                offset = CGPoint(x: 0, y: offset.y + rowHeight + gap)
+                rowHeight = 0
+            }
+            let frame = CGRect(origin: offset, size: size)
+            offset.x += size.width + gap
+            rowHeight = max(rowHeight, size.height)
+            return frame
+        }
+    }
+}
+
+struct SmartImportHeading: View {
+    let title: String
+    var detail: String?
+    var identifier = "smart-import-heading"
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 38
 
     var body: some View {
-        WearStyle.photo.overlay {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: titleSize, weight: .regular, design: .serif))
+                .tracking(-0.9)
+                .foregroundStyle(WearStyle.editorialInk)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(identifier)
+            if let detail {
+                Text(detail).foregroundStyle(WearStyle.editorialSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct SmartImportPreview: View {
+    let url: URL?
+    var label: String?
+
+    var body: some View {
+        let preview = WearStyle.editorialPhoto.overlay {
             if let url, let image = UIImage(contentsOfFile: url.path) {
                 Image(uiImage: image).resizable().scaledToFit()
             } else {
                 Image(systemName: "photo")
                     .font(.title2)
-                    .foregroundStyle(WearStyle.secondary)
+                    .foregroundStyle(WearStyle.editorialSecondary)
             }
         }
         .clipped()
-        .accessibilityHidden(true)
+        if let label {
+            preview.accessibilityLabel(label).accessibilityAddTraits(.isImage)
+        } else {
+            preview.accessibilityHidden(true)
+        }
     }
 }
 
-private struct ImportEntryEditor: View {
+private struct SmartImportEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     let batch: GarmentImportBatch
     let id: UUID
-    @State private var replacement: PhotosPickerItem?
-    @State private var takingPhoto = false
 
     var body: some View {
         NavigationStack {
-            Form {
-                if let entry = batch.entries.first(where: { $0.id == id }) {
-                    Section {
-                        ImportPreview(url: entry.image?.full)
-                            .frame(height: 190)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                        Picker("Categorie", selection: Binding(
-                            get: { entry.category }, set: { batch.setCategory($0, for: id) }
-                        )) {
-                            ForEach(GarmentCategory.importCategories) { Text($0.title).tag($0) }
-                        }
-                        .accessibilityIdentifier("import-item-category")
-                        GarmentSeasonLink(title: "Sezoane", suggested: Garment(category: entry.category).suggestedSeasons,
-                                          seasons: Binding(get: { entry.seasons }, set: { batch.setSeasons($0, for: id) }))
-                        if entry.photo?.cutout != nil {
-                            Toggle("Păstrează fundalul", isOn: Binding(
-                                get: { entry.useOriginal }, set: { batch.setOriginal($0, for: id) }
-                            ))
-                        }
-                    }
-                    Section {
-                        if batch.isWorking {
-                            ProgressView("Pregătim poza…")
-                        } else if entry.failed {
-                            Text(entry.photo == nil
-                                 ? "Poza nu a putut fi încărcată."
-                                 : "Poza nouă nu a putut fi încărcată. Am păstrat fotografia anterioară.")
-                                .foregroundStyle(WearStyle.secondary)
-                            Button("Reîncearcă această poză") { Task { await batch.retry(id) } }
-                                .accessibilityIdentifier("import-retry-photo")
-                        }
-                        PhotosPicker("Înlocuiește poza", selection: $replacement, matching: .images,
-                                     preferredItemEncoding: .compatible)
-                            .accessibilityIdentifier("import-replace-photo")
-                            .disabled(batch.isWorking)
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            Button("Fotografiază din nou", systemImage: "camera") { takingPhoto = true }
-                                .disabled(batch.isWorking)
-                        }
-                    }
-                    Section {
-                        Button("Scoate din lot", role: .destructive) {
-                            batch.remove(id)
-                            dismiss()
-                        }
-                        .disabled(batch.isWorking)
-                        .accessibilityIdentifier("import-remove-photo")
-                    }
+            ScrollView {
+                SmartImportEntryReview(batch: batch, id: id) {
+                    batch.remove(id)
+                    dismiss()
                 }
+                .padding(WearStyle.gutter)
             }
-            .scrollContentBackground(.hidden)
-            .background(WearStyle.canvas)
+            .scrollDismissesKeyboard(.interactively)
+            .background(WearStyle.editorialCanvas.ignoresSafeArea())
             .navigationTitle("Editează piesa")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Gata") { dismiss() }.disabled(batch.isWorking)
+                ToolbarItem(placement: .confirmationAction) { Button("Gata") { dismiss() } }
+            }
+        }
+    }
+}
+
+private struct SmartImportEntryReview: View {
+    @Environment(WardrobeStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let batch: GarmentImportBatch
+    let id: UUID
+    let remove: () -> Void
+    @State private var replacement: PhotosPickerItem?
+    @State private var takingPhoto = false
+    @State private var showComparison = false
+
+    var body: some View {
+        if let entry = batch.entry(id) {
+            VStack(alignment: .leading, spacing: 16) {
+                SmartImportHeading(title: "Noua ta piesă", detail: typeSize.isAccessibilitySize ? nil : detail(entry),
+                                   identifier: "import-review")
+                if let image = entry.image {
+                    SmartImportPreview(url: image.full, label: "Fotografia piesei")
+                        .frame(height: typeSize.isAccessibilitySize ? 184 : 288)
+                        .clipShape(RoundedRectangle(cornerRadius: 24))
+                        .accessibilityIdentifier("import-garment-photo")
+                } else if !entry.failed {
+                    ProgressView(entry.processing ? "Analizăm fotografia…" : "Poza este în așteptare…")
+                        .frame(maxWidth: .infinity, minHeight: 144)
+                        .accessibilityIdentifier("import-single-progress")
                 }
+                if entry.image != nil {
+                    if entry.category == .unknown {
+                        Text("Alege categoria ca să poți adăuga piesa.")
+                            .foregroundStyle(WearStyle.editorialAccent)
+                            .accessibilityIdentifier("smart-import-missing-category")
+                    }
+                    if batch.isDuplicate(entry) && !entry.allowDuplicate {
+                        SmartImportCard {
+                            Text("Aceeași fotografie apare deja în lot sau în dulap.")
+                                .foregroundStyle(WearStyle.editorialSecondary)
+                            Button("Păstrează și această piesă") { batch.keepDuplicate(id) }
+                                .frame(minHeight: 44)
+                                .accessibilityIdentifier("import-keep-duplicate")
+                        }
+                    }
+                    if showComparison {
+                        GarmentSuggestionComparison(draft: draftBinding(entry))
+                    }
+                    Text("Detaliile piesei").font(WearStyle.editorialTitle).accessibilityAddTraits(.isHeader)
+                    GarmentAttributeFields(draft: draftBinding(entry))
+                }
+                photoActions(entry)
             }
             .onChange(of: replacement) { _, new in
                 guard let new else { return }
                 replacement = nil
-                Task { await batch.retry(id, replacingWith: .library(new)) }
+                analyze(replacingWith: .library(new))
             }
             .fullScreenCover(isPresented: $takingPhoto) {
                 GarmentCamera { capture in
                     takingPhoto = false
-                    if let capture { Task { await batch.retry(id, replacingWith: .camera(capture)) } }
+                    if let capture { analyze(replacingWith: .camera(capture)) }
                 }
                 .ignoresSafeArea()
             }
         }
-        .interactiveDismissDisabled(batch.isWorking)
+    }
+
+    private func draftBinding(_ entry: GarmentImportEntry) -> Binding<GarmentAttributeDraft> {
+        Binding { batch.entry(id)?.draft ?? entry.draft } set: { batch.setDraft($0, for: id) }
+    }
+
+    private func detail(_ entry: GarmentImportEntry) -> String? {
+        guard let assessment = entry.draft.assessment else { return nil }
+        if assessment.hasClassification { return "Am analizat fotografia. Verifică detaliile propuse." }
+        if !assessment.palette.isEmpty { return "Am extras culorile. Poți completa detaliile piesei." }
+        return nil
+    }
+
+    private func photoActions(_ entry: GarmentImportEntry) -> some View {
+        SmartImportCard {
+            if entry.photo?.cutout != nil {
+                Toggle("Păstrează fundalul", isOn: Binding(
+                    get: { batch.entry(id)?.useOriginal ?? false }, set: { batch.setOriginal($0, for: id) }
+                ))
+                .frame(minHeight: 44)
+            }
+            if entry.failed || entry.draft.assessment?.modelFailed == true {
+                Text(entry.failed ? "Poza nu a putut fi pregătită." : "Poți alege categoria sau poți reîncerca analiza.")
+                    .foregroundStyle(WearStyle.editorialSecondary)
+                Button("Reîncearcă fotografia") { analyze() }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("import-retry-photo")
+                if entry.photo != nil && entry.failed {
+                    Button("Păstrează fotografia anterioară") { batch.keepPriorPhoto(id) }
+                        .frame(minHeight: 44)
+                }
+            } else if entry.photo != nil {
+                Button("Regenerează sugestiile", systemImage: "viewfinder") { analyze(compareOnly: true) }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("import-reanalyze")
+            }
+            PhotosPicker(selection: $replacement, matching: .images, preferredItemEncoding: .compatible) {
+                Label("Înlocuiește poza", systemImage: "photo.on.rectangle").frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("import-replace-photo")
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button("Fotografiază din nou", systemImage: "camera") { takingPhoto = true }.frame(minHeight: 44)
+            }
+            Button("Scoate fotografia", role: .destructive, action: remove)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("import-remove-photo")
+        }
+        .disabled(batch.isWorking)
+    }
+
+    private func analyze(replacingWith source: GarmentImportSource? = nil, compareOnly: Bool = false) {
+        let context = store.smartImportContext
+        Task {
+            await batch.retry(id, replacingWith: source, context: context, compareOnly: compareOnly)
+            showComparison = compareOnly
+        }
     }
 }

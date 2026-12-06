@@ -99,6 +99,14 @@ struct PlannedLook: Codable, Equatable, Identifiable, Sendable {
     var selection: OutfitSelection
     var recurring = false
     var conditions: FashionConditions?
+    var requiresCategoryReview: Bool?
 
     var id: CalendarDay { day }
+}
+
+extension String {
+    var capitalizedFirst: String {
+        guard let first else { return self }
+        return first.uppercased() + dropFirst()
+    }
 }

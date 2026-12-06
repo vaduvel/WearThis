@@ -47,7 +47,7 @@ enum FashionFormalityHint: String, CaseIterable, Codable, Identifiable, Sendable
     }
 }
 
-struct SemanticPrototypeScore {
+struct SemanticPrototypeScore: Equatable, Sendable {
     let group: String
     let label: String
     let score: Double
@@ -120,48 +120,81 @@ actor FashionCLIPProvider {
         let entries: [Prototype]
     }
 
-    private struct Resources {
-        let model: MLModel
-        let prototypes: [Prototype]
-    }
-
     private let enabled: Bool
     private let modelURL: URL?
     private let prototypeURL: URL?
-    private var resources: Resources?
-    private var attempted = false
+    private let reclaimModelWhenIdle: Bool
+    private var releaseTask: Task<Void, Never>?
+    private var prototypes: [Prototype]?
+    private var model: MLModel?
+    private var attemptedPrototypes = false
+    private var attemptedModel = false
     var isConfigured: Bool { enabled && modelURL != nil && prototypeURL != nil }
 
     init(enabled: Bool = FashionFeatures.fashionCLIPEnabled,
          modelURL: URL? = Bundle.main.url(forResource: "FashionCLIP", withExtension: "mlmodelc"),
-         prototypeURL: URL? = Bundle.main.url(forResource: "FashionCLIP-prototypes", withExtension: "json")) {
+         prototypeURL: URL? = Bundle.main.url(forResource: "FashionCLIP-prototypes", withExtension: "json"),
+         reclaimModelWhenIdle: Bool = false) {
         self.enabled = enabled
         self.modelURL = modelURL
         self.prototypeURL = prototypeURL
+        self.reclaimModelWhenIdle = reclaimModelWhenIdle
     }
 
     func analyze(_ input: GarmentAnalysisInput) -> FashionSemanticHints? {
-        guard enabled, !Task.isCancelled, let resources = load(),
-              let tensor = try? FashionCLIPInput.tensor(from: input.url),
-              let vector = try? FashionCLIPInput.embedding(input: tensor, model: resources.model),
+        guard let observation = observe(at: input.url) else { return nil }
+        return FashionSemanticPolicy.hints(from: observation.scores, category: input.category)
+    }
+
+    func observe(at url: URL) -> (vector: [Float], scores: [SemanticPrototypeScore])? {
+        releaseTask?.cancel()
+        defer { scheduleModelRelease() }
+        guard isConfigured, !Task.isCancelled, let prototypes = loadPrototypes(), let model = loadModel(),
+              let tensor = try? FashionCLIPInput.tensor(from: url),
+              let vector = try? FashionCLIPInput.embedding(input: tensor, model: model),
               !Task.isCancelled else { return nil }
         let embedding = vector.map(Float.init)
-        let scores = resources.prototypes.map { prototype in
+        return (embedding, scores(for: embedding, prototypes: prototypes))
+    }
+
+    func rank(_ evidence: GarmentVisualEvidence) -> [SemanticPrototypeScore]? {
+        guard isConfigured, !Task.isCancelled, let vector = evidence.vector, let prototypes = loadPrototypes() else { return nil }
+        return scores(for: vector, prototypes: prototypes)
+    }
+
+    private func scores(for embedding: [Float], prototypes: [Prototype]) -> [SemanticPrototypeScore] {
+        prototypes.map { prototype in
             SemanticPrototypeScore(group: prototype.group, label: prototype.label, score: Double(vDSP.dot(embedding, prototype.vector)))
         }
-        return FashionSemanticPolicy.hints(from: scores, category: input.category)
     }
 
     func unload() {
-        if resources != nil { attempted = false }
-        resources = nil
+        releaseTask?.cancel()
+        releaseTask = nil
+        releaseModel()
+        if prototypes != nil { attemptedPrototypes = false }
+        prototypes = nil
     }
 
-    private func load() -> Resources? {
-        if let resources { return resources }
-        guard !attempted else { return nil }
-        attempted = true
-        guard let modelURL, let prototypeURL, isWithinBudget(modelURL),
+    private func releaseModel() {
+        if model != nil { attemptedModel = false }
+        model = nil
+    }
+
+    private func scheduleModelRelease() {
+        guard reclaimModelWhenIdle, model != nil else { return }
+        releaseTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled else { return }
+            await self?.releaseModel()
+        }
+    }
+
+    private func loadPrototypes() -> [Prototype]? {
+        if let prototypes { return prototypes }
+        guard !attemptedPrototypes else { return nil }
+        attemptedPrototypes = true
+        guard let prototypeURL,
               let size = try? prototypeURL.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 1_000_000,
               let bytes = try? Data(contentsOf: prototypeURL),
               let decoded = try? JSONDecoder().decode(PrototypeSet.self, from: bytes),
@@ -173,15 +206,23 @@ actor FashionCLIPProvider {
                   entry.vector.count == decoded.dimension && entry.vector.allSatisfy(\.isFinite)
                     && abs(entry.vector.reduce(0) { $0 + $1 * $1 } - 1) < 0.01
               }) else { return nil }
+        prototypes = decoded.entries
+        return decoded.entries
+    }
+
+    private func loadModel() -> MLModel? {
+        if let model { return model }
+        guard !attemptedModel else { return nil }
+        attemptedModel = true
+        guard let modelURL, isWithinBudget(modelURL) else { return nil }
         let configuration = MLModelConfiguration()
         configuration.computeUnits = .all
         guard let model = try? MLModel(contentsOf: modelURL, configuration: configuration),
               model.modelDescription.inputDescriptionsByName["pixel_values"]?.multiArrayConstraint?.shape.map(\.intValue) == [1, 3, 224, 224],
               model.modelDescription.outputDescriptionsByName["embedding"]?.multiArrayConstraint?.shape.map(\.intValue) == [1, FashionCLIPInput.dimension]
         else { return nil }
-        let loaded = Resources(model: model, prototypes: decoded.entries)
-        resources = loaded
-        return loaded
+        self.model = model
+        return model
     }
 
     private func isWithinBudget(_ url: URL) -> Bool {

@@ -10,6 +10,17 @@ enum WearStyle {
     static let accent = adaptive(day: 0x6E324B, night: 0xF0B9D0)
     static let onAccent = adaptive(day: 0xFFF9F6, night: 0x341828)
 
+    static let editorialCanvas = adaptive(day: 0xFAF7F3, night: 0x211B1E)
+    static let editorialSurface = adaptive(day: 0xFFFCF9, night: 0x2B2327)
+    static let editorialPhoto = adaptive(day: 0xF0E9E1, night: 0x3D3235)
+    static let editorialInk = adaptive(day: 0x292322, night: 0xF9EFEA)
+    static let editorialAccent = adaptive(day: 0x825064, night: 0xE3B0BF)
+    static let editorialSecondary = adaptive(day: 0x6F5C61, night: 0xD0BFC3)
+    static let editorialBorder = adaptive(day: 0xE3D8D4, night: 0x4B3A42)
+    static let editorialStrongBorder = adaptive(day: 0x9D7F86, night: 0xA98F95)
+    static let editorialPrimary = adaptive(day: 0x432C35, night: 0xE4B7C3)
+    static let editorialOnPrimary = adaptive(day: 0xFFF9F5, night: 0x39222D)
+    static let editorialTitle = Font.system(.title2, design: .serif, weight: .regular)
     static let gutter: CGFloat = 24
     static let display = Font.system(.largeTitle, design: .serif, weight: .semibold)
     static let title = Font.system(.title2, design: .serif, weight: .semibold)
@@ -29,6 +40,7 @@ enum WearStyle {
 
 struct WearButton: ButtonStyle {
     var primary = true
+    var editorial = false
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -38,12 +50,18 @@ struct WearButton: ButtonStyle {
             .multilineTextAlignment(.center)
             .padding(.horizontal, 12)
             .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .foregroundStyle(primary ? WearStyle.onAccent : WearStyle.accent)
-            .background(primary ? WearStyle.accent : WearStyle.surface, in: RoundedRectangle(cornerRadius: 16))
+            .frame(maxWidth: .infinity, minHeight: editorial ? 56 : 48)
+            .foregroundStyle(primary
+                             ? (editorial ? WearStyle.editorialOnPrimary : WearStyle.onAccent)
+                             : (editorial ? WearStyle.editorialAccent : WearStyle.accent))
+            .background(primary
+                        ? (editorial ? WearStyle.editorialPrimary : WearStyle.accent)
+                        : (editorial ? WearStyle.editorialSurface : WearStyle.surface),
+                        in: RoundedRectangle(cornerRadius: editorial ? 28 : 16))
             .overlay {
                 if !primary {
-                    RoundedRectangle(cornerRadius: 16).strokeBorder(WearStyle.border)
+                    RoundedRectangle(cornerRadius: editorial ? 28 : 16)
+                        .strokeBorder(editorial ? WearStyle.editorialStrongBorder : WearStyle.border)
                 }
             }
             .opacity(isEnabled ? (configuration.isPressed ? 0.72 : 1) : 0.5)

@@ -15,9 +15,14 @@ struct WearThisApp: App {
     private static func makeStore() -> WardrobeStore {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-wearthis-qa-empty") || arguments.contains("-wearthis-qa-seasonal-fixture") {
-            let directory = URL.temporaryDirectory.appending(path: "wearthis-ui-test-\(UUID().uuidString)", directoryHint: .isDirectory)
-            let store = WardrobeStore(directory: directory)
+        if arguments.contains("-wearthis-qa-empty") || arguments.contains("-wearthis-qa-seasonal-fixture") || SmartImportQA.active {
+            let prefix = "-wearthis-qa-wardrobe="
+            let sessionID = arguments.first { $0.hasPrefix(prefix) }
+                .flatMap { UUID(uuidString: String($0.dropFirst(prefix.count))) } ?? UUID()
+            let directory = URL.temporaryDirectory.appending(path: "wearthis-ui-test-\(sessionID.uuidString)", directoryHint: .isDirectory)
+            let importProvider = FashionCLIPProvider(enabled: arguments.contains("-wearthis-smart-import-model"),
+                                                     reclaimModelWhenIdle: true)
+            let store = WardrobeStore(directory: directory, importProvider: importProvider)
             if arguments.contains("-wearthis-qa-seasonal-fixture") {
                 let fixture: [Garment] = [
                     Garment(name: "Pulover bleumarin", category: .sweaters, color: .navy, seasons: [.autumn, .winter, .spring]),
@@ -38,52 +43,62 @@ struct WearThisApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TabView(selection: $tab) {
-                TodayView(requestedGarment: $requestedGarment) {
-                    tab = .wardrobe
-                } openPlan: { day in
-                    showPlan(for: day.id)
-                }
-                    .tabItem { Label("Azi", systemImage: "sun.max") }
-                    .tag(Tab.today)
-                WardrobeView { garment in
-                    requestedGarment = garment.id
-                    tab = .today
-                }
-                    .tabItem { Label("Dulap", systemImage: "tshirt") }
-                    .tag(Tab.wardrobe)
-                PlanView(requestedDay: $requestedDay)
-                    .tabItem { Label("Plan", systemImage: "calendar") }
-                    .tag(Tab.plan)
+            #if DEBUG
+            tabs.preferredColorScheme(SmartImportQA.requestedAppearance)
+            #else
+            tabs
+            #endif
+        }
+    }
+
+    private var tabs: some View {
+        TabView(selection: $tab) {
+            TodayView(requestedGarment: $requestedGarment) {
+                tab = .wardrobe
+            } openPlan: { day in
+                showPlan(for: day.id)
             }
-            .environment(store)
-            .environment(reminders)
-            .tint(WearStyle.accent)
-            .task {
+                .tabItem { Label("Azi", systemImage: "sun.max") }
+                .tag(Tab.today)
+            WardrobeView(onBuildOutfit: { garment in
+                requestedGarment = garment.id
+                tab = .today
+            }, onReviewPlan: { day in
+                showPlan(for: day.id)
+            })
+                .tabItem { Label("Dulap", systemImage: "tshirt") }
+                .tag(Tab.wardrobe)
+            PlanView(requestedDay: $requestedDay)
+                .tabItem { Label("Plan", systemImage: "calendar") }
+                .tag(Tab.plan)
+        }
+        .environment(store)
+        .environment(reminders)
+        .tint(WearStyle.accent)
+        .task {
+            refreshRecurringPlan()
+            store.queuePhotoAnalysis()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
                 refreshRecurringPlan()
                 store.queuePhotoAnalysis()
+            } else if phase == .background {
+                store.pausePhotoAnalysis()
             }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active {
-                    refreshRecurringPlan()
-                    store.queuePhotoAnalysis()
-                } else if phase == .background {
-                    store.pausePhotoAnalysis()
-                }
-            }
-            .onChange(of: store.plan) { _, _ in synchronizeReminders() }
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
-                store.releaseFashionMemory()
-            }
-            .onChange(of: store.garments) { _, _ in
-                synchronizeReminders()
-                store.queuePhotoAnalysis()
-            }
-            .onChange(of: delegate.openDay, initial: true) { _, day in
-                if let day {
-                    showPlan(for: day)
-                    delegate.openDay = nil
-                }
+        }
+        .onChange(of: store.plan) { _, _ in synchronizeReminders() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            store.releaseFashionMemory()
+        }
+        .onChange(of: store.garments) { _, _ in
+            synchronizeReminders()
+            store.queuePhotoAnalysis()
+        }
+        .onChange(of: delegate.openDay, initial: true) { _, day in
+            if let day {
+                showPlan(for: day)
+                delegate.openDay = nil
             }
         }
     }

@@ -36,3 +36,24 @@ This table revalidates the original A01–A30 criteria against the v1.1 branch. 
 | A30 | PASS | Native accessibility IDs, selection states and 44 pt controls verified. The dark suite passed and the wardrobe import and Today occasion flow passed at accessibility-medium text size. Physical VoiceOver remains a separate manual QA item. |
 
 [Phase report](V1_1_IMPLEMENTATION_REPORT.md), [device evidence](DEVICE_BENCHMARKS.md), [quality results](QUALITY_EVALUATION.md), [owner actions](OWNER_ACTIONS_REQUIRED.md).
+
+## Smart Import și corecturile locale
+
+| ID | Criteriu | Dovadă și limită |
+|---|---|---|
+| SI01 | Import foto fără categorie | Selector nativ Fotografii pe iOS Simulator. FashionCLIP a propus o categorie într-un build local cu modelul INT8. |
+| SI02 | Toate atributele editabile | Câmpuri comune înainte și după salvare. Testul `everyEditableFieldPersistsThroughConfirmationEvenWhenAProposalDisagrees` verifică toate atributele și round-trip-ul. |
+| SI03 | Dependențe și prioritatea utilizatoarei | Teste de invalidare a tipului, păstrare a culorilor și sezoanelor confirmate, recalcul al detaliilor deduse și comparație la reanaliză. |
+| SI04 | Corectură după salvare, o singură dată | Asserții de idempotență, anulare, persistență și separare de preferințe. Corectură observată și pe simulator în importul nativ. |
+| SI05 | Revizii și recuperare | Teste de fotografie înlocuită sau ștearsă, vector de versiune incompatibilă, metadate corupte, vechi manifest și garderobă intactă. |
+| SI06 | Dovezi relevante și contradictorii | Corecția activată în teste ajustează clasamentul cu două exemple independente și concordante. Dovezile slabe, opuse, duplicate sau din alt context nu îl schimbă. |
+| SI07 | Resetare, dezactivare și ștergere analiză | Teste pentru întreruperea colectării, resetare independentă, undo și păstrarea garderobei, planului, feedbackului și purtărilor. |
+| SI08 | Lot mixt, confirmare selectivă și duplicate | 20 de intrări în testul local, cinci categorii, ignorarea celor două incerte, selecție explicită, eroare recuperabilă și confirmarea duplicatului. |
+| SI09 | Import manual și mod offline | Test local fără artefactele FashionCLIP. Culorile rămân disponibile. Runtime de import fără client de rețea, API sau cont. |
+| SI10 | Consistența planului și a dulapului | O schimbare reală de categorie actualizează rolul și cache-ul. Ținuta invalidă rămâne în plan până la repararea explicită. Purtările istorice se păstrează. |
+| SI11 | Evaluare reală și influență predictivă | 114 imagini, cinci folduri, categorii și tipuri, top 3, abținere, situații care cer corecție și matrici de confuzie. Niciun câștig observat. Influența predictivă este oprită. |
+| SI12 | Interfață editorială și accesibilitate | Componente SwiftUI, culori și tipografie din handoff pentru import. Capturi și teste de interfață în raport. Audit VoiceOver fizic deschis. |
+| SI13 | iPhone 13 Pro și 17 Pro | Blocat pe dispozitive fizice. Continuarea pe simulator a fost aleasă de utilizator. |
+| SI14 | Model în build standard | Furnizarea INT8 a fost validată local. Bundle-ul standard conține fallback-ul. Activarea prin distribuție necesită verificarea pe dispozitive și decizia de includere a artefactului. |
+
+[Raport Smart Import](SMART_IMPORT_IMPLEMENTATION.md)

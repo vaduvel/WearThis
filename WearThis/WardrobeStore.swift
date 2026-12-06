@@ -12,6 +12,7 @@ struct WearThisData: Codable, Equatable {
     var wearHistory: [WearRecord] = []
     var fashionProfiles: [UUID: FashionImageProfile] = [:]
     var taste = TasteHistory()
+    var classification = GarmentCorrectionHistory()
 
     init() {}
 
@@ -26,6 +27,8 @@ struct WearThisData: Codable, Equatable {
         recent = try container.decodeIfPresent([Outfit].self, forKey: .recent) ?? []
         fashionProfiles = try container.decodeIfPresent([UUID: FashionImageProfile].self, forKey: .fashionProfiles) ?? [:]
         taste = try container.decodeIfPresent(TasteHistory.self, forKey: .taste) ?? TasteHistory()
+        classification = (try? container.decodeIfPresent(GarmentCorrectionHistory.self, forKey: .classification)) ?? .init()
+        classification.recover(garments: garments)
         if let recorded = try container.decodeIfPresent([WearRecord].self, forKey: .wearHistory) {
             wearHistory = recorded
         } else if let choice = todayChoice {
@@ -55,11 +58,16 @@ final class WardrobeStore: TasteLearning {
     @ObservationIgnored private var tasteReplay: Task<Void, Never>?
     @ObservationIgnored private var photoAnalysis: Task<Void, Never>?
     @ObservationIgnored private var photoAnalysisRequested = false
-    @ObservationIgnored private let semanticProvider = FashionCLIPProvider()
+    @ObservationIgnored private let semanticProvider: FashionCLIPProvider
+    @ObservationIgnored private let importProvider: FashionCLIPProvider
     @ObservationIgnored private let recommendationCache = RecommendationCache()
 
-    init(directory: URL = URL.applicationSupportDirectory.appending(path: "WearThis", directoryHint: .isDirectory)) {
+    init(directory: URL = URL.applicationSupportDirectory.appending(path: "WearThis", directoryHint: .isDirectory),
+         semanticProvider: FashionCLIPProvider = FashionCLIPProvider(), importProvider: FashionCLIPProvider? = nil) {
         self.directory = directory
+        self.semanticProvider = semanticProvider
+        self.importProvider = importProvider ?? (FashionFeatures.fashionCLIPEnabled
+                                                ? semanticProvider : FashionCLIPProvider(enabled: true, reclaimModelWhenIdle: true))
         manifest = directory.appending(path: "wardrobe.json")
         tasteArchive = directory.appending(path: "taste-checkpoints.plist")
         do {
@@ -417,19 +425,107 @@ final class WardrobeStore: TasteLearning {
         garment.photoID.map { photoURL(id: $0, thumbnail: thumbnail) }
     }
 
+    var smartImportContext: GarmentImportContext {
+        let digests = Set(data.garments.compactMap { $0.photoDigest ?? data.fashionProfiles[$0.id]?.fingerprint })
+        return .init(analyzer: .init(provider: importProvider), history: data.classification, existingDigests: digests)
+    }
+
+    var classificationHistory: GarmentCorrectionHistory { data.classification }
+
+    func setClassificationLearning(_ enabled: Bool) throws {
+        var updated = data
+        updated.classification.enabled = enabled
+        if updated != data { try commit(updated) }
+    }
+
+    func undoClassificationCorrection(_ id: String) throws {
+        var updated = data
+        updated.classification.revoke(id)
+        if updated != data { try commit(updated) }
+    }
+
+    func resetClassificationLearning() throws {
+        var updated = data
+        updated.classification.reset()
+        if updated != data { try commit(updated) }
+    }
+
+    func clearClassificationAnalysis() throws {
+        var updated = data
+        updated.classification.clearDerived()
+        for index in updated.garments.indices {
+            guard var records = updated.garments[index].attributeProvenance else { continue }
+            for (field, record) in records where record.original != nil {
+                if record.source.isUserValue {
+                    records[field]?.original = nil
+                } else {
+                    updated.garments[index].setAttribute(field, value: nil)
+                    records.removeValue(forKey: field)
+                }
+            }
+            updated.garments[index].attributeProvenance = records
+        }
+        if updated != data { try commit(updated) }
+        Task { await importProvider.unload() }
+    }
+
+    func cachedAssessment(for garment: Garment) async -> GarmentPhotoAssessment? {
+        guard let revision = garment.photoID,
+              let evidence = data.classification.evidence(for: revision),
+              let scores = await importProvider.rank(evidence),
+              garments.contains(where: { $0.id == garment.id && $0.photoID == revision }) else { return nil }
+        let profile = fashionProfiles[garment.id]
+        return .init(evidence: evidence, scores: scores, palette: profile?.palette ?? [],
+                     paletteEstimated: profile?.status != .ready, history: data.classification)
+    }
+
+    func assessSavedPhoto(_ garment: Garment) async throws -> GarmentPhotoAssessment? {
+        guard let photoID = garment.photoID, let url = photoURL(for: garment, thumbnail: false) else { return nil }
+        let snapshot = smartImportContext
+        let profile: FashionImageProfile
+        if let stored = fashionProfiles[garment.id], stored.photoID == photoID, !stored.palette.isEmpty {
+            profile = stored
+        } else {
+            profile = try await Task.detached(priority: .userInitiated) { try GarmentImages.profile(at: url, photoID: photoID) }.value
+        }
+        try Task.checkCancellation()
+        let cached = snapshot.history.evidence(for: photoID)
+        let assessment = await snapshot.analyzer.assess(at: url, revision: photoID,
+                                                        digest: garment.photoDigest ?? profile.fingerprint,
+                                                        palette: profile.palette, estimated: profile.status != .ready,
+                                                        cached: cached, history: snapshot.history)
+        try Task.checkCancellation()
+        guard garments.contains(where: { $0.id == garment.id && $0.photoID == photoID }) else { return nil }
+        return assessment
+    }
+
+    func affectedPlannedDates(for garment: Garment) -> [CalendarDay] {
+        let wardrobe = garments.map { $0.id == garment.id ? garment : $0 }
+        return plan.filter {
+            $0.day >= .today && $0.selection.outfit.pieces.contains(garment.id)
+                && !$0.selection.outfit.isComplete(in: wardrobe)
+        }.map(\.day)
+    }
+
     func importGarments(_ pieces: [GarmentFileImport], today: CalendarDay = .today) throws -> Int {
         var known = Set(garments.map(\.id))
         var updated = data
         var photoIDs: [UUID] = []
         do {
-            for piece in pieces where known.insert(piece.id).inserted {
-                let photoID = UUID()
+            for piece in pieces where piece.category != .unknown && known.insert(piece.id).inserted {
+                let photoID = piece.evidence?.photoRevision ?? UUID()
                 photoIDs.append(photoID)
                 let photo = try Data(contentsOf: piece.photoURL)
                 try writePhoto(photo, id: photoID)
-                updated.garments.append(Garment(
-                    id: piece.id, category: piece.category, photoID: photoID, addedOn: today, seasons: piece.seasons
-                ))
+                var garment = piece.reviewed ?? Garment(id: piece.id, category: piece.category, seasons: piece.seasons)
+                garment.id = piece.id
+                garment.category = piece.category
+                garment.photoID = photoID
+                garment.addedOn = today
+                garment.photoDigest = piece.evidence?.digest ?? GarmentVisualEvidence.fingerprint(photo)
+                updated.garments.append(garment)
+                if let evidence = piece.evidence { updated.classification.register(evidence) }
+                updated.classification.recordCommittedEdits(garment, previous: nil, at: Date())
                 if let palette = piece.palette {
                     updated.fashionProfiles[piece.id] = GarmentImages.profile(photoID: photoID, data: photo, palette: palette,
                                                                            estimated: piece.paletteEstimated)
@@ -446,11 +542,24 @@ final class WardrobeStore: TasteLearning {
         return photoIDs.count
     }
 
-    func save(_ garment: Garment, photo: Data?, palette: [FashionSwatch]? = nil, paletteEstimated: Bool = false) throws {
+    func save(_ garment: Garment, photo: Data?, palette: [FashionSwatch]? = nil, paletteEstimated: Bool = false,
+              evidence: GarmentVisualEvidence? = nil) throws {
         var updatedGarment = garment
         let previous = garments.first { $0.id == garment.id }
-        let photoID = photo == nil ? previous?.photoID : UUID()
+        let photoID = photo == nil ? previous?.photoID : (evidence?.photoRevision ?? UUID())
         updatedGarment.photoID = photoID
+        updatedGarment.photoDigest = photo.map { evidence?.digest ?? GarmentVisualEvidence.fingerprint($0) } ?? previous?.photoDigest
+        if let previous, previous.category != updatedGarment.category,
+           let subtype = updatedGarment.fashionAttributes?.subtype,
+           !FashionSubtype.importOptions(for: updatedGarment.category).contains(subtype) {
+            updatedGarment.setAttribute(.subtype, value: nil)
+            updatedGarment.attributeProvenance?.removeValue(forKey: .subtype)
+        }
+        if let previous, previous.photoID != photoID {
+            for (field, record) in updatedGarment.attributeProvenance ?? [:] where record.original?.photoRevision == previous.photoID {
+                updatedGarment.attributeProvenance?[field]?.original = nil
+            }
+        }
         updatedGarment.addedOn = previous == nil ? (garment.addedOn ?? .today) : previous?.addedOn
 
         do {
@@ -468,6 +577,15 @@ final class WardrobeStore: TasteLearning {
                     GarmentImages.profile(photoID: photoID, data: photo, palette: $0, estimated: paletteEstimated)
                 }
             }
+            if let oldID = previous?.photoID, oldID != photoID { updated.classification.invalidate(oldID) }
+            if let evidence, evidence.photoRevision == photoID { updated.classification.register(evidence) }
+            updated.classification.recordCommittedEdits(updatedGarment, previous: previous, at: Date())
+            if let previous, previous.category != updatedGarment.category {
+                let affected = Set(affectedPlannedDates(for: updatedGarment))
+                for index in updated.plan.indices where affected.contains(updated.plan[index].day) {
+                    updated.plan[index].requiresCategoryReview = true
+                }
+            }
             updated.plan = recurringPlan(for: updated, today: .today)
             try commit(updated)
         } catch {
@@ -480,11 +598,13 @@ final class WardrobeStore: TasteLearning {
 
     func remove(_ garment: Garment) throws {
         var updated = data
+        let retiredPhoto = updated.garments.first { $0.id == garment.id }?.photoID
         updated.garments.removeAll { $0.id == garment.id }
         updated.fashionProfiles.removeValue(forKey: garment.id)
+        updated.classification.invalidate(retiredPhoto)
         updated.plan = recurringPlan(for: updated, today: .today)
         try commit(updated)
-        if let photoID = garment.photoID { removePhotos(id: photoID) }
+        if let retiredPhoto { removePhotos(id: retiredPhoto) }
     }
 
     func commit(_ updated: WearThisData) throws {
@@ -545,12 +665,16 @@ final class WardrobeStore: TasteLearning {
     func pausePhotoAnalysis() {
         photoAnalysisRequested = false
         photoAnalysis?.cancel()
-        Task { await semanticProvider.unload() }
+        Task {
+            await semanticProvider.unload()
+            await importProvider.unload()
+        }
     }
 
     func releaseFashionMemory() {
         Task {
             await semanticProvider.unload()
+            await importProvider.unload()
             await recommendationCache.clear()
         }
     }
@@ -655,7 +779,7 @@ final class WardrobeStore: TasteLearning {
             guard updated.schedule.weekdays.contains(day.weekday),
                   !updated.skippedDays.contains(day), !draftDays.contains(day) else { continue }
             if var existing = automatic[day] {
-                if !existing.selection.outfit.isComplete(in: updated.garments),
+                if existing.requiresCategoryReview != true, !existing.selection.outfit.isComplete(in: updated.garments),
                    soldIDs.isDisjoint(with: existing.selection.outfit.pieces),
                    let repaired = generator.repair(
                        existing.selection, context: RecommendationContext(day: day, occasion: .office,

@@ -1,0 +1,763 @@
+{
+  "alteredCategoryRanks" : 0,
+  "alteredSubtypeRanks" : 0,
+  "categoryAware" : {
+    "category" : {
+      "abstained" : 45,
+      "confusion" : {
+        "accessory" : {
+          "accessory" : 29,
+          "outerwear" : 1,
+          "skirts" : 1,
+          "sweaters" : 1,
+          "trousers" : 1
+        },
+        "dress" : {
+          "accessory" : 1,
+          "dress" : 2,
+          "outerwear" : 2,
+          "shirts" : 1,
+          "skirts" : 3
+        },
+        "outerwear" : {
+          "accessory" : 2,
+          "outerwear" : 13,
+          "shirts" : 1,
+          "sweaters" : 2
+        },
+        "shirts" : {
+          "outerwear" : 1,
+          "shirts" : 8
+        },
+        "shoes" : {
+          "accessory" : 1,
+          "shoes" : 15,
+          "skirts" : 1,
+          "trousers" : 1
+        },
+        "skirts" : {
+          "skirts" : 8,
+          "trousers" : 1
+        },
+        "trousers" : {
+          "outerwear" : 1,
+          "shirts" : 1,
+          "trousers" : 16
+        }
+      },
+      "forcedTopOneCorrect" : 91,
+      "forcedTopThreeCorrect" : 109,
+      "images" : 114,
+      "needsManualInput" : 54,
+      "offered" : 69,
+      "offeredCorrect" : 60,
+      "offeredWrong" : 9
+    },
+    "subtype" : {
+      "abstained" : 45,
+      "confusion" : {
+        "bag" : {
+          "bag" : 8,
+          "coat" : 1
+        },
+        "belt" : {
+          "belt" : 5,
+          "shorts" : 1
+        },
+        "boots" : {
+          "boots" : 7,
+          "formalShoes" : 1,
+          "shorts" : 1
+        },
+        "coat" : {
+          "bag" : 1,
+          "blazer" : 3,
+          "coat" : 1,
+          "dressShirt" : 1,
+          "lightJacket" : 1,
+          "rainShell" : 1,
+          "scarf" : 1
+        },
+        "hat" : {
+          "belt" : 1,
+          "hat" : 8
+        },
+        "jeans" : {
+          "blazer" : 1,
+          "chinos" : 1,
+          "jeans" : 5,
+          "shorts" : 2
+        },
+        "sandals" : {
+          "formalShoes" : 2,
+          "jewelry" : 1,
+          "sandals" : 5,
+          "straightSkirt" : 1
+        },
+        "scarf" : {
+          "cardigan" : 1,
+          "flowySkirt" : 1,
+          "scarf" : 7
+        },
+        "shorts" : {
+          "polo" : 1,
+          "shorts" : 8
+        }
+      },
+      "forcedTopOneCorrect" : 54,
+      "forcedTopThreeCorrect" : 66,
+      "images" : 78,
+      "needsManualInput" : 50,
+      "offered" : 33,
+      "offeredCorrect" : 28,
+      "offeredWrong" : 5
+    },
+    "subtypeWithKnownCategory" : {
+      "abstained" : 25,
+      "confusion" : {
+        "bag" : {
+          "bag" : 8,
+          "belt" : 1
+        },
+        "belt" : {
+          "belt" : 6
+        },
+        "boots" : {
+          "boots" : 8,
+          "formalShoes" : 1
+        },
+        "coat" : {
+          "blazer" : 5,
+          "cardigan" : 1,
+          "coat" : 1,
+          "lightJacket" : 1,
+          "rainShell" : 1
+        },
+        "hat" : {
+          "belt" : 1,
+          "hat" : 8
+        },
+        "jeans" : {
+          "chinos" : 1,
+          "jeans" : 6,
+          "shorts" : 2
+        },
+        "sandals" : {
+          "boots" : 1,
+          "formalShoes" : 2,
+          "sandals" : 6
+        },
+        "scarf" : {
+          "scarf" : 9
+        },
+        "shorts" : {
+          "shorts" : 8,
+          "tailoredTrousers" : 1
+        }
+      },
+      "forcedTopOneCorrect" : 60,
+      "forcedTopThreeCorrect" : 77,
+      "images" : 78,
+      "needsManualInput" : 28,
+      "offered" : 53,
+      "offeredCorrect" : 50,
+      "offeredWrong" : 3
+    }
+  },
+  "categoryAwarePlusCorrections" : {
+    "category" : {
+      "abstained" : 45,
+      "confusion" : {
+        "accessory" : {
+          "accessory" : 29,
+          "outerwear" : 1,
+          "skirts" : 1,
+          "sweaters" : 1,
+          "trousers" : 1
+        },
+        "dress" : {
+          "accessory" : 1,
+          "dress" : 2,
+          "outerwear" : 2,
+          "shirts" : 1,
+          "skirts" : 3
+        },
+        "outerwear" : {
+          "accessory" : 2,
+          "outerwear" : 13,
+          "shirts" : 1,
+          "sweaters" : 2
+        },
+        "shirts" : {
+          "outerwear" : 1,
+          "shirts" : 8
+        },
+        "shoes" : {
+          "accessory" : 1,
+          "shoes" : 15,
+          "skirts" : 1,
+          "trousers" : 1
+        },
+        "skirts" : {
+          "skirts" : 8,
+          "trousers" : 1
+        },
+        "trousers" : {
+          "outerwear" : 1,
+          "shirts" : 1,
+          "trousers" : 16
+        }
+      },
+      "forcedTopOneCorrect" : 91,
+      "forcedTopThreeCorrect" : 109,
+      "images" : 114,
+      "needsManualInput" : 54,
+      "offered" : 69,
+      "offeredCorrect" : 60,
+      "offeredWrong" : 9
+    },
+    "subtype" : {
+      "abstained" : 45,
+      "confusion" : {
+        "bag" : {
+          "bag" : 8,
+          "coat" : 1
+        },
+        "belt" : {
+          "belt" : 5,
+          "shorts" : 1
+        },
+        "boots" : {
+          "boots" : 7,
+          "formalShoes" : 1,
+          "shorts" : 1
+        },
+        "coat" : {
+          "bag" : 1,
+          "blazer" : 3,
+          "coat" : 1,
+          "dressShirt" : 1,
+          "lightJacket" : 1,
+          "rainShell" : 1,
+          "scarf" : 1
+        },
+        "hat" : {
+          "belt" : 1,
+          "hat" : 8
+        },
+        "jeans" : {
+          "blazer" : 1,
+          "chinos" : 1,
+          "jeans" : 5,
+          "shorts" : 2
+        },
+        "sandals" : {
+          "formalShoes" : 2,
+          "jewelry" : 1,
+          "sandals" : 5,
+          "straightSkirt" : 1
+        },
+        "scarf" : {
+          "cardigan" : 1,
+          "flowySkirt" : 1,
+          "scarf" : 7
+        },
+        "shorts" : {
+          "polo" : 1,
+          "shorts" : 8
+        }
+      },
+      "forcedTopOneCorrect" : 54,
+      "forcedTopThreeCorrect" : 66,
+      "images" : 78,
+      "needsManualInput" : 50,
+      "offered" : 33,
+      "offeredCorrect" : 28,
+      "offeredWrong" : 5
+    },
+    "subtypeWithKnownCategory" : {
+      "abstained" : 25,
+      "confusion" : {
+        "bag" : {
+          "bag" : 8,
+          "belt" : 1
+        },
+        "belt" : {
+          "belt" : 6
+        },
+        "boots" : {
+          "boots" : 8,
+          "formalShoes" : 1
+        },
+        "coat" : {
+          "blazer" : 5,
+          "cardigan" : 1,
+          "coat" : 1,
+          "lightJacket" : 1,
+          "rainShell" : 1
+        },
+        "hat" : {
+          "belt" : 1,
+          "hat" : 8
+        },
+        "jeans" : {
+          "chinos" : 1,
+          "jeans" : 6,
+          "shorts" : 2
+        },
+        "sandals" : {
+          "boots" : 1,
+          "formalShoes" : 2,
+          "sandals" : 6
+        },
+        "scarf" : {
+          "scarf" : 9
+        },
+        "shorts" : {
+          "shorts" : 8,
+          "tailoredTrousers" : 1
+        }
+      },
+      "forcedTopOneCorrect" : 60,
+      "forcedTopThreeCorrect" : 77,
+      "images" : 78,
+      "needsManualInput" : 28,
+      "offered" : 53,
+      "offeredCorrect" : 50,
+      "offeredWrong" : 3
+    }
+  },
+  "correctionLookupMedianMillis" : 0.41875,
+  "correctionLookupP95Millis" : 0.445833,
+  "foldSizes" : [
+    24,
+    26,
+    20,
+    17,
+    27
+  ],
+  "images" : 114,
+  "macClassificationMedianMillis" : 27.463041,
+  "macClassificationP95Millis" : 33.632959,
+  "manifestSHA256" : "42ed5e90fbdbfae4e671c82902789a9021bdf2f3e14aaaf67d0b23c01c8225b6",
+  "modelRevision" : "fashionclip-2.0-7e3ba62\/center-bilinear-srgb-v1\/2",
+  "originalModelUnconstrained" : {
+    "category" : {
+      "abstained" : 29,
+      "confusion" : {
+        "accessory" : {
+          "accessory" : 33
+        },
+        "dress" : {
+          "accessory" : 3,
+          "dress" : 4,
+          "outerwear" : 1,
+          "skirts" : 1
+        },
+        "outerwear" : {
+          "accessory" : 1,
+          "dress" : 1,
+          "outerwear" : 10,
+          "sweaters" : 5,
+          "trousers" : 1
+        },
+        "shirts" : {
+          "shirts" : 9
+        },
+        "shoes" : {
+          "accessory" : 1,
+          "shoes" : 16,
+          "trousers" : 1
+        },
+        "skirts" : {
+          "dress" : 1,
+          "skirts" : 5,
+          "trousers" : 3
+        },
+        "trousers" : {
+          "accessory" : 2,
+          "shoes" : 2,
+          "sweaters" : 1,
+          "trousers" : 13
+        }
+      },
+      "forcedTopOneCorrect" : 90,
+      "forcedTopThreeCorrect" : 112,
+      "images" : 114,
+      "needsManualInput" : 39,
+      "offered" : 85,
+      "offeredCorrect" : 75,
+      "offeredWrong" : 10
+    },
+    "subtype" : {
+      "abstained" : 27,
+      "confusion" : {
+        "bag" : {
+          "bag" : 8,
+          "belt" : 1
+        },
+        "belt" : {
+          "belt" : 6
+        },
+        "boots" : {
+          "boots" : 8,
+          "formalShoes" : 1
+        },
+        "coat" : {
+          "bag" : 1,
+          "blazer" : 2,
+          "cardigan" : 1,
+          "casualDress" : 1,
+          "coat" : 1,
+          "hoodie" : 1,
+          "lightJacket" : 1,
+          "tailoredTrousers" : 1
+        },
+        "hat" : {
+          "belt" : 1,
+          "hat" : 8
+        },
+        "jeans" : {
+          "belt" : 1,
+          "boots" : 1,
+          "hoodie" : 1,
+          "jeans" : 4,
+          "shorts" : 1,
+          "sneakers" : 1
+        },
+        "sandals" : {
+          "formalShoes" : 2,
+          "jewelry" : 1,
+          "sandals" : 5,
+          "shorts" : 1
+        },
+        "scarf" : {
+          "scarf" : 9
+        },
+        "shorts" : {
+          "belt" : 1,
+          "shorts" : 8
+        }
+      },
+      "forcedTopOneCorrect" : 57,
+      "forcedTopThreeCorrect" : 69,
+      "images" : 78,
+      "needsManualInput" : 31,
+      "offered" : 51,
+      "offeredCorrect" : 47,
+      "offeredWrong" : 4
+    },
+    "subtypeWithKnownCategory" : {
+      "abstained" : 0,
+      "confusion" : {
+
+      },
+      "forcedTopOneCorrect" : 0,
+      "forcedTopThreeCorrect" : 0,
+      "images" : 0,
+      "needsManualInput" : 0,
+      "offered" : 0,
+      "offeredCorrect" : 0,
+      "offeredWrong" : 0
+    }
+  },
+  "scoringCalls" : 114,
+  "totalScoreAdjustments" : 0,
+  "trainingCategoryEventsPerFold" : [
+    8,
+    4,
+    8,
+    8,
+    8
+  ],
+  "trainingEventsPerFold" : [
+    11,
+    7,
+    10,
+    11,
+    9
+  ],
+  "trainingSubtypeEventsPerFold" : [
+    3,
+    3,
+    2,
+    3,
+    1
+  ],
+  "unrelatedAfter" : {
+    "category" : {
+      "abstained" : 23,
+      "confusion" : {
+        "accessory" : {
+          "accessory" : 6,
+          "outerwear" : 1
+        },
+        "shirts" : {
+          "outerwear" : 1,
+          "shirts" : 2
+        },
+        "shoes" : {
+          "accessory" : 1,
+          "shoes" : 15,
+          "skirts" : 1,
+          "trousers" : 1
+        },
+        "skirts" : {
+          "skirts" : 8,
+          "trousers" : 1
+        },
+        "trousers" : {
+          "outerwear" : 1,
+          "shirts" : 1,
+          "trousers" : 16
+        }
+      },
+      "forcedTopOneCorrect" : 47,
+      "forcedTopThreeCorrect" : 52,
+      "images" : 55,
+      "needsManualInput" : 25,
+      "offered" : 32,
+      "offeredCorrect" : 30,
+      "offeredWrong" : 2
+    },
+    "subtype" : {
+      "abstained" : 37,
+      "confusion" : {
+        "bag" : {
+          "bag" : 8,
+          "coat" : 1
+        },
+        "belt" : {
+          "belt" : 5,
+          "shorts" : 1
+        },
+        "boots" : {
+          "boots" : 2,
+          "formalShoes" : 1
+        },
+        "coat" : {
+          "blazer" : 1,
+          "lightJacket" : 1,
+          "scarf" : 1
+        },
+        "hat" : {
+          "belt" : 1,
+          "hat" : 8
+        },
+        "jeans" : {
+          "blazer" : 1,
+          "chinos" : 1,
+          "jeans" : 5,
+          "shorts" : 2
+        },
+        "sandals" : {
+          "formalShoes" : 1,
+          "sandals" : 4,
+          "straightSkirt" : 1
+        },
+        "scarf" : {
+          "cardigan" : 1,
+          "flowySkirt" : 1,
+          "scarf" : 7
+        },
+        "shorts" : {
+          "polo" : 1,
+          "shorts" : 8
+        }
+      },
+      "forcedTopOneCorrect" : 47,
+      "forcedTopThreeCorrect" : 55,
+      "images" : 63,
+      "needsManualInput" : 40,
+      "offered" : 26,
+      "offeredCorrect" : 23,
+      "offeredWrong" : 3
+    },
+    "subtypeWithKnownCategory" : {
+      "abstained" : 15,
+      "confusion" : {
+        "bag" : {
+          "bag" : 8,
+          "belt" : 1
+        },
+        "belt" : {
+          "belt" : 6
+        },
+        "boots" : {
+          "boots" : 2,
+          "formalShoes" : 1
+        },
+        "coat" : {
+          "blazer" : 1,
+          "cardigan" : 1,
+          "lightJacket" : 1
+        },
+        "hat" : {
+          "belt" : 1,
+          "hat" : 8
+        },
+        "jeans" : {
+          "chinos" : 1,
+          "jeans" : 6,
+          "shorts" : 2
+        },
+        "sandals" : {
+          "formalShoes" : 1,
+          "sandals" : 5
+        },
+        "scarf" : {
+          "scarf" : 9
+        },
+        "shorts" : {
+          "shorts" : 8,
+          "tailoredTrousers" : 1
+        }
+      },
+      "forcedTopOneCorrect" : 52,
+      "forcedTopThreeCorrect" : 62,
+      "images" : 63,
+      "needsManualInput" : 18,
+      "offered" : 48,
+      "offeredCorrect" : 45,
+      "offeredWrong" : 3
+    }
+  },
+  "unrelatedBefore" : {
+    "category" : {
+      "abstained" : 23,
+      "confusion" : {
+        "accessory" : {
+          "accessory" : 6,
+          "outerwear" : 1
+        },
+        "shirts" : {
+          "outerwear" : 1,
+          "shirts" : 2
+        },
+        "shoes" : {
+          "accessory" : 1,
+          "shoes" : 15,
+          "skirts" : 1,
+          "trousers" : 1
+        },
+        "skirts" : {
+          "skirts" : 8,
+          "trousers" : 1
+        },
+        "trousers" : {
+          "outerwear" : 1,
+          "shirts" : 1,
+          "trousers" : 16
+        }
+      },
+      "forcedTopOneCorrect" : 47,
+      "forcedTopThreeCorrect" : 52,
+      "images" : 55,
+      "needsManualInput" : 25,
+      "offered" : 32,
+      "offeredCorrect" : 30,
+      "offeredWrong" : 2
+    },
+    "subtype" : {
+      "abstained" : 37,
+      "confusion" : {
+        "bag" : {
+          "bag" : 8,
+          "coat" : 1
+        },
+        "belt" : {
+          "belt" : 5,
+          "shorts" : 1
+        },
+        "boots" : {
+          "boots" : 2,
+          "formalShoes" : 1
+        },
+        "coat" : {
+          "blazer" : 1,
+          "lightJacket" : 1,
+          "scarf" : 1
+        },
+        "hat" : {
+          "belt" : 1,
+          "hat" : 8
+        },
+        "jeans" : {
+          "blazer" : 1,
+          "chinos" : 1,
+          "jeans" : 5,
+          "shorts" : 2
+        },
+        "sandals" : {
+          "formalShoes" : 1,
+          "sandals" : 4,
+          "straightSkirt" : 1
+        },
+        "scarf" : {
+          "cardigan" : 1,
+          "flowySkirt" : 1,
+          "scarf" : 7
+        },
+        "shorts" : {
+          "polo" : 1,
+          "shorts" : 8
+        }
+      },
+      "forcedTopOneCorrect" : 47,
+      "forcedTopThreeCorrect" : 55,
+      "images" : 63,
+      "needsManualInput" : 40,
+      "offered" : 26,
+      "offeredCorrect" : 23,
+      "offeredWrong" : 3
+    },
+    "subtypeWithKnownCategory" : {
+      "abstained" : 15,
+      "confusion" : {
+        "bag" : {
+          "bag" : 8,
+          "belt" : 1
+        },
+        "belt" : {
+          "belt" : 6
+        },
+        "boots" : {
+          "boots" : 2,
+          "formalShoes" : 1
+        },
+        "coat" : {
+          "blazer" : 1,
+          "cardigan" : 1,
+          "lightJacket" : 1
+        },
+        "hat" : {
+          "belt" : 1,
+          "hat" : 8
+        },
+        "jeans" : {
+          "chinos" : 1,
+          "jeans" : 6,
+          "shorts" : 2
+        },
+        "sandals" : {
+          "formalShoes" : 1,
+          "sandals" : 5
+        },
+        "scarf" : {
+          "scarf" : 9
+        },
+        "shorts" : {
+          "shorts" : 8,
+          "tailoredTrousers" : 1
+        }
+      },
+      "forcedTopOneCorrect" : 52,
+      "forcedTopThreeCorrect" : 62,
+      "images" : 63,
+      "needsManualInput" : 18,
+      "offered" : 48,
+      "offeredCorrect" : 45,
+      "offeredWrong" : 3
+    }
+  }
+}
