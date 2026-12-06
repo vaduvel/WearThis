@@ -53,10 +53,19 @@ enum FashionStyle: String, CaseIterable, Codable, Hashable, Identifiable, Sendab
 }
 
 enum FashionPattern: String, CaseIterable, Codable, Identifiable, Sendable {
-    case solid, patterned
+    case solid, patterned, stripes, checks, floral, graphic
 
     var id: Self { self }
-    var title: String { self == .solid ? "Uni" : "Cu imprimeu sau model" }
+    var title: String {
+        switch self {
+        case .solid: "Uni"
+        case .patterned: "Alt imprimeu sau model"
+        case .stripes: "Dungi"
+        case .checks: "Carouri"
+        case .floral: "Floral"
+        case .graphic: "Imprimeu grafic"
+        }
+    }
 }
 
 enum FashionRole: String, CaseIterable, Codable, Hashable, Sendable {
@@ -85,6 +94,7 @@ enum FashionRole: String, CaseIterable, Codable, Hashable, Sendable {
 
 enum FashionSubtype: String, Codable, CaseIterable, Identifiable, Sendable {
     case tee, polo, dressShirt, hoodie, sweater, jeans, chinos, tailoredTrousers, shorts
+    case straightSkirt, flowySkirt, casualDress, tailoredDress, eveningDress, jumpsuit
     case sneakers, loafers, formalShoes, sandals, boots, blazer, cardigan, lightJacket, coat, rainShell
     case bag, belt, scarf, hat, jewelry
 
@@ -125,6 +135,12 @@ enum FashionSubtype: String, Codable, CaseIterable, Identifiable, Sendable {
         case .chinos: .init("Chinos", ["chinos"], .bottom, 0.50, 1, [.smartCasual, .classic])
         case .tailoredTrousers: .init("Pantaloni de costum", ["pantaloni de costum", "pantaloni eleganti", "tailored trousers"], .bottom, 0.80, 1, [.business, .classic])
         case .shorts: .init("Pantaloni scurți", ["pantaloni scurti", "shorts"], .bottom, 0.15, 0, [.casual, .sporty], [.summer])
+        case .straightSkirt: .init("Fustă dreaptă", ["fusta dreapta", "fusta creion", "pencil skirt"], .bottom, 0.75, 1, [.business, .classic])
+        case .flowySkirt: .init("Fustă fluidă", ["fusta fluida", "fusta plisata", "pleated skirt"], .bottom, 0.52, 1, [.classic, .smartCasual])
+        case .casualDress: .init("Rochie de zi", ["rochie de zi", "rochie casual", "day dress"], .onePiece, 0.38, 1, [.casual, .minimalist])
+        case .tailoredDress: .init("Rochie structurată", ["rochie structurata", "rochie tip sacou", "tailored dress"], .onePiece, 0.76, 1, [.business, .classic])
+        case .eveningDress: .init("Rochie de seară", ["rochie de seara", "rochie de ocazie", "evening dress"], .onePiece, 0.92, 1, [.formal, .classic])
+        case .jumpsuit: .init("Salopetă", ["salopeta", "jumpsuit"], .onePiece, 0.49, 1, [.casual, .smartCasual])
         case .sneakers: .init("Pantofi sport", ["pantofi sport", "adidasi", "sneakers"], .footwear, 0.25, 0, [.casual, .streetwear, .sporty])
         case .loafers: .init("Mocasini", ["mocasini", "loafers"], .footwear, 0.65, 0, [.smartCasual, .classic])
         case .formalShoes: .init("Pantofi eleganți", ["pantofi eleganti", "pantofi de costum"], .footwear, 0.90, 0, [.formal, .business])
@@ -144,6 +160,8 @@ enum FashionSubtype: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 
     static func options(for category: GarmentCategory) -> [Self] {
+        let skirts: Set<Self> = [.straightSkirt, .flowySkirt]
+        if category == .skirts { return allCases.filter(skirts.contains) }
         let roles: Set<FashionRole>
         switch category.outfitCategory {
         case .top: roles = [.top, .midLayer]
@@ -156,6 +174,7 @@ enum FashionSubtype: String, Codable, CaseIterable, Identifiable, Sendable {
         }
         return allCases.filter {
             roles.contains($0.definition.role) && (category.outfitCategory != .top || $0 != .blazer)
+                && (category != .trousers || !skirts.contains($0))
         }
     }
 
@@ -181,6 +200,93 @@ struct FashionAttributes: Codable, Equatable, Sendable {
     var size: String?
     var material: String?
     var fit: String?
+    var silhouette: FashionSilhouette?
+    var length: FashionLength?
+    var texture: FashionTexture?
+}
+
+enum FashionSilhouette: String, CaseIterable, Codable, Identifiable, Sendable {
+    case fitted, straight, relaxed, voluminous
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .fitted: "Apropiată de corp"
+        case .straight: "Dreaptă"
+        case .relaxed: "Lejeră"
+        case .voluminous: "Voluminoasă"
+        }
+    }
+
+    static func confirmed(by fit: String?) -> Self? {
+        switch FashionAttributeText.normalized(fit) {
+        case "cambrat", "cambrata", "slim", "fitted", "slim fit": .fitted
+        case "drept", "dreapta", "straight", "regular", "regular fit": .straight
+        case "lejer", "lejera", "relaxed", "relaxed fit": .relaxed
+        case "voluminos", "voluminoasa", "oversize", "oversized": .voluminous
+        default: nil
+        }
+    }
+}
+
+enum FashionLength: String, CaseIterable, Codable, Identifiable, Sendable {
+    case cropped, regular, longline
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .cropped: "Scurtă"
+        case .regular: "Medie"
+        case .longline: "Lungă"
+        }
+    }
+}
+
+enum FashionTexture: String, CaseIterable, Codable, Identifiable, Sendable {
+    case smooth, textured, knit, sheen
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .smooth: "Netedă"
+        case .textured: "Texturată"
+        case .knit: "Tricotată"
+        case .sheen: "Lucioasă"
+        }
+    }
+}
+
+enum FashionMaterial: Sendable {
+    case linen, denim, wool, satin, leather, cotton, knit
+
+    static func confirmed(by material: String?) -> Self? {
+        guard let material, !material.isEmpty else { return nil }
+        let words = Set(FashionAttributeText.normalized(material).split { !$0.isLetter }.map(String.init))
+        if words == ["in"] { return .linen }
+        let matches: [(Set<String>, Self)] = [
+            (["linen"], .linen), (["denim"], .denim), (["lana", "wool"], .wool),
+            (["satin", "matase", "silk"], .satin), (["piele", "leather"], .leather),
+            (["bumbac", "cotton"], .cotton), (["tricot", "knit"], .knit),
+        ]
+        let known = matches.compactMap { words.isDisjoint(with: $0.0) ? nil : $0.1 }
+        return known.count == 1 ? known.first : nil
+    }
+
+    var texture: FashionTexture? {
+        switch self {
+        case .denim: .textured
+        case .satin: .sheen
+        case .knit: .knit
+        default: nil
+        }
+    }
+}
+
+private enum FashionAttributeText {
+    static func normalized(_ value: String?) -> String {
+        (value ?? "").folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "ro"))
+            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
 }
 
 enum FashionTemperature: String, CaseIterable, Codable, Identifiable, Sendable {

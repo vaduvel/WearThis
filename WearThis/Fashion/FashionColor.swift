@@ -129,6 +129,38 @@ enum FashionColor {
         }
     }
 
+    static func outfitHarmony(_ first: [FashionSwatch], _ second: [FashionSwatch], accent: Bool) -> Double? {
+        guard let a = first.first, let b = second.first else { return nil }
+        func pair(_ first: FashionSwatch, _ second: FashionSwatch) -> Double {
+            let base = harmony(first.lab, second.lab)
+            let neutral = first.color.isNeutral || second.color.isNeutral
+            let quiet = min(first.lab.chroma, second.lab.chroma) <= 0.10
+            let contrast = abs(first.lab.lightness - second.lab.lightness)
+            if first.color == second.color, first.color != .other {
+                return max(base, contrast < 0.08 ? 0.89 : 0.95)
+            }
+            if neutral && quiet { return max(base, contrast >= 0.20 ? 0.93 : 0.87) }
+            return base
+        }
+
+        var blend = 0.0
+        var mass = 0.0
+        var echo = false
+        for (index, swatch) in first.enumerated() {
+            for (otherIndex, other) in second.enumerated() {
+                let share = swatch.fraction * other.fraction
+                blend += share * pair(swatch, other)
+                mass += share
+                if (index > 0 || otherIndex > 0), swatch.fraction >= 0.12, other.fraction >= 0.12,
+                   swatch.color == other.color, swatch.color != .other { echo = true }
+            }
+        }
+        guard mass > 0 else { return nil }
+        let dominance = accent ? 0.45 : 0.65
+        let accentBonus = echo ? 0.055 : 0
+        return FashionRules.clamp(dominance * pair(a, b) + (1 - dominance) * blend / mass + accentBonus)
+    }
+
     static func extract(from image: CGImage) -> [FashionSwatch] {
         guard let bitmap = bitmap(from: image, maxDimension: 256) else { return [] }
         let count = bitmap.width * bitmap.height

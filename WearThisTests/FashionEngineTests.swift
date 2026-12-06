@@ -325,6 +325,79 @@ struct FashionEngineTests {
         #expect(FashionColor.extract(from: empty).isEmpty)
     }
 
+    @Test func roleAwareCompatibilitySeparatesFormalCoordinatesAndPracticalCasualCombinations() throws {
+        let dress = Garment(name: "Rochie de seară", category: .dress, color: .navy)
+        let dayDress = Garment(name: "Rochie de zi", category: .dress, color: .navy)
+        let formal = Garment(name: "Pantofi eleganți", category: .shoes, color: .black)
+        let sneakers = Garment(name: "Pantofi sport", category: .shoes, color: .black)
+        let day = fashionDay("2027-07-07")
+        let event = RecommendationContext(day: day, occasion: .event)
+        let errands = RecommendationContext(day: day, occasion: .errands)
+        let engine = OutfitRecommender(wardrobe: [dress, dayDress, formal, sneakers])
+        let evening = try #require(engine.result(for: .init(context: event, requiredIDs: [dress.id])).candidates.first)
+        let afternoon = try #require(engine.result(for: .init(context: errands, requiredIDs: [dayDress.id])).candidates.first)
+        #expect(evening.outfit.pieces == [dress.id, formal.id])
+        #expect(evening.reasons.contains(.complementaryRoles))
+        #expect(afternoon.outfit.pieces == [dayDress.id, sneakers.id])
+        #expect(FashionCompatibility.pair(FashionPiece(dress), FashionPiece(dayDress), context: event).score == nil)
+        let neighbors = try #require(FashionCompatibility.styleAffinity([.classic], [.business]))
+        let distant = try #require(FashionCompatibility.styleAffinity([.formal], [.sporty]))
+        #expect(neighbors > distant)
+    }
+
+    @Test func confirmedSilhouettesTexturesAndLayerLengthsAffectOnlyRelevantPairings() throws {
+        let top = Garment(name: "Pulover", category: .sweaters, color: .gray,
+                          fashionAttributes: .init(material: "Tricot", fit: "oversized", length: .longline))
+        let trousers = Garment(name: "Chinos", category: .trousers, color: .black,
+                               fashionAttributes: .init(silhouette: .fitted, texture: .smooth))
+        let shoe = Garment(name: "Mocasini", category: .shoes, color: .brown)
+        let coat = Garment(name: "Palton", category: .outerwear, color: .black,
+                           fashionAttributes: .init(silhouette: .fitted, length: .cropped))
+        let relaxedCoat = Garment(name: "Palton", category: .outerwear, color: .black,
+                                  fashionAttributes: .init(silhouette: .relaxed, length: .regular))
+        let context = RecommendationContext(day: fashionDay("2027-01-03"), occasion: .office)
+        let base = [top, trousers, shoe].map { FashionPiece($0) }
+        let balanced = FashionScoring.quality(base, context: context)
+        #expect(balanced.complementarity.balancedProportions)
+        #expect(balanced.complementarity.coordinatedMaterials)
+        #expect(FashionScoring.reasons(base, quality: balanced, context: context).contains(.balancedProportions))
+        let tight = FashionScoring.quality(base + [FashionPiece(coat)], context: context)
+        let room = FashionScoring.quality(base + [FashionPiece(relaxedCoat)], context: context)
+        #expect(room.layering > tight.layering)
+        let decoded = try JSONDecoder().decode(FashionAttributes.self, from: Data(#"{"material":"lână","fit":"slim"}"#.utf8))
+        #expect(decoded.silhouette == nil)
+        #expect(FashionSilhouette.confirmed(by: decoded.fit) == .fitted)
+        #expect(FashionMaterial.confirmed(by: decoded.material) == .wool)
+        #expect(FashionMaterial.confirmed(by: "amestec") == nil)
+    }
+
+    @Test func knownNeutralsAndAnEchoedAccentAreRankedWithoutGuessingPatternOrLighting() throws {
+        let white = FashionColor.labeled(.white)
+        let navy = FashionColor.labeled(.navy)
+        let rust = FashionSwatch(rgb: 0xB93639, fraction: 0.20, color: .red)
+        let patterned = [FashionSwatch(rgb: 0xF5F5F5, fraction: 0.80, color: .white), rust]
+        let red = FashionColor.labeled(.red)
+        let green = FashionColor.labeled(.green)
+        let neutrals = try #require(FashionColor.outfitHarmony(white, navy, accent: false))
+        #expect(neutrals >= 0.90)
+        #expect((FashionColor.outfitHarmony(patterned, red, accent: true) ?? 0)
+                > (FashionColor.outfitHarmony(patterned, green, accent: true) ?? 0))
+        var top = Garment(name: "Cămașă", category: .shirts, color: .red, fashionAttributes: .init(pattern: .stripes))
+        let skirt = Garment(name: "Fustă fluidă", category: .skirts, color: .green, fashionAttributes: .init(pattern: .floral))
+        let pairPenalty = FashionCompatibility.patternPenalty(FashionPiece(top), FashionPiece(skirt))
+        #expect(pairPenalty > 0)
+        top.fashionAttributes?.pattern = nil
+        #expect(FashionCompatibility.patternPenalty(FashionPiece(top), FashionPiece(skirt)) == 0)
+        let photo = UUID()
+        top.photoID = photo
+        top.color = .other
+        let estimated = FashionImageProfile(photoID: photo, fingerprint: "test-palette", palette: white, status: .partial)
+        let pieces = [FashionPiece(top, profile: estimated), FashionPiece(skirt)]
+        let context = RecommendationContext(day: fashionDay("2027-07-07"), conditions: .init(allSeasons: true))
+        let quality = FashionScoring.quality(pieces, context: context)
+        #expect(!FashionScoring.reasons(pieces, quality: quality, context: context).contains(.coordinatedColors))
+    }
+
     @MainActor @Test func stalePhotoAnalysisCannotResurrectAnOldRevision() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

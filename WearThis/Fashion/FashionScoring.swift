@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum FashionRules {
-    static let version = 2
+    static let version = 3
     static let beamWidth = 40
     static let poolLimit = 20
     static let completeLimit = 120
@@ -21,6 +21,10 @@ struct FashionPiece: Sendable {
     let warmth: Int?
     let styles: Set<FashionStyle>
     let pattern: FashionPattern?
+    let material: FashionMaterial?
+    let silhouette: FashionSilhouette?
+    let length: FashionLength?
+    let texture: FashionTexture?
     let palette: [FashionSwatch]
     let paletteVerified: Bool
 
@@ -38,7 +42,8 @@ struct FashionPiece: Sendable {
         case .formal: formality = 0.85
         case .versatile: formality = definition?.formality
         }
-        warmth = garment.fashionAttributes?.warmth ?? definition?.warmth
+        let manualWarmth = garment.fashionAttributes?.warmth.flatMap { (0...3).contains($0) ? $0 : nil }
+        warmth = manualWarmth ?? definition?.warmth
         if let chosenStyles = garment.fashionAttributes?.styles {
             styles = chosenStyles
         } else if garment.style != .versatile {
@@ -47,6 +52,11 @@ struct FashionPiece: Sendable {
             styles = definition?.styles ?? []
         }
         pattern = garment.fashionAttributes?.pattern
+        let material = FashionMaterial.confirmed(by: garment.fashionAttributes?.material)
+        self.material = material
+        silhouette = garment.fashionAttributes?.silhouette ?? FashionSilhouette.confirmed(by: garment.fashionAttributes?.fit)
+        length = garment.fashionAttributes?.length
+        texture = garment.fashionAttributes?.texture ?? material?.texture
         let knownColor = FashionColor.labeled(garment.color)
         if !knownColor.isEmpty {
             palette = knownColor
@@ -72,6 +82,7 @@ struct FashionQuality: Equatable, Sendable {
     let weather: Double?
     let layering: Double
     let coverage: Double
+    let complementarity: FashionCompatibility.Evidence
 
     var score: Double {
         var weighted = 0.28 * style + 0.25 * color + 0.10 * layering
@@ -102,6 +113,9 @@ enum FashionReason: Equatable, Sendable {
     case personalConditions
     case retainedSelection
     case suitableTemperature
+    case complementaryRoles
+    case balancedProportions
+    case coordinatedMaterials
 
     var title: String {
         switch self {
@@ -118,6 +132,9 @@ enum FashionReason: Equatable, Sendable {
         case .personalConditions: "Ține cont de feedbackul tău în condiții similare."
         case .retainedSelection: "Include piesele pe care ai ales să le păstrezi."
         case .suitableTemperature: "Grosimea pieselor se potrivește temperaturii alese."
+        case .complementaryRoles: "Tipurile de piese se completează pentru această combinație."
+        case .balancedProportions: "Croielile înregistrate echilibrează volumele pieselor."
+        case .coordinatedMaterials: "Materialele sau texturile cunoscute se potrivesc."
         }
     }
 }
@@ -177,17 +194,21 @@ enum FashionScoring {
     }
 
     static func quality(_ pieces: [FashionPiece], context: RecommendationContext) -> FashionQuality {
-        let core = pieces.filter { $0.role != .accessory }
         var styleSum = 0.0
         var stylePairs = 0
         var coherence = 0.0
         var formalityPairs = 0
         var colorSum = 0.0
         var colorWeight = 0.0
+        var interactionSum = 0.0
+        var interactionWeight = 0.0
+        var patterns = 0.0
+        var interaction = FashionCompatibility.Evidence()
         for (index, first) in pieces.enumerated() {
             for second in pieces.dropFirst(index + 1) {
-                if first.role != .accessory && second.role != .accessory {
-                    if let affinity = similarity(first.styles, second.styles) {
+                let accent = first.role == .accessory || second.role == .accessory
+                if !accent {
+                    if let affinity = FashionCompatibility.styleAffinity(first.styles, second.styles) {
                         styleSum += affinity
                         stylePairs += 1
                     }
@@ -196,7 +217,17 @@ enum FashionScoring {
                         formalityPairs += 1
                     }
                 }
-                if let harmony = FashionColor.harmony(first.palette, second.palette) {
+                let relation = FashionCompatibility.pair(first, second, context: context)
+                if let score = relation.score {
+                    let weight = accent ? 0.25 : 1.0
+                    interactionSum += weight * score
+                    interactionWeight += weight
+                    interaction.complementaryRoles = interaction.complementaryRoles || (!accent && relation.complementaryRoles)
+                    interaction.balancedProportions = interaction.balancedProportions || relation.balancedProportions
+                    interaction.coordinatedMaterials = interaction.coordinatedMaterials || relation.coordinatedMaterials
+                }
+                patterns += FashionCompatibility.patternPenalty(first, second)
+                if let harmony = FashionColor.outfitHarmony(first.palette, second.palette, accent: accent) {
                     let weight = paletteWeight(first.role, second.role)
                     let reliability = first.paletteVerified && second.paletteVerified ? 1.0 : 0.65
                     colorSum += weight * (0.60 + reliability * (harmony - 0.60))
@@ -206,8 +237,9 @@ enum FashionScoring {
         }
         let affinity = stylePairs == 0 ? 0.60 : styleSum / Double(stylePairs)
         let formalityCoherence = formalityPairs == 0 ? 0.60 : coherence / Double(formalityPairs)
-        let multiplePatterns = core.filter { $0.pattern == .patterned }.count >= 2
-        let style = FashionRules.clamp(0.65 * affinity + 0.35 * formalityCoherence - (multiplePatterns ? 0.08 : 0))
+        interaction.score = interactionWeight > 0 ? interactionSum / interactionWeight : nil
+        let originalStyle = 0.65 * affinity + 0.35 * formalityCoherence
+        let style = FashionRules.clamp(0.67 * originalStyle + 0.33 * (interaction.score ?? originalStyle) - min(0.18, patterns))
         let color = colorWeight == 0 ? 0.60 : colorSum / colorWeight
         let coverage = pieces.isEmpty ? 0 : pieces.reduce(0.0) { total, piece in
             let color = piece.palette.isEmpty ? 0 : (piece.paletteVerified ? 1.0 : 0.5)
@@ -218,7 +250,7 @@ enum FashionScoring {
             occasion: context.targetFormality.map { occasionFit(pieces, target: $0) },
             weather: weatherFit(pieces, context: context),
             layering: layeringFit(pieces, context: context),
-            coverage: coverage
+            coverage: coverage, complementarity: interaction
         )
     }
 
@@ -231,6 +263,11 @@ enum FashionScoring {
             reasons.append(.coordinatedColors)
         }
         if (quality.occasion ?? 0) >= 0.77 { reasons.append(.suitableFormality) }
+        if quality.complementarity.balancedProportions { reasons.append(.balancedProportions) }
+        if quality.complementarity.complementaryRoles && (quality.complementarity.score ?? 0) >= 0.75 {
+            reasons.append(.complementaryRoles)
+        }
+        if quality.complementarity.coordinatedMaterials { reasons.append(.coordinatedMaterials) }
         if context.conditions.strictDressCode && pieces.contains(where: { $0.role.isCore && $0.formality == nil }) {
             reasons.append(.unknownDressCodeAttributes)
         }
@@ -270,10 +307,10 @@ enum FashionScoring {
         for piece in pieces {
             guard let formality = piece.formality else { continue }
             let value = piece.role == .accessory ? 0.25 : (piece.role.isCore ? 1 : 0.65)
-            sum += formality * value
+            sum += FashionRules.clamp(1 - abs(formality - target) / 0.75) * value
             weight += value
         }
-        return weight == 0 ? 0.60 : FashionRules.clamp(1 - abs(sum / weight - target) / 0.75)
+        return weight == 0 ? 0.60 : sum / weight
     }
 
     private static func weatherFit(_ pieces: [FashionPiece], context: RecommendationContext) -> Double? {
@@ -311,10 +348,13 @@ enum FashionScoring {
 
     private static func layeringFit(_ pieces: [FashionPiece], context: RecommendationContext) -> Double {
         let layers = pieces.filter { $0.role == .midLayer || $0.role == .outerwear }
-        if layers.count == 2 && layers.allSatisfy({ ($0.warmth ?? 0) >= 3 }) { return 0.55 }
+        let adjustment = FashionCompatibility.layeringAdjustment(pieces)
+        if layers.count == 2 && layers.allSatisfy({ ($0.warmth ?? 0) >= 3 }) { return FashionRules.clamp(0.55 + adjustment) }
         if layers.isEmpty { return needsLayers(context) ? 0.73 : 1 }
-        if needsLayers(context) { return layers.contains(where: { $0.warmth != nil }) ? 0.97 : 0.78 }
-        return layers.contains(where: { $0.warmth == nil }) ? 0.75 : 0.95
+        if needsLayers(context) {
+            return FashionRules.clamp((layers.contains(where: { $0.warmth != nil }) ? 0.97 : 0.78) + adjustment)
+        }
+        return FashionRules.clamp((layers.contains(where: { $0.warmth == nil }) ? 0.75 : 0.95) + adjustment)
     }
 }
 

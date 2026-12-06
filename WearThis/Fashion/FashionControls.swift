@@ -111,6 +111,18 @@ struct FashionAttributeEditor: View {
             Section("Detalii opționale") {
                 TextField("Material", text: text(\.material))
                 TextField("Croială", text: text(\.fit))
+                Picker("Silueta piesei", selection: binding(\.silhouette)) {
+                    Text("Necunoscută").tag(FashionSilhouette?.none)
+                    ForEach(FashionSilhouette.allCases) { Text($0.title).tag(Optional($0)) }
+                }
+                Picker("Lungime", selection: binding(\.length)) {
+                    Text("Necunoscută").tag(FashionLength?.none)
+                    ForEach(FashionLength.allCases) { Text($0.title).tag(Optional($0)) }
+                }
+                Picker("Textură", selection: binding(\.texture)) {
+                    Text("Necunoscută").tag(FashionTexture?.none)
+                    ForEach(FashionTexture.allCases) { Text($0.title).tag(Optional($0)) }
+                }
                 TextField("Mărime", text: text(\.size))
             }
         }
