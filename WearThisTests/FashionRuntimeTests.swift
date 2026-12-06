@@ -74,6 +74,61 @@ struct FashionRuntimeTests {
         #expect(piece.pattern == .solid)
     }
 
+    @Test func semanticConfidenceIsConservativeAndScopedToTheConfirmedCategory() {
+        let scores = [
+            SemanticPrototypeScore(group: "subtype", label: "sandals", score: 0.8),
+            .init(group: "subtype", label: "dressShirt", score: 0.5),
+            .init(group: "subtype", label: "tee", score: 0.4),
+            .init(group: "style", label: "classic", score: 0.45),
+            .init(group: "style", label: "business", score: 0.44),
+            .init(group: "formality", label: "formal", score: 0.45),
+            .init(group: "formality", label: "casual", score: 0.24),
+            .init(group: "pattern", label: "striped", score: 0.10),
+            .init(group: "pattern", label: "floral", score: 0.05),
+        ]
+        let hints = FashionSemanticPolicy.hints(from: scores, category: .shirts, embedding: [])
+        #expect(hints.subtype == .dressShirt)
+        #expect(hints.styles.isEmpty)
+        #expect(hints.formality == .formal)
+        #expect(hints.pattern == nil)
+        let photo = UUID()
+        var garment = Garment(name: "Tricou", category: .shirts, color: .green, photoID: photo,
+                              fashionAttributes: .init(subtype: .tee, pattern: .solid, formality: .casual))
+        let profile = FashionImageProfile(photoID: photo, fingerprint: "photo", palette: FashionColor.labeled(.red), status: .ready,
+                                         semanticHints: hints, analysisCategory: .shirts, semanticRevision: FashionCLIPInput.semanticRevision)
+        #expect(profile.currentHints(for: garment, enabled: true) == hints)
+        #expect(profile.currentHints(for: garment) == nil)
+        #expect(FashionPiece(garment, profile: profile).subtype == .tee)
+        #expect(FashionPiece(garment, profile: profile).pattern == .solid)
+        #expect(FashionPiece(garment, profile: profile).formality == 0.25)
+        garment.category = .dress
+        #expect(profile.currentHints(for: garment, enabled: true) == nil)
+        #expect(FashionImageProfile.needsAnalysis(profile, photoID: photo, category: .dress, semanticEnabled: true))
+        #expect(!FashionImageProfile.needsAnalysis(profile, photoID: photo, category: .dress, semanticEnabled: false))
+    }
+
+    @MainActor @Test func unchangedPhotoWithChangedCategoryRejectsInFlightAnalysis() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 128, height: 128)).image { canvas in
+            UIColor.blue.setFill()
+            canvas.fill(CGRect(x: 0, y: 0, width: 128, height: 128))
+        }
+        let photo = try #require(image.jpegData(compressionQuality: 0.85))
+        try store.save(Garment(category: .shirts), photo: photo)
+        var garment = try #require(store.garments.first)
+        let photoID = try #require(garment.photoID)
+        garment.category = .dress
+        try store.save(garment, photo: nil)
+        let result = FashionImageProfile(photoID: photoID, fingerprint: "stale", palette: [], status: .ready,
+                                         analysisCategory: .shirts, semanticRevision: FashionCLIPInput.semanticRevision)
+        try store.recordPhotoProfile(result, for: garment.id)
+        #expect(store.fashionProfiles[garment.id] == nil)
+        #expect(store.garments.first?.photoID == photoID)
+        #expect(store.garments.first?.category == .dress)
+    }
+
     @Test func measuredColdStartSearchStaysBoundedOnLargeWardrobes() {
         let clock = ContinuousClock()
         let day = fashionDay("2027-04-15")

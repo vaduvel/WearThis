@@ -8,6 +8,8 @@ enum FashionCLIPInput {
     static let dimension = 512
     static let preprocessing = "center-bilinear-srgb-v1"
     static let modelVersion = "fashionclip-2.0-7e3ba62"
+    static let prototypeVersion = 2
+    static let semanticRevision = "\(modelVersion)/\(preprocessing)/\(prototypeVersion)"
     static let artifactLimit = 120_000_000
     private static let mean = [0.48145466, 0.4578275, 0.40821073]
     private static let deviation = [0.26862954, 0.26130258, 0.27577711]

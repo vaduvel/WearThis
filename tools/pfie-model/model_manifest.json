@@ -17,6 +17,6 @@
   "input": {"name": "pixel_values", "shape": [1, 3, 224, 224], "type": "Float32", "color_space": "sRGB"},
   "preprocessing": {"version": "center-bilinear-srgb-v1", "mean": [0.48145466, 0.4578275, 0.40821073], "std": [0.26862954, 0.26130258, 0.27577711]},
   "output": {"name": "embedding", "shape": [1, 512], "type": "Float32", "normalized": true},
-  "prototype_version": 1,
+  "prototype_version": 2,
   "release_enabled": false
 }

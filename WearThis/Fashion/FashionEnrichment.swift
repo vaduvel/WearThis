@@ -1,4 +1,5 @@
 import CoreML
+import Accelerate
 import Foundation
 
 struct FashionSemanticHints: Codable, Equatable, Sendable {
@@ -6,6 +7,85 @@ struct FashionSemanticHints: Codable, Equatable, Sendable {
     let subtype: FashionSubtype?
     let styleAffinities: [FashionStyle: Double]
     let patternLabel: String?
+    var formality: FashionFormalityHint?
+    var embedding: [Float]?
+
+    var pattern: FashionPattern? {
+        switch patternLabel {
+        case "striped": .stripes
+        case "checked": .checks
+        case "other": .patterned
+        default: patternLabel.flatMap(FashionPattern.init(rawValue:))
+        }
+    }
+
+    var styles: Set<FashionStyle> {
+        Set(styleAffinities.sorted { a, b in
+            a.value == b.value ? a.key.rawValue < b.key.rawValue : a.value > b.value
+        }.prefix(2).map(\.key))
+    }
+
+    static func similarity(_ first: FashionSemanticHints, _ second: FashionSemanticHints) -> Double? {
+        guard first.modelVersion == second.modelVersion,
+              let a = first.embedding, let b = second.embedding,
+              a.count == FashionCLIPInput.dimension, b.count == a.count else { return nil }
+        let score = Double(vDSP.dot(a, b))
+        return score.isFinite ? max(-1, min(1, score)) : nil
+    }
+}
+
+enum FashionFormalityHint: String, CaseIterable, Codable, Identifiable, Sendable {
+    case casual, smartCasual, formal
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .casual: "Casual"
+        case .smartCasual: "Smart casual"
+        case .formal: "Elegant"
+        }
+    }
+
+    var value: Double {
+        switch self {
+        case .casual: 0.25
+        case .smartCasual: 0.55
+        case .formal: 0.85
+        }
+    }
+}
+
+struct SemanticPrototypeScore {
+    let group: String
+    let label: String
+    let score: Double
+}
+
+enum FashionSemanticPolicy {
+    private static let minimumScore = 0.16
+    private static let margin = 0.03
+
+    static func hints(from results: [SemanticPrototypeScore], category: GarmentCategory, embedding: [Float]) -> FashionSemanticHints {
+        func top(_ group: String, allowed: Set<String>? = nil) -> SemanticPrototypeScore? {
+            let eligible = results.filter { $0.group == group && $0.score.isFinite && (allowed?.contains($0.label) ?? true) }
+                .sorted { a, b in a.score == b.score ? a.label < b.label : a.score > b.score }
+            guard eligible.count >= 2, eligible[0].score >= minimumScore, eligible[0].score - eligible[1].score >= margin else { return nil }
+            return eligible[0]
+        }
+        let subtypes = Set(FashionSubtype.options(for: category).map(\.rawValue))
+        let styleScores = results.filter { $0.group == "style" && $0.score.isFinite }
+        var styles: [FashionStyle: Double] = [:]
+        if let highest = styleScores.map(\.score).max(), let lowest = styleScores.map(\.score).min(), highest - lowest >= margin {
+            for entry in styleScores where entry.score >= minimumScore && entry.score >= highest - 0.02 && entry.score >= lowest + margin {
+                if let style = FashionStyle(rawValue: entry.label) { styles[style] = entry.score }
+            }
+        }
+        return FashionSemanticHints(modelVersion: FashionCLIPInput.modelVersion,
+                                    subtype: top("subtype", allowed: subtypes).flatMap { FashionSubtype(rawValue: $0.label) },
+                                    styleAffinities: styles, patternLabel: top("pattern")?.label,
+                                    formality: top("formality").flatMap { FashionFormalityHint(rawValue: $0.label) },
+                                    embedding: embedding)
+    }
 }
 
 struct GarmentAnalysisInput: Sendable {
@@ -24,10 +104,12 @@ struct LocalGarmentEnrichment: GarmentEnriching {
     func enrich(_ input: GarmentAnalysisInput) async throws -> FashionImageProfile {
         try Task.checkCancellation()
         var profile = try GarmentImages.profile(at: input.url, photoID: input.photoID)
-        if FashionFeatures.fashionCLIPEnabled {
+        if await semanticProvider.isConfigured {
             try Task.checkCancellation()
             profile.semanticHints = await semanticProvider.analyze(input)
+            profile.semanticRevision = FashionCLIPInput.semanticRevision
         }
+        profile.analysisCategory = input.category
         return profile
     }
 }
@@ -36,7 +118,7 @@ actor FashionCLIPProvider {
     private struct Prototype: Decodable {
         let group: String
         let label: String
-        let vector: [Double]
+        let vector: [Float]
     }
 
     private struct PrototypeSet: Decodable {
@@ -57,6 +139,7 @@ actor FashionCLIPProvider {
     private let prototypeURL: URL?
     private var resources: Resources?
     private var attempted = false
+    var isConfigured: Bool { enabled && modelURL != nil && prototypeURL != nil }
 
     init(enabled: Bool = FashionFeatures.fashionCLIPEnabled,
          modelURL: URL? = Bundle.main.url(forResource: "FashionCLIP", withExtension: "mlmodelc"),
@@ -71,28 +154,11 @@ actor FashionCLIPProvider {
               let tensor = try? FashionCLIPInput.tensor(from: input.url),
               let vector = try? FashionCLIPInput.embedding(input: tensor, model: resources.model),
               !Task.isCancelled else { return nil }
+        let embedding = vector.map(Float.init)
         let scores = resources.prototypes.map { prototype in
-            (prototype, zip(vector, prototype.vector).reduce(0.0) { $0 + $1.0 * $1.1 })
+            SemanticPrototypeScore(group: prototype.group, label: prototype.label, score: Double(vDSP.dot(embedding, prototype.vector)))
         }
-        let permitted = Set(FashionSubtype.options(for: input.category).map(\.rawValue))
-        func top(_ group: String, allowed: Set<String>? = nil) -> String? {
-            let sorted = scores.filter { row in row.0.group == group && (allowed?.contains(row.0.label) ?? true) }
-                .sorted { a, b in a.1 == b.1 ? a.0.label < b.0.label : a.1 > b.1 }
-            guard sorted.count >= 2, sorted[0].1 - sorted[1].1 >= 0.03 else { return nil }
-            return sorted[0].0.label
-        }
-        var styles: [FashionStyle: Double] = [:]
-        let styleScores = scores.filter { $0.0.group == "style" }
-        if let low = styleScores.map(\.1).min(), let high = styleScores.map(\.1).max(), high - low >= 0.03 {
-            for entry in styleScores {
-                if let style = FashionStyle(rawValue: entry.0.label) {
-                    styles[style] = FashionRules.clamp((entry.1 - low) / (high - low))
-                }
-            }
-        }
-        return FashionSemanticHints(modelVersion: FashionCLIPInput.modelVersion,
-                                    subtype: top("subtype", allowed: permitted).flatMap(FashionSubtype.init(rawValue:)),
-                                    styleAffinities: styles, patternLabel: top("pattern"))
+        return FashionSemanticPolicy.hints(from: scores, category: input.category, embedding: embedding)
     }
 
     func unload() {
@@ -109,14 +175,19 @@ actor FashionCLIPProvider {
               let bytes = try? Data(contentsOf: prototypeURL),
               let decoded = try? JSONDecoder().decode(PrototypeSet.self, from: bytes),
               decoded.modelVersion == FashionCLIPInput.modelVersion, decoded.preprocessing == FashionCLIPInput.preprocessing,
-              decoded.version == 1, decoded.dimension == FashionCLIPInput.dimension, (1...128).contains(decoded.entries.count),
+              decoded.version == FashionCLIPInput.prototypeVersion, decoded.dimension == FashionCLIPInput.dimension,
+              (1...128).contains(decoded.entries.count),
+              Set(decoded.entries.map { "\($0.group)/\($0.label)" }).count == decoded.entries.count,
               decoded.entries.allSatisfy({ entry in
                   entry.vector.count == decoded.dimension && entry.vector.allSatisfy(\.isFinite)
                     && abs(entry.vector.reduce(0) { $0 + $1 * $1 } - 1) < 0.01
               }) else { return nil }
         let configuration = MLModelConfiguration()
         configuration.computeUnits = .all
-        guard let model = try? MLModel(contentsOf: modelURL, configuration: configuration) else { return nil }
+        guard let model = try? MLModel(contentsOf: modelURL, configuration: configuration),
+              model.modelDescription.inputDescriptionsByName["pixel_values"]?.multiArrayConstraint?.shape.map(\.intValue) == [1, 3, 224, 224],
+              model.modelDescription.outputDescriptionsByName["embedding"]?.multiArrayConstraint?.shape.map(\.intValue) == [1, FashionCLIPInput.dimension]
+        else { return nil }
         let loaded = Resources(model: model, prototypes: decoded.entries)
         resources = loaded
         return loaded

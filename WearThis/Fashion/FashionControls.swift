@@ -90,6 +90,10 @@ struct FashionAttributeEditor: View {
                     Text("Medie").tag(Optional(2))
                     Text("Groasă").tag(Optional(3))
                 }
+                Picker("Grad de eleganță", selection: binding(\.formality)) {
+                    Text("Automat").tag(FashionFormalityHint?.none)
+                    ForEach(FashionFormalityHint.allCases) { Text($0.title).tag(Optional($0)) }
+                }
                 Picker("Potrivită pentru ploaie", selection: binding(\.rainSuitable)) {
                     Text("Necunoscut").tag(Bool?.none)
                     Text("Da").tag(Optional(true))

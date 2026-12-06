@@ -392,14 +392,6 @@ private struct GarmentEditor: View {
                     if let profile = store.fashionProfiles[garment.id], let main = profile.palette.first {
                         LabeledContent(profile.status == .ready ? "Culoare sugerată" : "Culoare estimată", value: main.color.title)
                     }
-                    if let suggested = store.fashionProfiles[garment.id]?.semanticHints?.subtype,
-                       garment.fashionAttributes?.subtype == nil, FashionSubtype.options(for: garment.category).contains(suggested) {
-                        Button("Folosește tipul sugerat · \(suggested.definition.title)") {
-                            var attributes = garment.fashionAttributes ?? FashionAttributes()
-                            attributes.subtype = suggested
-                            garment.fashionAttributes = attributes
-                        }
-                    }
                     if garment.photoID != nil {
                         Button("Reanalizează poza", systemImage: "viewfinder") {
                             do {
@@ -413,6 +405,9 @@ private struct GarmentEditor: View {
                     if let analysisMessage {
                         Text(analysisMessage).font(.footnote).foregroundStyle(WearStyle.secondary)
                     }
+                }
+                if let hints = store.fashionProfiles[garment.id]?.currentHints(for: garment) {
+                    semanticSuggestions(hints)
                 }
                 if let message {
                     Section {
@@ -497,6 +492,41 @@ private struct GarmentEditor: View {
             Button("Fotografiază", systemImage: "camera") { camera = true }
                 .disabled(working)
         }
+    }
+
+    @ViewBuilder private func semanticSuggestions(_ hints: FashionSemanticHints) -> some View {
+        let current = garment.fashionAttributes ?? FashionAttributes()
+        let subtype = current.subtype == nil ? hints.subtype : nil
+        let pattern = current.pattern == nil ? hints.pattern : nil
+        let formality = current.formality == nil && garment.style == .versatile ? hints.formality : nil
+        let styles = current.styles == nil && garment.style == .versatile ? hints.styles : []
+        if subtype != nil || pattern != nil || formality != nil || !styles.isEmpty {
+            Section {
+                if let subtype {
+                    Button("Tip · \(subtype.definition.title)") { applyHint(\.subtype, subtype) }
+                }
+                if let pattern {
+                    Button("Model · \(pattern.title)") { applyHint(\.pattern, pattern) }
+                }
+                if let formality {
+                    Button("Eleganță · \(formality.title)") { applyHint(\.formality, formality) }
+                }
+                if !styles.isEmpty {
+                    Button("Stil · \(styles.map(\.title).sorted().joined(separator: ", "))") { applyHint(\.styles, styles) }
+                }
+            } header: {
+                Text("Sugestii din poză")
+            } footer: {
+                Text("Atinge o sugestie pe care o recunoști și salvează piesa.")
+            }
+        }
+    }
+
+    private func applyHint<Value>(_ field: WritableKeyPath<FashionAttributes, Value?>, _ value: Value) {
+        var attributes = garment.fashionAttributes ?? FashionAttributes()
+        guard attributes[keyPath: field] == nil else { return }
+        attributes[keyPath: field] = value
+        garment.fashionAttributes = attributes
     }
 
     private func loadPhoto(_ source: GarmentImportSource) async {

@@ -18,7 +18,13 @@ VOCABULARY = {
         "boots": "pair of boots", "blazer": "tailored blazer", "cardigan": "button-front knitted cardigan",
         "lightJacket": "lightweight jacket", "coat": "heavy winter coat", "rainShell": "rain shell jacket",
         "bag": "handbag", "belt": "belt", "scarf": "scarf", "hat": "hat", "jewelry": "piece of jewelry",
+        "straightSkirt": "straight pencil skirt", "flowySkirt": "a flowy pleated skirt",
+        "casualDress": "casual daytime dress", "tailoredDress": "structured business dress",
+        "eveningDress": "formal evening gown", "jumpsuit": "jumpsuit",
     },
+    "category": {"shirts": "a shirt or blouse", "sweaters": "a knit sweater", "trousers": "a pair of trousers or shorts",
+                 "skirts": "a skirt", "dress": "a dress or jumpsuit", "outerwear": "a jacket or coat",
+                 "shoes": "a shoe or boot", "accessory": "a fashion accessory such as a hat, bag, scarf or belt"},
     "style": {"casual": "casual", "minimalist": "minimalist", "classic": "classic", "smartCasual": "smart casual",
               "business": "business", "formal": "formal", "streetwear": "streetwear", "sporty": "sporty"},
     "formality": {"casual": "casual wear", "smartCasual": "smart casual clothing", "formal": "formal wear"},
@@ -28,6 +34,7 @@ VOCABULARY = {
 
 TEMPLATES = {
     "subtype": ("a photo of a {}", "a fashion product photo of a {}", "a catalog image showing a {}"),
+    "category": ("a photo of {}", "a fashion product photo of {}", "a catalog image showing {}"),
     "style": ("a piece of {} clothing", "a clothing item in the {} style", "a fashion catalog photo with a {} aesthetic"),
     "formality": ("an example of {}", "a fashion product used for {}", "a clothing catalog image showing {}"),
     "pattern": ("a garment with {}", "a fashion product photo of clothing with {}", "a fabric design with {}"),

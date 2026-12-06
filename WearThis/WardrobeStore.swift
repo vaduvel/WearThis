@@ -571,7 +571,8 @@ final class WardrobeStore: TasteLearning {
     }
 
     func recordPhotoProfile(_ profile: FashionImageProfile, for id: UUID) throws {
-        guard garments.contains(where: { $0.id == id && $0.photoID == profile.photoID }) else { return }
+        guard let garment = garments.first(where: { $0.id == id && $0.photoID == profile.photoID }),
+              profile.analysisCategory.map({ $0 == garment.category }) ?? true else { return }
         var updated = data
         updated.fashionProfiles[id] = profile
         if updated != data { try commit(updated) }
@@ -583,10 +584,11 @@ final class WardrobeStore: TasteLearning {
             if photoAnalysisRequested && Task.isCancelled { queuePhotoAnalysis() }
         }
         while photoAnalysisRequested && !Task.isCancelled {
+            let semanticEnabled = await semanticProvider.isConfigured
             let pending = garments.filter { garment in
                 guard let photoID = garment.photoID else { return false }
-                let profile = fashionProfiles[garment.id]
-                return profile?.photoID != photoID || profile?.schemaVersion != FashionImageProfile.version
+                return FashionImageProfile.needsAnalysis(fashionProfiles[garment.id], photoID: photoID,
+                                                        category: garment.category, semanticEnabled: semanticEnabled)
             }.prefix(12)
             if pending.isEmpty { return }
             for garment in pending {
@@ -594,12 +596,14 @@ final class WardrobeStore: TasteLearning {
                 let provider = LocalGarmentEnrichment(semanticProvider: semanticProvider)
                 let input = GarmentAnalysisInput(url: url, photoID: photoID, category: garment.category)
                 let work = Task.detached(priority: .utility) { try await provider.enrich(input) }
-                let profile = await withTaskCancellationHandler {
+                var profile = await withTaskCancellationHandler {
                     (try? await work.value) ?? FashionImageProfile(photoID: photoID, fingerprint: "", palette: [], status: .failed)
                 } onCancel: {
                     work.cancel()
                 }
                 guard !Task.isCancelled else { return }
+                profile.analysisCategory = garment.category
+                if semanticEnabled { profile.semanticRevision = FashionCLIPInput.semanticRevision }
                 do {
                     try recordPhotoProfile(profile, for: garment.id)
                 } catch {

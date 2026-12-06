@@ -325,4 +325,17 @@ struct FashionImageProfile: Codable, Equatable, Sendable {
     let status: Status
     var schemaVersion = Self.version
     var semanticHints: FashionSemanticHints?
+    var analysisCategory: GarmentCategory?
+    var semanticRevision: String?
+
+    func currentHints(for garment: Garment, enabled: Bool = FashionFeatures.fashionCLIPEnabled) -> FashionSemanticHints? {
+        guard enabled, garment.photoID == photoID, garment.category == analysisCategory,
+              semanticRevision == FashionCLIPInput.semanticRevision, semanticHints?.modelVersion == FashionCLIPInput.modelVersion else { return nil }
+        return semanticHints
+    }
+
+    static func needsAnalysis(_ profile: Self?, photoID: UUID, category: GarmentCategory, semanticEnabled: Bool) -> Bool {
+        guard let profile, profile.photoID == photoID, profile.schemaVersion == version else { return true }
+        return semanticEnabled && (profile.semanticRevision != FashionCLIPInput.semanticRevision || profile.analysisCategory != category)
+    }
 }

@@ -203,6 +203,7 @@ struct FashionAttributes: Codable, Equatable, Sendable {
     var silhouette: FashionSilhouette?
     var length: FashionLength?
     var texture: FashionTexture?
+    var formality: FashionFormalityHint?
 }
 
 enum FashionSilhouette: String, CaseIterable, Codable, Identifiable, Sendable {

@@ -37,10 +37,14 @@ struct FashionPiece: Sendable {
         let definition = subtype?.definition
         role = garment.fashionRole(subtype: subtype)
         seasons = garment.seasonProfile(subtype: subtype)
-        switch garment.style {
-        case .casual: formality = 0.22
-        case .formal: formality = 0.85
-        case .versatile: formality = definition?.formality
+        if let confirmed = garment.fashionAttributes?.formality {
+            formality = confirmed.value
+        } else {
+            switch garment.style {
+            case .casual: formality = 0.22
+            case .formal: formality = 0.85
+            case .versatile: formality = definition?.formality
+            }
         }
         let manualWarmth = garment.fashionAttributes?.warmth.flatMap { (0...3).contains($0) ? $0 : nil }
         warmth = manualWarmth ?? definition?.warmth
