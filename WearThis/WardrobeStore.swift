@@ -51,6 +51,8 @@ final class WardrobeStore: TasteLearning {
     private(set) var recommendationRevision: UInt64 = 0
     private let directory: URL
     private let manifest: URL
+    private let tasteArchive: URL
+    @ObservationIgnored private var tasteReplay: Task<Void, Never>?
     @ObservationIgnored private var photoAnalysis: Task<Void, Never>?
     @ObservationIgnored private var photoAnalysisRequested = false
     @ObservationIgnored private let semanticProvider = FashionCLIPProvider()
@@ -59,9 +61,10 @@ final class WardrobeStore: TasteLearning {
     init(directory: URL = URL.applicationSupportDirectory.appending(path: "WearThis", directoryHint: .isDirectory)) {
         self.directory = directory
         manifest = directory.appending(path: "wardrobe.json")
+        tasteArchive = directory.appending(path: "taste-checkpoints.plist")
         do {
             data = try JSONDecoder().decode(WearThisData.self, from: Data(contentsOf: manifest))
-            tasteSnapshot = TasteSnapshot(history: data.taste)
+            refreshTaste()
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             // The first save creates the local wardrobe.
         } catch {
@@ -488,12 +491,49 @@ final class WardrobeStore: TasteLearning {
         guard !storageUnavailable else { throw CocoaError(.fileWriteUnknown) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try JSONEncoder().encode(updated).write(to: manifest, options: .atomic)
-        if updated.garments != data.garments || updated.fashionProfiles != data.fashionProfiles || updated.taste != data.taste
+        let tasteChanged = updated.taste != data.taste
+        if updated.garments != data.garments || updated.fashionProfiles != data.fashionProfiles || tasteChanged
             || updated.wearHistory != data.wearHistory || updated.recent != data.recent {
             recommendationRevision &+= 1
         }
-        if updated.taste != data.taste { tasteSnapshot = TasteSnapshot(history: updated.taste) }
         data = updated
+        if tasteChanged { refreshTaste() }
+    }
+
+    private func refreshTaste() {
+        tasteReplay?.cancel()
+        tasteReplay = nil
+        let history = data.taste
+        let file = tasteArchive
+        guard history.enabled, history.events.count >= TasteReplay.minimumHistorySize else {
+            tasteSnapshot = TasteSnapshot(history: history)
+            try? FileManager.default.removeItem(at: file)
+            return
+        }
+
+        tasteSnapshot = .empty
+        tasteReplay = Task { [weak self] in
+            let worker = Task.detached(priority: .utility) {
+                TasteReplay.restore(history, archive: try? Data(contentsOf: file, options: .mappedIfSafe))
+            }
+            let result = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+            guard !Task.isCancelled, let self else { return }
+            self.tasteReplay = nil
+            guard let result else { return }
+            self.tasteSnapshot = result.snapshot
+            self.recommendationRevision &+= 1
+            if let archive = result.archive {
+                try? archive.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                var location = file
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                try? location.setResourceValues(values)
+            }
+        }
+    }
+
+    func waitForTasteReplay() async {
+        await tasteReplay?.value
     }
 
     func queuePhotoAnalysis() {
@@ -587,7 +627,14 @@ final class WardrobeStore: TasteLearning {
     }
 
     private func recurringPlan(for updated: WearThisData, today: CalendarDay) -> [PlannedLook] {
-        let taste = updated.taste == data.taste ? tasteSnapshot : TasteSnapshot(history: updated.taste)
+        let taste: TasteSnapshot
+        if updated.taste == data.taste {
+            taste = tasteSnapshot
+        } else if updated.taste.events.count < TasteReplay.minimumHistorySize {
+            taste = TasteSnapshot(history: updated.taste)
+        } else {
+            taste = .empty
+        }
         let generator = OutfitRecommender(wardrobe: updated.garments, profiles: updated.fashionProfiles, wear: updated.wearHistory, taste: taste)
         var planned = updated.plan.filter { !$0.recurring }
         let manualByDay = Dictionary(uniqueKeysWithValues: planned.map { ($0.day, $0) })

@@ -108,7 +108,7 @@ private struct RankedFashionOutfit {
     let coreIDs: Set<UUID>
     let quality: FashionQuality
     let score: Double
-    let personal: Double
+    let preference: TasteSnapshot.Estimate?
     let retained: Int
     let changed: Int
     let order: String
@@ -228,7 +228,8 @@ struct FashionSearch {
             let ordered = FashionTemplate.sorted(garments)
             let quality = FashionScoring.quality(ordered, context: context)
             let outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: ordered.map(\.id))
-            let personal = weight > 0 ? taste.preference(TasteFeatures(pieces: ordered), in: context) : 0.5
+            let preference = weight > 0 ? taste.estimate(TasteFeatures(pieces: ordered), in: context) : nil
+            let personal = preference?.probability ?? 0.5
             let repeatPenalty = FashionFeatures.pfieEnabled ? taste.repeatPenalty(for: outfit, in: context) : 0
             let casualPenalty = context.occasion == .office
                 ? 0.018 * Double(ordered.filter { $0.role.isCore && $0.garment.style == .casual }.count) : 0
@@ -239,7 +240,7 @@ struct FashionSearch {
                 pieces: ordered,
                 outfit: outfit,
                 coreIDs: Set(ordered.filter(\.role.isCore).map(\.id)),
-                quality: quality, score: score, personal: personal, retained: request.preferredIDs.intersection(ids).count,
+                quality: quality, score: score, preference: preference, retained: request.preferredIDs.intersection(ids).count,
                 changed: changing.subtracting(ids).count, order: ordered.map { $0.id.uuidString }.joined(separator: "|")
             )
         }
@@ -334,7 +335,8 @@ struct FashionSearch {
         return .init(candidates: selected.map { row in
             var reasons = FashionScoring.reasons(row.pieces, quality: row.quality, context: context)
             if !request.requiredIDs.isEmpty { reasons.insert(.retainedSelection, at: 0) }
-            if row.personal > 0.5005 { reasons.insert(.personalPreference, at: 0) }
+            if row.preference?.previousChoices == true { reasons.insert(.personalPreference, at: 0) }
+            if row.preference?.conditionsFeedback == true { reasons.insert(.personalConditions, at: 0) }
             if qualifying.isEmpty { reasons.append(.limitedMatch) }
             return OutfitCandidate(outfit: row.outfit, coreIDs: row.coreIDs, quality: row.quality, score: row.score, reasons: reasons)
         }, approximate: budget.approximate, operations: budget.spent)

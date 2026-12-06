@@ -210,6 +210,36 @@ struct FashionTasteTests {
         #expect(StyleObservation(history: history, endingOn: end, windowDays: 2).outfits == 0)
     }
 
+    @Test func repeatedRatingsChangeTheFirstRankedOutfitWithoutChangingCompatibility() throws {
+        let fixture = fashionFixture()
+        var first = fixture[0]
+        first.id = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+        var second = first
+        second.id = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+        let wardrobe = [first, second, fixture[2], fixture[3]]
+        let context = RecommendationContext(day: fashionDay("2027-07-07"), occasion: .office)
+        let request = RecommendationRequest(context: context, limit: 2)
+        let baseline = OutfitRecommender(wardrobe: wardrobe).result(for: request)
+        let original = try #require(baseline.candidates.first)
+        #expect(original.outfit.pieces.contains(first.id))
+
+        let features = TasteFeatures(pieces: [second, fixture[2], fixture[3]].map { FashionPiece($0) })
+        var history = TasteHistory()
+        for index in 0..<18 {
+            history.record(event("ranking-like-\(index)", index, day: index, kind: .like, features: features))
+        }
+        let preferred = OutfitRecommender(wardrobe: wardrobe, taste: TasteSnapshot(history: history)).result(for: request)
+        let revised = try #require(preferred.candidates.first)
+        #expect(revised.outfit.pieces.contains(second.id))
+        #expect(revised.quality == original.quality)
+        #expect(revised.reasons.contains(.personalPreference))
+        for index in 0..<45 {
+            history.record(event("ranking-dislike-\(index)", index + 20, day: index + 20, kind: .dislike, features: features))
+        }
+        let reconsidered = OutfitRecommender(wardrobe: wardrobe, taste: TasteSnapshot(history: history)).result(for: request)
+        #expect(reconsidered.candidates.first?.outfit.pieces.contains(first.id) == true)
+    }
+
     private func event(_ source: String, _ sequence: Int, day offset: Int, occasion: Occasion = .office,
                        kind: TasteEvent.Kind, features: TasteFeatures) -> TasteEvent {
         let day = fashionDay("2027-01-01").adding(offset)

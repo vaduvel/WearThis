@@ -99,6 +99,7 @@ enum FashionReason: Equatable, Sendable {
     case missingColdLayer
     case limitedMatch
     case personalPreference
+    case personalConditions
     case retainedSelection
     case suitableTemperature
 
@@ -114,6 +115,7 @@ enum FashionReason: Equatable, Sendable {
         case .missingColdLayer: "Verifică dacă ai nevoie de o geacă sau de încă un strat."
         case .limitedMatch: "Este cea mai apropiată combinație dintre opțiunile disponibile."
         case .personalPreference: "Ține cont de alegerile tale anterioare."
+        case .personalConditions: "Ține cont de feedbackul tău în condiții similare."
         case .retainedSelection: "Include piesele pe care ai ales să le păstrezi."
         case .suitableTemperature: "Grosimea pieselor se potrivește temperaturii alese."
         }

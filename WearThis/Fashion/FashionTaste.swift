@@ -188,8 +188,13 @@ struct TasteEvent: Codable, Equatable, Sendable, Identifiable {
 }
 
 struct TasteHistory: Codable, Equatable, Sendable {
-    var enabled = FashionFeatures.personalizationEnabled
-    private(set) var events: [TasteEvent] = []
+    var enabled: Bool
+    private(set) var events: [TasteEvent]
+
+    init(enabled: Bool = FashionFeatures.personalizationEnabled, events: [TasteEvent] = []) {
+        self.enabled = enabled
+        self.events = events
+    }
 
     mutating func record(_ event: TasteEvent) {
         guard enabled, !event.features.values.isEmpty,
@@ -232,23 +237,43 @@ struct TasteHistory: Codable, Equatable, Sendable {
 
     private static func voteSource(for outfit: Outfit) -> String { "vote/\(outfit.occasion.rawValue)/\(outfit.fashionSignature)" }
 
-    func evidence() -> [(TasteEvent, Double)] {
-        let ordered = events.filter { $0.featureVersion == TasteFeatures.version }.sorted {
-            $0.timestamp == $1.timestamp ? $0.id.uuidString < $1.id.uuidString : $0.timestamp < $1.timestamp
+    var orderedEvents: [TasteEvent] {
+        events.sorted {
+            if $0.timestamp != $1.timestamp { return $0.timestamp < $1.timestamp }
+            if $0.id != $1.id { return $0.id.uuidString < $1.id.uuidString }
+            return $0.sourceAction < $1.sourceAction
         }
-        var positive: [String: Double] = [:]
-        return ordered.compactMap { event in
-            guard event.kind.usesPositiveCap else { return (event, event.kind.strength) }
+    }
+
+    struct Evidence: Codable, Sendable {
+        private var positive: [String: Double] = [:]
+        private var actions: Set<String> = []
+
+        mutating func weight(for event: TasteEvent) -> Double? {
+            guard event.featureVersion == TasteFeatures.version, !event.features.values.isEmpty,
+                  actions.insert(event.sourceAction).inserted else { return nil }
+            guard event.kind.usesPositiveCap else { return event.kind.strength }
             let key = "\(event.day.id)/\(event.signature)"
             let weight = max(0, min(event.kind.strength, 2 - positive[key, default: 0]))
             positive[key, default: 0] += weight
-            return weight > 0 ? (event, weight) : nil
+            return weight > 0 ? weight : nil
+        }
+    }
+
+    func evidence() -> [(TasteEvent, Double)] {
+        var limits = Evidence()
+        return orderedEvents.compactMap { event in
+            limits.weight(for: event).map { (event, $0) }
         }
     }
 }
 
-struct TasteSnapshot: Sendable, Equatable {
-    private struct Scope: Sendable, Equatable {
+struct TasteSnapshot: Codable, Sendable, Equatable {
+    static let modelVersion = 2
+    static let policyVersion = 2
+    static let configurationVersion = 1
+
+    private struct Scope: Codable, Sendable, Equatable {
         var weights: [String: Double] = [:]
         var evidence = 0.0
 
@@ -265,11 +290,11 @@ struct TasteSnapshot: Sendable, Equatable {
                 let updated = weights[key, default: 0] * (1 - 0.15 * 0.01) + 0.15 * gradient * value
                 weights[key] = max(-4, min(4, updated))
             }
-            let excess = weights.count - 10_000
-            if excess > 0 {
+            if weights.count > 10_000 {
+                // Leave room for new features so consecutive events do not each sort a full scope.
                 let removed = weights.sorted { a, b in
                     abs(a.value) == abs(b.value) ? a.key < b.key : abs(a.value) < abs(b.value)
-                }.prefix(excess)
+                }.prefix(weights.count - 9_750)
                 for item in removed { weights.removeValue(forKey: item.key) }
             }
             evidence += strength
@@ -290,7 +315,7 @@ struct TasteSnapshot: Sendable, Equatable {
         }
     }
 
-    private mutating func apply(_ event: TasteEvent, strength: Double) {
+    mutating func apply(_ event: TasteEvent, strength: Double) {
         let reason = event.kind == .dislike ? event.reason : nil
         let features = event.features.selecting { key in
             reason?.matches(key) ?? !(key.hasPrefix("weather/") || key.hasPrefix("thermal/") || key.hasPrefix("comfort/"))
@@ -339,11 +364,23 @@ struct TasteSnapshot: Sendable, Equatable {
     }
 
     func preference(_ features: TasteFeatures, in context: RecommendationContext) -> Double {
+        estimate(features, in: context).probability
+    }
+
+    struct Estimate {
+        let probability: Double
+        let previousChoices: Bool
+        let conditionsFeedback: Bool
+    }
+
+    func estimate(_ features: TasteFeatures, in context: RecommendationContext) -> Estimate {
         let baseline = preference(features, for: context.occasion)
-        return matchingScopes(context).reduce(baseline) { score, scope in
+        let adjusted = matchingScopes(context).reduce(baseline) { score, scope in
             let mix = 0.5 * scope.evidence / (scope.evidence + 4)
             return (1 - mix) * score + mix * scope.probability(features)
         }
+        return Estimate(probability: adjusted, previousChoices: baseline > 0.5005,
+                        conditionsFeedback: adjusted > baseline + 0.0005)
     }
 
     func repeatPenalty(for outfit: Outfit, in context: RecommendationContext) -> Double {

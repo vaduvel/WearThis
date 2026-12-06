@@ -84,14 +84,17 @@ struct OutfitRecommender: OutfitRecommending {
         }.map { $0.0.garment }
     }
 
-    func explain(_ outfit: Outfit, context: RecommendationContext) -> [FashionReason] {
+    func explain(_ outfit: Outfit, context: RecommendationContext, keeping: Set<UUID> = []) -> [FashionReason] {
         let selected = outfit.garments(in: wardrobe).map { FashionPiece($0, profile: profiles[$0.id]) }
         guard FashionTemplate.isComplete(selected) else { return [] }
         let quality = FashionScoring.quality(selected, context: context)
         var reasons = FashionScoring.reasons(selected, quality: quality, context: context)
         if quality.score < FashionRules.qualityFloor { reasons.insert(.limitedMatch, at: 0) }
-        if taste.eventCount > 0, taste.preference(TasteFeatures(pieces: selected), in: context) > 0.5005 {
-            reasons.insert(.personalPreference, at: 0)
+        if !keeping.isEmpty, keeping.isSubset(of: outfit.pieces) { reasons.insert(.retainedSelection, at: 0) }
+        if taste.personalWeight(in: context) > 0 {
+            let estimate = taste.estimate(TasteFeatures(pieces: selected), in: context)
+            if estimate.previousChoices { reasons.insert(.personalPreference, at: 0) }
+            if estimate.conditionsFeedback { reasons.insert(.personalConditions, at: 0) }
         }
         return reasons
     }

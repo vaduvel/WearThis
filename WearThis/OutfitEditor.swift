@@ -39,7 +39,7 @@ struct OutfitEditor: View {
                 .foregroundStyle(WearStyle.secondary)
                 .accessibilityIdentifier("outfit-wear-summary")
             if let context {
-                let reasons = store.recommender.explain(selection.outfit, context: context)
+                let reasons = store.recommender.explain(selection.outfit, context: context, keeping: selection.keptIDs)
                 if !reasons.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(reasons.prefix(3).map(\.title), id: \.self) { reason in
