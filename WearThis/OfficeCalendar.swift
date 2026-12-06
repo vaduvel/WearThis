@@ -42,6 +42,10 @@ struct CalendarDay: Codable, Hashable, Comparable, Identifiable, Sendable {
         date.formatted(Date.FormatStyle.dateTime.day().month(.abbreviated).locale(Locale(identifier: "ro_RO")))
     }
 
+    var historyLabel: String {
+        date.formatted(Date.FormatStyle.dateTime.day().month(.wide).year().locale(Locale(identifier: "ro_RO")))
+    }
+
     var weekStart: CalendarDay {
         CalendarDay(Self.calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? date)
     }

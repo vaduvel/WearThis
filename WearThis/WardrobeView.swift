@@ -2,14 +2,22 @@ import PhotosUI
 import SwiftUI
 
 struct WardrobeView: View {
+    let onBuildOutfit: (Garment) -> Void
+
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editedGarment: Garment?
     @State private var adding = false
     @State private var category: GarmentCategory?
+    @State private var wearFilter: GarmentWearFilter = .all
 
     private var displayedGarments: [Garment] {
-        store.garments.filter { category == nil || $0.category == category }
+        let summaries = store.wearByGarment
+        let today = CalendarDay.today
+        return store.garments.filter { garment in
+            (category == nil || garment.category == category)
+                && wearFilter.includes(garment, summary: summaries[garment.id] ?? WearSummary(), today: today)
+        }
     }
 
     var body: some View {
@@ -25,9 +33,12 @@ struct WardrobeView: View {
                     Button("Adaugă haine", systemImage: "plus") { adding = true }
                         .buttonStyle(WearButton())
                         .accessibilityIdentifier("wardrobe-add")
-                    categoryFilter
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 16) { categoryFilter; wearMenu }
+                        VStack(alignment: .leading, spacing: 4) { categoryFilter; wearMenu }
+                    }
                     if displayedGarments.isEmpty {
-                        Text("Nu ai piese în această categorie.")
+                        Text(wearFilter == .all ? "Nu ai piese în această categorie." : "Filtrul nu găsește piese în categoria aleasă.")
                             .foregroundStyle(WearStyle.secondary)
                     }
                     LazyVGrid(
@@ -49,8 +60,8 @@ struct WardrobeView: View {
             .padding(WearStyle.gutter)
         }
         .background(WearStyle.canvas.ignoresSafeArea())
-        .sheet(isPresented: $adding) { GarmentEditor() }
-        .sheet(item: $editedGarment) { GarmentEditor(garment: $0) }
+        .sheet(isPresented: $adding) { WardrobeImportView() }
+        .sheet(item: $editedGarment) { GarmentEditor(garment: $0, onBuildOutfit: onBuildOutfit) }
     }
 
     private var wardrobeCount: String? {
@@ -83,7 +94,9 @@ struct WardrobeView: View {
         Menu {
             Picker("Categorie", selection: $category) {
                 Text("Toate piesele").tag(GarmentCategory?.none)
-                ForEach(GarmentCategory.allCases) { category in
+                ForEach(GarmentCategory.allCases.filter { option in
+                    store.garments.contains { $0.category == option }
+                }) { category in
                     Text(category.title).tag(Optional(category))
                 }
             }
@@ -93,6 +106,24 @@ struct WardrobeView: View {
                 .frame(minHeight: 44)
                 .foregroundStyle(WearStyle.accent)
         }
+        .accessibilityIdentifier("wardrobe-category-filter")
+    }
+
+    private var wearMenu: some View {
+        Menu {
+            Picker("Purtare", selection: $wearFilter) {
+                ForEach(GarmentWearFilter.allCases) { filter in
+                    Text(filter.title).tag(filter)
+                }
+            }
+        } label: {
+            Label(wearFilter == .all ? "Purtare" : wearFilter.title, systemImage: "clock")
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: 44)
+                .foregroundStyle(WearStyle.accent)
+        }
+        .accessibilityIdentifier("wardrobe-wear-filter")
     }
 
     private func garmentCard(_ garment: Garment) -> some View {
@@ -106,7 +137,11 @@ struct WardrobeView: View {
                 Text(garment.category.title)
                     .font(.caption)
                     .foregroundStyle(WearStyle.secondary)
-                if !garment.isAvailable {
+                if garment.isSold {
+                    Label("Vândută", systemImage: "tag")
+                        .font(.caption)
+                        .foregroundStyle(WearStyle.secondary)
+                } else if !garment.isAvailable {
                     Label("Indisponibilă", systemImage: "pause.circle")
                         .font(.caption)
                         .foregroundStyle(WearStyle.secondary)
@@ -128,12 +163,10 @@ private struct GarmentEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(WardrobeStore.self) private var store
 
-    let existing: Garment?
+    let existing: Garment
+    let onBuildOutfit: (Garment) -> Void
     @State private var garment: Garment
-    @State private var category: GarmentCategory?
-    @State private var available: Bool
-    @State private var selection: [PhotosPickerItem] = []
-    @State private var queue: [PhotosPickerItem] = []
+    @State private var selection: PhotosPickerItem?
     @State private var photo: PreparedGarmentPhoto?
     @State private var original = false
     @State private var working = false
@@ -142,11 +175,10 @@ private struct GarmentEditor: View {
     @State private var confirmClose = false
     @State private var message: String?
 
-    init(garment: Garment? = nil) {
+    init(garment: Garment, onBuildOutfit: @escaping (Garment) -> Void) {
         existing = garment
-        _garment = State(initialValue: garment ?? Garment())
-        _category = State(initialValue: garment?.category)
-        _available = State(initialValue: garment?.isAvailable ?? true)
+        self.onBuildOutfit = onBuildOutfit
+        _garment = State(initialValue: garment)
     }
 
     private var imageData: Data? {
@@ -155,31 +187,57 @@ private struct GarmentEditor: View {
     }
 
     private var hasUnsavedChanges: Bool {
-        photo != nil || !queue.isEmpty
-            || existing.map { $0 != garment || $0.category != category || $0.isAvailable != available } == true
+        photo != nil || existing != garment
+    }
+
+    private var categories: [GarmentCategory] {
+        let choices = GarmentCategory.importCategories
+        return choices.contains(existing.category) ? choices : [existing.category] + choices
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                if existing != nil {
-                    Section {
-                        Toggle("Disponibilă pentru ținute", isOn: $available)
-                            .accessibilityIdentifier("garment-available")
-                    } footer: {
-                        Text("O poți lăsa în dulap, fără să apară în sugestii cât timp e la spălat.")
-                    }
-                }
                 Section {
                     photoSection
+                }
+                Section {
+                    if garment.isAvailable {
+                        Button(hasUnsavedChanges ? "Salvează și fă o ținută" : "Fă-mi o ținută cu asta", systemImage: "pin") { buildOutfit() }
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
+                            .disabled(working)
+                            .accessibilityIdentifier("garment-build-outfit")
+                    }
+                    if !garment.isSold {
+                        Toggle("Disponibilă pentru ținute", isOn: Binding(
+                            get: { garment.unavailable != true }, set: { garment.unavailable = $0 ? nil : true }
+                        ))
+                        .accessibilityIdentifier("garment-available")
+                    }
+                    Toggle("Vândută", isOn: Binding(
+                        get: { garment.isSold }, set: { garment.sold = $0 ? true : nil }
+                    ))
+                    .accessibilityIdentifier("garment-sold")
+                } footer: {
+                    if garment.isSold {
+                        Text("Piesa va rămâne în istoricul de purtare.")
+                    }
+                }
+                Section("Istoric de purtare") {
+                    Text((store.wearByGarment[existing.id] ?? WearSummary()).detail)
+                        .accessibilityIdentifier("garment-wear-summary")
+                    NavigationLink("Vezi ținutele purtate") {
+                        WearHistoryView(garment: store.garments.first(where: { $0.id == existing.id }) ?? existing)
+                    }
+                    .accessibilityIdentifier("garment-history")
                 }
                 Section("Detalii") {
                     TextField("Denumire (opțional)", text: $garment.name)
                         .submitLabel(.done)
                         .accessibilityIdentifier("garment-name")
-                    Picker("Categorie", selection: $category) {
-                        Text("Alege categoria").tag(GarmentCategory?.none)
-                        ForEach(GarmentCategory.allCases) { Text($0.title).tag(Optional($0)) }
+                    Picker("Categorie", selection: $garment.category) {
+                        ForEach(categories) { Text($0.title).tag($0) }
                     }
                     .accessibilityIdentifier("garment-category")
                     Picker("Culoare", selection: $garment.color) {
@@ -195,16 +253,14 @@ private struct GarmentEditor: View {
                             .foregroundStyle(.red)
                     }
                 }
-                if existing != nil {
-                    Section {
-                        Button("Șterge piesa", role: .destructive) { confirmDeletion = true }
-                    }
+                Section {
+                    Button("Șterge piesa", role: .destructive) { confirmDeletion = true }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollContentBackground(.hidden)
             .background(WearStyle.canvas)
-            .navigationTitle(existing == nil ? "Adaugă o piesă" : "Editează piesa")
+            .navigationTitle("Piesă din dulap")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -215,7 +271,7 @@ private struct GarmentEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvează", action: save)
-                        .disabled(working || category == nil || (existing == nil && photo == nil))
+                        .disabled(working || !hasUnsavedChanges)
                         .accessibilityIdentifier("garment-save")
                 }
             }
@@ -229,16 +285,15 @@ private struct GarmentEditor: View {
                 Button("Renunță", role: .destructive) { dismiss() }
             }
             .onChange(of: selection) { _, selected in
-                guard let first = selected.first else { return }
-                selection = []
-                if selected.count > 1 { queue = Array(selected.dropFirst()) }
-                Task { await loadPhoto(first) }
+                guard let selected else { return }
+                selection = nil
+                Task { await loadPhoto(.library(selected)) }
             }
             .fullScreenCover(isPresented: $camera) {
                 GarmentCamera { captured in
                     camera = false
                     if let captured {
-                        Task { await loadCameraPhoto(captured) }
+                        Task { await loadPhoto(.camera(captured)) }
                     }
                 }
                 .ignoresSafeArea()
@@ -258,7 +313,7 @@ private struct GarmentEditor: View {
                 .scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: 200)
                 .accessibilityLabel("Poza piesei")
-        } else if let existing {
+        } else {
             GarmentPhoto(garment: existing, fullSize: true)
                 .frame(height: 180)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -266,26 +321,8 @@ private struct GarmentEditor: View {
         if photo?.cutout != nil {
             Toggle("Păstrează fundalul", isOn: $original)
         }
-        if !queue.isEmpty, !working {
-            if photo == nil {
-                Button("Încearcă următoarea poză") { Task { await loadNextPhoto() } }
-            } else {
-                Text("\(queue.count) în așteptare. Salvează piesa pentru a continua.")
-                    .font(.footnote)
-                    .foregroundStyle(WearStyle.secondary)
-            }
-        }
-        let isStartingBatch = photo == nil && existing == nil && queue.isEmpty
-        if isStartingBatch {
-            Text("Folosește câte o poză pentru fiecare piesă.")
-                .font(.footnote)
-                .foregroundStyle(WearStyle.secondary)
-        }
-        PhotosPicker(
-            selection: $selection, maxSelectionCount: isStartingBatch ? 16 : 1,
-            matching: .images, preferredItemEncoding: .compatible
-        ) {
-            Label(isStartingBatch ? "Alege poze" : "Schimbă poza", systemImage: "photo.on.rectangle")
+        PhotosPicker(selection: $selection, matching: .images, preferredItemEncoding: .compatible) {
+            Label("Schimbă poza", systemImage: "photo.on.rectangle")
         }
         .disabled(working)
         .accessibilityIdentifier("garment-photos-picker")
@@ -295,40 +332,12 @@ private struct GarmentEditor: View {
         }
     }
 
-    private func loadNextPhoto() async {
-        guard !queue.isEmpty else { return }
-        let next = queue.removeFirst()
-        photo = nil
-        await loadPhoto(next)
-    }
-
-    private func loadPhoto(_ selected: PhotosPickerItem) async {
+    private func loadPhoto(_ source: GarmentImportSource) async {
         working = true
         message = nil
         defer { working = false }
         do {
-            guard let input = try await selected.loadTransferable(type: ImportedGarmentPhoto.self) else {
-                throw GarmentImages.ImageError.unreadable
-            }
-            let url = input.url
-            defer { try? FileManager.default.removeItem(at: url) }
-            photo = try await Task.detached(priority: .userInitiated) {
-                try GarmentImages.prepare(at: url)
-            }.value
-            original = false
-        } catch {
-            message = GarmentImages.ImageError.unreadable.errorDescription
-        }
-    }
-
-    private func loadCameraPhoto(_ data: Data) async {
-        working = true
-        message = nil
-        defer { working = false }
-        do {
-            photo = try await Task.detached(priority: .userInitiated) {
-                try GarmentImages.prepare(cameraData: data)
-            }.value
+            photo = try await source.prepare()
             original = false
         } catch {
             message = GarmentImages.ImageError.unreadable.errorDescription
@@ -336,26 +345,25 @@ private struct GarmentEditor: View {
     }
 
     private func save() {
-        guard let category, !working, existing != nil || photo != nil else { return }
-        var saved = garment
-        saved.category = category
-        saved.unavailable = available ? nil : true
         do {
-            try store.save(saved, photo: imageData)
-            if queue.isEmpty {
-                dismiss()
-            } else {
-                garment = Garment()
-                self.category = nil
-                Task { await loadNextPhoto() }
-            }
+            try store.save(garment, photo: imageData)
+            dismiss()
         } catch {
             message = "Piesa nu a putut fi salvată. Verifică spațiul liber și încearcă din nou."
         }
     }
 
+    private func buildOutfit() {
+        do {
+            if hasUnsavedChanges { try store.save(garment, photo: imageData) }
+            dismiss()
+            onBuildOutfit(garment)
+        } catch {
+            message = "Modificările piesei nu au putut fi salvate. Încearcă din nou."
+        }
+    }
+
     private func delete() {
-        guard let existing else { return }
         do {
             try store.remove(existing)
             dismiss()
@@ -365,7 +373,7 @@ private struct GarmentEditor: View {
     }
 }
 
-private struct GarmentCamera: UIViewControllerRepresentable {
+struct GarmentCamera: UIViewControllerRepresentable {
     let onFinish: (Data?) -> Void
 
     func makeUIViewController(context: Context) -> UIImagePickerController {

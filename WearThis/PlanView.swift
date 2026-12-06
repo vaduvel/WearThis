@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 
 struct PlanView: View {
@@ -10,7 +11,12 @@ struct PlanView: View {
     @State private var selected: Set<CalendarDay> = []
     @State private var editing: PlanEdit?
     @State private var editingSchedule = false
-    @State private var message: String?
+    @State private var feedback: Feedback?
+
+    private enum Feedback: Equatable {
+        case note(String)
+        case saved(String, needsRepair: Bool)
+    }
 
     private var weekDays: [CalendarDay] { (0..<7).map { week.adding($0) } }
     private var visiblePlan: [PlannedLook] { store.plan.filter { weekDays.contains($0.day) } }
@@ -40,12 +46,7 @@ struct PlanView: View {
                         .buttonStyle(WearButton())
                         .accessibilityIdentifier("plan-generate")
                     }
-                    if let message {
-                        Text(message)
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(WearStyle.secondary)
-                            .accessibilityIdentifier("plan-message")
-                    }
+                    planFeedback
                     if !drafts.isEmpty { proposalList.id("proposals") }
                     if !visiblePlan.isEmpty { savedList }
                     reminderStatus
@@ -54,6 +55,11 @@ struct PlanView: View {
             }
             .onChange(of: drafts.isEmpty) { _, isEmpty in
                 if !isEmpty { reader.scrollTo("proposals", anchor: .top) }
+            }
+            .onChange(of: feedback) { _, value in
+                if case .saved? = value {
+                    reader.scrollTo("plan-save-confirmation", anchor: .top)
+                }
             }
         }
         .background(WearStyle.canvas.ignoresSafeArea())
@@ -71,7 +77,7 @@ struct PlanView: View {
             } onMove: { destination, selection in
                 try store.moveLook(from: edit.look.day, to: destination, selection: selection)
                 week = destination.weekStart
-                message = "Ținuta a fost mutată pe \(destination.label)."
+                feedback = .note("Ținuta a fost mutată pe \(destination.label).")
                 updateReminders(askPermission: true)
             }
         }
@@ -88,6 +94,32 @@ struct PlanView: View {
                 editing = PlanEdit(look: look, isDraft: false)
             }
             self.requestedDay = nil
+        }
+    }
+
+    @ViewBuilder
+    private var planFeedback: some View {
+        switch feedback {
+        case .note(let message):
+            Text(message)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(WearStyle.secondary)
+                .accessibilityIdentifier("plan-message")
+        case .saved(let title, let needsRepair):
+            WearConfirmation(sticker: .memojiLaptop) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .accessibilityIdentifier("plan-save-confirmation")
+                    if needsRepair {
+                        Text("Ajustează propunerile rămase.")
+                            .font(.footnote)
+                            .foregroundStyle(WearStyle.secondary)
+                    }
+                }
+            }
+            .id("plan-save-confirmation")
+        case nil:
+            EmptyView()
         }
     }
 
@@ -123,6 +155,7 @@ struct PlanView: View {
     private func weekArrow(_ symbol: String, title: String, id: String, offset: Int) -> some View {
         Button {
             week = week.adding(offset)
+            if case .saved? = feedback { feedback = nil }
         } label: {
             Image(systemName: symbol)
                 .font(.subheadline.weight(.semibold))
@@ -145,7 +178,7 @@ struct PlanView: View {
             } else if selected.remove(day) == nil {
                 selected.insert(day)
             }
-            message = nil
+            feedback = nil
         } label: {
             VStack(spacing: 4) {
                 Text(day.weekdayShort)
@@ -286,14 +319,14 @@ struct PlanView: View {
 
     private func generate() {
         if let need = store.wardrobeNeed {
-            message = need
+            feedback = .note(need)
         } else {
             do {
                 try store.generateDrafts(for: daysToGenerate)
                 selected.subtract(drafts.map(\.day))
-                message = nil
+                feedback = nil
             } catch {
-                message = "Propunerile nu au putut fi salvate. Încearcă din nou."
+                feedback = .note("Propunerile nu au putut fi salvate. Încearcă din nou.")
             }
         }
     }
@@ -302,15 +335,17 @@ struct PlanView: View {
         do {
             let count = try store.publishDrafts()
             guard count > 0 else {
-                message = "Deschide propunerile marcate pentru a le ajusta înainte de salvare."
+                feedback = .note("Deschide propunerile marcate pentru a le ajusta înainte de salvare.")
                 return
             }
             let saved = count == 1 ? "O ținută salvată în calendar." : "\(count) ținute salvate în calendar."
             let needsRepair = drafts.contains { $0.day >= CalendarDay.today }
-            message = needsRepair ? "\(saved) Ajustează propunerile rămase." : saved
+            feedback = .saved(saved, needsRepair: needsRepair)
+            let announcement = needsRepair ? "\(saved) Ajustează propunerile rămase." : saved
+            AccessibilityNotification.Announcement(announcement).post()
             updateReminders(askPermission: true)
         } catch {
-            message = "Planul nu a putut fi salvat. Încearcă din nou."
+            feedback = .note("Planul nu a putut fi salvat. Încearcă din nou.")
         }
     }
 
@@ -343,6 +378,7 @@ private struct PlannedLookEditor: View {
     let onRemove: () throws -> Void
     let onMove: (CalendarDay, OutfitSelection) throws -> Void
     @State private var selection: OutfitSelection
+    @State private var savedSelection: OutfitSelection
     @State private var deleteConfirmation = false
     @State private var closeConfirmation = false
     @State private var moving = false
@@ -362,11 +398,12 @@ private struct PlannedLookEditor: View {
         self.onRemove = onRemove
         self.onMove = onMove
         _selection = State(initialValue: edit.look.selection)
+        _savedSelection = State(initialValue: edit.look.selection)
     }
 
     private var expired: Bool { edit.isDraft && edit.look.day < CalendarDay.today }
     private var complete: Bool { selection.outfit.isComplete(in: store.garments) }
-    private var changed: Bool { selection != edit.look.selection }
+    private var changed: Bool { selection != savedSelection }
 
     var body: some View {
         NavigationStack {
@@ -431,9 +468,7 @@ private struct PlannedLookEditor: View {
     private var lookControls: some View {
         if complete {
             if edit.look.day == CalendarDay.today && !edit.isDraft {
-                OutfitEditor(selection: $selection, avoiding: avoiding, isWearing: store.isWearing(selection)) {
-                    wear()
-                }
+                OutfitEditor(selection: $selection, avoiding: avoiding, wearDay: edit.look.day, confirmWear: wear)
             } else {
                 OutfitEditor(selection: $selection, avoiding: avoiding)
             }
@@ -527,13 +562,10 @@ private struct PlannedLookEditor: View {
         }
     }
 
-    private func wear() {
-        do {
-            try store.chooseToday(selection, on: edit.look.day)
-            dismiss()
-        } catch {
-            message = "Alegerea nu a putut fi salvată. Încearcă din nou."
-        }
+    private func wear() throws {
+        try store.chooseToday(selection, on: edit.look.day)
+        savedSelection = selection
+        message = nil
     }
 
     private func commit() {

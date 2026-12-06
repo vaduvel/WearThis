@@ -1,10 +1,11 @@
+import Accessibility
 import SwiftUI
 
 struct OutfitEditor: View {
     @Binding var selection: OutfitSelection
     var avoiding: [Outfit] = []
-    var isWearing = false
-    var confirmWear: (() -> Void)?
+    var wearDay: CalendarDay?
+    var confirmWear: (() throws -> Void)?
 
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -16,6 +17,7 @@ struct OutfitEditor: View {
     @State private var exhausted = false
 
     private var currentGarments: [Garment] { selection.outfit.garments(in: store.garments) }
+    private static let wearSavedTitle = "Purtare salvată în istoric"
 
     private var everythingKept: Bool {
         Set(selection.outfit.garmentIDs).isSubset(of: selection.keptIDs)
@@ -31,11 +33,12 @@ struct OutfitEditor: View {
                     pieceCard(item)
                 }
             }
+            Text(store.wearSummary(for: selection.outfit).detail)
+                .font(.footnote)
+                .foregroundStyle(WearStyle.secondary)
+                .accessibilityIdentifier("outfit-wear-summary")
             if let confirmWear {
-                Button(isWearing ? "Ținută aleasă" : "Port ținuta", systemImage: "checkmark", action: confirmWear)
-                    .buttonStyle(WearButton())
-                    .disabled(isWearing || choosingWithAI)
-                    .accessibilityIdentifier("wear-today")
+                wearControl(confirmWear)
             }
             Button(action: regenerate) {
                 Label(regenerationTitle, systemImage: "shuffle")
@@ -95,6 +98,43 @@ struct OutfitEditor: View {
         }
     }
 
+    @ViewBuilder
+    private func wearControl(_ confirmWear: @escaping () throws -> Void) -> some View {
+        if let wearDay, store.isWearing(selection, on: wearDay) {
+            WearConfirmation(sticker: .memojiThumbsUp) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(Self.wearSavedTitle)
+                        .accessibilityIdentifier("wear-confirmed")
+                    Button {
+                        undoWear(on: wearDay)
+                    } label: {
+                        Text("Anulează purtarea de azi")
+                            .multilineTextAlignment(.leading)
+                            .frame(minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(WearStyle.accent)
+                    .accessibilityIdentifier("undo-wear-today")
+                }
+            }
+        } else {
+            Button("Port ținuta", systemImage: "checkmark") {
+                do {
+                    try confirmWear()
+                    message = nil
+                    AccessibilityNotification.Announcement(Self.wearSavedTitle).post()
+                } catch {
+                    message = "Alegerea nu a putut fi salvată. Încearcă din nou."
+                }
+            }
+            .buttonStyle(WearButton())
+            .disabled(choosingWithAI)
+            .accessibilityIdentifier("wear-today")
+        }
+    }
+
     private func pieceCard(_ garment: Garment) -> some View {
         let kept = selection.keptIDs.contains(garment.id)
         return VStack(spacing: 0) {
@@ -110,7 +150,7 @@ struct OutfitEditor: View {
                 .buttonStyle(.plain)
                 .disabled(choosingWithAI)
                 .accessibilityLabel("\(garment.title), Schimbă piesa")
-                .accessibilityIdentifier("swap-\(garment.category.rawValue)")
+                .accessibilityIdentifier("swap-\(garment.category.outfitCategory.rawValue)")
             }
 
             Button {
@@ -138,7 +178,7 @@ struct OutfitEditor: View {
             .disabled(choosingWithAI)
             .accessibilityLabel(kept ? "Eliberează \(garment.title)" : "Păstrează \(garment.title)")
             .accessibilityAddTraits(kept ? .isSelected : [])
-            .accessibilityIdentifier("keep-\(garment.category.rawValue)")
+            .accessibilityIdentifier("keep-\(garment.category.outfitCategory.rawValue)")
         }
         .background(WearStyle.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -193,9 +233,13 @@ struct OutfitEditor: View {
         let options = candidates(excluding: shown)
         if options.isEmpty {
             exhausted = !shown.isEmpty && !candidates(excluding: []).isEmpty
-            message = exhausted
-                ? "Ai parcurs variantele pentru piesele păstrate."
-                : "Încearcă să eliberezi o piesă sau adaugă alte opțiuni în Dulap."
+            if exhausted {
+                message = "Ai parcurs variantele disponibile pentru selecția ta."
+            } else if selection.keptIDs.isEmpty {
+                message = "Dulapul are o singură combinație disponibilă pentru această ocazie."
+            } else {
+                message = "Aceasta este singura combinație cu piesele păstrate. Eliberează una ca să cauți alta."
+            }
         }
         return options
     }
@@ -203,6 +247,15 @@ struct OutfitEditor: View {
     private func regenerate() {
         guard let next = nextOptions().first else { return }
         change(to: next)
+    }
+
+    private func undoWear(on day: CalendarDay) {
+        do {
+            try store.undoWear(selection.outfit, on: day)
+            message = nil
+        } catch {
+            message = "Purtarea nu a putut fi anulată. Încearcă din nou."
+        }
     }
 
     private func change(to outfit: Outfit) {

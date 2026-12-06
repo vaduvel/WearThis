@@ -9,6 +9,7 @@ struct WearThisData: Codable, Equatable {
     var schedule = OfficeSchedule()
     var todayChoice: PlannedLook?
     var recent: [Outfit] = []
+    var wearHistory: [WearRecord] = []
 
     init() {}
 
@@ -21,6 +22,17 @@ struct WearThisData: Codable, Equatable {
         schedule = try container.decodeIfPresent(OfficeSchedule.self, forKey: .schedule) ?? OfficeSchedule()
         todayChoice = try container.decodeIfPresent(PlannedLook.self, forKey: .todayChoice)
         recent = try container.decodeIfPresent([Outfit].self, forKey: .recent) ?? []
+        if let recorded = try container.decodeIfPresent([WearRecord].self, forKey: .wearHistory) {
+            wearHistory = recorded
+        } else if let choice = todayChoice {
+            wearHistory = [WearRecord(day: choice.day, outfit: choice.selection.outfit)]
+            // The older store appended today's dated choice to its undated suggestions history as well.
+            if recent.last == choice.selection.outfit { recent.removeLast() }
+        }
+    }
+
+    var recentOutfits: [Outfit] {
+        Array((recent + wearHistory.sorted { $0.day < $1.day }.map(\.outfit)).suffix(16))
     }
 }
 
@@ -51,13 +63,20 @@ final class WardrobeStore {
     var plan: [PlannedLook] { data.plan }
     var drafts: [PlannedLook] { data.drafts }
     var schedule: OfficeSchedule { data.schedule }
-    var recent: [Outfit] { data.recent }
+    var recent: [Outfit] { data.recentOutfits }
+    var wearHistory: [WearRecord] { data.wearHistory }
+    var wearByGarment: [UUID: WearSummary] {
+        let days = wearHistory.reduce(into: [UUID: Set<CalendarDay>]()) { days, record in
+            for id in record.outfit.pieces { days[id, default: []].insert(record.day) }
+        }
+        return days.mapValues { WearSummary(days: $0) }
+    }
     var recommender: OutfitRecommender { OutfitRecommender(wardrobe: garments) }
 
     var canDress: Bool { wardrobeNeed == nil }
 
     var wardrobeNeed: String? {
-        let categories = Set(availableGarments.map(\.category))
+        let categories = Set(availableGarments.map(\.category.outfitCategory))
         let hasClothes = categories.contains(.dress) || (categories.contains(.top) && categories.contains(.bottom))
         if !categories.contains(.shoes) {
             return categories.isDisjoint(with: [.top, .bottom, .dress])
@@ -68,6 +87,29 @@ final class WardrobeStore {
         if categories.contains(.top) { return "Adaugă pantaloni sau o fustă. Poți adăuga și o rochie." }
         if categories.contains(.bottom) { return "Adaugă un top sau o cămașă. Poți adăuga și o rochie." }
         return "Adaugă o rochie sau un top și pantaloni ori fustă."
+    }
+
+    func wardrobeNeed(with garment: Garment) -> String? {
+        guard garment.isAvailable else {
+            return garment.isSold ? "Piesa aleasă este vândută." : "Marchează piesa aleasă ca disponibilă în Dulap."
+        }
+        let categories = Set(availableGarments.map(\.category.outfitCategory))
+        var missing: [String] = []
+        if !categories.contains(.shoes) { missing.append("încălțăminte") }
+        switch garment.category.outfitCategory {
+        case .top:
+            if !categories.contains(.bottom) { missing.append("pantaloni sau o fustă") }
+        case .bottom:
+            if !categories.contains(.top) { missing.append("o bluză sau o cămașă") }
+        case .dress:
+            break
+        default:
+            if !categories.contains(.dress) && !(categories.contains(.top) && categories.contains(.bottom)) {
+                missing.append("o rochie sau un top cu pantaloni ori fustă")
+            }
+        }
+        guard !missing.isEmpty else { return nil }
+        return "Ca să pornești de la această piesă, adaugă în Dulap \(missing.joined(separator: " și "))."
     }
 
     func today(_ occasion: Occasion, on day: CalendarDay = .today) -> OutfitSelection? {
@@ -84,19 +126,36 @@ final class WardrobeStore {
     }
 
     func isWearing(_ selection: OutfitSelection, on day: CalendarDay = .today) -> Bool {
-        data.todayChoice?.day == day && data.todayChoice?.selection == selection
+        wearHistory.contains { $0.day == day && $0.outfit.pieces == selection.outfit.pieces }
+    }
+
+    func wearSummary(for outfit: Outfit) -> WearSummary {
+        let pieces = outfit.pieces
+        return WearSummary(days: Set(wearHistory.lazy.filter { $0.outfit.pieces == pieces }.map(\.day)))
     }
 
     func chooseToday(_ selection: OutfitSelection, on day: CalendarDay = .today) throws {
         guard selection.outfit.isComplete(in: garments) else { throw SelectionError.incomplete }
         var updated = data
         updated.todayChoice = PlannedLook(day: day, selection: selection)
-        updated.recent = Array((updated.recent + [selection.outfit]).suffix(16))
+        if !isWearing(selection, on: day) {
+            updated.wearHistory.append(WearRecord(day: day, outfit: selection.outfit))
+        }
         if selection.outfit.occasion == .office,
            let index = updated.plan.firstIndex(where: { $0.day == day }) {
             updated.plan[index] = PlannedLook(day: day, selection: selection)
         }
-        try commit(updated)
+        if updated != data { try commit(updated) }
+    }
+
+    func undoWear(_ outfit: Outfit, on day: CalendarDay) throws {
+        let pieces = outfit.pieces
+        var updated = data
+        updated.wearHistory.removeAll { $0.day == day && $0.outfit.pieces == pieces }
+        if let choice = updated.todayChoice, choice.day == day, choice.selection.outfit.pieces == pieces {
+            updated.todayChoice = nil
+        }
+        if updated != data { try commit(updated) }
     }
 
     func plannedLook(on day: CalendarDay) -> PlannedLook? {
@@ -226,17 +285,40 @@ final class WardrobeStore {
         garment.photoID.map { photoURL(id: $0, thumbnail: thumbnail) }
     }
 
+    func importGarments(_ pieces: [GarmentFileImport], today: CalendarDay = .today) throws -> Int {
+        var known = Set(garments.map(\.id))
+        var updated = data
+        var photoIDs: [UUID] = []
+        do {
+            for piece in pieces where known.insert(piece.id).inserted {
+                let photoID = UUID()
+                photoIDs.append(photoID)
+                try writePhoto(Data(contentsOf: piece.photoURL), id: photoID)
+                updated.garments.append(Garment(
+                    id: piece.id, category: piece.category, photoID: photoID, addedOn: today
+                ))
+            }
+            if !photoIDs.isEmpty {
+                updated.plan = recurringPlan(for: updated, today: today)
+                try commit(updated)
+            }
+        } catch {
+            for id in photoIDs { removePhotos(id: id) }
+            throw error
+        }
+        return photoIDs.count
+    }
+
     func save(_ garment: Garment, photo: Data?) throws {
         var updatedGarment = garment
         let previous = garments.first { $0.id == garment.id }
         let photoID = photo == nil ? previous?.photoID : UUID()
         updatedGarment.photoID = photoID
+        updatedGarment.addedOn = previous == nil ? (garment.addedOn ?? .today) : previous?.addedOn
 
         do {
             if let photo, let photoID {
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                try photo.write(to: photoURL(id: photoID, thumbnail: false), options: .atomic)
-                try GarmentImages.thumbnail(from: photo).write(to: photoURL(id: photoID, thumbnail: true), options: .atomic)
+                try writePhoto(photo, id: photoID)
             }
             var updated = data
             if let index = updated.garments.firstIndex(where: { $0.id == garment.id }) {
@@ -273,6 +355,13 @@ final class WardrobeStore {
         directory.appending(path: "\(id.uuidString)\(thumbnail ? "-thumb" : "").jpg")
     }
 
+    private func writePhoto(_ photo: Data, id: UUID) throws {
+        let thumbnail = try GarmentImages.thumbnail(from: photo)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try photo.write(to: photoURL(id: id, thumbnail: false), options: .atomic)
+        try thumbnail.write(to: photoURL(id: id, thumbnail: true), options: .atomic)
+    }
+
     private func removePhotos(id: UUID) {
         try? FileManager.default.removeItem(at: photoURL(id: id, thumbnail: false))
         try? FileManager.default.removeItem(at: photoURL(id: id, thumbnail: true))
@@ -284,7 +373,8 @@ final class WardrobeStore {
         let manualByDay = Dictionary(uniqueKeysWithValues: planned.map { ($0.day, $0) })
         let automatic = Dictionary(uniqueKeysWithValues: updated.plan.filter(\.recurring).map { ($0.day, $0) })
         let draftDays = Set(updated.drafts.map(\.day))
-        var history = updated.recent
+        var history = updated.recentOutfits
+        let soldIDs = Set(updated.garments.filter(\.isSold).map(\.id))
         for offset in 0..<28 {
             let day = today.adding(offset)
             if let manual = manualByDay[day] {
@@ -295,6 +385,7 @@ final class WardrobeStore {
                   !updated.skippedDays.contains(day), !draftDays.contains(day) else { continue }
             if var existing = automatic[day] {
                 if !existing.selection.outfit.isComplete(in: updated.garments),
+                   soldIDs.isDisjoint(with: existing.selection.outfit.pieces),
                    let repaired = generator.repair(existing.selection, avoiding: history) {
                     existing.selection = repaired
                 }

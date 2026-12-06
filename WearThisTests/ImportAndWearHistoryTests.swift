@@ -1,0 +1,224 @@
+import Foundation
+import Testing
+import UIKit
+@testable import WearThis
+
+struct ImportAndWearHistoryTests {
+    @MainActor
+    @Test func editingTwoPhotosPreservesTheRestOfTheBatch() async throws {
+        let photos = try [UIColor.red, .blue, .green, .orange, .purple, .brown].map(makePhoto)
+        let batch = GarmentImportBatch()
+        await batch.add(photos.prefix(4).map { photo in GarmentImportSource { photo } }, category: .shirts)
+        let initial = batch.entries
+        try #require(initial.count == 4)
+
+        batch.setCategory(.sweaters, for: initial[1].id)
+        await batch.retry(initial[1].id, replacingWith: GarmentImportSource { photos[4] })
+        batch.setCategory(.outerwear, for: initial[3].id)
+        await batch.retry(initial[3].id, replacingWith: GarmentImportSource { photos[5] })
+
+        #expect(batch.entries.map(\.id) == initial.map(\.id))
+        #expect(batch.entries.map(\.category) == [.shirts, .sweaters, .shirts, .outerwear])
+        for (index, expected) in [(0, 0), (1, 4), (2, 2), (3, 5)] {
+            let url = try #require(batch.entries[index].image?.full)
+            #expect(try Data(contentsOf: url) == photos[expected].original)
+        }
+    }
+
+    @MainActor
+    @Test func failedPhotoCanBeRetriedAfterSavingTheRestWithNoDuplicates() async throws {
+        let folder = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = WardrobeStore(directory: folder)
+        let good = try makePhoto(.yellow)
+        var goodAttempts = 0
+        var failedAttempts = 0
+        let batch = GarmentImportBatch()
+        await batch.add([
+            GarmentImportSource {
+                goodAttempts += 1
+                return good
+            },
+            GarmentImportSource {
+                failedAttempts += 1
+                if failedAttempts == 1 { throw URLError(.notConnectedToInternet) }
+                return good
+            },
+            GarmentImportSource { good },
+        ], category: .shoes)
+
+        #expect(batch.readyCount == 2)
+        let failedEntry = batch.entries.first { $0.failed }
+        let failed = try #require(failedEntry)
+        #expect(try batch.save(to: store) == 2)
+        #expect(batch.entries.map(\.id) == [failed.id])
+        await batch.retry(failed.id)
+        #expect(failedAttempts == 2)
+        #expect(goodAttempts == 1)
+        #expect(try batch.save(to: store) == 1)
+        #expect(batch.entries.isEmpty)
+        #expect(try store.importGarments([
+            GarmentFileImport(id: failed.id, category: .shoes, photoURL: folder.appending(path: "removed-source"))
+        ]) == 0)
+
+        let reopened = WardrobeStore(directory: folder)
+        #expect(reopened.garments.count == 3)
+        for item in reopened.garments {
+            #expect(item.addedOn == .today)
+            let full = try #require(reopened.photoURL(for: item, thumbnail: false))
+            let thumb = try #require(reopened.photoURL(for: item))
+            #expect(try Data(contentsOf: full) == good.original)
+            #expect(!((try Data(contentsOf: thumb)).isEmpty))
+        }
+    }
+
+    @MainActor
+    @Test func failedFileWriteRollsBackTheWholeReadyBatch() throws {
+        let folder = temporaryFolder()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let wardrobe = folder.appending(path: "wardrobe")
+        let store = WardrobeStore(directory: wardrobe)
+        let photoURL = folder.appending(path: "photo.jpg")
+        try makePhoto(.magenta).original.write(to: photoURL)
+        let incoming = GarmentFileImport(id: UUID(), category: .sweaters, photoURL: photoURL)
+        let broken = GarmentFileImport(id: UUID(), category: .skirts, photoURL: folder.appending(path: "missing.jpg"))
+
+        #expect(throws: (any Error).self) { try store.importGarments([incoming, broken]) }
+        #expect(store.garments.isEmpty)
+        #expect((try FileManager.default.contentsOfDirectory(atPath: wardrobe.path)).isEmpty)
+        #expect(try store.importGarments([incoming]) == 1)
+        #expect(WardrobeStore(directory: wardrobe).garments.map(\.category) == [.sweaters])
+    }
+
+    @Test func newCategoriesShareSlotsAndAnAccessoryCanBeKept() throws {
+        let shirt = Garment(category: .shirts)
+        let skirt = Garment(category: .skirts)
+        let trousers = Garment(category: .trousers)
+        let shoes = Garment(category: .shoes)
+        let accessory = Garment(category: .accessory)
+        let wardrobe = [shirt, skirt, trousers, shoes, accessory]
+        let recommender = OutfitRecommender(wardrobe: wardrobe)
+        let outfit = try #require(recommender.suggestions(for: .office, keeping: [accessory.id, skirt.id]).first)
+        #expect(outfit.isComplete(in: wardrobe))
+        #expect(outfit.pieces == [shirt.id, skirt.id, shoes.id, accessory.id])
+        #expect(recommender.replacements(for: skirt.id, in: OutfitSelection(outfit: outfit)) == [trousers])
+        #expect(recommender.suggestions(for: .office, keeping: [skirt.id, trousers.id]).isEmpty)
+    }
+
+    @MainActor
+    @Test func exactWearIsUniquePerDayAndPieceCountsDistinctDays() throws {
+        let folder = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = WardrobeStore(directory: folder)
+        let shirt = Garment(category: .shirts)
+        let trousers = Garment(category: .trousers)
+        let skirt = Garment(category: .skirts)
+        let shoes = Garment(category: .shoes)
+        for garment in [shirt, trousers, skirt, shoes] { try store.save(garment, photo: nil) }
+
+        let day = CalendarDay.today.adding(-1)
+        let outfit = Outfit(occasion: .office, garmentIDs: [shirt.id, trousers.id, shoes.id])
+        let reordered = Outfit(occasion: .goingOut, garmentIDs: [shoes.id, shirt.id, trousers.id])
+        let another = Outfit(occasion: .office, garmentIDs: [shirt.id, skirt.id, shoes.id])
+        try store.saveLooks([PlannedLook(day: day, selection: OutfitSelection(outfit: outfit))])
+        #expect(store.wearHistory.isEmpty)
+
+        try store.chooseToday(OutfitSelection(outfit: outfit), on: day)
+        try store.chooseToday(OutfitSelection(outfit: reordered, keptIDs: [shirt.id]), on: day)
+        #expect(store.wearHistory.count == 1)
+        #expect(store.isWearing(OutfitSelection(outfit: outfit), on: day))
+        try store.chooseToday(OutfitSelection(outfit: another), on: day)
+        #expect(store.wearByGarment[shirt.id]?.count == 1)
+        try store.chooseToday(OutfitSelection(outfit: outfit), on: day.adding(1))
+
+        let reopened = WardrobeStore(directory: folder)
+        #expect(reopened.wearSummary(for: reordered).count == 2)
+        #expect(reopened.wearByGarment[shirt.id]?.count == 2)
+        #expect(reopened.wearByGarment[shirt.id]?.lastWorn == day.adding(1))
+        try reopened.undoWear(reordered, on: day)
+        #expect(reopened.wearSummary(for: outfit).count == 1)
+        #expect(reopened.wearByGarment[shirt.id]?.count == 2)
+        try reopened.undoWear(outfit, on: day.adding(1))
+        #expect(reopened.wearSummary(for: outfit).count == 0)
+        #expect(reopened.wearByGarment[shirt.id]?.lastWorn == day)
+        #expect(reopened.wearByGarment[shirt.id]?.count == 1)
+        #expect(reopened.plannedLook(on: day) != nil)
+    }
+
+    @Test func ninetyDayFilterUsesKnownAgeAndLastWear() {
+        let day = CalendarDay.today
+        let unknown = Garment(category: .top)
+        let new = Garment(category: .shirts, addedOn: day.adding(-1))
+        let old = Garment(category: .sweaters, addedOn: day.adding(-90))
+        let sold = Garment(category: .skirts, addedOn: day.adding(-100), sold: true)
+        let none = WearSummary()
+        #expect(GarmentWearFilter.never.includes(new, summary: none, today: day))
+        #expect(!GarmentWearFilter.ninetyDays.includes(new, summary: none, today: day))
+        #expect(!GarmentWearFilter.ninetyDays.includes(unknown, summary: none, today: day))
+        #expect(GarmentWearFilter.ninetyDays.includes(old, summary: none, today: day))
+        #expect(!GarmentWearFilter.ninetyDays.includes(sold, summary: none, today: day))
+        #expect(GarmentWearFilter.ninetyDays.includes(unknown, summary: WearSummary(days: [day.adding(-90)]), today: day))
+        #expect(!GarmentWearFilter.ninetyDays.includes(old, summary: WearSummary(days: [day.adding(-89)]), today: day))
+    }
+
+    @Test func olderManifestMigratesOnlyItsDatedChoice() throws {
+        let day = CalendarDay.today
+        let garment = Garment(category: .top)
+        let outfit = Outfit(occasion: .office, garmentIDs: [garment.id])
+        var fixture = WearThisData()
+        fixture.garments = [garment]
+        fixture.todayChoice = PlannedLook(day: day, selection: OutfitSelection(outfit: outfit))
+        fixture.recent = [Outfit(occasion: .event, garmentIDs: [garment.id]), outfit]
+        let encoded = try JSONEncoder().encode(fixture)
+        var object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        object.removeValue(forKey: "wearHistory")
+        let decoded = try JSONDecoder().decode(WearThisData.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(decoded.wearHistory == [WearRecord(day: day, outfit: outfit)])
+        #expect(decoded.recent.count == 1)
+        #expect(decoded.garments == [garment])
+    }
+
+    @MainActor
+    @Test func soldPieceStaysInHistoryAndDoesNotRewriteARecurringLook() throws {
+        let folder = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = WardrobeStore(directory: folder)
+        let shirt = Garment(category: .shirts)
+        let trousers = Garment(category: .trousers)
+        var shoes = Garment(category: .shoes)
+        let replacement = Garment(category: .shoes)
+        for garment in [shirt, trousers, shoes] { try store.save(garment, photo: nil) }
+        let future = CalendarDay.today.adding(2)
+        try store.updateSchedule(OfficeSchedule(weekdays: [future.weekday]))
+        let planned = try #require(store.plannedLook(on: future))
+        try store.chooseToday(planned.selection)
+        try store.save(replacement, photo: nil)
+
+        shoes.sold = true
+        try store.save(shoes, photo: nil)
+        try store.refreshSchedule()
+        #expect(store.plannedLook(on: future) == planned)
+        #expect(store.wearHistory.first?.outfit.pieces.contains(shoes.id) == true)
+        #expect(store.wearByGarment[shoes.id]?.count == 1)
+        #expect(store.garments.contains { $0.id == shoes.id && $0.isSold })
+        #expect(store.recommender.suggestions(for: .office).allSatisfy { !$0.pieces.contains(shoes.id) })
+        #expect(store.recommender.repair(planned.selection)?.outfit.pieces.contains(replacement.id) == true)
+        #expect(OfficeReminder.upcoming(plan: store.plan, wardrobe: store.garments, schedule: store.schedule)
+            .contains { $0.day == future && $0.needsRepair })
+    }
+
+    @MainActor
+    private func makePhoto(_ color: UIColor) throws -> PreparedGarmentPhoto {
+        let bounds = CGRect(x: 0, y: 0, width: 20, height: 20)
+        let image = UIGraphicsImageRenderer(bounds: bounds).image { context in
+            color.setFill()
+            context.fill(bounds)
+        }
+        return PreparedGarmentPhoto(original: try #require(image.jpegData(compressionQuality: 0.9)), cutout: nil)
+    }
+
+    private func temporaryFolder() -> URL {
+        FileManager.default.temporaryDirectory.appending(path: "wearthis-import-history-\(UUID().uuidString)")
+    }
+}

@@ -42,6 +42,8 @@ struct Outfit: Codable, Equatable, Sendable {
     let occasion: Occasion
     var garmentIDs: [UUID]
 
+    var pieces: Set<UUID> { Set(garmentIDs) }
+
     func garments(in wardrobe: [Garment]) -> [Garment] {
         let byID = Dictionary(uniqueKeysWithValues: wardrobe.map { ($0.id, $0) })
         return garmentIDs.compactMap { byID[$0] }
@@ -49,7 +51,7 @@ struct Outfit: Codable, Equatable, Sendable {
 
     func isComplete(in wardrobe: [Garment]) -> Bool {
         let garments = garments(in: wardrobe)
-        let categories = Set(garments.map(\.category))
+        let categories = Set(garments.map(\.category.outfitCategory))
         guard garments.count == garmentIDs.count, garments.allSatisfy(\.isAvailable), categories.count == garments.count,
               categories.contains(.shoes) else { return false }
         if categories.contains(.dress) {

@@ -13,9 +13,9 @@ struct OutfitRecommender {
         limit: Int = 6
     ) -> [Outfit] {
         let available = wardrobe.filter(\.isAvailable)
-        let groups = Dictionary(grouping: available, by: \.category)
+        let groups = Dictionary(grouping: available, by: \.category.outfitCategory)
         let kept = available.filter { keptIDs.contains($0.id) }
-        let keptByCategory = Dictionary(grouping: kept, by: \.category)
+        let keptByCategory = Dictionary(grouping: kept, by: \.category.outfitCategory)
         guard kept.count == keptIDs.count, keptByCategory.count == kept.count else { return [] }
 
         let changingIDs = Set(previous?.garmentIDs ?? []).subtracting(keptIDs)
@@ -55,44 +55,55 @@ struct OutfitRecommender {
         if let layer = keptByCategory[.layer]?.first {
             layerChoices = [layer]
         } else if occasion == .office || occasion == .event || layers.contains(where: { preferredIDs.contains($0.id) })
-                    || previous?.garments(in: wardrobe).contains(where: { $0.category == .layer }) == true {
+                    || previous?.garments(in: wardrobe).contains(where: { $0.category.outfitCategory == .layer }) == true {
             layerChoices = [nil] + layers.prefix(2).map(Optional.some)
         } else {
             layerChoices = [nil]
+        }
+        let accessoryChoices: [Garment?]
+        if let accessory = keptByCategory[.accessory]?.first {
+            accessoryChoices = [accessory]
+        } else {
+            accessoryChoices = [nil] + pool(.accessory).prefix(2).map(Optional.some)
         }
 
         typealias Ranked = (outfit: Outfit, casualPieces: Int, retained: Int, changed: Int, score: Int, order: Int)
         var ranked: [Ranked] = []
         var fewestCasualPieces = Int.max
 
-        func rate(_ base: [Garment]) {
+        func rate(_ garments: [Garment], bonus: Int) {
+            let ids = garments.map(\.id)
+            let idSet = Set(ids)
+            let casualPieces = garments.filter(casualForOffice).count
+            fewestCasualPieces = min(fewestCasualPieces, casualPieces)
+            guard idSet != priorIDs, !shown.contains(idSet) else { return }
+            let retained = preferredIDs.intersection(idSet).count
+            let changed = changingIDs.subtracting(idSet).count
+            let variety = recentSets.contains(idSet) ? -35 : 0
+            let repeatPenalty = ids.reduce(0) { $0 + frequency[$1, default: 0] * 4 }
+            let fit = outfitScore(garments, for: occasion) + variety - repeatPenalty + bonus
+            ranked.append((Outfit(occasion: occasion, garmentIDs: ids), casualPieces, retained, changed, fit, ranked.count))
+        }
+
+        func complete(_ base: [Garment]) {
             for shoe in shoes {
                 for layer in layerChoices {
-                    var garments = base + [shoe]
-                    if let layer { garments.append(layer) }
-                    let ids = garments.map(\.id)
-                    let idSet = Set(ids)
-                    let casualPieces = garments.filter(casualForOffice).count
-                    fewestCasualPieces = min(fewestCasualPieces, casualPieces)
-                    if idSet == priorIDs || shown.contains(idSet) { continue }
-                    let retained = preferredIDs.intersection(idSet).count
-                    let changed = changingIDs.subtracting(idSet).count
-                    let variety = recentSets.contains(idSet) ? -35 : 0
-                    let repeatPenalty = ids.reduce(0) { $0 + frequency[$1, default: 0] * 4 }
                     let layerBonus = layer == nil ? 0 : (occasion == .event ? 2 : -3)
-                    let fit = outfitScore(garments, for: occasion) + variety - repeatPenalty + layerBonus
-                    ranked.append((Outfit(occasion: occasion, garmentIDs: ids), casualPieces, retained, changed, fit, ranked.count))
+                    for accessory in accessoryChoices {
+                        let pieces = base + [shoe] + [layer, accessory].compactMap { $0 }
+                        rate(pieces, bonus: layerBonus - (accessory == nil ? 0 : 2))
+                    }
                 }
             }
         }
 
         if keptByCategory[.dress] == nil {
             for top in tops {
-                for bottom in bottoms { rate([top, bottom]) }
+                for bottom in bottoms { complete([top, bottom]) }
             }
         }
         if keptByCategory[.top] == nil, keptByCategory[.bottom] == nil {
-            for dress in dresses { rate([dress]) }
+            for dress in dresses { complete([dress]) }
         }
         return ranked.filter { $0.casualPieces == fewestCasualPieces }.sorted { first, second in
             if first.retained != second.retained { return first.retained > second.retained }
@@ -116,7 +127,7 @@ struct OutfitRecommender {
         guard !selection.keptIDs.contains(id),
               let piece = current.first(where: { $0.id == id }) else { return [] }
         let remaining = current.filter { $0.id != id }
-        return wardrobe.filter { $0.isAvailable && $0.category == piece.category && $0.id != id }.sorted {
+        return wardrobe.filter { $0.isAvailable && $0.category.outfitCategory == piece.category.outfitCategory && $0.id != id }.sorted {
             let first = outfitScore(remaining + [$0], for: selection.outfit.occasion)
             let second = outfitScore(remaining + [$1], for: selection.outfit.occasion)
             return first == second ? $0.title.localizedCompare($1.title) == .orderedAscending : first > second

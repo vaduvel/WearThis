@@ -8,20 +8,24 @@ struct WearThisApp: App {
     @State private var reminders = OfficeReminders()
     @State private var tab: Tab = .today
     @State private var requestedDay: String?
+    @State private var requestedGarment: UUID?
 
     private enum Tab { case today, wardrobe, plan }
 
     var body: some Scene {
         WindowGroup {
             TabView(selection: $tab) {
-                TodayView {
+                TodayView(requestedGarment: $requestedGarment) {
                     tab = .wardrobe
                 } openPlan: { day in
                     showPlan(for: day.id)
                 }
                     .tabItem { Label("Azi", systemImage: "sun.max") }
                     .tag(Tab.today)
-                WardrobeView()
+                WardrobeView { garment in
+                    requestedGarment = garment.id
+                    tab = .today
+                }
                     .tabItem { Label("Dulap", systemImage: "tshirt") }
                     .tag(Tab.wardrobe)
                 PlanView(requestedDay: $requestedDay)

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		05F62348D521AACA3B94B564 /* ImportAndWearHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FB82E7A36747EB6E34D642A /* ImportAndWearHistoryTests.swift */; };
 		15CE516C8E566AB07C6A17DD /* Outfit.swift in Sources */ = {isa = PBXBuildFile; fileRef = B94852629E32E7E224FA820B /* Outfit.swift */; };
 		2215E0B22BE4E68A262A1857 /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = F83E9EF59CB78ACDBBFA724C /* Appearance.swift */; };
 		22F74EDACFAF391D5E33D267 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A8CC9A60C22D28C2741C85E /* TodayView.swift */; };
@@ -14,12 +15,16 @@
 		40DC1366C55A29C8C5C66C5C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 676C12BFD199121309137BFB /* Assets.xcassets */; };
 		47E8EA2B9F78C1E7027B871D /* AppleOutfitChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A3750F45A42B9A120774580 /* AppleOutfitChoice.swift */; };
 		5479DCCD58CA63306984843E /* WardrobeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC6F5CFF579531735DE4D22A /* WardrobeView.swift */; };
+		5CCE812F94888C72085B5582 /* GarmentImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A449192F746D0159FF29E52 /* GarmentImport.swift */; };
 		63B4406792E3D6E2B45E5A03 /* OutfitEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C8716AC7EA0E546A3D6B948 /* OutfitEditor.swift */; };
 		6650C484BC487C62EF63F6DB /* OutfitRecommender.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B5A6E0DB96CC0CB1017CB0 /* OutfitRecommender.swift */; };
+		78B0463B25C625B2E4B27199 /* WearHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D83B384615A03F37340BF3C /* WearHistoryView.swift */; };
 		7FD065FD3AB37C5B7DCC4A33 /* Garment.swift in Sources */ = {isa = PBXBuildFile; fileRef = C619BF5CCE3DA06CC272F07D /* Garment.swift */; };
 		85A8B178DC9AD86CC3977B8F /* WearThisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F184C2D367C8B77707A1AC73 /* WearThisTests.swift */; };
 		8D3101CC47D6730860F2C04A /* WardrobeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDC4D8025D382866E67A30C4 /* WardrobeStore.swift */; };
+		9C13118098E49D3B08ED9327 /* WearHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DD6BA178AF92A4E4812E71D /* WearHistory.swift */; };
 		C4E6A5A6480CBA7B52DE6C32 /* OfficeReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B611E9F7E63CEA22CA4856 /* OfficeReminders.swift */; };
+		DD5B8077F770BD3DD5D5BAB2 /* WardrobeImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BA4293BAF758234BD737C37 /* WardrobeImportView.swift */; };
 		F002B33D94B81DDF7E93AF1A /* OfficeCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 471A4E8B95BBBF982190C6E2 /* OfficeCalendar.swift */; };
 		F2A7CCA5838B8121550D50A1 /* WearThisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B985C4CB7717DE90CD86698A /* WearThisApp.swift */; };
 		F2B2E866FE12813A0B0BB3DF /* PlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63CB1DD661B0564F577CDB43 /* PlanView.swift */; };
@@ -37,14 +42,19 @@
 
 /* Begin PBXFileReference section */
 		1A0ADEF1730266BAFCF97D56 /* GarmentImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GarmentImages.swift; sourceTree = "<group>"; };
+		1FB82E7A36747EB6E34D642A /* ImportAndWearHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportAndWearHistoryTests.swift; sourceTree = "<group>"; };
 		3A3750F45A42B9A120774580 /* AppleOutfitChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleOutfitChoice.swift; sourceTree = "<group>"; };
 		3BB7A329820C50BAA57BD8DC /* WearThisTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = WearThisTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		471A4E8B95BBBF982190C6E2 /* OfficeCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfficeCalendar.swift; sourceTree = "<group>"; };
+		4BA4293BAF758234BD737C37 /* WardrobeImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeImportView.swift; sourceTree = "<group>"; };
 		62B7FB9C40DD19F0CD53FF76 /* WearThis.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WearThis.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		63CB1DD661B0564F577CDB43 /* PlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanView.swift; sourceTree = "<group>"; };
 		676C12BFD199121309137BFB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6A449192F746D0159FF29E52 /* GarmentImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GarmentImport.swift; sourceTree = "<group>"; };
 		6A8CC9A60C22D28C2741C85E /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		6C8716AC7EA0E546A3D6B948 /* OutfitEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitEditor.swift; sourceTree = "<group>"; };
+		7D83B384615A03F37340BF3C /* WearHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WearHistoryView.swift; sourceTree = "<group>"; };
+		7DD6BA178AF92A4E4812E71D /* WearHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WearHistory.swift; sourceTree = "<group>"; };
 		94B5A6E0DB96CC0CB1017CB0 /* OutfitRecommender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitRecommender.swift; sourceTree = "<group>"; };
 		AC6F5CFF579531735DE4D22A /* WardrobeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeView.swift; sourceTree = "<group>"; };
 		B94852629E32E7E224FA820B /* Outfit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outfit.swift; sourceTree = "<group>"; };
@@ -69,6 +79,7 @@
 		4E933951E38BFC20D62CCC40 /* WearThisTests */ = {
 			isa = PBXGroup;
 			children = (
+				1FB82E7A36747EB6E34D642A /* ImportAndWearHistoryTests.swift */,
 				F184C2D367C8B77707A1AC73 /* WearThisTests.swift */,
 			);
 			path = WearThisTests;
@@ -91,6 +102,7 @@
 				676C12BFD199121309137BFB /* Assets.xcassets */,
 				C619BF5CCE3DA06CC272F07D /* Garment.swift */,
 				1A0ADEF1730266BAFCF97D56 /* GarmentImages.swift */,
+				6A449192F746D0159FF29E52 /* GarmentImport.swift */,
 				471A4E8B95BBBF982190C6E2 /* OfficeCalendar.swift */,
 				C3B611E9F7E63CEA22CA4856 /* OfficeReminders.swift */,
 				B94852629E32E7E224FA820B /* Outfit.swift */,
@@ -98,8 +110,11 @@
 				94B5A6E0DB96CC0CB1017CB0 /* OutfitRecommender.swift */,
 				63CB1DD661B0564F577CDB43 /* PlanView.swift */,
 				6A8CC9A60C22D28C2741C85E /* TodayView.swift */,
+				4BA4293BAF758234BD737C37 /* WardrobeImportView.swift */,
 				CDC4D8025D382866E67A30C4 /* WardrobeStore.swift */,
 				AC6F5CFF579531735DE4D22A /* WardrobeView.swift */,
+				7DD6BA178AF92A4E4812E71D /* WearHistory.swift */,
+				7D83B384615A03F37340BF3C /* WearHistoryView.swift */,
 				B985C4CB7717DE90CD86698A /* WearThisApp.swift */,
 			);
 			path = WearThis;
@@ -191,6 +206,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				05F62348D521AACA3B94B564 /* ImportAndWearHistoryTests.swift in Sources */,
 				85A8B178DC9AD86CC3977B8F /* WearThisTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -203,6 +219,7 @@
 				47E8EA2B9F78C1E7027B871D /* AppleOutfitChoice.swift in Sources */,
 				7FD065FD3AB37C5B7DCC4A33 /* Garment.swift in Sources */,
 				338B07669E832DB87E1BED2E /* GarmentImages.swift in Sources */,
+				5CCE812F94888C72085B5582 /* GarmentImport.swift in Sources */,
 				F002B33D94B81DDF7E93AF1A /* OfficeCalendar.swift in Sources */,
 				C4E6A5A6480CBA7B52DE6C32 /* OfficeReminders.swift in Sources */,
 				15CE516C8E566AB07C6A17DD /* Outfit.swift in Sources */,
@@ -210,8 +227,11 @@
 				6650C484BC487C62EF63F6DB /* OutfitRecommender.swift in Sources */,
 				F2B2E866FE12813A0B0BB3DF /* PlanView.swift in Sources */,
 				22F74EDACFAF391D5E33D267 /* TodayView.swift in Sources */,
+				DD5B8077F770BD3DD5D5BAB2 /* WardrobeImportView.swift in Sources */,
 				8D3101CC47D6730860F2C04A /* WardrobeStore.swift in Sources */,
 				5479DCCD58CA63306984843E /* WardrobeView.swift in Sources */,
+				9C13118098E49D3B08ED9327 /* WearHistory.swift in Sources */,
+				78B0463B25C625B2E4B27199 /* WearHistoryView.swift in Sources */,
 				F2A7CCA5838B8121550D50A1 /* WearThisApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -368,7 +388,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = WearThis;
 				INFOPLIST_KEY_NSCameraUsageDescription = "WearThis folosește camera pentru a adăuga poze cu haine în dulapul tău.";
@@ -391,7 +411,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = WearThis;
 				INFOPLIST_KEY_NSCameraUsageDescription = "WearThis folosește camera pentru a adăuga poze cu haine în dulapul tău.";

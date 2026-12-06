@@ -70,6 +70,37 @@ struct WearHeader: View {
     }
 }
 
+struct WearConfirmation<Content: View>: View {
+    let sticker: ImageResource
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+
+        layout {
+            Image(sticker)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 64, height: 64)
+                .accessibilityHidden(true)
+            content()
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(WearStyle.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(12)
+        .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 16))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16).strokeBorder(WearStyle.border)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
 struct GarmentPhoto: View {
     let garment: Garment
     var fullSize = false
