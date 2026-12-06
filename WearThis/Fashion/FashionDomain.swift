@@ -1,0 +1,321 @@
+import Foundation
+
+enum WearSeason: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
+    case spring, summer, autumn, winter
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .spring: "Primăvară"
+        case .summer: "Vară"
+        case .autumn: "Toamnă"
+        case .winter: "Iarnă"
+        }
+    }
+
+    static var all: Set<Self> { Set(allCases) }
+
+    static func label(for seasons: Set<Self>) -> String {
+        if seasons == all { return "Tot anul" }
+        return allCases.filter(seasons.contains).map(\.title).joined(separator: ", ")
+    }
+}
+
+extension CalendarDay {
+    var season: WearSeason {
+        switch month {
+        case 3...5: .spring
+        case 6...8: .summer
+        case 9...11: .autumn
+        default: .winter
+        }
+    }
+}
+
+enum FashionStyle: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
+    case casual, minimalist, classic, smartCasual, business, formal, streetwear, sporty
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .casual: "Casual"
+        case .minimalist: "Minimalist"
+        case .classic: "Clasic"
+        case .smartCasual: "Smart casual"
+        case .business: "Business"
+        case .formal: "Elegant"
+        case .streetwear: "Streetwear"
+        case .sporty: "Sport"
+        }
+    }
+}
+
+enum FashionPattern: String, CaseIterable, Codable, Identifiable, Sendable {
+    case solid, patterned
+
+    var id: Self { self }
+    var title: String { self == .solid ? "Uni" : "Cu imprimeu sau model" }
+}
+
+enum FashionRole: String, CaseIterable, Codable, Hashable, Sendable {
+    case top, bottom, onePiece, footwear, midLayer, outerwear, accessory, unknown
+
+    var isCore: Bool {
+        switch self {
+        case .top, .bottom, .onePiece, .footwear: true
+        default: false
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .top: "bluză, cămașă sau pulover"
+        case .bottom: "pantaloni sau fustă"
+        case .onePiece: "rochie sau salopetă"
+        case .footwear: "încălțăminte"
+        case .midLayer: "strat intermediar"
+        case .outerwear: "geacă sau palton"
+        case .accessory: "accesoriu"
+        case .unknown: "piesă de clasificat"
+        }
+    }
+}
+
+enum FashionSubtype: String, Codable, CaseIterable, Identifiable, Sendable {
+    case tee, polo, dressShirt, hoodie, sweater, jeans, chinos, tailoredTrousers, shorts
+    case sneakers, loafers, formalShoes, sandals, boots, blazer, cardigan, lightJacket, coat, rainShell
+    case bag, belt, scarf, hat, jewelry
+
+    var id: Self { self }
+
+    struct Definition: Sendable {
+        let title: String
+        let terms: [String]
+        let role: FashionRole
+        let formality: Double?
+        let warmth: Int?
+        let styles: Set<FashionStyle>
+        var seasonHint = WearSeason.all
+
+        init(
+            _ title: String, _ terms: [String], _ role: FashionRole,
+            _ formality: Double?, _ warmth: Int?, _ styles: Set<FashionStyle>,
+            _ seasonHint: Set<WearSeason> = WearSeason.all
+        ) {
+            self.title = title
+            self.terms = terms
+            self.role = role
+            self.formality = formality
+            self.warmth = warmth
+            self.styles = styles
+            self.seasonHint = seasonHint
+        }
+    }
+
+    var definition: Definition {
+        switch self {
+        case .tee: .init("Tricou", ["tricou", "t shirt"], .top, 0.20, 1, [.casual, .minimalist])
+        case .polo: .init("Tricou polo", ["polo"], .top, 0.45, 1, [.casual, .smartCasual, .classic])
+        case .dressShirt: .init("Cămașă elegantă", ["camasa", "dress shirt"], .top, 0.75, 1, [.business, .classic, .smartCasual])
+        case .hoodie: .init("Hanorac", ["hanorac", "hoodie"], .top, 0.15, 2, [.streetwear, .casual, .sporty], [.spring, .autumn, .winter])
+        case .sweater: .init("Pulover tricotat", ["pulover", "sweater"], .top, 0.40, 2, [.classic, .minimalist, .casual], [.spring, .autumn, .winter])
+        case .jeans: .init("Blugi", ["blugi", "jeans"], .bottom, 0.25, 1, [.casual, .streetwear])
+        case .chinos: .init("Chinos", ["chinos"], .bottom, 0.50, 1, [.smartCasual, .classic])
+        case .tailoredTrousers: .init("Pantaloni de costum", ["pantaloni de costum", "pantaloni eleganti", "tailored trousers"], .bottom, 0.80, 1, [.business, .classic])
+        case .shorts: .init("Pantaloni scurți", ["pantaloni scurti", "shorts"], .bottom, 0.15, 0, [.casual, .sporty], [.summer])
+        case .sneakers: .init("Pantofi sport", ["pantofi sport", "adidasi", "sneakers"], .footwear, 0.25, 0, [.casual, .streetwear, .sporty])
+        case .loafers: .init("Mocasini", ["mocasini", "loafers"], .footwear, 0.65, 0, [.smartCasual, .classic])
+        case .formalShoes: .init("Pantofi eleganți", ["pantofi eleganti", "pantofi de costum"], .footwear, 0.90, 0, [.formal, .business])
+        case .sandals: .init("Sandale", ["sandale", "sandals", "espadrile"], .footwear, 0.30, 0, [.casual], [.summer])
+        case .boots: .init("Ghete sau cizme", ["ghete", "cizme", "bocanci", "boots"], .footwear, 0.50, 0, [.casual, .classic], [.autumn, .winter])
+        case .blazer: .init("Sacou", ["sacou", "blazer"], .midLayer, 0.80, 1, [.business, .classic, .smartCasual])
+        case .cardigan: .init("Cardigan", ["cardigan"], .midLayer, 0.45, 2, [.classic, .smartCasual], [.spring, .autumn, .winter])
+        case .lightJacket: .init("Geacă ușoară", ["geaca usoara", "jacheta subtire", "light jacket"], .outerwear, 0.35, 1, [.casual], [.spring, .autumn])
+        case .coat: .init("Palton sau geacă groasă", ["palton", "geaca groasa", "puffer", "coat"], .outerwear, 0.55, 3, [.classic, .casual], [.autumn, .winter])
+        case .rainShell: .init("Jachetă de ploaie", ["geaca de ploaie", "jacheta de ploaie", "rain jacket"], .outerwear, 0.20, 1, [.sporty, .casual], [.spring, .autumn])
+        case .bag: .init("Geantă", ["geanta", "bag"], .accessory, nil, nil, [])
+        case .belt: .init("Curea", ["curea", "belt"], .accessory, nil, nil, [])
+        case .scarf: .init("Eșarfă sau fular", ["esarfa", "fular", "scarf"], .accessory, nil, nil, [])
+        case .hat: .init("Pălărie sau căciulă", ["palarie", "caciula", "sapca", "hat"], .accessory, nil, nil, [])
+        case .jewelry: .init("Bijuterie", ["colier", "cercei", "inel", "bijuterie"], .accessory, nil, nil, [])
+        }
+    }
+
+    static func options(for category: GarmentCategory) -> [Self] {
+        let roles: Set<FashionRole>
+        switch category.outfitCategory {
+        case .top: roles = [.top, .midLayer]
+        case .bottom: roles = [.bottom]
+        case .dress: roles = [.onePiece]
+        case .shoes: roles = [.footwear]
+        case .layer: roles = [.midLayer, .outerwear]
+        case .accessory: roles = [.accessory]
+        default: roles = []
+        }
+        return allCases.filter {
+            roles.contains($0.definition.role) && (category.outfitCategory != .top || $0 != .blazer)
+        }
+    }
+
+    static func infer(name: String, category: GarmentCategory) -> Self? {
+        let words = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .split { !$0.isLetter }.joined(separator: " ")
+        guard !words.isEmpty else { return nil }
+        let text = " \(words) "
+        return options(for: category).compactMap { subtype -> (Self, Int)? in
+            let matched = subtype.definition.terms.filter { text.contains(" \($0) ") }
+            guard let length = matched.map(\.count).max() else { return nil }
+            return (subtype, length)
+        }.max { $0.1 < $1.1 }?.0
+    }
+}
+
+struct FashionAttributes: Codable, Equatable, Sendable {
+    var subtype: FashionSubtype?
+    var pattern: FashionPattern?
+    var warmth: Int?
+    var rainSuitable: Bool?
+    var styles: Set<FashionStyle>?
+    var size: String?
+    var material: String?
+    var fit: String?
+}
+
+enum FashionTemperature: String, CaseIterable, Codable, Identifiable, Sendable {
+    case hot, mild, cool, cold
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .hot: "Cald"
+        case .mild: "Blând"
+        case .cool: "Răcoros"
+        case .cold: "Rece"
+        }
+    }
+
+    var celsius: Double {
+        switch self {
+        case .hot: 29
+        case .mild: 22
+        case .cool: 15
+        case .cold: 3
+        }
+    }
+}
+
+enum FashionExposure: String, CaseIterable, Codable, Identifiable, Sendable {
+    case indoor, mixed, outdoor
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .indoor: "În interior"
+        case .mixed: "Interior și exterior"
+        case .outdoor: "În exterior"
+        }
+    }
+}
+
+enum FashionDressCode: String, CaseIterable, Codable, Identifiable, Sendable {
+    case casual, smartCasual, businessFormal, event, sport
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .casual: "Casual"
+        case .smartCasual: "Smart casual"
+        case .businessFormal: "Business formal"
+        case .event: "Eveniment"
+        case .sport: "Sport"
+        }
+    }
+
+    var formality: Double {
+        switch self {
+        case .casual: 0.30
+        case .smartCasual: 0.55
+        case .businessFormal: 0.85
+        case .event: 0.75
+        case .sport: 0.15
+        }
+    }
+}
+
+struct FashionConditions: Codable, Equatable, Sendable {
+    var seasonOverride: WearSeason?
+    var allSeasons = false
+    var temperature: FashionTemperature?
+    var rain = false
+    var exposure: FashionExposure = .mixed
+    var dressCode: FashionDressCode?
+    var strictDressCode = false
+}
+
+struct RecommendationContext: Codable, Equatable, Sendable {
+    let day: CalendarDay
+    var timeZoneID = TimeZone.current.identifier
+    var occasion: Occasion?
+    var conditions = FashionConditions()
+
+    var season: WearSeason? { conditions.allSeasons ? nil : conditions.seasonOverride ?? day.season }
+
+    var targetFormality: Double? {
+        if let dressCode = conditions.dressCode { return dressCode.formality }
+        switch occasion {
+        case .office: return FashionDressCode.smartCasual.formality
+        case .errands, .vacation: return FashionDressCode.casual.formality
+        case .goingOut: return 0.58
+        case .event: return FashionDressCode.event.formality
+        case nil: return nil
+        }
+    }
+}
+
+extension Garment {
+    var fashionSubtype: FashionSubtype? {
+        if let chosen = fashionAttributes?.subtype, FashionSubtype.options(for: category).contains(chosen) { return chosen }
+        return FashionSubtype.infer(name: name, category: category)
+    }
+
+    var fashionRole: FashionRole { fashionRole(subtype: fashionSubtype) }
+
+    func fashionRole(subtype: FashionSubtype?) -> FashionRole {
+        if let subtype {
+            if subtype == .cardigan && category.outfitCategory == .top && fashionAttributes?.subtype == nil { return .top }
+            return subtype.definition.role
+        }
+        switch category.outfitCategory {
+        case .bottom: return .bottom
+        case .dress: return .onePiece
+        case .shoes: return .footwear
+        case .layer: return category == .outerwear ? .outerwear : .midLayer
+        case .accessory: return .accessory
+        case .unknown: return .unknown
+        default: return .top
+        }
+    }
+
+    var suggestedSeasons: Set<WearSeason> { suggestedSeasons(subtype: fashionSubtype) }
+
+    private func suggestedSeasons(subtype: FashionSubtype?) -> Set<WearSeason> {
+        if let subtype, subtype.definition.seasonHint != WearSeason.all {
+            return subtype.definition.seasonHint
+        }
+        if category == .sweaters || category == .outerwear { return [.spring, .autumn, .winter] }
+        return WearSeason.all
+    }
+
+    var wearableSeasons: Set<WearSeason> { seasonProfile(subtype: fashionSubtype) }
+
+    func seasonProfile(subtype: FashionSubtype?) -> Set<WearSeason> {
+        if let seasons, !seasons.isEmpty { return seasons }
+        return suggestedSeasons(subtype: subtype)
+    }
+
+    var seasonLabel: String { WearSeason.label(for: wearableSeasons) }
+}

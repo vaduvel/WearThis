@@ -1,0 +1,181 @@
+import SwiftUI
+
+struct OutfitFeedback: View {
+    let outfit: Outfit
+    let day: CalendarDay
+    @Environment(WardrobeStore.self) private var store
+    @State private var failed = false
+
+    var body: some View {
+        let current = store.tasteHistory.vote(for: outfit)
+        VStack(alignment: .leading, spacing: 2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { votes(current) }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 4) { votes(current) }
+            }
+            if let current {
+                Button("Anulează feedbackul", systemImage: "arrow.uturn.backward") {
+                    update { try store.revokeTasteEvent(current.id) }
+                }
+                .font(.footnote.weight(.semibold))
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("outfit-undo-feedback")
+            }
+            if failed {
+                Text("Feedbackul nu a putut fi salvat. Încearcă din nou.")
+                    .font(.footnote)
+                    .foregroundStyle(WearStyle.secondary)
+            }
+        }
+        .onChange(of: outfit) { _, _ in failed = false }
+    }
+
+    @ViewBuilder private func votes(_ current: TasteEvent?) -> some View {
+        vote(.like, selected: current?.kind == .like, symbol: "hand.thumbsup")
+        vote(.dislike, selected: current?.kind == .dislike, symbol: "hand.thumbsdown")
+    }
+
+    private func vote(_ vote: TasteVote, selected: Bool, symbol: String) -> some View {
+        Button(vote.title, systemImage: selected ? symbol + ".fill" : symbol) {
+            update { try store.vote(vote, for: outfit, on: day) }
+        }
+        .font(.subheadline.weight(.semibold))
+        .frame(minHeight: 44)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("outfit-vote-\(vote.rawValue)")
+    }
+
+    private func update(_ action: () throws -> Void) {
+        do { try action(); failed = false }
+        catch { failed = true }
+    }
+}
+
+struct FashionToolsHome: View {
+    let styleGarment: (Garment) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(WardrobeStore.self) private var store
+    @State private var clearing = false
+    @State private var clearFailed = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                NavigationLink(destination: StyleEvolutionView()) { Label("Profilul de stil", systemImage: "heart.text.clipboard") }
+                    .accessibilityIdentifier("fashion-style-profile")
+                NavigationLink(destination: WardrobeOptimizerView(styleGarment: styleGarment)) {
+                    Label("Redescoperă piese", systemImage: "hanger")
+                }
+                    .accessibilityIdentifier("fashion-optimizer")
+                NavigationLink(destination: PurchasePreviewView()) { Label("Înainte să cumperi", systemImage: "bag") }
+                    .accessibilityIdentifier("fashion-purchase")
+                NavigationLink(destination: PackingView()) { Label("Bagaj de călătorie", systemImage: "suitcase.rolling") }
+                    .accessibilityIdentifier("fashion-packing")
+                if !store.fashionProfiles.isEmpty {
+                    Section {
+                        Button("Șterge analiza pozelor", role: .destructive) { clearing = true }
+                    }
+                }
+                if clearFailed { Text("Analiza nu a putut fi ștearsă. Încearcă din nou.") }
+            }
+                .scrollContentBackground(.hidden)
+                .background(WearStyle.canvas)
+                .navigationTitle("Stilul tău")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Închide") { dismiss() } } }
+                .confirmationDialog("Ștergi analiza pozelor?", isPresented: $clearing, titleVisibility: .visible) {
+                    Button("Șterge analiza", role: .destructive) {
+                        do { try store.clearPhotoAnalysis(); clearFailed = false }
+                        catch { clearFailed = true }
+                    }
+                } message: {
+                    Text("Pozele și detaliile tale rămân în Dulap. Aplicația poate analiza din nou pozele când revii.")
+                }
+        }
+    }
+}
+
+struct StyleEvolutionView: View {
+    @Environment(WardrobeStore.self) private var store
+    @State private var period = 30
+    @State private var resetConfirmation = false
+    @State private var failed = false
+
+    var body: some View {
+        let history = store.tasteHistory
+        let today = CalendarDay.today
+        let current = StyleObservation(history: history, endingOn: today, windowDays: period)
+        let previous = StyleObservation(history: history, endingOn: today, windowDays: period, before: period)
+        let records = store.wearHistory.filter { $0.day >= today.adding(1 - period) && $0.day <= today }
+        Form {
+            Section {
+                Toggle("Sugestii personalizate", isOn: Binding(get: { store.tasteHistory.enabled }, set: { enabled in
+                    update { try store.setTasteEnabled(enabled) }
+                }))
+                .accessibilityIdentifier("style-personalization")
+            } footer: {
+                Text("WearThis învață pe telefon din feedbackul și purtările confirmate. Poți opri învățarea oricând.")
+            }
+            Section("Alegeri recente") {
+                Picker("Perioadă", selection: $period) {
+                    Text("30 de zile").tag(30)
+                    Text("90 de zile").tag(90)
+                }
+                .pickerStyle(.segmented)
+                Text("\(history.events.count) alegeri înregistrate pentru profil")
+                    .accessibilityIdentifier("style-evidence-count")
+                LabeledContent("Ținute purtate în perioadă", value: records.count.formatted())
+                if current.outfits < 5 {
+                    Text("Încă învățăm ce îți place. Rezumatul apare după cinci alegeri pozitive în perioada selectată.")
+                        .foregroundStyle(WearStyle.secondary)
+                        .accessibilityIdentifier("style-sparse")
+                } else {
+                    if !current.colors.isEmpty { LabeledContent("Culori observate", value: current.colors.map(\.title).joined(separator: ", ")) }
+                    if !current.styles.isEmpty { LabeledContent("Stiluri observate", value: current.styles.map(\.title).joined(separator: ", ")) }
+                    if let occasion = current.occasion { LabeledContent("Ocazia întâlnită cel mai des", value: occasion.title) }
+                    if previous.outfits >= 5 {
+                        LabeledContent("Alegeri în perioada anterioară", value: previous.outfits.formatted())
+                        if let previousColor = previous.colors.first, let currentColor = current.colors.first, previousColor != currentColor {
+                            Text("Culoarea cea mai frecventă a trecut de la \(previousColor.title.lowercased()) la \(currentColor.title.lowercased()).")
+                        }
+                    }
+                }
+            }
+            if !history.events.isEmpty {
+                Section("Feedback salvat") {
+                    NavigationLink("Vezi și șterge feedbackul") {
+                        List(history.events.reversed()) { event in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(event.kind.title)
+                                Text(event.timestamp.formatted(date: .abbreviated, time: .omitted))
+                                    .font(.footnote).foregroundStyle(WearStyle.secondary)
+                            }
+                            .swipeActions {
+                                Button("Șterge feedbackul", role: .destructive) { update { try store.revokeTasteEvent(event.id) } }
+                            }
+                            .accessibilityAction(named: Text("Șterge feedbackul")) { update { try store.revokeTasteEvent(event.id) } }
+                        }
+                        .navigationTitle("Feedback salvat")
+                    }
+                    Button("Resetează profilul", role: .destructive) { resetConfirmation = true }
+                        .accessibilityIdentifier("style-reset")
+                }
+            }
+            if failed { Text("Modificarea nu a putut fi salvată. Încearcă din nou.") }
+        }
+        .scrollContentBackground(.hidden)
+        .background(WearStyle.canvas)
+        .navigationTitle("Stilul tău")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Resetezi profilul de stil?", isPresented: $resetConfirmation, titleVisibility: .visible) {
+            Button("Resetează", role: .destructive) { update { try store.resetTaste() } }
+        } message: {
+            Text("Profilul va învăța din alegerile pe care le faci după resetare. Purtările rămân în istoricul dulapului.")
+        }
+    }
+
+    private func update(_ action: () throws -> Void) {
+        do { try action(); failed = false }
+        catch { failed = true }
+    }
+}

@@ -1,0 +1,159 @@
+import Foundation
+
+enum FashionToolbox {
+    static let strongMatch = 0.65
+
+    struct WardrobeOpportunity: Identifiable, Sendable {
+        enum Signal: Sendable {
+            case limitedHistory, noRecordedWear, rarelyRecorded
+
+            var title: String {
+                switch self {
+                case .limitedHistory: "Istoric de purtare insuficient"
+                case .noRecordedWear: "Fără purtări înregistrate în 30 de zile"
+                case .rarelyRecorded: "O purtare înregistrată în 30 de zile"
+                }
+            }
+        }
+
+        let garment: Garment
+        let signal: Signal
+        let recordedDays: Int
+        var id: UUID { garment.id }
+    }
+
+    struct WardrobeOpportunities: Sendable {
+        let items: [WardrobeOpportunity]
+        let recordedDays: Int
+        let activeCount: Int
+        let wornActiveCount: Int
+        let sufficientHistory: Bool
+    }
+
+    static func opportunities(in wardrobe: [Garment], wear: [WearRecord], on day: CalendarDay, season: WearSeason?) -> WardrobeOpportunities {
+        let active = wardrobe.filter { $0.isAvailable && $0.category != .unknown }
+        let activeIDs = Set(active.map(\.id))
+        let first = day.adding(-29)
+        var daysByItem: [UUID: Set<CalendarDay>] = [:]
+        var loggedDays: Set<CalendarDay> = []
+        for record in wear where record.day >= first && record.day <= day {
+            let current = record.outfit.pieces.intersection(activeIDs)
+            if !current.isEmpty { loggedDays.insert(record.day) }
+            for id in current { daysByItem[id, default: []].insert(record.day) }
+        }
+        let allDays = Set(wear.lazy.filter { $0.day <= day && !$0.outfit.pieces.isDisjoint(with: activeIDs) }.map(\.day))
+        let limited = allDays.count < 5
+        let rows = active.compactMap { garment -> WardrobeOpportunity? in
+            guard season.map(garment.wearableSeasons.contains) ?? true else { return nil }
+            let count = daysByItem[garment.id, default: []].count
+            if limited { return WardrobeOpportunity(garment: garment, signal: .limitedHistory, recordedDays: count) }
+            guard let added = garment.addedOn, added <= day.adding(-30), count <= 1 else { return nil }
+            return WardrobeOpportunity(garment: garment, signal: count == 0 ? .noRecordedWear : .rarelyRecorded, recordedDays: count)
+        }.sorted {
+            if $0.recordedDays != $1.recordedDays { return $0.recordedDays < $1.recordedDays }
+            let order = $0.garment.title.localizedCompare($1.garment.title)
+            return order == .orderedSame ? $0.id.uuidString < $1.id.uuidString : order == .orderedAscending
+        }
+        return WardrobeOpportunities(items: Array(rows.prefix(20)), recordedDays: loggedDays.count,
+                                    activeCount: active.count, wornActiveCount: daysByItem.count, sufficientHistory: !limited)
+    }
+
+    struct Versatility: Sendable {
+        let count: Int
+        let examples: [OutfitCandidate]
+        let issue: RecommendationIssue?
+    }
+
+    static func versatility(of id: UUID, in recommender: OutfitRecommender, on day: CalendarDay) -> Versatility {
+        let context = RecommendationContext(day: day, conditions: .init(allSeasons: true))
+        let neutral = OutfitRecommender(wardrobe: recommender.wardrobe, profiles: recommender.profiles)
+        let found = neutral.result(for: .init(context: context, requiredIDs: [id], limit: 30, minimumQuality: strongMatch, mode: .optimizer))
+        let qualified = found.candidates.filter { $0.quality.score >= strongMatch }
+        return Versatility(count: qualified.count, examples: Array(qualified.prefix(3)), issue: found.issue)
+    }
+
+    struct SimilarPiece: Identifiable, Sendable {
+        let garment: Garment
+        let similarity: Double
+        var id: UUID { garment.id }
+    }
+
+    struct PurchaseAssessment: Sendable {
+        let examples: [OutfitCandidate]
+        let combinationCount: Int
+        let matchingOwnedIDs: Set<UUID>
+        let baselineCount: Int
+        let similar: [SimilarPiece]
+        let issue: RecommendationIssue?
+    }
+
+    static func assess(_ hypothetical: Garment, palette: [FashionSwatch], paletteEstimated: Bool = false, in owner: OutfitRecommender,
+                       on day: CalendarDay) -> PurchaseAssessment {
+        let context = RecommendationContext(day: day, conditions: .init(allSeasons: true))
+        let active = owner.wardrobe.filter(\.isAvailable)
+        let baseline = OutfitRecommender(wardrobe: active, profiles: owner.profiles).result(
+            for: .init(context: context, limit: 50, minimumQuality: strongMatch, mode: .purchase)
+        )
+        var profiles = owner.profiles
+        if let photoID = hypothetical.photoID {
+            profiles[hypothetical.id] = FashionImageProfile(photoID: photoID, fingerprint: "", palette: palette,
+                                                          status: paletteEstimated ? .partial : .ready)
+        }
+        let search = OutfitRecommender(wardrobe: active + [hypothetical], profiles: profiles)
+        let found = search.result(for: .init(context: context, requiredIDs: [hypothetical.id], limit: 50, minimumQuality: strongMatch, mode: .purchase))
+        let prospective = FashionPiece(hypothetical, profile: profiles[hypothetical.id])
+        let current = active.map { FashionPiece($0, profile: profiles[$0.id]) }
+        let pieces = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
+        let qualifying = found.candidates.filter { candidate in
+            guard candidate.quality.score >= strongMatch else { return false }
+            if prospective.role.isCore { return true }
+            let sameBase = candidate.outfit.garmentIDs.compactMap { pieces[$0] }
+            let without = FashionScoring.quality(sameBase, context: context)
+            return candidate.quality.score - without.score >= 0.02
+        }
+        let similar = current.compactMap { item -> SimilarPiece? in
+            guard let affinity = similarity(prospective, item), affinity >= 0.68 else { return nil }
+            return SimilarPiece(garment: item.garment, similarity: affinity)
+        }.sorted { a, b in a.similarity == b.similarity ? a.id.uuidString < b.id.uuidString : a.similarity > b.similarity }
+        let matching = Set(qualifying.flatMap { $0.outfit.garmentIDs }).subtracting([hypothetical.id])
+        return PurchaseAssessment(examples: Array(qualifying.prefix(5)), combinationCount: qualifying.count,
+                                  matchingOwnedIDs: matching, baselineCount: baseline.candidates.filter { $0.quality.score >= strongMatch }.count,
+                                  similar: Array(similar.prefix(5)), issue: found.issue)
+    }
+
+    private static func similarity(_ first: FashionPiece, _ second: FashionPiece) -> Double? {
+        guard first.role == second.role, first.role != .unknown else { return nil }
+        var values: [(Double, Double)] = []
+        if let first = first.subtype, let second = second.subtype { values.append((0.45, first == second ? 1 : 0)) }
+        if !first.palette.isEmpty, !second.palette.isEmpty {
+            func distance(_ source: [FashionSwatch], _ target: [FashionSwatch]) -> Double {
+                source.reduce(0) { result, swatch in
+                    let nearest = target.map { sqrt(swatch.lab.squaredDistance(to: $0.lab)) }.min() ?? 0.25
+                    return result + swatch.fraction * nearest
+                }
+            }
+            let difference = (distance(first.palette, second.palette) + distance(second.palette, first.palette)) / 2
+            values.append((0.35, FashionRules.clamp(1 - difference / 0.25)))
+        }
+        if let style = FashionScoring.similarity(first.styles, second.styles) { values.append((0.20, style)) }
+        guard values.count >= 2 else { return nil }
+        return values.reduce(0) { $0 + $1.0 * $1.1 } / values.reduce(0) { $0 + $1.0 }
+    }
+}
+
+struct PurchasePreview: Sendable {
+    let saveID = UUID()
+    var garment = Garment(category: .shirts, photoID: UUID())
+    let photo: PreparedGarmentPhoto
+
+    var imageData: Data { photo.cutout ?? photo.original }
+
+    @MainActor func add(to store: WardrobeStore) throws -> Garment? {
+        if let saved = store.garments.first(where: { $0.id == saveID }) { return saved }
+        var owned = garment
+        owned.id = saveID
+        owned.photoID = nil
+        try store.save(owned, photo: imageData, palette: photo.palette, paletteEstimated: photo.paletteEstimated)
+        return store.garments.first { $0.id == owned.id }
+    }
+}

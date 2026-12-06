@@ -1,0 +1,84 @@
+import XCTest
+
+final class FashionFlowTests: XCTestCase {
+    @MainActor func testEmptyWardrobeAndAccessibleMultiseasonImport() {
+        let app = launch("-wearthis-qa-empty")
+        XCTAssertTrue(element("today-wardrobe-need", in: app).waitForExistence(timeout: 10))
+        app.buttons["today-open-wardrobe"].tap()
+        XCTAssertTrue(app.buttons["wardrobe-add"].waitForExistence(timeout: 5))
+        app.buttons["wardrobe-add"].tap()
+        XCTAssertTrue(app.buttons["import-category-shirts"].waitForExistence(timeout: 5))
+        app.buttons["import-category-shirts"].tap()
+        app.buttons["garment-seasons"].tap()
+        let summer = app.buttons["season-summer"]
+        let autumn = app.buttons["season-autumn"]
+        XCTAssertTrue(summer.waitForExistence(timeout: 5))
+        summer.tap()
+        autumn.tap()
+        XCTAssertTrue(summer.isSelected)
+        XCTAssertTrue(autumn.isSelected)
+        XCTAssertGreaterThanOrEqual(summer.frame.height, 44)
+        app.navigationBars.buttons["Adaugă haine"].tap()
+        XCTAssertTrue(app.buttons["garment-seasons"].label.contains("Vară, Toamnă"))
+    }
+
+    @MainActor func testRecommendationFeedbackAndStyleProfile() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        XCTAssertTrue(app.buttons["today-conditions"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["swap-top"].waitForExistence(timeout: 10))
+        let like = app.buttons["outfit-vote-like"]
+        scrollTo(like, in: app)
+        XCTAssertTrue(like.isHittable)
+        like.tap()
+        XCTAssertTrue(like.isSelected)
+        XCTAssertTrue(app.buttons["outfit-undo-feedback"].exists)
+        app.tabBars.buttons["Dulap"].tap()
+        app.buttons["wardrobe-fashion-tools"].tap()
+        app.buttons["fashion-style-profile"].tap()
+        let evidence = element("style-evidence-count", in: app)
+        XCTAssertTrue(evidence.waitForExistence(timeout: 5))
+        XCTAssertTrue(evidence.label.contains("1"))
+        XCTAssertTrue(element("style-sparse", in: app).exists)
+    }
+
+    @MainActor func testPackingPreviewReachesExplicitCalendarReview() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        app.tabBars.buttons["Dulap"].tap()
+        XCTAssertTrue(app.buttons["wardrobe-fashion-tools"].waitForExistence(timeout: 10))
+        app.buttons["wardrobe-fashion-tools"].tap()
+        app.buttons["fashion-packing"].tap()
+        let generate = app.buttons["packing-generate"]
+        scrollTo(generate, in: app)
+        XCTAssertTrue(generate.isHittable)
+        generate.tap()
+        let coverage = element("packing-coverage", in: app)
+        scrollTo(coverage, in: app)
+        XCTAssertTrue(coverage.label.contains("3 din 3"))
+        let review = app.buttons["packing-calendar-review"]
+        scrollTo(review, in: app)
+        XCTAssertTrue(review.isHittable)
+        review.tap()
+        let confirm = app.buttons["packing-calendar-confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Poate fi adăugată"].firstMatch.exists)
+    }
+
+    @MainActor private func launch(_ fixture: String) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += [fixture]
+        app.launch()
+        return app
+    }
+
+    @MainActor private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    @MainActor private func scrollTo(_ target: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<10 {
+            if target.isHittable { return }
+            app.swipeUp(velocity: .slow)
+        }
+    }
+}

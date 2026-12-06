@@ -1,0 +1,308 @@
+import CryptoKit
+import Foundation
+
+enum FashionRules {
+    static let version = 1
+    static let beamWidth = 40
+    static let poolLimit = 20
+    static let completeLimit = 120
+    static let operationsLimit = 2_500
+    static let qualityFloor = 0.55
+
+    static func clamp(_ value: Double) -> Double { max(0, min(1, value)) }
+}
+
+struct FashionPiece: Sendable {
+    let garment: Garment
+    let role: FashionRole
+    let subtype: FashionSubtype?
+    let seasons: Set<WearSeason>
+    let formality: Double?
+    let warmth: Int?
+    let styles: Set<FashionStyle>
+    let pattern: FashionPattern?
+    let palette: [FashionSwatch]
+    let paletteVerified: Bool
+
+    var id: UUID { garment.id }
+
+    init(_ garment: Garment, profile: FashionImageProfile? = nil) {
+        self.garment = garment
+        let subtype = garment.fashionSubtype
+        self.subtype = subtype
+        let definition = subtype?.definition
+        role = garment.fashionRole(subtype: subtype)
+        seasons = garment.seasonProfile(subtype: subtype)
+        switch garment.style {
+        case .casual: formality = 0.22
+        case .formal: formality = 0.85
+        case .versatile: formality = definition?.formality
+        }
+        warmth = garment.fashionAttributes?.warmth ?? definition?.warmth
+        if let chosenStyles = garment.fashionAttributes?.styles {
+            styles = chosenStyles
+        } else if garment.style != .versatile {
+            styles = garment.style == .casual ? [.casual] : [.formal]
+        } else {
+            styles = definition?.styles ?? []
+        }
+        pattern = garment.fashionAttributes?.pattern
+        let knownColor = FashionColor.labeled(garment.color)
+        if !knownColor.isEmpty {
+            palette = knownColor
+            paletteVerified = true
+        } else if let profile, profile.photoID == garment.photoID, profile.schemaVersion == FashionImageProfile.version {
+            palette = profile.palette
+            paletteVerified = profile.status == .ready
+        } else {
+            palette = []
+            paletteVerified = false
+        }
+    }
+
+    func isSeasonal(_ season: WearSeason?) -> Bool {
+        season.map(seasons.contains) ?? true
+    }
+}
+
+struct FashionQuality: Equatable, Sendable {
+    let style: Double
+    let color: Double
+    let occasion: Double?
+    let weather: Double?
+    let layering: Double
+    let coverage: Double
+
+    var score: Double {
+        var weighted = 0.28 * style + 0.25 * color + 0.10 * layering
+        var weight = 0.63
+        if let occasion {
+            weighted += 0.22 * occasion
+            weight += 0.22
+        }
+        if let weather {
+            weighted += 0.15 * weather
+            weight += 0.15
+        }
+        return FashionRules.clamp(weighted / weight)
+    }
+}
+
+enum FashionReason: Equatable, Sendable {
+    case seasonal(WearSeason)
+    case includesOtherSeason
+    case coordinatedColors
+    case suitableFormality
+    case addedLayer
+    case unknownWeatherAttributes
+    case unknownDressCodeAttributes
+    case missingColdLayer
+    case limitedMatch
+    case personalPreference
+
+    var title: String {
+        switch self {
+        case .seasonal(let season): "Piese potrivite pentru sezonul ales (\(season.title.lowercased()))."
+        case .includesOtherSeason: "Ținuta include o piesă aleasă din alt sezon."
+        case .coordinatedColors: "Culorile cunoscute ale pieselor se potrivesc între ele."
+        case .suitableFormality: "Piesele cu stil identificat se potrivesc ocaziei."
+        case .addedLayer: "Include un strat suplimentar pentru condițiile alese."
+        case .unknownWeatherAttributes: "Unele piese au date incomplete despre grosime sau ploaie."
+        case .unknownDressCodeAttributes: "Pentru unele piese, stilul necesar codului vestimentar e necunoscut."
+        case .missingColdLayer: "Verifică dacă ai nevoie de o geacă sau de încă un strat."
+        case .limitedMatch: "Este cea mai apropiată combinație dintre opțiunile disponibile."
+        case .personalPreference: "Ține cont de alegerile tale anterioare."
+        }
+    }
+}
+
+struct FashionRotation: Sendable {
+    let lastItems: [UUID: CalendarDay]
+    let lastOutfits: [Set<UUID>: CalendarDay]
+    let context: RecommendationContext
+    let recentlySuggested: Set<Set<UUID>>
+
+    init(records: [WearRecord], context: RecommendationContext, avoiding: [Outfit]) {
+        self.context = context
+        var items: [UUID: CalendarDay] = [:]
+        var outfits: [Set<UUID>: CalendarDay] = [:]
+        for record in records where record.day < context.day {
+            let ids = record.outfit.pieces
+            if outfits[ids].map({ $0 < record.day }) ?? true { outfits[ids] = record.day }
+            for id in ids where items[id].map({ $0 < record.day }) ?? true { items[id] = record.day }
+        }
+        lastItems = items
+        lastOutfits = outfits
+        recentlySuggested = Set(avoiding.suffix(7).map(\.pieces))
+    }
+
+    private func age(_ previous: CalendarDay) -> Int {
+        let zone = TimeZone(identifier: context.timeZoneID) ?? .autoupdatingCurrent
+        return context.day.daysSince(previous, in: zone)
+    }
+
+    private func recency(_ previous: CalendarDay?) -> Double {
+        guard let previous else { return lastOutfits.count >= 5 ? 0.80 : 0.70 }
+        return FashionRules.clamp(Double(age(previous)) / 14)
+    }
+
+    func itemRecency(_ id: UUID) -> Double { recency(lastItems[id]) }
+
+    func score(_ ids: Set<UUID>) -> Double {
+        guard !ids.isEmpty else { return 0.70 }
+        let average = ids.sorted { $0.uuidString < $1.uuidString }
+            .reduce(0.0) { $0 + itemRecency($1) } / Double(ids.count)
+        return 0.70 * average + 0.30 * recency(lastOutfits[ids])
+    }
+
+    func penalty(_ ids: Set<UUID>) -> Double {
+        if let previous = lastOutfits[ids], age(previous) < 3 { return 0.08 }
+        return recentlySuggested.contains(ids) ? 0.04 : 0
+    }
+}
+
+enum FashionScoring {
+    static func quality(_ pieces: [FashionPiece], context: RecommendationContext) -> FashionQuality {
+        let core = pieces.filter { $0.role != .accessory }
+        var styleSum = 0.0
+        var stylePairs = 0
+        var coherence = 0.0
+        var formalityPairs = 0
+        var colorSum = 0.0
+        var colorWeight = 0.0
+        for (index, first) in pieces.enumerated() {
+            for second in pieces.dropFirst(index + 1) {
+                if first.role != .accessory && second.role != .accessory {
+                    if let affinity = similarity(first.styles, second.styles) {
+                        styleSum += affinity
+                        stylePairs += 1
+                    }
+                    if let a = first.formality, let b = second.formality {
+                        coherence += 1 - abs(a - b)
+                        formalityPairs += 1
+                    }
+                }
+                if let harmony = FashionColor.harmony(first.palette, second.palette) {
+                    let weight = paletteWeight(first.role, second.role)
+                    let reliability = first.paletteVerified && second.paletteVerified ? 1.0 : 0.65
+                    colorSum += weight * (0.60 + reliability * (harmony - 0.60))
+                    colorWeight += weight
+                }
+            }
+        }
+        let affinity = stylePairs == 0 ? 0.60 : styleSum / Double(stylePairs)
+        let formalityCoherence = formalityPairs == 0 ? 0.60 : coherence / Double(formalityPairs)
+        let multiplePatterns = core.filter { $0.pattern == .patterned }.count >= 2
+        let style = FashionRules.clamp(0.65 * affinity + 0.35 * formalityCoherence - (multiplePatterns ? 0.08 : 0))
+        let color = colorWeight == 0 ? 0.60 : colorSum / colorWeight
+        let coverage = pieces.isEmpty ? 0 : pieces.reduce(0.0) { total, piece in
+            let color = piece.palette.isEmpty ? 0 : (piece.paletteVerified ? 1.0 : 0.5)
+            return total + color + (piece.formality == nil ? 0 : 1) + (piece.styles.isEmpty ? 0 : 1)
+        } / Double(pieces.count * 3)
+        return FashionQuality(
+            style: style, color: color,
+            occasion: context.targetFormality.map { occasionFit(pieces, target: $0) },
+            weather: weatherFit(pieces, context: context),
+            layering: layeringFit(pieces, context: context),
+            coverage: coverage
+        )
+    }
+
+    static func reasons(_ pieces: [FashionPiece], quality: FashionQuality, context: RecommendationContext) -> [FashionReason] {
+        var reasons: [FashionReason] = []
+        if let season = context.season {
+            reasons.append(pieces.allSatisfy { $0.isSeasonal(season) } ? .seasonal(season) : .includesOtherSeason)
+        }
+        if pieces.filter({ !$0.palette.isEmpty && $0.paletteVerified }).count >= 2 && quality.color >= 0.77 {
+            reasons.append(.coordinatedColors)
+        }
+        if (quality.occasion ?? 0) >= 0.77 { reasons.append(.suitableFormality) }
+        if context.conditions.strictDressCode && pieces.contains(where: { $0.role.isCore && $0.formality == nil }) {
+            reasons.append(.unknownDressCodeAttributes)
+        }
+        if needsLayers(context) && pieces.contains(where: { $0.role == .outerwear || $0.role == .midLayer }) {
+            reasons.append(.addedLayer)
+        } else if (context.conditions.temperature == .cold || context.conditions.rain) && context.conditions.exposure != .indoor {
+            reasons.append(.missingColdLayer)
+        }
+        if (context.conditions.rain || context.conditions.temperature == .cold)
+            && pieces.contains(where: { $0.role == .footwear || $0.role == .outerwear })
+            && pieces.filter({ $0.role == .footwear || $0.role == .outerwear }).contains(where: {
+                context.conditions.rain ? $0.garment.fashionAttributes?.rainSuitable == nil : $0.warmth == nil
+            }) {
+            reasons.append(.unknownWeatherAttributes)
+        }
+        return reasons
+    }
+
+    static func similarity(_ first: Set<FashionStyle>, _ second: Set<FashionStyle>) -> Double? {
+        guard !first.isEmpty, !second.isEmpty else { return nil }
+        return Double(first.intersection(second).count) / sqrt(Double(first.count * second.count))
+    }
+
+    private static func paletteWeight(_ first: FashionRole, _ second: FashionRole) -> Double {
+        if first == .accessory || second == .accessory { return 0.35 }
+        let roles: Set<FashionRole> = [first, second]
+        return roles == [.top, .bottom] || roles == [.onePiece, .footwear] ? 1.5 : 1
+    }
+
+    private static func occasionFit(_ pieces: [FashionPiece], target: Double) -> Double {
+        var sum = 0.0
+        var weight = 0.0
+        for piece in pieces {
+            guard let formality = piece.formality else { continue }
+            let value = piece.role == .accessory ? 0.25 : (piece.role.isCore ? 1 : 0.65)
+            sum += formality * value
+            weight += value
+        }
+        return weight == 0 ? 0.60 : FashionRules.clamp(1 - abs(sum / weight - target) / 0.75)
+    }
+
+    private static func weatherFit(_ pieces: [FashionPiece], context: RecommendationContext) -> Double? {
+        guard context.conditions.exposure != .indoor else { return nil }
+        let warmth = pieces.filter { $0.role != .footwear && $0.role != .accessory }
+        let known = warmth.compactMap(\.warmth)
+        guard let temperature = context.conditions.temperature?.celsius else {
+            return context.conditions.rain ? rainFit(pieces) : nil
+        }
+        let target: ClosedRange<Int>
+        switch temperature {
+        case 28...: target = 1...2
+        case 20..<28: target = 1...3
+        case 12..<20: target = 2...4
+        case 5..<12: target = 3...6
+        default: target = 5...8
+        }
+        let sum = known.reduce(0, +)
+        let distance = max(0, target.lowerBound - sum, sum - target.upperBound)
+        let score = known.count * 2 <= warmth.count ? 0.60 : FashionRules.clamp(1 - Double(distance) / 4)
+        return context.conditions.rain && rainFit(pieces) == 0.50 ? max(0, score - 0.10) : score
+    }
+
+    private static func rainFit(_ pieces: [FashionPiece]) -> Double {
+        let exposed = pieces.filter { $0.role == .footwear || $0.role == .outerwear }
+        if exposed.contains(where: { $0.garment.fashionAttributes?.rainSuitable == false }) { return 0.50 }
+        return exposed.allSatisfy { $0.garment.fashionAttributes?.rainSuitable == true } ? 0.90 : 0.60
+    }
+
+    private static func needsLayers(_ context: RecommendationContext) -> Bool {
+        guard context.conditions.exposure != .indoor else { return false }
+        if let temperature = context.conditions.temperature { return temperature == .cool || temperature == .cold }
+        return context.season == .winter
+    }
+
+    private static func layeringFit(_ pieces: [FashionPiece], context: RecommendationContext) -> Double {
+        let layers = pieces.filter { $0.role == .midLayer || $0.role == .outerwear }
+        if layers.count == 2 && layers.allSatisfy({ ($0.warmth ?? 0) >= 3 }) { return 0.55 }
+        if layers.isEmpty { return needsLayers(context) ? 0.73 : 1 }
+        if needsLayers(context) { return layers.contains(where: { $0.warmth != nil }) ? 0.97 : 0.78 }
+        return layers.contains(where: { $0.warmth == nil }) ? 0.75 : 0.95
+    }
+}
+
+extension Outfit {
+    var fashionSignature: String {
+        let key = pieces.map(\.uuidString).sorted().joined(separator: "|")
+        return SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}

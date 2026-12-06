@@ -1,0 +1,296 @@
+import CoreGraphics
+import Foundation
+
+struct FashionLab: Codable, Equatable, Sendable {
+    let lightness: Double
+    let a: Double
+    let b: Double
+
+    var chroma: Double { hypot(a, b) }
+
+    var hue: Double? {
+        guard chroma >= 0.045 else { return nil }
+        let degrees = atan2(b, a) * 180 / .pi
+        return degrees >= 0 ? degrees : degrees + 360
+    }
+
+    init(lightness: Double, a: Double, b: Double) {
+        self.lightness = lightness
+        self.a = a
+        self.b = b
+    }
+
+    init(rgb: UInt32) {
+        func linear(_ channel: UInt32) -> Double {
+            let value = Double(channel & 255) / 255
+            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        let r = linear(rgb >> 16)
+        let g = linear(rgb >> 8)
+        let b = linear(rgb)
+        let l = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        let m = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        let s = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        self.init(
+            lightness: 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            a: 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            b: 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+        )
+    }
+
+    func squaredDistance(to other: Self) -> Double {
+        let dl = lightness - other.lightness
+        let da = a - other.a
+        let db = b - other.b
+        return dl * dl + da * da + db * db
+    }
+}
+
+struct FashionSwatch: Codable, Equatable, Sendable {
+    let rgb: UInt32
+    let lab: FashionLab
+    let fraction: Double
+    let color: GarmentColor
+
+    init(rgb: UInt32, fraction: Double, color: GarmentColor? = nil) {
+        self.rgb = rgb
+        lab = FashionLab(rgb: rgb)
+        self.fraction = fraction
+        self.color = color ?? FashionColor.label(lab)
+    }
+}
+
+enum FashionColor {
+    static func label(_ color: FashionLab) -> GarmentColor {
+        guard let hue = color.hue else {
+            if color.lightness < 0.22 { return .black }
+            if color.lightness > 0.88 { return .white }
+            return .gray
+        }
+        switch hue {
+        case 0..<38, 342...360:
+            return color.lightness > 0.68 ? .pink : .red
+        case 38..<95:
+            return color.lightness > 0.69 ? .beige : .brown
+        case 95..<185:
+            return .green
+        case 185..<294:
+            return color.lightness < 0.47 ? .navy : .blue
+        default:
+            return color.lightness > 0.63 ? .pink : .other
+        }
+    }
+
+    static func labeled(_ color: GarmentColor) -> [FashionSwatch] {
+        let rgb: UInt32
+        switch color {
+        case .black: rgb = 0x202020
+        case .white: rgb = 0xF5F5F5
+        case .gray: rgb = 0x818181
+        case .beige: rgb = 0xCFB898
+        case .navy: rgb = 0x243650
+        case .brown: rgb = 0x705038
+        case .blue: rgb = 0x486EAB
+        case .green: rgb = 0x4B8058
+        case .red: rgb = 0xB93639
+        case .pink: rgb = 0xCE779B
+        case .other: return []
+        }
+        return [FashionSwatch(rgb: rgb, fraction: 1, color: color)]
+    }
+
+    static func hueDistance(_ first: Double, _ second: Double) -> Double {
+        let distance = abs(first - second)
+        return min(distance, 360 - distance)
+    }
+
+    static func harmony(_ first: FashionLab, _ second: FashionLab) -> Double {
+        guard let firstHue = first.hue, let secondHue = second.hue else {
+            return first.hue == nil && second.hue == nil && abs(first.lightness - second.lightness) < 0.10 ? 0.82 : 0.90
+        }
+        let distance = hueDistance(firstHue, secondHue)
+        let analogous = max(0, 1 - distance / 45)
+        let complementary = max(0, 1 - abs(distance - 180) / 40)
+        let triadic = max(0, 1 - abs(distance - 120) / 35)
+        var result = max(0.52, 0.92 * analogous, 0.82 * complementary, 0.76 * triadic)
+        if first.chroma <= 0.10 && second.chroma <= 0.10 { result += 0.08 }
+        if first.chroma > 0.18 && second.chroma > 0.18 && distance > 45 && complementary <= 0.70 {
+            result -= 0.10
+        }
+        return min(1, max(0, result))
+    }
+
+    static func harmony(_ first: [FashionSwatch], _ second: [FashionSwatch]) -> Double? {
+        guard !first.isEmpty, !second.isEmpty else { return nil }
+        return first.reduce(0) { total, swatch in
+            total + second.reduce(0) { subtotal, other in
+                subtotal + harmony(swatch.lab, other.lab) * swatch.fraction * other.fraction
+            }
+        }
+    }
+
+    static func extract(from image: CGImage) -> [FashionSwatch] {
+        guard let bitmap = bitmap(from: image, maxDimension: 256) else { return [] }
+        let count = bitmap.width * bitmap.height
+        let samples = min(4096, count)
+        let bytes = bitmap.context.data?.assumingMemoryBound(to: UInt8.self)
+        guard let bytes else { return [] }
+        let colors = withExtendedLifetime(bitmap.context) {
+            (0..<samples).compactMap { pixel(bytes, offset: $0 * count / samples * 4) }
+        }
+        return quantize(colors)
+    }
+
+    static func flatBackdropPalette(from image: CGImage) -> [FashionSwatch] {
+        guard let bitmap = bitmap(from: image, maxDimension: 64), bitmap.width >= 24, bitmap.height >= 24,
+              let bytes = bitmap.context.data?.assumingMemoryBound(to: UInt8.self) else { return [] }
+        let width = bitmap.width
+        let height = bitmap.height
+        let count = width * height
+        let colors = withExtendedLifetime(bitmap.context) { (0..<count).map { pixel(bytes, offset: $0 * 4) } }
+        let edges = [
+            Array(0..<width), Array((height - 1) * width..<count),
+            (0..<height).map { $0 * width }, (0..<height).map { $0 * width + width - 1 },
+        ]
+        let border = edges.flatMap { $0 }.compactMap { colors[$0] }
+        guard border.count >= (width + height) * 3 / 2 else { return [] }
+        let samples = border.map(FashionLab.init(rgb:))
+        func median(_ values: [Double]) -> Double { values.sorted()[values.count / 2] }
+        let background = FashionLab(lightness: median(samples.map(\.lightness)), a: median(samples.map(\.a)), b: median(samples.map(\.b)))
+        let distant = colors.map { $0.map { FashionLab(rgb: $0).squaredDistance(to: background) > 0.075 * 0.075 } ?? false }
+        guard edges.allSatisfy({ edge in edge.filter { !distant[$0] }.count * 100 >= 90 * edge.count }) else { return [] }
+
+        var seen = Array(repeating: false, count: count)
+        var largest: [Int] = []
+        var foregroundCount = 0
+        for start in distant.indices where distant[start] && !seen[start] {
+            var group = [start]
+            seen[start] = true
+            var next = 0
+            while next < group.count {
+                let index = group[next]
+                next += 1
+                let x = index % width
+                let y = index / width
+                for neighbor in [x > 0 ? index - 1 : -1, x + 1 < width ? index + 1 : -1,
+                                 y > 0 ? index - width : -1, y + 1 < height ? index + width : -1]
+                where neighbor >= 0 && distant[neighbor] && !seen[neighbor] {
+                    seen[neighbor] = true
+                    group.append(neighbor)
+                }
+            }
+            foregroundCount += group.count
+            if group.count > largest.count { largest = group }
+        }
+        guard largest.count >= max(128, count / 10), largest.count <= count * 3 / 4,
+              largest.count * 100 >= foregroundCount * 75, largest.contains(where: {
+                  (width / 3..<2 * width / 3).contains($0 % width)
+                      && (height / 3..<2 * height / 3).contains($0 / width)
+              }) else { return [] }
+        return quantize(largest.compactMap { colors[$0] })
+    }
+
+    private static func bitmap(from image: CGImage, maxDimension: Int) -> (width: Int, height: Int, context: CGContext)? {
+        let scale = min(1, Double(maxDimension) / Double(max(image.width, image.height)))
+        let width = max(1, Int(Double(image.width) * scale))
+        let height = max(1, Int(Double(image.height) * scale))
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                  data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                  space: colorSpace, bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return (width, height, context)
+    }
+
+    private static func pixel(_ bytes: UnsafePointer<UInt8>, offset: Int) -> UInt32? {
+        let alpha = UInt32(bytes[offset + 3])
+        guard alpha >= 230 else { return nil }
+        let red = min(255, UInt32(bytes[offset]) * 255 / alpha)
+        let green = min(255, UInt32(bytes[offset + 1]) * 255 / alpha)
+        let blue = min(255, UInt32(bytes[offset + 2]) * 255 / alpha)
+        return red << 16 | green << 8 | blue
+    }
+
+    static func quantize(_ pixels: [UInt32]) -> [FashionSwatch] {
+        guard pixels.count >= 128 else { return [] }
+        let counts = pixels.reduce(into: [UInt32: Int]()) { $0[$1, default: 0] += 1 }
+        let samples = counts.keys.sorted().map { Sample(rgb: $0, lab: FashionLab(rgb: $0), count: counts[$0] ?? 0) }
+        let distinct = min(5, samples.count)
+        guard let seed = samples.max(by: { $0.count < $1.count }) else { return [] }
+        var centers = [seed.lab]
+        while centers.count < distinct {
+            var distance: Double = -1
+            var next = seed.lab
+            for sample in samples {
+                let nearest = centers.map { $0.squaredDistance(to: sample.lab) }.min() ?? 0
+                if nearest > distance {
+                    distance = nearest
+                    next = sample.lab
+                }
+            }
+            centers.append(next)
+        }
+        var totals = Array(repeating: Cluster(), count: distinct)
+        for _ in 0..<15 {
+            totals = Array(repeating: Cluster(), count: distinct)
+            for sample in samples {
+                let index = centers.indices.min {
+                    centers[$0].squaredDistance(to: sample.lab) < centers[$1].squaredDistance(to: sample.lab)
+                } ?? 0
+                totals[index].add(sample)
+            }
+            let updated = centers.indices.map { totals[$0].center ?? centers[$0] }
+            if zip(updated, centers).allSatisfy({ $0.squaredDistance(to: $1) < 0.0000001 }) { break }
+            centers = updated
+        }
+        let significant = totals.filter { Double($0.count) / Double(pixels.count) >= 0.04 }
+        let total = significant.reduce(0) { $0 + $1.count }
+        return significant.compactMap { cluster -> FashionSwatch? in
+            guard let center = cluster.center, let nearest = samples.min(by: {
+                $0.lab.squaredDistance(to: center) < $1.lab.squaredDistance(to: center)
+            }) else { return nil }
+            return FashionSwatch(rgb: nearest.rgb, fraction: Double(cluster.count) / Double(total))
+        }.sorted { $0.fraction == $1.fraction ? $0.rgb < $1.rgb : $0.fraction > $1.fraction }
+    }
+
+    private struct Sample {
+        let rgb: UInt32
+        let lab: FashionLab
+        let count: Int
+    }
+
+    private struct Cluster {
+        var count = 0
+        var lightness = 0.0
+        var a = 0.0
+        var b = 0.0
+
+        mutating func add(_ sample: Sample) {
+            count += sample.count
+            let weight = Double(sample.count)
+            lightness += sample.lab.lightness * weight
+            a += sample.lab.a * weight
+            b += sample.lab.b * weight
+        }
+
+        var center: FashionLab? {
+            guard count > 0 else { return nil }
+            let weight = Double(count)
+            return FashionLab(lightness: lightness / weight, a: a / weight, b: b / weight)
+        }
+    }
+}
+
+struct FashionImageProfile: Codable, Equatable, Sendable {
+    enum Status: String, Codable, Sendable { case ready, partial, failed }
+
+    static let version = 2
+    let photoID: UUID
+    let fingerprint: String
+    let palette: [FashionSwatch]
+    let status: Status
+    var schemaVersion = Self.version
+    var semanticHints: FashionSemanticHints?
+}

@@ -34,6 +34,16 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.tests
         GENERATE_INFOPLIST_FILE: YES
+  WearThisUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [WearThisUITests]
+    dependencies:
+      - target: WearThis
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   WearThis:
     build:
@@ -45,3 +55,4 @@ schemes:
       config: Debug
       targets:
         - WearThisTests
+        - WearThisUITests

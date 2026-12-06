@@ -5,6 +5,9 @@ struct GarmentFileImport {
     let id: UUID
     let category: GarmentCategory
     let photoURL: URL
+    var seasons: Set<WearSeason>?
+    var palette: [FashionSwatch]?
+    var paletteEstimated = false
 }
 
 struct GarmentImportSource {
@@ -48,9 +51,13 @@ struct StagedGarmentPhoto: Sendable {
     let original: Image
     let cutout: Image?
     let directory: URL
+    let palette: [FashionSwatch]
+    let paletteEstimated: Bool
 
     init(_ prepared: PreparedGarmentPhoto, in workspace: URL) throws {
         directory = workspace.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        palette = prepared.palette
+        paletteEstimated = prepared.paletteEstimated
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         do {
             original = try Image(data: prepared.original, name: "original", directory: directory)
@@ -69,6 +76,7 @@ struct StagedGarmentPhoto: Sendable {
 struct GarmentImportEntry: Identifiable {
     let id = UUID()
     var category: GarmentCategory
+    var seasons: Set<WearSeason>?
     var photo: StagedGarmentPhoto?
     var useOriginal = false
     var failed = false
@@ -91,11 +99,11 @@ final class GarmentImportBatch {
 
     var readyCount: Int { entries.lazy.filter { $0.image != nil }.count }
 
-    func add(_ sources: [GarmentImportSource], category: GarmentCategory) async {
+    func add(_ sources: [GarmentImportSource], category: GarmentCategory, seasons: Set<WearSeason>? = nil) async {
         guard !isWorking, !sources.isEmpty else { return }
         isWorking = true
         defer { isWorking = false }
-        let additions = sources.map { GarmentImportEntry(category: category, source: $0) }
+        let additions = sources.map { GarmentImportEntry(category: category, seasons: seasons, source: $0) }
         entries += additions
         for entry in additions { await load(entry.id) }
     }
@@ -113,6 +121,11 @@ final class GarmentImportBatch {
         entries[index].category = category
     }
 
+    func setSeasons(_ seasons: Set<WearSeason>?, for id: UUID) {
+        guard let index = index(of: id) else { return }
+        entries[index].seasons = seasons
+    }
+
     func setOriginal(_ original: Bool, for id: UUID) {
         guard let index = index(of: id) else { return }
         entries[index].useOriginal = original
@@ -128,7 +141,10 @@ final class GarmentImportBatch {
         guard !isWorking else { return 0 }
         let ready = entries.compactMap { entry -> GarmentFileImport? in
             guard let url = entry.image?.full else { return nil }
-            return GarmentFileImport(id: entry.id, category: entry.category, photoURL: url)
+            return GarmentFileImport(
+                id: entry.id, category: entry.category, photoURL: url,
+                seasons: entry.seasons, palette: entry.photo?.palette, paletteEstimated: entry.photo?.paletteEstimated ?? false
+            )
         }
         let saved = try store.importGarments(ready)
         for item in ready { remove(item.id) }

@@ -15,7 +15,7 @@ struct OfficeReminder: Equatable, Sendable {
     static func upcoming(
         plan: [PlannedLook], wardrobe: [Garment], schedule: OfficeSchedule, now: Date = Date()
     ) -> [OfficeReminder] {
-        let reminders = plan.sorted { $0.day < $1.day }.compactMap { look -> OfficeReminder? in
+        let reminders = plan.filter { $0.selection.outfit.occasion == .office }.sorted { $0.day < $1.day }.compactMap { look -> OfficeReminder? in
             let fireDate = look.day.time(hour: schedule.hour, minute: schedule.minute)
             let outfit = look.selection.outfit
             guard fireDate > now else { return nil }

@@ -15,8 +15,10 @@ struct CalendarDay: Codable, Hashable, Comparable, Identifiable, Sendable {
 
     static var today: CalendarDay { CalendarDay(Date()) }
 
-    init(_ date: Date) {
-        let components = Self.calendar.dateComponents([.year, .month, .day], from: date)
+    init(_ date: Date, timeZone: TimeZone = .autoupdatingCurrent) {
+        var calendar = Self.calendar
+        calendar.timeZone = timeZone
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
         year = components.year ?? 2001
         month = components.month ?? 1
         day = components.day ?? 1
@@ -26,6 +28,15 @@ struct CalendarDay: Codable, Hashable, Comparable, Identifiable, Sendable {
 
     var date: Date {
         Self.calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? .distantPast
+    }
+
+    func daysSince(_ earlier: Self, in timeZone: TimeZone) -> Int {
+        var calendar = Self.calendar
+        calendar.timeZone = timeZone
+        let first = calendar.date(from: DateComponents(year: earlier.year, month: earlier.month, day: earlier.day, hour: 12))
+        let last = calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))
+        guard let first, let last else { return 0 }
+        return calendar.dateComponents([.day], from: first, to: last).day ?? 0
     }
 
     var weekday: Int { Self.calendar.component(.weekday, from: date) }
@@ -64,6 +75,8 @@ struct CalendarDay: Codable, Hashable, Comparable, Identifiable, Sendable {
 }
 
 struct OfficeSchedule: Codable, Equatable, Sendable {
+    static let weekdayOrder = [2, 3, 4, 5, 6, 7, 1]
+
     var weekdays: Set<Int> = []
     var hour = 7
     var minute = 30
@@ -71,12 +84,21 @@ struct OfficeSchedule: Codable, Equatable, Sendable {
     var timeLabel: String {
         String(format: "%02d:%02d", hour, minute)
     }
+
+    var daysLabel: String {
+        let names = CalendarDay.calendar.weekdaySymbols
+        return Self.weekdayOrder.filter(weekdays.contains)
+            .map { names[$0 - 1] }
+            .joined(separator: ", ")
+            .capitalizedFirst
+    }
 }
 
 struct PlannedLook: Codable, Equatable, Identifiable, Sendable {
     let day: CalendarDay
     var selection: OutfitSelection
     var recurring = false
+    var conditions: FashionConditions?
 
     var id: CalendarDay { day }
 }

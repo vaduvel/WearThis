@@ -4,6 +4,17 @@ import UserNotifications
 @testable import WearThis
 
 struct WearThisTests {
+    @Test func garmentSearchMatchesRomanianTextAndCombinesTerms() {
+        let garment = Garment(name: "Cămașă cu dungi", category: .shirts, color: .green)
+        let oldGarment = Garment(category: .layer, color: .navy)
+
+        #expect(garment.matchesSearch(["CAMASA", "verde"]))
+        #expect(garment.matchesSearch(["bluze", "dungi"]))
+        #expect(!garment.matchesSearch(["camasa", "negru"]))
+        #expect(oldGarment.matchesSearch(["sacou", "bleumarin"]))
+        #expect(garment.matchesSearch([]))
+    }
+
     @Test func regeneratingKeepsBlouseAndReplacesTrousersAndShoes() throws {
         let wardrobe = exampleWardrobe()
         let original = Outfit(occasion: .office, garmentIDs: [wardrobe[0].id, wardrobe[2].id, wardrobe[4].id])
@@ -148,6 +159,7 @@ struct WearThisTests {
         atLaundry.unavailable = true
         try store.save(atLaundry, photo: nil)
 
+        #expect(store.publishableDrafts().map(\.day) == [second])
         let count = try store.publishDrafts()
         #expect(count == 1)
         #expect(store.plannedLook(on: second)?.selection == valid)

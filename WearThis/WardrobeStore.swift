@@ -10,6 +10,8 @@ struct WearThisData: Codable, Equatable {
     var todayChoice: PlannedLook?
     var recent: [Outfit] = []
     var wearHistory: [WearRecord] = []
+    var fashionProfiles: [UUID: FashionImageProfile] = [:]
+    var taste = TasteHistory()
 
     init() {}
 
@@ -22,6 +24,8 @@ struct WearThisData: Codable, Equatable {
         schedule = try container.decodeIfPresent(OfficeSchedule.self, forKey: .schedule) ?? OfficeSchedule()
         todayChoice = try container.decodeIfPresent(PlannedLook.self, forKey: .todayChoice)
         recent = try container.decodeIfPresent([Outfit].self, forKey: .recent) ?? []
+        fashionProfiles = try container.decodeIfPresent([UUID: FashionImageProfile].self, forKey: .fashionProfiles) ?? [:]
+        taste = try container.decodeIfPresent(TasteHistory.self, forKey: .taste) ?? TasteHistory()
         if let recorded = try container.decodeIfPresent([WearRecord].self, forKey: .wearHistory) {
             wearHistory = recorded
         } else if let choice = todayChoice {
@@ -38,19 +42,26 @@ struct WearThisData: Codable, Equatable {
 
 @MainActor
 @Observable
-final class WardrobeStore {
+final class WardrobeStore: TasteLearning {
     enum SelectionError: Error { case incomplete, dateUnavailable }
 
     private(set) var data = WearThisData()
     private(set) var storageUnavailable = false
+    private(set) var tasteSnapshot = TasteSnapshot.empty
+    private(set) var recommendationRevision: UInt64 = 0
     private let directory: URL
     private let manifest: URL
+    @ObservationIgnored private var photoAnalysis: Task<Void, Never>?
+    @ObservationIgnored private var photoAnalysisRequested = false
+    @ObservationIgnored private let semanticProvider = FashionCLIPProvider()
+    @ObservationIgnored private let recommendationCache = RecommendationCache()
 
     init(directory: URL = URL.applicationSupportDirectory.appending(path: "WearThis", directoryHint: .isDirectory)) {
         self.directory = directory
         manifest = directory.appending(path: "wardrobe.json")
         do {
             data = try JSONDecoder().decode(WearThisData.self, from: Data(contentsOf: manifest))
+            tasteSnapshot = TasteSnapshot(history: data.taste)
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             // The first save creates the local wardrobe.
         } catch {
@@ -65,21 +76,27 @@ final class WardrobeStore {
     var schedule: OfficeSchedule { data.schedule }
     var recent: [Outfit] { data.recentOutfits }
     var wearHistory: [WearRecord] { data.wearHistory }
+    var fashionProfiles: [UUID: FashionImageProfile] { data.fashionProfiles }
     var wearByGarment: [UUID: WearSummary] {
         let days = wearHistory.reduce(into: [UUID: Set<CalendarDay>]()) { days, record in
             for id in record.outfit.pieces { days[id, default: []].insert(record.day) }
         }
         return days.mapValues { WearSummary(days: $0) }
     }
-    var recommender: OutfitRecommender { OutfitRecommender(wardrobe: garments) }
+    var recommender: OutfitRecommender {
+        OutfitRecommender(wardrobe: garments, profiles: fashionProfiles, wear: wearHistory, taste: tasteSnapshot,
+                          cache: recommendationCache, revision: recommendationRevision)
+    }
+
+    var tasteHistory: TasteHistory { data.taste }
 
     var canDress: Bool { wardrobeNeed == nil }
 
     var wardrobeNeed: String? {
-        let categories = Set(availableGarments.map(\.category.outfitCategory))
-        let hasClothes = categories.contains(.dress) || (categories.contains(.top) && categories.contains(.bottom))
-        if !categories.contains(.shoes) {
-            return categories.isDisjoint(with: [.top, .bottom, .dress])
+        let categories = Set(availableGarments.map(\.fashionRole))
+        let hasClothes = categories.contains(.onePiece) || (categories.contains(.top) && categories.contains(.bottom))
+        if !categories.contains(.footwear) {
+            return categories.isDisjoint(with: [.top, .bottom, .onePiece])
                 ? "Începe cu o rochie și o pereche de pantofi sau cu un top, pantaloni ori fustă și pantofi."
                 : "Adaugă o pereche de pantofi sau marchează una ca disponibilă."
         }
@@ -93,18 +110,20 @@ final class WardrobeStore {
         guard garment.isAvailable else {
             return garment.isSold ? "Piesa aleasă este vândută." : "Marchează piesa aleasă ca disponibilă în Dulap."
         }
-        let categories = Set(availableGarments.map(\.category.outfitCategory))
+        let categories = Set(availableGarments.map(\.fashionRole))
         var missing: [String] = []
-        if !categories.contains(.shoes) { missing.append("încălțăminte") }
-        switch garment.category.outfitCategory {
+        if !categories.contains(.footwear) { missing.append("încălțăminte") }
+        switch garment.fashionRole {
         case .top:
             if !categories.contains(.bottom) { missing.append("pantaloni sau o fustă") }
         case .bottom:
             if !categories.contains(.top) { missing.append("o bluză sau o cămașă") }
-        case .dress:
+        case .onePiece:
             break
+        case .unknown:
+            return RecommendationIssue.needsCategory.title
         default:
-            if !categories.contains(.dress) && !(categories.contains(.top) && categories.contains(.bottom)) {
+            if !categories.contains(.onePiece) && !(categories.contains(.top) && categories.contains(.bottom)) {
                 missing.append("o rochie sau un top cu pantaloni ori fustă")
             }
         }
@@ -112,17 +131,25 @@ final class WardrobeStore {
         return "Ca să pornești de la această piesă, adaugă în Dulap \(missing.joined(separator: " și "))."
     }
 
-    func today(_ occasion: Occasion, on day: CalendarDay = .today) -> OutfitSelection? {
+    func today(_ occasion: Occasion, on day: CalendarDay = .today, conditions: FashionConditions = .init()) -> OutfitSelection? {
+        let context = RecommendationContext(day: day, occasion: occasion, conditions: conditions)
+        if let saved = savedToday(occasion, on: day) { return saved }
+        if occasion == .office, let planned = plannedLook(on: day),
+           let repaired = recommender.repair(planned.selection, context: context, avoiding: recent) { return repaired }
+        return recommender.suggestions(for: occasion, context: context, avoiding: recent, limit: 1).first
+            .map { OutfitSelection(outfit: $0) }
+    }
+
+    func savedToday(_ occasion: Occasion, on day: CalendarDay) -> OutfitSelection? {
         if let choice = data.todayChoice, choice.day == day,
            choice.selection.outfit.occasion == occasion, choice.selection.outfit.isComplete(in: garments) {
             return choice.selection
         }
-        if occasion == .office, let planned = plannedLook(on: day) {
-            if planned.selection.outfit.isComplete(in: garments) { return planned.selection }
-            if let repaired = recommender.repair(planned.selection, avoiding: recent) { return repaired }
+        if let planned = plannedLook(on: day), planned.selection.outfit.occasion == occasion,
+           planned.selection.outfit.isComplete(in: garments) {
+            return planned.selection
         }
-        return recommender.suggestions(for: occasion, avoiding: recent, limit: 1).first
-            .map { OutfitSelection(outfit: $0) }
+        return nil
     }
 
     func isWearing(_ selection: OutfitSelection, on day: CalendarDay = .today) -> Bool {
@@ -134,16 +161,25 @@ final class WardrobeStore {
         return WearSummary(days: Set(wearHistory.lazy.filter { $0.outfit.pieces == pieces }.map(\.day)))
     }
 
-    func chooseToday(_ selection: OutfitSelection, on day: CalendarDay = .today) throws {
+    func chooseToday(_ selection: OutfitSelection, on day: CalendarDay = .today, editedFrom original: Outfit? = nil, at timestamp: Date = Date()) throws {
         guard selection.outfit.isComplete(in: garments) else { throw SelectionError.incomplete }
         var updated = data
         updated.todayChoice = PlannedLook(day: day, selection: selection)
         if !isWearing(selection, on: day) {
             updated.wearHistory.append(WearRecord(day: day, outfit: selection.outfit))
+            if updated.taste.enabled {
+                let outfit = selection.outfit
+                let source = TasteHistory.wearSource(for: outfit, day: day)
+                let features = tasteFeatures(outfit)
+                updated.taste.record(TasteEvent(sourceAction: source, timestamp: timestamp, day: day,
+                                                occasion: outfit.occasion, signature: outfit.fashionSignature, kind: .worn, features: features))
+                recordComparison(from: original, to: outfit, on: day, at: timestamp, source: source + "/edit", history: &updated.taste)
+            }
         }
         if selection.outfit.occasion == .office,
            let index = updated.plan.firstIndex(where: { $0.day == day }) {
-            updated.plan[index] = PlannedLook(day: day, selection: selection)
+            let conditions = updated.plan[index].conditions
+            updated.plan[index] = PlannedLook(day: day, selection: selection, conditions: conditions)
         }
         if updated != data { try commit(updated) }
     }
@@ -152,53 +188,93 @@ final class WardrobeStore {
         let pieces = outfit.pieces
         var updated = data
         updated.wearHistory.removeAll { $0.day == day && $0.outfit.pieces == pieces }
+        updated.taste.removeWear(outfit, on: day)
         if let choice = updated.todayChoice, choice.day == day, choice.selection.outfit.pieces == pieces {
             updated.todayChoice = nil
         }
         if updated != data { try commit(updated) }
     }
 
+    func vote(_ vote: TasteVote, for outfit: Outfit, on day: CalendarDay, at timestamp: Date = Date()) throws {
+        guard tasteHistory.enabled else { return }
+        guard outfit.isComplete(in: garments) else { throw SelectionError.incomplete }
+        var updated = data
+        updated.taste.setVote(vote, outfit: outfit, day: day, at: timestamp, features: tasteFeatures(outfit))
+        if updated != data { try commit(updated) }
+    }
+
+    func revokeTasteEvent(_ id: UUID) throws {
+        var updated = data
+        updated.taste.revoke(id)
+        if updated != data { try commit(updated) }
+    }
+
+    func resetTaste() throws {
+        var updated = data
+        updated.taste.reset()
+        if updated != data { try commit(updated) }
+    }
+
+    func setTasteEnabled(_ enabled: Bool) throws {
+        var updated = data
+        updated.taste.enabled = enabled
+        if updated != data { try commit(updated) }
+    }
+
+    private func tasteFeatures(_ outfit: Outfit) -> TasteFeatures {
+        TasteFeatures(pieces: outfit.garments(in: garments).map { FashionPiece($0, profile: fashionProfiles[$0.id]) })
+    }
+
+    private func recordComparison(from before: Outfit?, to after: Outfit, on day: CalendarDay, at timestamp: Date,
+                                  source: String, history: inout TasteHistory) {
+        guard history.enabled, let before, before.pieces != after.pieces, before.occasion == after.occasion,
+              before.isComplete(in: garments) else { return }
+        let features = tasteFeatures(after).difference(from: tasteFeatures(before))
+        history.record(TasteEvent(sourceAction: source, timestamp: timestamp, day: CalendarDay(timestamp), occasion: after.occasion,
+                                  signature: after.fashionSignature, kind: .comparison, features: features, targetDay: day))
+    }
+
     func plannedLook(on day: CalendarDay) -> PlannedLook? {
         plan.first { $0.day == day }
     }
 
-    func draftLooks(for days: Set<CalendarDay>) -> [PlannedLook] {
-        let weeks = Set(days.map(\.weekStart))
-        let otherLooks = (plan + drafts).filter { look in
-            weeks.contains(look.day.weekStart) && !days.contains(look.day)
-                && look.selection.outfit.isComplete(in: garments)
-        }.sorted { $0.day < $1.day }
-        var history = recent + otherLooks.map(\.selection.outfit)
-        var drafts: [PlannedLook] = []
-        for day in days.sorted() {
-            if let planned = plannedLook(on: day), planned.selection.outfit.isComplete(in: garments) {
-                drafts.append(planned)
-                history.append(planned.selection.outfit)
-            } else if let outfit = recommender.suggestions(for: .office, avoiding: history, limit: 1).first {
-                drafts.append(PlannedLook(day: day, selection: OutfitSelection(outfit: outfit)))
-                history.append(outfit)
-            }
-        }
-        return drafts
+    func draftLooks(for days: Set<CalendarDay>, conditions: FashionConditions = .init()) -> [PlannedLook] {
+        draftSnapshot(for: days, conditions: conditions).generate()
     }
 
-    func generateDrafts(for days: Set<CalendarDay>, today: CalendarDay = .today) throws {
+    func draftSnapshot(for days: Set<CalendarDay>, conditions: FashionConditions) -> FashionDrafts {
+        FashionDrafts(days: days, conditions: conditions, plan: plan, drafts: drafts, history: recent, generator: recommender)
+    }
+
+    @discardableResult
+    func generateDrafts(
+        for days: Set<CalendarDay>, today: CalendarDay = .today, conditions: FashionConditions = .init()
+    ) throws -> Set<CalendarDay> {
         let occupied = Set((plan + drafts).map(\.day))
         let dates = Set(days.filter { $0 >= today && !occupied.contains($0) })
-        let suggestions = draftLooks(for: dates)
-        guard !suggestions.isEmpty else { return }
+        return try storeDraftProposals(draftLooks(for: dates, conditions: conditions), today: today)
+    }
+
+    func storeDraftProposals(_ proposals: [PlannedLook], today: CalendarDay = .today) throws -> Set<CalendarDay> {
+        var occupied = Set((plan + drafts).map(\.day))
+        let suggestions = proposals.filter { look in
+            look.day >= today && look.selection.outfit.isComplete(in: garments) && occupied.insert(look.day).inserted
+        }
+        guard !suggestions.isEmpty else { return [] }
         var updated = data
         updated.drafts = (drafts + suggestions).sorted { $0.day < $1.day }
         try commit(updated)
+        return Set(suggestions.map(\.day))
     }
 
-    func saveDraft(_ look: PlannedLook) throws {
+    func saveDraft(_ look: PlannedLook, editedFrom original: Outfit? = nil) throws {
         guard look.selection.outfit.isComplete(in: garments) else { throw SelectionError.incomplete }
         var updated = data
         guard let index = updated.drafts.firstIndex(where: { $0.day == look.day }) else {
             throw SelectionError.dateUnavailable
         }
         updated.drafts[index] = look
+        recordCalendarComparison(look, original: original, history: &updated.taste)
         try commit(updated)
     }
 
@@ -209,9 +285,13 @@ final class WardrobeStore {
         try commit(updated)
     }
 
+    func publishableDrafts(today: CalendarDay = .today) -> [PlannedLook] {
+        drafts.filter { $0.day >= today && $0.selection.outfit.isComplete(in: garments) }
+    }
+
     @discardableResult
     func publishDrafts(today: CalendarDay = .today) throws -> Int {
-        let upcoming = drafts.filter { $0.day >= today && $0.selection.outfit.isComplete(in: garments) }
+        let upcoming = publishableDrafts(today: today)
         guard !upcoming.isEmpty else { return 0 }
         try saveLooks(upcoming, clearingDrafts: true)
         return upcoming.count
@@ -221,15 +301,20 @@ final class WardrobeStore {
         try saveLooks(looks, clearingDrafts: false)
     }
 
-    private func saveLooks(_ looks: [PlannedLook], clearingDrafts: Bool) throws {
+    func editLook(_ look: PlannedLook, editedFrom original: Outfit?) throws {
+        try saveLooks([look], clearingDrafts: false, editedFrom: original)
+    }
+
+    private func saveLooks(_ looks: [PlannedLook], clearingDrafts: Bool, editedFrom original: Outfit? = nil) throws {
         guard looks.allSatisfy({ $0.selection.outfit.isComplete(in: garments) }) else {
             throw SelectionError.incomplete
         }
         var updated = data
         for look in looks {
             updated.plan.removeAll { $0.day == look.day }
-            updated.plan.append(PlannedLook(day: look.day, selection: look.selection))
+            updated.plan.append(PlannedLook(day: look.day, selection: look.selection, conditions: look.conditions))
             updated.skippedDays.remove(look.day)
+            recordCalendarComparison(look, original: original, history: &updated.taste)
         }
         if clearingDrafts {
             let days = Set(looks.map(\.day))
@@ -237,6 +322,48 @@ final class WardrobeStore {
         }
         updated.plan.sort { $0.day < $1.day }
         try commit(updated)
+    }
+
+    func reviewPackingDates(_ looks: [PlannedLook], today: CalendarDay = .today) -> [PackingCalendarOutcome] {
+        let calendar = Dictionary(grouping: plan, by: \.day)
+        let draftDays = Set(drafts.map(\.day))
+        let repeatedDays = Dictionary(grouping: looks, by: \.day).filter { $0.value.count > 1 }.keys
+        return Dictionary(grouping: looks, by: \.day).values.compactMap(\.first).sorted { $0.day < $1.day }.map { look in
+            let state: PackingCalendarOutcome.State
+            if look.day < today || !look.selection.outfit.isComplete(in: garments) {
+                state = .unavailable
+            } else if draftDays.contains(look.day) || repeatedDays.contains(look.day) {
+                state = .conflict
+            } else if let saved = calendar[look.day]?.first {
+                let same = saved.selection.outfit.pieces == look.selection.outfit.pieces
+                    && saved.selection.outfit.occasion == look.selection.outfit.occasion
+                state = same ? .alreadyPresent : .conflict
+            } else {
+                state = .ready
+            }
+            return PackingCalendarOutcome(day: look.day, state: state)
+        }
+    }
+
+    func savePackingDates(_ looks: [PlannedLook], today: CalendarDay = .today) -> [PackingCalendarOutcome] {
+        let review = reviewPackingDates(looks, today: today)
+        let open = Set(review.filter { $0.state == .ready }.map(\.day))
+        guard !open.isEmpty else { return review }
+        let result: PackingCalendarOutcome.State
+        do {
+            try saveLooks(looks.filter { open.contains($0.day) })
+            result = .added
+        } catch {
+            result = .failed
+        }
+        return review.map { open.contains($0.day) ? PackingCalendarOutcome(day: $0.day, state: result) : $0 }
+    }
+
+    private func recordCalendarComparison(_ look: PlannedLook, original: Outfit?, history: inout TasteHistory) {
+        guard let original else { return }
+        let outfit = look.selection.outfit
+        let source = "calendar-edit/\(look.day.id)/\(original.fashionSignature)/\(outfit.fashionSignature)"
+        recordComparison(from: original, to: outfit, on: look.day, at: Date(), source: source, history: &history)
     }
 
     func moveLook(
@@ -252,7 +379,7 @@ final class WardrobeStore {
         }
         var updated = data
         updated.plan.removeAll { $0.day == source }
-        updated.plan.append(PlannedLook(day: destination, selection: movedSelection))
+        updated.plan.append(PlannedLook(day: destination, selection: movedSelection, conditions: look.conditions))
         updated.plan.sort { $0.day < $1.day }
         updated.skippedDays.insert(source)
         updated.skippedDays.remove(destination)
@@ -293,10 +420,15 @@ final class WardrobeStore {
             for piece in pieces where known.insert(piece.id).inserted {
                 let photoID = UUID()
                 photoIDs.append(photoID)
-                try writePhoto(Data(contentsOf: piece.photoURL), id: photoID)
+                let photo = try Data(contentsOf: piece.photoURL)
+                try writePhoto(photo, id: photoID)
                 updated.garments.append(Garment(
-                    id: piece.id, category: piece.category, photoID: photoID, addedOn: today
+                    id: piece.id, category: piece.category, photoID: photoID, addedOn: today, seasons: piece.seasons
                 ))
+                if let palette = piece.palette {
+                    updated.fashionProfiles[piece.id] = GarmentImages.profile(photoID: photoID, data: photo, palette: palette,
+                                                                           estimated: piece.paletteEstimated)
+                }
             }
             if !photoIDs.isEmpty {
                 updated.plan = recurringPlan(for: updated, today: today)
@@ -309,7 +441,7 @@ final class WardrobeStore {
         return photoIDs.count
     }
 
-    func save(_ garment: Garment, photo: Data?) throws {
+    func save(_ garment: Garment, photo: Data?, palette: [FashionSwatch]? = nil, paletteEstimated: Bool = false) throws {
         var updatedGarment = garment
         let previous = garments.first { $0.id == garment.id }
         let photoID = photo == nil ? previous?.photoID : UUID()
@@ -326,6 +458,11 @@ final class WardrobeStore {
             } else {
                 updated.garments.append(updatedGarment)
             }
+            if let photo, let photoID {
+                updated.fashionProfiles[garment.id] = palette.map {
+                    GarmentImages.profile(photoID: photoID, data: photo, palette: $0, estimated: paletteEstimated)
+                }
+            }
             updated.plan = recurringPlan(for: updated, today: .today)
             try commit(updated)
         } catch {
@@ -339,6 +476,7 @@ final class WardrobeStore {
     func remove(_ garment: Garment) throws {
         var updated = data
         updated.garments.removeAll { $0.id == garment.id }
+        updated.fashionProfiles.removeValue(forKey: garment.id)
         updated.plan = recurringPlan(for: updated, today: .today)
         try commit(updated)
         if let photoID = garment.photoID { removePhotos(id: photoID) }
@@ -348,7 +486,86 @@ final class WardrobeStore {
         guard !storageUnavailable else { throw CocoaError(.fileWriteUnknown) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try JSONEncoder().encode(updated).write(to: manifest, options: .atomic)
+        if updated.garments != data.garments || updated.fashionProfiles != data.fashionProfiles || updated.taste != data.taste
+            || updated.wearHistory != data.wearHistory || updated.recent != data.recent {
+            recommendationRevision &+= 1
+        }
+        if updated.taste != data.taste { tasteSnapshot = TasteSnapshot(history: updated.taste) }
         data = updated
+    }
+
+    func queuePhotoAnalysis() {
+        photoAnalysisRequested = true
+        guard photoAnalysis == nil, !storageUnavailable else { return }
+        photoAnalysis = Task { [weak self] in await self?.analyzePendingPhotos() }
+    }
+
+    func pausePhotoAnalysis() {
+        photoAnalysisRequested = false
+        photoAnalysis?.cancel()
+        Task { await semanticProvider.unload() }
+    }
+
+    func releaseFashionMemory() {
+        Task {
+            await semanticProvider.unload()
+            await recommendationCache.clear()
+        }
+    }
+
+    func clearPhotoAnalysis() throws {
+        var updated = data
+        updated.fashionProfiles.removeAll()
+        if updated != data { try commit(updated) }
+        pausePhotoAnalysis()
+    }
+
+    func retryPhotoAnalysis(_ garment: Garment) throws {
+        guard garments.contains(where: { $0.id == garment.id && $0.photoID != nil }) else { return }
+        var updated = data
+        updated.fashionProfiles.removeValue(forKey: garment.id)
+        try commit(updated)
+        queuePhotoAnalysis()
+    }
+
+    func recordPhotoProfile(_ profile: FashionImageProfile, for id: UUID) throws {
+        guard garments.contains(where: { $0.id == id && $0.photoID == profile.photoID }) else { return }
+        var updated = data
+        updated.fashionProfiles[id] = profile
+        if updated != data { try commit(updated) }
+    }
+
+    private func analyzePendingPhotos() async {
+        defer {
+            photoAnalysis = nil
+            if photoAnalysisRequested && Task.isCancelled { queuePhotoAnalysis() }
+        }
+        while photoAnalysisRequested && !Task.isCancelled {
+            let pending = garments.filter { garment in
+                guard let photoID = garment.photoID else { return false }
+                let profile = fashionProfiles[garment.id]
+                return profile?.photoID != photoID || profile?.schemaVersion != FashionImageProfile.version
+            }.prefix(12)
+            if pending.isEmpty { return }
+            for garment in pending {
+                guard !Task.isCancelled, let photoID = garment.photoID, let url = photoURL(for: garment, thumbnail: false) else { return }
+                let provider = LocalGarmentEnrichment(semanticProvider: semanticProvider)
+                let input = GarmentAnalysisInput(url: url, photoID: photoID, category: garment.category)
+                let work = Task.detached(priority: .utility) { try await provider.enrich(input) }
+                let profile = await withTaskCancellationHandler {
+                    (try? await work.value) ?? FashionImageProfile(photoID: photoID, fingerprint: "", palette: [], status: .failed)
+                } onCancel: {
+                    work.cancel()
+                }
+                guard !Task.isCancelled else { return }
+                do {
+                    try recordPhotoProfile(profile, for: garment.id)
+                } catch {
+                    return
+                }
+            }
+            await Task.yield()
+        }
     }
 
     private func photoURL(id: UUID, thumbnail: Bool) -> URL {
@@ -368,7 +585,8 @@ final class WardrobeStore {
     }
 
     private func recurringPlan(for updated: WearThisData, today: CalendarDay) -> [PlannedLook] {
-        let generator = OutfitRecommender(wardrobe: updated.garments)
+        let taste = updated.taste == data.taste ? tasteSnapshot : TasteSnapshot(history: updated.taste)
+        let generator = OutfitRecommender(wardrobe: updated.garments, profiles: updated.fashionProfiles, wear: updated.wearHistory, taste: taste)
         var planned = updated.plan.filter { !$0.recurring }
         let manualByDay = Dictionary(uniqueKeysWithValues: planned.map { ($0.day, $0) })
         let automatic = Dictionary(uniqueKeysWithValues: updated.plan.filter(\.recurring).map { ($0.day, $0) })
@@ -386,12 +604,16 @@ final class WardrobeStore {
             if var existing = automatic[day] {
                 if !existing.selection.outfit.isComplete(in: updated.garments),
                    soldIDs.isDisjoint(with: existing.selection.outfit.pieces),
-                   let repaired = generator.repair(existing.selection, avoiding: history) {
+                   let repaired = generator.repair(
+                       existing.selection, context: RecommendationContext(day: day, occasion: .office), avoiding: history
+                   ) {
                     existing.selection = repaired
                 }
                 planned.append(existing)
                 if existing.selection.outfit.isComplete(in: updated.garments) { history.append(existing.selection.outfit) }
-            } else if let new = generator.suggestions(for: .office, avoiding: history, limit: 1).first {
+            } else if let new = generator.suggestions(
+                for: .office, context: RecommendationContext(day: day, occasion: .office), avoiding: history, limit: 1
+            ).first {
                 planned.append(PlannedLook(day: day, selection: OutfitSelection(outfit: new), recurring: true))
                 history.append(new)
             }

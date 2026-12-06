@@ -3,10 +3,16 @@ import Foundation
 enum GarmentCategory: String, CaseIterable, Codable, Identifiable, Sendable {
     case top, bottom, dress, shoes, layer
     case shirts, sweaters, trousers, skirts, outerwear, accessory
+    case unknown
 
     static let importCategories: [Self] = [.shirts, .sweaters, .trousers, .skirts, .dress, .outerwear, .shoes, .accessory]
 
     var id: String { rawValue }
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        self = Self(rawValue: value) ?? .unknown
+    }
 
     var outfitCategory: Self {
         switch self {
@@ -30,6 +36,7 @@ enum GarmentCategory: String, CaseIterable, Codable, Identifiable, Sendable {
         case .skirts: "Fuste"
         case .outerwear: "Geci și paltoane"
         case .accessory: "Accesorii"
+        case .unknown: "Categorie de ales"
         }
     }
 
@@ -55,6 +62,7 @@ enum GarmentCategory: String, CaseIterable, Codable, Identifiable, Sendable {
         case .shoes: "shoe"
         case .layer, .outerwear: "coat"
         case .accessory: "handbag"
+        case .unknown: "questionmark.circle"
         }
     }
 }
@@ -112,6 +120,8 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
     var unavailable: Bool?
     var addedOn: CalendarDay?
     var sold: Bool?
+    var seasons: Set<WearSeason>?
+    var fashionAttributes: FashionAttributes?
 
     var isSold: Bool { sold == true }
     var isAvailable: Bool { unavailable != true && !isSold }
@@ -119,5 +129,13 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
     var title: String {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmedName.isEmpty ? category.pieceTitle : trimmedName
+    }
+
+    func matchesSearch(_ terms: [Substring]) -> Bool {
+        guard !terms.isEmpty else { return true }
+        let searchable = "\(title) \(category.title) \(color.title)"
+        return terms.allSatisfy {
+            searchable.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
     }
 }

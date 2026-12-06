@@ -50,6 +50,24 @@ struct WearButton: ButtonStyle {
     }
 }
 
+struct WearActionBar<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .padding(.horizontal, WearStyle.gutter)
+            .padding(.vertical, 8)
+            .background {
+                WearStyle.canvas.ignoresSafeArea(edges: .bottom)
+            }
+            .overlay(alignment: .top) {
+                Rectangle().fill(WearStyle.border).frame(height: 1)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
 struct WearHeader: View {
     let title: String
     var detail: String?

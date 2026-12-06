@@ -51,13 +51,8 @@ struct Outfit: Codable, Equatable, Sendable {
 
     func isComplete(in wardrobe: [Garment]) -> Bool {
         let garments = garments(in: wardrobe)
-        let categories = Set(garments.map(\.category.outfitCategory))
-        guard garments.count == garmentIDs.count, garments.allSatisfy(\.isAvailable), categories.count == garments.count,
-              categories.contains(.shoes) else { return false }
-        if categories.contains(.dress) {
-            return !categories.contains(.top) && !categories.contains(.bottom)
-        }
-        return categories.contains(.top) && categories.contains(.bottom)
+        guard garments.count == garmentIDs.count, garments.allSatisfy(\.isAvailable) else { return false }
+        return FashionTemplate.isComplete(garments.map { FashionPiece($0) })
     }
 }
 

@@ -1,0 +1,260 @@
+import SwiftUI
+
+struct PackingView: View {
+    @Environment(WardrobeStore.self) private var store
+    @Environment(OfficeReminders.self) private var reminders
+    @State private var start = CalendarDay.today.date
+    @State private var dayCount = 3
+    @State private var maxItems = 10
+    @State private var topUses = 2
+    @State private var bottomUses = 3
+    @State private var shoeUses: Int?
+    @State private var mustPack: Set<UUID> = []
+    @State private var lockedByDay: [CalendarDay: Set<UUID>] = [:]
+    @State private var occasions: [CalendarDay: Occasion] = [:]
+    @State private var conditions = FashionConditions()
+    @State private var dayConditions: [CalendarDay: FashionConditions] = [:]
+    @State private var options = false
+    @State private var confirmation = false
+    @State private var reviewing = false
+    @State private var editing: CalendarDay?
+    @State private var work: Task<Void, Never>?
+    @State private var result: PackingPlan?
+    @State private var outcome: [PackingCalendarOutcome] = []
+
+    private var days: [CalendarDay] { (0..<dayCount).map { CalendarDay(start).adding($0) } }
+
+    private var request: PackingRequest {
+        let contexts = days.map { day in
+            RecommendationContext(day: day, occasion: occasions[day] ?? .vacation, conditions: dayConditions[day] ?? conditions)
+        }
+        var limits: [FashionRole: Int] = [.top: topUses, .onePiece: topUses, .bottom: bottomUses]
+        if let shoeUses { limits[.footwear] = shoeUses }
+        return PackingRequest(days: contexts, maxItems: maxItems, maxUses: limits, mustPack: mustPack,
+                              lockedByDay: lockedByDay.filter { days.contains($0.key) })
+    }
+
+    var body: some View {
+        Form {
+            Section("Călătorie") {
+                DatePicker("Prima zi", selection: $start, in: CalendarDay.today.date..., displayedComponents: .date)
+                Stepper("\(dayCount) zile", value: $dayCount, in: 1...14)
+                Stepper("Maximum \(maxItems) piese", value: $maxItems, in: 3...30)
+                Button("Condiții pentru călătorie", systemImage: "slider.horizontal.3") { options = true }
+                    .frame(minHeight: 44)
+                NavigationLink {
+                    PackingItemSelection(title: "Piese obligatorii", selected: $mustPack)
+                } label: {
+                    LabeledContent("Piese obligatorii", value: mustPack.count.formatted()).frame(minHeight: 44)
+                }
+                DisclosureGroup("Limite de reutilizare") {
+                    Stepper("Topuri și rochii · \(topUses)", value: $topUses, in: 1...14)
+                    Stepper("Pantaloni și fuste · \(bottomUses)", value: $bottomUses, in: 1...14)
+                    Picker("Încălțăminte", selection: $shoeUses) {
+                        Text("În toate zilele").tag(Int?.none)
+                        ForEach(1...14, id: \.self) { Text("\($0) zile").tag(Optional($0)) }
+                    }
+                }
+            }
+            Section("Zile") {
+                ForEach(days) { day in
+                    Button {
+                        editing = day
+                    } label: {
+                        LabeledContent(day.label.capitalizedFirst, value: (occasions[day] ?? .vacation).title)
+                            .frame(minHeight: 44)
+                    }
+                }
+            }
+            Section {
+                Button("Pregătește bagajul", systemImage: "sparkles", action: generate)
+                    .frame(minHeight: 44)
+                    .disabled(work != nil)
+                    .accessibilityIdentifier("packing-generate")
+                if work != nil { ProgressView("Combinăm piesele pentru zilele alese…") }
+            }
+            if let result { report(result) }
+        }
+        .scrollContentBackground(.hidden)
+        .background(WearStyle.canvas)
+        .navigationTitle("Bagaj de călătorie")
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: request) { _, _ in invalidate() }
+        .onChange(of: store.garments) { _, _ in invalidate() }
+        .onDisappear {
+            work?.cancel()
+            work = nil
+        }
+        .sheet(isPresented: $options) {
+            FashionConditionsSheet(day: CalendarDay(start), onApply: { conditions = $0 }, conditions: conditions)
+        }
+        .sheet(item: $editing) { day in
+            PackingDayEditor(day: day, defaultConditions: conditions, occasion: value($occasions, day, default: .vacation),
+                             selected: value($lockedByDay, day, default: []), conditions: Binding {
+                dayConditions[day]
+            } set: { dayConditions[day] = $0 })
+        }
+        .sheet(isPresented: $reviewing) {
+            let looks = result?.plannedLooks(for: request) ?? []
+            NavigationStack {
+                List {
+                    ForEach(outcome.isEmpty ? store.reviewPackingDates(looks) : outcome) { row in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(row.day.label.capitalizedFirst).font(.subheadline.weight(.semibold))
+                            Text(row.state.title).font(.footnote).foregroundStyle(WearStyle.secondary)
+                        }
+                        .accessibilityIdentifier("packing-calendar-\(row.day.id)")
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .background(WearStyle.canvas)
+                .navigationTitle("Adaugă în calendar")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Închide") { reviewing = false } }
+                    if store.reviewPackingDates(looks).contains(where: { $0.state == .ready }) {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(outcome.contains(where: { $0.state == .failed }) ? "Reîncearcă" : "Confirmă") { confirmation = true }
+                                .accessibilityIdentifier("packing-calendar-confirm")
+                        }
+                    }
+                }
+                .confirmationDialog("Adaugi ținutele în zilele libere?", isPresented: $confirmation, titleVisibility: .visible) {
+                    Button("Adaugă în zilele libere") {
+                        outcome = store.savePackingDates(looks)
+                        reminders.update(plan: store.plan, wardrobe: store.garments, schedule: store.schedule)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func report(_ plan: PackingPlan) -> some View {
+        Section("Ținute pentru călătorie") {
+            Text("\(plan.outfits.count) din \(days.count) zile acoperite")
+                .accessibilityIdentifier("packing-coverage")
+            ForEach(days) { day in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(day.label.capitalizedFirst).font(.subheadline.weight(.semibold))
+                    if let candidate = plan.outfits[day] {
+                        FashionLookRow(candidate: candidate, wardrobe: store.garments)
+                    } else if let gap = plan.gaps[day] {
+                        Text(gap.title).font(.footnote).foregroundStyle(WearStyle.secondary)
+                    }
+                }
+            }
+        }
+        if !plan.checklist.isEmpty {
+            let groups = Dictionary(grouping: store.garments.filter { plan.checklist.contains($0.id) }, by: \.category)
+            Section("Lista de bagaj · \(plan.checklist.count) piese") {
+                ForEach(GarmentCategory.allCases.filter { groups[$0] != nil }) { category in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(category.title).font(.subheadline.weight(.semibold))
+                        ForEach(groups[category, default: []]) { garment in Text(garment.title) }
+                    }
+                }
+            }
+        }
+        if !plan.outfits.isEmpty {
+            Section {
+                Button("Verifică datele în calendar", systemImage: "calendar.badge.plus") {
+                    outcome = []
+                    reviewing = true
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("packing-calendar-review")
+            }
+        }
+    }
+
+    private func value<Value>(_ dictionary: Binding<[CalendarDay: Value]>, _ day: CalendarDay, default fallback: Value) -> Binding<Value> {
+        Binding { dictionary.wrappedValue[day] ?? fallback } set: { dictionary.wrappedValue[day] = $0 }
+    }
+
+    private func generate() {
+        invalidate()
+        let input = request
+        let engine = store.recommender
+        work = Task {
+            let worker = Task.detached(priority: .userInitiated) { FashionPacking.plan(input, with: engine) }
+            let plan = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+            guard !Task.isCancelled, request == input else { return }
+            result = plan
+            work = nil
+        }
+    }
+
+    private func invalidate() {
+        work?.cancel()
+        work = nil
+        result = nil
+        outcome = []
+    }
+}
+
+private struct PackingDayEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let day: CalendarDay
+    let defaultConditions: FashionConditions
+    @Binding var occasion: Occasion
+    @Binding var selected: Set<UUID>
+    @Binding var conditions: FashionConditions?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Ocazie", selection: $occasion) {
+                        ForEach(Occasion.allCases) { Text($0.title).tag($0) }
+                    }
+                    NavigationLink {
+                        PackingItemSelection(title: "Piese pentru această zi", selected: $selected)
+                    } label: {
+                        LabeledContent("Piese păstrate", value: selected.count.formatted()).frame(minHeight: 44)
+                    }
+                    Toggle("Condiții specifice zilei", isOn: Binding {
+                        conditions != nil
+                    } set: { conditions = $0 ? defaultConditions : nil })
+                }
+                if let manual = Binding($conditions) { FashionConditionsForm(conditions: manual, day: day) }
+            }
+            .scrollContentBackground(.hidden)
+            .background(WearStyle.canvas)
+            .navigationTitle(day.label.capitalizedFirst)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Gata") { dismiss() } } }
+        }
+    }
+}
+
+private struct PackingItemSelection: View {
+    @Environment(WardrobeStore.self) private var store
+    let title: String
+    @Binding var selected: Set<UUID>
+    @State private var search = ""
+
+    var body: some View {
+        let terms = search.split(whereSeparator: \.isWhitespace)
+        let garments = store.garments.filter { (selected.contains($0.id) || $0.isAvailable) && $0.matchesSearch(terms) && $0.category != .unknown }
+        List {
+            if garments.isEmpty { Text("Nu sunt piese disponibile.").foregroundStyle(WearStyle.secondary) }
+            ForEach(garments) { garment in
+                Toggle(isOn: Binding {
+                    selected.contains(garment.id)
+                } set: { enabled in
+                    if enabled { selected.insert(garment.id) } else { selected.remove(garment.id) }
+                }) {
+                    HStack {
+                        GarmentPhoto(garment: garment).frame(width: 36, height: 45).accessibilityHidden(true)
+                        Text(garment.title)
+                    }
+                }
+            }
+        }
+        .searchable(text: $search, prompt: "Caută o piesă")
+        .scrollContentBackground(.hidden)
+        .background(WearStyle.canvas)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

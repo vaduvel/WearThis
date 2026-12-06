@@ -12,15 +12,43 @@ struct PlanView: View {
     @State private var editing: PlanEdit?
     @State private var editingSchedule = false
     @State private var feedback: Feedback?
+    @State private var conditions = FashionConditions()
+    @State private var editingConditions = false
+    @State private var generation: Task<Void, Never>?
 
     private enum Feedback: Equatable {
         case note(String)
         case saved(String, needsRepair: Bool)
     }
 
+    private enum DayState {
+        case open, selected, proposal, scheduled, needsRepair
+
+        var symbol: String? {
+            switch self {
+            case .open: nil
+            case .selected: "checkmark"
+            case .proposal: "pencil"
+            case .scheduled: "checkmark.circle.fill"
+            case .needsRepair: "exclamationmark.triangle"
+            }
+        }
+
+        var label: String {
+            switch self {
+            case .open: ""
+            case .selected: "Selectată"
+            case .proposal: "Propunere"
+            case .scheduled: "În calendar"
+            case .needsRepair: "Necesită ajustare"
+            }
+        }
+    }
+
     private var weekDays: [CalendarDay] { (0..<7).map { week.adding($0) } }
     private var visiblePlan: [PlannedLook] { store.plan.filter { weekDays.contains($0.day) } }
     private var drafts: [PlannedLook] { store.drafts }
+    private var readyCount: Int { store.publishableDrafts().count }
     private var daysToGenerate: Set<CalendarDay> {
         selected.subtracting((drafts + store.plan).map(\.day)).filter { $0 >= CalendarDay.today }
     }
@@ -29,12 +57,19 @@ struct PlanView: View {
         ScrollViewReader { reader in
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 24) {
-                    WearHeader(title: "Planul de birou")
-                    Button("Program și notificări", systemImage: "bell") { editingSchedule = true }
-                        .buttonStyle(WearButton(primary: false))
-                        .accessibilityIdentifier("plan-schedule")
+                    WearHeader(title: store.plan.contains { $0.selection.outfit.occasion != .office } ? "Planul de ținute" : "Planul de birou")
+                    VStack(alignment: .leading, spacing: 8) {
+                        scheduleButton
+                        reminderStatus
+                    }
                     weekPicker
                     if !daysToGenerate.isEmpty {
+                        Button("Condiții pentru propuneri", systemImage: "slider.horizontal.3") {
+                            editingConditions = true
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("plan-conditions")
                         Button {
                             generate()
                         } label: {
@@ -43,18 +78,33 @@ struct PlanView: View {
                                 systemImage: "sparkle"
                             )
                         }
-                        .buttonStyle(WearButton())
+                        .buttonStyle(WearButton(primary: readyCount == 0))
+                        .disabled(generation != nil)
                         .accessibilityIdentifier("plan-generate")
                     }
+                    if generation != nil { ProgressView("Căutăm ținute pentru datele alese…") }
                     planFeedback
                     if !drafts.isEmpty { proposalList.id("proposals") }
                     if !visiblePlan.isEmpty { savedList }
-                    reminderStatus
                 }
                 .padding(WearStyle.gutter)
             }
-            .onChange(of: drafts.isEmpty) { _, isEmpty in
-                if !isEmpty { reader.scrollTo("proposals", anchor: .top) }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if readyCount > 0 {
+                    WearActionBar {
+                        Button(
+                            readyCount == 1 ? "Salvează o ținută" : "Salvează \(readyCount) ținute",
+                            systemImage: "checkmark",
+                            action: savePlan
+                        )
+                        .buttonStyle(WearButton())
+                        .accessibilityHint("Adaugă propunerile în calendar")
+                        .accessibilityIdentifier("plan-save")
+                    }
+                }
+            }
+            .onChange(of: drafts.count) { oldCount, count in
+                if count > oldCount { reader.scrollTo("proposals", anchor: .top) }
             }
             .onChange(of: feedback) { _, value in
                 if case .saved? = value {
@@ -63,11 +113,18 @@ struct PlanView: View {
             }
         }
         .background(WearStyle.canvas.ignoresSafeArea())
+        .onDisappear {
+            generation?.cancel()
+            generation = nil
+        }
+        .sheet(isPresented: $editingConditions) {
+            FashionConditionsSheet(day: daysToGenerate.min() ?? week, onApply: { conditions = $0 }, conditions: conditions)
+        }
         .sheet(item: $editing) { edit in
             let otherOutfits = (drafts + store.plan).filter { $0.day != edit.look.day }
                 .map(\.selection.outfit)
-            PlannedLookEditor(edit: edit, avoiding: otherOutfits) { updated in
-                try apply(updated, toDraft: edit.isDraft)
+            PlannedLookEditor(edit: edit, avoiding: otherOutfits) { updated, original in
+                try apply(updated, toDraft: edit.isDraft, editedFrom: original)
             } onRemove: {
                 if edit.isDraft {
                     try store.discardDraft(on: edit.look.day)
@@ -95,6 +152,48 @@ struct PlanView: View {
             }
             self.requestedDay = nil
         }
+    }
+
+    private var scheduleButton: some View {
+        let schedule = store.schedule
+        let detail = schedule.daysLabel.isEmpty
+            ? "Alege zilele de birou recurente."
+            : "\(schedule.daysLabel) · ora \(schedule.timeLabel)"
+
+        return Button {
+            editingSchedule = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "bell")
+                    .font(.title3)
+                    .foregroundStyle(WearStyle.accent)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Program și notificări")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(WearStyle.ink)
+                    Text(detail)
+                        .font(.footnote)
+                        .foregroundStyle(WearStyle.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(WearStyle.accent)
+                    .accessibilityHidden(true)
+            }
+            .padding(12)
+            .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16).strokeBorder(WearStyle.border)
+                    .allowsHitTesting(false)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Program și notificări")
+        .accessibilityValue(detail)
+        .accessibilityIdentifier("plan-schedule")
     }
 
     @ViewBuilder
@@ -136,20 +235,44 @@ struct PlanView: View {
                 Spacer(minLength: 0)
                 weekArrow("chevron.right", title: "Săptămâna următoare", id: "plan-week-next", offset: 7)
             }
-            ScrollView(.horizontal) {
-                HStack(spacing: 4) {
-                    ForEach(weekDays, id: \.id) { day in dayButton(day) }
+            ViewThatFits(in: .horizontal) {
+                weekDates
+                ScrollView(.horizontal) {
+                    weekDates
                 }
-                .frame(maxWidth: .infinity)
+                .scrollIndicators(.hidden)
             }
-            .scrollIndicators(.hidden)
-            Text("Selectează datele de birou sau atinge o dată programată pentru a vedea ținuta.")
+            if drafts.contains(where: { weekDays.contains($0.day) }) || !visiblePlan.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { weekLegend }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 4) { weekLegend }
+                }
+                .font(.caption)
+                .foregroundStyle(WearStyle.secondary)
+            }
+            Text("Alege date libere pentru ținute noi. Atinge o dată cu ținută pentru detalii.")
                 .font(.footnote)
                 .foregroundStyle(WearStyle.secondary)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 12)
         .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private var weekDates: some View {
+        HStack(spacing: 0) {
+            ForEach(weekDays, id: \.id) { day in dayButton(day) }
+        }
+    }
+
+    private var weekLegend: some View {
+        Group {
+            Label("Propunere", systemImage: "pencil")
+            Label("În calendar", systemImage: "checkmark.circle.fill")
+            Label("De ajustat", systemImage: "exclamationmark.triangle")
+        }
+        .accessibilityHidden(true)
     }
 
     private func weekArrow(_ symbol: String, title: String, id: String, offset: Int) -> some View {
@@ -168,8 +291,18 @@ struct PlanView: View {
     private func dayButton(_ day: CalendarDay) -> some View {
         let draft = drafts.first { $0.day == day }
         let look = store.plannedLook(on: day)
-        let picked = selected.contains(day) || draft != nil
-        let past = day < CalendarDay.today
+        let today = CalendarDay.today
+        let past = day < today
+        let state: DayState
+        if let item = draft ?? look {
+            state = item.selection.outfit.isComplete(in: store.garments)
+                ? (draft != nil ? .proposal : .scheduled)
+                : .needsRepair
+        } else {
+            state = selected.contains(day) ? .selected : .open
+        }
+        let picked = state == .selected
+        let value = [day == today ? "Azi" : "", state.label].filter { !$0.isEmpty }.joined(separator: ", ")
         return Button {
             if let draft {
                 editing = PlanEdit(look: draft, isDraft: true)
@@ -183,23 +316,44 @@ struct PlanView: View {
             VStack(spacing: 4) {
                 Text(day.weekdayShort)
                     .font(.caption2.weight(.medium))
+                    .fixedSize(horizontal: true, vertical: false)
                 Text(day.day.formatted())
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
-                Circle()
-                    .fill(look != nil || draft != nil ? (picked ? WearStyle.onAccent : WearStyle.accent) : .clear)
-                    .frame(width: 4, height: 4)
-                    .accessibilityHidden(true)
+                ZStack {
+                    if let symbol = state.symbol {
+                        Image(systemName: symbol)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(picked ? WearStyle.onAccent : WearStyle.accent)
+                    }
+                }
+                .frame(minHeight: 14)
+                .accessibilityHidden(true)
             }
             .foregroundStyle(picked ? WearStyle.onAccent : WearStyle.ink)
-            .frame(minWidth: 44, minHeight: 64)
-            .background(picked ? WearStyle.accent : WearStyle.photo, in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, 4)
+            .padding(.vertical, 8)
+            .frame(minWidth: 44, maxWidth: .infinity, minHeight: 68)
+            .background {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(picked ? WearStyle.accent : WearStyle.photo)
+                    .padding(.horizontal, 2)
+            }
+            .overlay {
+                if day == today && !picked {
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(WearStyle.accent)
+                        .padding(.horizontal, 2)
+                        .allowsHitTesting(false)
+                }
+            }
             .opacity(past ? 0.45 : 1)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(past)
         .accessibilityLabel(day.label)
-        .accessibilityValue(draft != nil ? "Propunere" : (look != nil ? "Programată" : ""))
+        .accessibilityValue(value)
         .accessibilityAddTraits(picked ? .isSelected : [])
         .accessibilityIdentifier("plan-day-\(day.id)")
     }
@@ -210,9 +364,14 @@ struct PlanView: View {
                 .font(WearStyle.title)
                 .foregroundStyle(WearStyle.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text("Propunerile rămân aici. Primești notificări pentru aceste date după ce salvezi planul.")
+            Text("Atinge o propunere ca să o ajustezi înainte de salvare.")
                 .font(.footnote)
                 .foregroundStyle(WearStyle.secondary)
+            if readyCount == 0 && drafts.contains(where: { $0.day >= CalendarDay.today }) {
+                Text("Ajustează o propunere ca să o poți salva în calendar.")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(WearStyle.secondary)
+            }
             if Set(drafts.map { Set($0.selection.outfit.garmentIDs) }).count < drafts.count {
                 Text("Unele ținute se repetă. Deschide o dată pentru a încerca altă combinație.")
                     .font(.footnote)
@@ -221,10 +380,6 @@ struct PlanView: View {
             ForEach(drafts) { look in
                 lookRow(look, isDraft: true)
             }
-            Button("Salvează planul", systemImage: "checkmark", action: savePlan)
-                .buttonStyle(WearButton())
-                .disabled(!drafts.contains { $0.day >= CalendarDay.today })
-                .accessibilityIdentifier("plan-save")
         }
     }
 
@@ -305,7 +460,10 @@ struct PlanView: View {
                 .font(.footnote)
                 .foregroundStyle(WearStyle.secondary)
         } else if reminders.scheduledCount > 0 {
-            Label("Notificări la \(store.schedule.timeLabel) pentru datele din calendar", systemImage: "bell")
+            let detail = store.schedule.weekdays.isEmpty
+                ? "Notificări programate la \(store.schedule.timeLabel)"
+                : "Notificări programate"
+            Label(detail, systemImage: "bell")
                 .font(.footnote)
                 .foregroundStyle(WearStyle.secondary)
                 .accessibilityIdentifier("plan-notifications-ready")
@@ -320,11 +478,27 @@ struct PlanView: View {
     private func generate() {
         if let need = store.wardrobeNeed {
             feedback = .note(need)
-        } else {
+            return
+        }
+        let requested = daysToGenerate
+        let snapshot = store.draftSnapshot(for: requested, conditions: conditions)
+        feedback = nil
+        generation = Task {
+            let worker = Task.detached(priority: .userInitiated) { snapshot.generate() }
+            let proposals = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+            guard !Task.isCancelled else { return }
+            defer { generation = nil }
+            guard snapshot.generator.revision == store.recommendationRevision else {
+                feedback = .note("Dulapul s-a actualizat. Generează din nou propunerile.")
+                return
+            }
             do {
-                try store.generateDrafts(for: daysToGenerate)
-                selected.subtract(drafts.map(\.day))
-                feedback = nil
+                let generated = try store.storeDraftProposals(proposals)
+                selected.subtract(generated)
+                let missing = requested.subtracting(generated).sorted()
+                feedback = missing.isEmpty ? nil : .note(
+                    "Nu am găsit ținute pentru \(missing.map(\.label).joined(separator: ", ")). Verifică sezoanele pieselor și condițiile alese."
+                )
             } catch {
                 feedback = .note("Propunerile nu au putut fi salvate. Încearcă din nou.")
             }
@@ -349,11 +523,11 @@ struct PlanView: View {
         }
     }
 
-    private func apply(_ look: PlannedLook, toDraft isDraft: Bool) throws {
+    private func apply(_ look: PlannedLook, toDraft isDraft: Bool, editedFrom original: Outfit?) throws {
         if isDraft {
-            try store.saveDraft(look)
+            try store.saveDraft(look, editedFrom: original)
         } else {
-            try store.saveLooks([look])
+            try store.editLook(look, editedFrom: original)
             updateReminders(askPermission: true)
         }
     }
@@ -374,11 +548,12 @@ private struct PlannedLookEditor: View {
     @Environment(WardrobeStore.self) private var store
     let edit: PlanEdit
     let avoiding: [Outfit]
-    let onSave: (PlannedLook) throws -> Void
+    let onSave: (PlannedLook, Outfit?) throws -> Void
     let onRemove: () throws -> Void
     let onMove: (CalendarDay, OutfitSelection) throws -> Void
     @State private var selection: OutfitSelection
     @State private var savedSelection: OutfitSelection
+    @State private var choosingWithAI = false
     @State private var deleteConfirmation = false
     @State private var closeConfirmation = false
     @State private var moving = false
@@ -386,9 +561,17 @@ private struct PlannedLookEditor: View {
     @State private var moveMessage: String?
     @State private var repairBlocked = false
     @State private var message: String?
+    @State private var editingConditions = false
+    @State private var conditions = FashionConditions()
+    @State private var savedConditions = FashionConditions()
+    @State private var comparison: Outfit?
+
+    private var context: RecommendationContext {
+        .init(day: edit.look.day, occasion: selection.outfit.occasion, conditions: conditions)
+    }
 
     init(
-        edit: PlanEdit, avoiding: [Outfit], onSave: @escaping (PlannedLook) throws -> Void,
+        edit: PlanEdit, avoiding: [Outfit], onSave: @escaping (PlannedLook, Outfit?) throws -> Void,
         onRemove: @escaping () throws -> Void,
         onMove: @escaping (CalendarDay, OutfitSelection) throws -> Void
     ) {
@@ -399,17 +582,20 @@ private struct PlannedLookEditor: View {
         self.onMove = onMove
         _selection = State(initialValue: edit.look.selection)
         _savedSelection = State(initialValue: edit.look.selection)
+        _conditions = State(initialValue: edit.look.conditions ?? FashionConditions())
+        _savedConditions = State(initialValue: edit.look.conditions ?? FashionConditions())
     }
 
     private var expired: Bool { edit.isDraft && edit.look.day < CalendarDay.today }
     private var complete: Bool { selection.outfit.isComplete(in: store.garments) }
-    private var changed: Bool { selection != savedSelection }
+    private var changed: Bool { selection != savedSelection || conditions != savedConditions }
+    private var canWearToday: Bool { complete && !edit.isDraft && edit.look.day == CalendarDay.today }
 
     var body: some View {
         NavigationStack {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 16) {
-                    WearHeader(title: edit.look.day.label.capitalizedFirst, detail: "Birou")
+                    WearHeader(title: edit.look.day.label.capitalizedFirst, detail: selection.outfit.occasion.title)
                     if expired {
                         Text("Data a trecut. Poți elimina propunerea.")
                             .foregroundStyle(WearStyle.secondary)
@@ -432,6 +618,13 @@ private struct PlannedLookEditor: View {
                 }
                 .padding(WearStyle.gutter)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if canWearToday {
+                    WearActionBar {
+                        OutfitWearControl(selection: selection, day: edit.look.day, choosingWithAI: choosingWithAI, onConfirm: wear)
+                    }
+                }
+            }
             .background(WearStyle.canvas.ignoresSafeArea())
             .navigationTitle(edit.isDraft ? "Propunere" : "Ținută planificată")
             .navigationBarTitleDisplayMode(.inline)
@@ -439,6 +632,14 @@ private struct PlannedLookEditor: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Închide") {
                         if changed { closeConfirmation = true } else { dismiss() }
+                    }
+                }
+                if !expired {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(edit.isDraft ? "Aplică" : "Salvează", action: commit)
+                            .disabled(!complete || !changed || choosingWithAI)
+                            .accessibilityLabel(edit.isDraft ? "Aplică modificările" : "Salvează modificările")
+                            .accessibilityIdentifier("plan-apply-look")
                     }
                 }
             }
@@ -460,25 +661,26 @@ private struct PlannedLookEditor: View {
                 Button("Renunță", role: .destructive) { dismiss() }
             }
             .sheet(isPresented: $moving) { moveSheet }
+            .sheet(isPresented: $editingConditions) {
+                FashionConditionsSheet(day: edit.look.day, onApply: { conditions = $0 }, conditions: conditions)
+            }
         }
         .interactiveDismissDisabled(changed)
     }
 
     @ViewBuilder
     private var lookControls: some View {
+        Button(context.season?.title ?? "Toate sezoanele", systemImage: "slider.horizontal.3") {
+            editingConditions = true
+        }
+        .font(.subheadline.weight(.semibold))
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("plan-look-conditions")
         if complete {
-            if edit.look.day == CalendarDay.today && !edit.isDraft {
-                OutfitEditor(selection: $selection, avoiding: avoiding, wearDay: edit.look.day, confirmWear: wear)
-            } else {
-                OutfitEditor(selection: $selection, avoiding: avoiding)
-            }
+            OutfitEditor(selection: $selection, choosingWithAI: $choosingWithAI, avoiding: avoiding, context: context, comparison: $comparison)
         } else {
             repairActions
         }
-        Button(edit.isDraft ? "Aplică modificările" : "Salvează modificările", systemImage: "checkmark", action: commit)
-            .buttonStyle(WearButton())
-            .disabled(!complete || !changed)
-            .accessibilityIdentifier("plan-apply-look")
     }
 
     private var repairActions: some View {
@@ -563,14 +765,15 @@ private struct PlannedLookEditor: View {
     }
 
     private func wear() throws {
-        try store.chooseToday(selection, on: edit.look.day)
+        try store.chooseToday(selection, on: edit.look.day, editedFrom: comparison)
+        comparison = nil
         savedSelection = selection
         message = nil
     }
 
     private func commit() {
         do {
-            try onSave(PlannedLook(day: edit.look.day, selection: selection))
+            try onSave(PlannedLook(day: edit.look.day, selection: selection, conditions: conditions == FashionConditions() ? nil : conditions), comparison)
             dismiss()
         } catch {
             message = "Ținuta nu a putut fi salvată. Încearcă din nou."
@@ -578,12 +781,13 @@ private struct PlannedLookEditor: View {
     }
 
     private func repair() {
-        guard let repaired = store.recommender.repair(selection, avoiding: avoiding) else {
+        guard let repaired = store.recommender.repair(selection, context: context, avoiding: avoiding) else {
             repairBlocked = store.canDress && !selection.keptIDs.isEmpty
             message = store.wardrobeNeed ?? "Combinația nu poate fi completată cu piesele păstrate."
             return
         }
         selection = repaired
+        comparison = nil
         repairBlocked = false
         message = nil
     }
@@ -605,8 +809,13 @@ private struct OfficeScheduleEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Zile de birou recurente") {
-                    ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { weekday in
+                Section {
+                    DatePicker("Ora notificării", selection: $time, displayedComponents: .hourAndMinute)
+                        .environment(\.locale, Locale(identifier: "ro_RO"))
+                        .accessibilityIdentifier("schedule-time")
+                }
+                Section {
+                    ForEach(OfficeSchedule.weekdayOrder, id: \.self) { weekday in
                         let selected = days.contains(weekday)
                         Button {
                             if days.remove(weekday) == nil { days.insert(weekday) }
@@ -626,11 +835,8 @@ private struct OfficeScheduleEditor: View {
                         .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("schedule-weekday-\(weekday)")
                     }
-                }
-                Section {
-                    DatePicker("Ora notificării", selection: $time, displayedComponents: .hourAndMinute)
-                        .environment(\.locale, Locale(identifier: "ro_RO"))
-                        .accessibilityIdentifier("schedule-time")
+                } header: {
+                    Text("Zile de birou recurente")
                 } footer: {
                     Text("Pentru zilele recurente, ținutele se pregătesc pe următoarele patru săptămâni când deschizi aplicația.")
                 }

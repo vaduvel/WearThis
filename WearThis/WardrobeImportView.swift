@@ -8,6 +8,7 @@ struct WardrobeImportView: View {
     @Environment(WardrobeStore.self) private var store
     @State private var batch = GarmentImportBatch()
     @State private var category: GarmentCategory?
+    @State private var seasons: Set<WearSeason>?
     @State private var photos: [PhotosPickerItem] = []
     @State private var editing: GarmentImportEntry?
     @State private var takingPhoto = false
@@ -56,7 +57,8 @@ struct WardrobeImportView: View {
                 GarmentCamera { captured in
                     takingPhoto = false
                     if let captured, let category {
-                        Task { await batch.add([.camera(captured)], category: category) }
+                        let initialSeasons = seasons
+                        Task { await batch.add([.camera(captured)], category: category, seasons: initialSeasons) }
                     }
                 }
                 .ignoresSafeArea()
@@ -67,7 +69,8 @@ struct WardrobeImportView: View {
             .onChange(of: photos) { _, selected in
                 guard let category, !selected.isEmpty else { return }
                 photos = []
-                Task { await batch.add(selected.map(GarmentImportSource.library), category: category) }
+                let initialSeasons = seasons
+                Task { await batch.add(selected.map(GarmentImportSource.library), category: category, seasons: initialSeasons) }
             }
         }
         .interactiveDismissDisabled(batch.isWorking || !batch.entries.isEmpty)
@@ -80,6 +83,7 @@ struct WardrobeImportView: View {
                 ForEach(GarmentCategory.importCategories) { category in
                     Button {
                         self.category = category
+                        seasons = nil
                     } label: {
                         VStack(alignment: .leading, spacing: 10) {
                             Image(systemName: category.symbol)
@@ -109,6 +113,7 @@ struct WardrobeImportView: View {
                 WearHeader(title: category.title)
                 Text("O poză pentru fiecare piesă.")
                     .foregroundStyle(WearStyle.secondary)
+                seasonLink(for: category)
                 sourceButtons
                 Button("Schimbă categoria") { self.category = nil }
                     .frame(minHeight: 44)
@@ -135,6 +140,9 @@ struct WardrobeImportView: View {
                                     Text(entry.category.title)
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(WearStyle.ink)
+                                    Text(WearSeason.label(for: entry.seasons ?? Garment(category: entry.category).suggestedSeasons))
+                                        .font(.caption)
+                                        .foregroundStyle(WearStyle.secondary)
                                     Label(
                                         entry.failed ? "Verifică poza" : "Editează",
                                         systemImage: entry.failed ? "exclamationmark.circle" : "pencil"
@@ -152,14 +160,23 @@ struct WardrobeImportView: View {
                         .buttonStyle(.plain)
                         .disabled(batch.isWorking)
                         .accessibilityLabel("Poza \(index + 1), \(entry.category.title)")
-                        .accessibilityValue(entry.failed ? "Necesită reîncercare" : "")
+                        .accessibilityValue(entry.failed ? "Necesită reîncercare" : WearSeason.label(for: entry.seasons ?? Garment(category: entry.category).suggestedSeasons))
                         .accessibilityHint("Deschide opțiunile pentru această piesă")
                         .accessibilityIdentifier("import-item-\(index + 1)")
                     }
                 }
+                seasonLink(for: category)
                 sourceButtons
             }
         }
+    }
+
+    private func seasonLink(for category: GarmentCategory) -> some View {
+        GarmentSeasonLink(title: batch.entries.isEmpty ? "Sezoanele lotului" : "Sezoane pentru poze noi",
+                          suggested: Garment(category: category).suggestedSeasons, seasons: $seasons)
+            .padding(.horizontal, 12)
+            .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 12))
+            .disabled(batch.isWorking)
     }
 
     private var sourceButtons: some View {
@@ -187,6 +204,7 @@ struct WardrobeImportView: View {
                     Button("Adaugă altă categorie") {
                         savedCount = 0
                         category = nil
+                        seasons = nil
                         storageMessage = nil
                     }
                     .buttonStyle(WearButton(primary: false))
@@ -282,6 +300,8 @@ private struct ImportEntryEditor: View {
                             ForEach(GarmentCategory.importCategories) { Text($0.title).tag($0) }
                         }
                         .accessibilityIdentifier("import-item-category")
+                        GarmentSeasonLink(title: "Sezoane", suggested: Garment(category: entry.category).suggestedSeasons,
+                                          seasons: Binding(get: { entry.seasons }, set: { batch.setSeasons($0, for: id) }))
                         if entry.photo?.cutout != nil {
                             Toggle("Păstrează fundalul", isOn: Binding(
                                 get: { entry.useOriginal }, set: { batch.setOriginal($0, for: id) }

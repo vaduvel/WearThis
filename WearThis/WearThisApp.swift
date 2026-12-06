@@ -4,13 +4,37 @@ import SwiftUI
 struct WearThisApp: App {
     @UIApplicationDelegateAdaptor(WearThisDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
-    @State private var store = WardrobeStore()
+    @State private var store = makeStore()
     @State private var reminders = OfficeReminders()
     @State private var tab: Tab = .today
     @State private var requestedDay: String?
     @State private var requestedGarment: UUID?
 
     private enum Tab { case today, wardrobe, plan }
+
+    private static func makeStore() -> WardrobeStore {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-wearthis-qa-empty") || arguments.contains("-wearthis-qa-seasonal-fixture") {
+            let directory = URL.temporaryDirectory.appending(path: "wearthis-ui-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+            let store = WardrobeStore(directory: directory)
+            if arguments.contains("-wearthis-qa-seasonal-fixture") {
+                let fixture: [Garment] = [
+                    Garment(name: "Pulover bleumarin", category: .sweaters, color: .navy, seasons: [.autumn, .winter, .spring]),
+                    Garment(name: "Cămașă albă", category: .shirts, color: .white),
+                    Garment(name: "Tricou crem", category: .shirts, color: .beige),
+                    Garment(name: "Chinos gri", category: .trousers, color: .gray),
+                    Garment(name: "Pantaloni de costum", category: .trousers, color: .navy),
+                    Garment(name: "Mocasini negri", category: .shoes, color: .black),
+                    Garment(name: "Sandale", category: .shoes, color: .brown, seasons: [.summer]),
+                ]
+                for garment in fixture { try? store.save(garment, photo: nil) }
+            }
+            return store
+        }
+        #endif
+        return WardrobeStore()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -35,12 +59,26 @@ struct WearThisApp: App {
             .environment(store)
             .environment(reminders)
             .tint(WearStyle.accent)
-            .task { refreshRecurringPlan() }
+            .task {
+                refreshRecurringPlan()
+                store.queuePhotoAnalysis()
+            }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { refreshRecurringPlan() }
+                if phase == .active {
+                    refreshRecurringPlan()
+                    store.queuePhotoAnalysis()
+                } else if phase == .background {
+                    store.pausePhotoAnalysis()
+                }
             }
             .onChange(of: store.plan) { _, _ in synchronizeReminders() }
-            .onChange(of: store.garments) { _, _ in synchronizeReminders() }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                store.releaseFashionMemory()
+            }
+            .onChange(of: store.garments) { _, _ in
+                synchronizeReminders()
+                store.queuePhotoAnalysis()
+            }
             .onChange(of: delegate.openDay, initial: true) { _, day in
                 if let day {
                     showPlan(for: day)

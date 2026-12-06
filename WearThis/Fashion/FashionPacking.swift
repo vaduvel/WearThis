@@ -1,0 +1,154 @@
+import Foundation
+
+struct PackingRequest: Equatable, Sendable {
+    let days: [RecommendationContext]
+    var maxItems = 10
+    var maxUses: [FashionRole: Int] = [:]
+    var mustPack: Set<UUID> = []
+    var lockedByDay: [CalendarDay: Set<UUID>] = [:]
+
+    func useLimit(_ role: FashionRole) -> Int {
+        if let explicit = maxUses[role] { return max(1, explicit) }
+        switch role {
+        case .top, .onePiece: return 2
+        case .bottom: return 3
+        case .footwear, .midLayer, .outerwear, .accessory, .unknown: return days.count
+        }
+    }
+}
+
+struct PackingPlan: Sendable {
+    enum Gap: Equatable, Sendable {
+        case invalidLimits, unavailablePiece, noQualityMatch, recommendation(RecommendationIssue), limits, searchBudget
+
+        var title: String {
+            switch self {
+            case .invalidLimits: "Verifică durata călătoriei și limita de piese alese."
+            case .unavailablePiece: "O piesă obligatorie nu este disponibilă în dulap."
+            case .noQualityMatch: "Nu am găsit o combinație suficient de potrivită pentru această zi."
+            case .recommendation(let issue): issue.title
+            case .limits: "Limita de piese sau de purtări nu permite încă o ținută."
+            case .searchBudget: "Căutarea s-a oprit înainte să găsească o combinație pentru această zi."
+            }
+        }
+    }
+
+    let outfits: [CalendarDay: OutfitCandidate]
+    let checklist: Set<UUID>
+    let gaps: [CalendarDay: Gap]
+    let transitions: Int
+    let approximate: Bool
+
+    func plannedLooks(for request: PackingRequest) -> [PlannedLook] {
+        let contexts = Dictionary(grouping: request.days, by: \.day)
+        return outfits.keys.sorted().compactMap { day in
+            outfits[day].map { candidate in
+                PlannedLook(day: day, selection: .init(outfit: candidate.outfit, keptIDs: request.lockedByDay[day] ?? []),
+                            conditions: contexts[day]?.first?.conditions)
+            }
+        }
+    }
+}
+
+enum FashionPacking {
+    static let transitionLimit = 5_000
+
+    private struct Bag {
+        var items: Set<UUID>
+        var uses: [UUID: Int] = [:]
+        var assignments: [CalendarDay: OutfitCandidate] = [:]
+        var sets: Set<Set<UUID>> = []
+        var score = 0.0
+        var key = ""
+    }
+
+    static func plan(_ request: PackingRequest, with engine: OutfitRecommender) -> PackingPlan {
+        let days = Set(request.days.map(\.day))
+        let available = Set(engine.wardrobe.filter { $0.isAvailable && $0.fashionRole != .unknown }.map(\.id))
+        func blocked(_ reason: PackingPlan.Gap) -> PackingPlan {
+            PackingPlan(outfits: [:], checklist: [], gaps: Dictionary(uniqueKeysWithValues: days.map { ($0, reason) }),
+                        transitions: 0, approximate: false)
+        }
+        guard days.count == request.days.count, (1...14).contains(days.count), (3...30).contains(request.maxItems),
+              request.mustPack.count <= request.maxItems else { return blocked(.invalidLimits) }
+        guard request.mustPack.isSubset(of: available) else { return blocked(.unavailablePiece) }
+        let limits = Dictionary(uniqueKeysWithValues: engine.wardrobe.map { ($0.id, request.useLimit($0.fashionRole)) })
+        var candidates: [CalendarDay: [OutfitCandidate]] = [:]
+        var gaps: [CalendarDay: PackingPlan.Gap] = [:]
+        for context in request.days {
+            if Task.isCancelled { return blocked(.recommendation(.cancelled)) }
+            let result = engine.result(for: .init(context: context, requiredIDs: request.lockedByDay[context.day] ?? [], limit: 30, mode: .packing))
+            let eligible = result.candidates.filter { $0.quality.score >= FashionRules.qualityFloor }
+            candidates[context.day] = eligible
+            if eligible.isEmpty { gaps[context.day] = result.issue.map(PackingPlan.Gap.recommendation) ?? .noQualityMatch }
+        }
+        let ordering = days.sorted { a, b in
+            let first = candidates[a, default: []].count
+            let second = candidates[b, default: []].count
+            return first == second ? a < b : first < second
+        }
+        var beam = [Bag(items: request.mustPack)]
+        var transitions = 0
+        for day in ordering {
+            let options = candidates[day, default: []].map { (candidate: $0, ids: $0.outfit.pieces, key: $0.id) }
+            if options.isEmpty { continue }
+            var next: [Bag] = []
+            for bag in beam {
+                var skip = bag
+                skip.key += "~;"
+                next.append(skip)
+                for outfit in options {
+                    if transitions >= transitionLimit { break }
+                    if transitions.isMultiple(of: 32), Task.isCancelled { return blocked(.recommendation(.cancelled)) }
+                    transitions += 1
+                    let ids = outfit.ids
+                    let merged = bag.items.union(ids)
+                    guard merged.count <= request.maxItems,
+                          ids.allSatisfy({ bag.uses[$0, default: 0] < limits[$0, default: 0] }) else { continue }
+                    var edited = bag
+                    edited.items = merged
+                    edited.assignments[day] = outfit.candidate
+                    for id in ids { edited.uses[id, default: 0] += 1 }
+                    let isNew = edited.sets.insert(ids).inserted
+                    edited.score += outfit.candidate.score - 0.12 * Double(merged.count - bag.items.count) - (isNew ? 0 : 0.08)
+                    edited.key += outfit.key + ";"
+                    next.append(edited)
+                }
+            }
+            beam = Array(next.sorted(by: better).prefix(12))
+        }
+        let best = beam.first ?? Bag(items: request.mustPack)
+        for day in days where best.assignments[day] == nil && gaps[day] == nil {
+            gaps[day] = transitions >= transitionLimit ? .searchBudget : .limits
+        }
+        return PackingPlan(outfits: best.assignments, checklist: best.items, gaps: gaps, transitions: transitions, approximate: true)
+    }
+
+    private static func better(_ first: Bag, _ second: Bag) -> Bool {
+        if first.assignments.count != second.assignments.count { return first.assignments.count > second.assignments.count }
+        if first.score != second.score { return first.score > second.score }
+        if first.items.count != second.items.count { return first.items.count < second.items.count }
+        return first.key < second.key
+    }
+}
+
+struct PackingCalendarOutcome: Identifiable, Equatable, Sendable {
+    enum State: Equatable, Sendable {
+        case ready, added, alreadyPresent, conflict, unavailable, failed
+
+        var title: String {
+            switch self {
+            case .ready: "Poate fi adăugată"
+            case .added: "Adăugată în calendar"
+            case .alreadyPresent: "Ținuta este deja în calendar"
+            case .conflict: "Ziua are deja altă ținută sau o propunere"
+            case .unavailable: "Data a trecut sau o piesă a devenit indisponibilă"
+            case .failed: "Salvarea a eșuat. Poți reîncerca."
+            }
+        }
+    }
+
+    let day: CalendarDay
+    let state: State
+    var id: CalendarDay { day }
+}

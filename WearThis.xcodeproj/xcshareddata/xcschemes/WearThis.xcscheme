@@ -50,6 +50,17 @@
                ReferencedContainer = "container:WearThis.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "95CA3B6C4007C9F996C5D13C"
+               BuildableName = "WearThisUITests.xctest"
+               BlueprintName = "WearThisUITests"
+               ReferencedContainer = "container:WearThis.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

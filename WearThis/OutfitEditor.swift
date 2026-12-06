@@ -3,24 +3,25 @@ import SwiftUI
 
 struct OutfitEditor: View {
     @Binding var selection: OutfitSelection
+    @Binding var choosingWithAI: Bool
     var avoiding: [Outfit] = []
-    var wearDay: CalendarDay?
-    var confirmWear: (() throws -> Void)?
+    var context: RecommendationContext?
+    var comparison: Binding<Outfit?>?
 
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var replacing: Garment?
-    @State private var choosingWithAI = false
     @State private var message: String?
     @State private var previous: OutfitSelection?
+    @State private var previousComparison: Outfit?
     @State private var shown: Set<Set<UUID>> = []
     @State private var exhausted = false
+    @State private var regeneration: Task<Void, Never>?
 
     private var currentGarments: [Garment] { selection.outfit.garments(in: store.garments) }
-    private static let wearSavedTitle = "Purtare salvată în istoric"
 
     private var everythingKept: Bool {
-        Set(selection.outfit.garmentIDs).isSubset(of: selection.keptIDs)
+        selection.outfit.pieces.isSubset(of: selection.keptIDs)
     }
 
     var body: some View {
@@ -37,28 +38,85 @@ struct OutfitEditor: View {
                 .font(.footnote)
                 .foregroundStyle(WearStyle.secondary)
                 .accessibilityIdentifier("outfit-wear-summary")
-            if let confirmWear {
-                wearControl(confirmWear)
+            if let context {
+                let reasons = store.recommender.explain(selection.outfit, context: context)
+                if !reasons.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(reasons.prefix(3).map(\.title), id: \.self) { reason in
+                            Text(reason)
+                                .font(.footnote)
+                                .foregroundStyle(WearStyle.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("outfit-reasons")
+                }
             }
-            Button(action: regenerate) {
-                Label(regenerationTitle, systemImage: "shuffle")
+            outfitAlternatives
+            if let context, FashionFeatures.pfieEnabled, store.tasteHistory.enabled {
+                OutfitFeedback(outfit: selection.outfit, day: context.day)
             }
-            .buttonStyle(WearButton(primary: false))
-            .disabled(choosingWithAI || everythingKept)
-            .accessibilityIdentifier("outfit-regenerate")
+        }
+        .sheet(item: $replacing) { current in
+            GarmentChoiceSheet(
+                title: "Schimbă piesa",
+                garments: store.recommender.replacements(for: current.id, in: selection, context: context),
+                emptyMessage: "Adaugă o altă piesă din această categorie în Dulap."
+            ) { replacement in
+                var updated = selection
+                updated.replace(current.id, with: replacement.id)
+                change(to: updated.outfit, manual: true)
+            }
+        }
+        .onDisappear { regeneration?.cancel(); regeneration = nil }
+        .onChange(of: context) { _, _ in
+            regeneration?.cancel()
+            regeneration = nil
+            shown = []
+            exhausted = false
+            message = nil
+        }
+    }
 
-            if AppleOutfitChoice.isAvailable {
-                Button {
-                    Task { await pickWithAI() }
-                } label: {
-                    if choosingWithAI {
-                        ProgressView().accessibilityLabel("Apple Intelligence alege ținuta")
+    private var outfitAlternatives: some View {
+        let kept = selection.keptIDs.count
+        let stackActions = typeSize.isAccessibilitySize || kept > 0 || exhausted
+        let layout = stackActions
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+
+        return VStack(alignment: .leading, spacing: 8) {
+            if kept > 0 {
+                let summary = kept == 1 ? "O piesă păstrată" : "\(kept) piese păstrate"
+                Label(summary, systemImage: "lock.fill")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(WearStyle.secondary)
+                    .accessibilityIdentifier("outfit-kept-summary")
+            }
+            layout {
+                Button(action: regenerate) {
+                    if regeneration != nil {
+                        ProgressView().accessibilityLabel("Căutăm altă combinație")
                     } else {
-                        Label("Alege cu AI", systemImage: "sparkles")
+                        Label(regenerationTitle, systemImage: "shuffle")
                     }
                 }
                 .buttonStyle(WearButton(primary: false))
-                .disabled(choosingWithAI || everythingKept)
+                .disabled(choosingWithAI || regeneration != nil || everythingKept)
+                .accessibilityIdentifier("outfit-regenerate")
+                if AppleOutfitChoice.isAvailable || choosingWithAI {
+                    Button {
+                        Task { await pickWithAI() }
+                    } label: {
+                        if choosingWithAI {
+                            ProgressView().accessibilityLabel("Apple Intelligence alege ținuta")
+                        } else {
+                            Label("Alege cu AI", systemImage: "sparkles")
+                        }
+                    }
+                    .buttonStyle(WearButton(primary: false))
+                    .disabled(choosingWithAI || regeneration != nil || everythingKept)
+                }
             }
             if everythingKept {
                 Text("Eliberează o piesă pentru a încerca altă combinație.")
@@ -73,8 +131,9 @@ struct OutfitEditor: View {
             }
             if let previous {
                 Button("Revino la varianta anterioară", systemImage: "arrow.uturn.backward") {
-                    shown.insert(Set(selection.outfit.garmentIDs))
+                    shown.insert(selection.outfit.pieces)
                     selection = previous
+                    comparison?.wrappedValue = previousComparison
                     self.previous = nil
                     exhausted = false
                     message = nil
@@ -85,58 +144,13 @@ struct OutfitEditor: View {
                 .accessibilityIdentifier("outfit-undo")
             }
         }
-        .sheet(item: $replacing) { current in
-            GarmentChoiceSheet(
-                title: "Schimbă piesa",
-                garments: store.recommender.replacements(for: current.id, in: selection),
-                emptyMessage: "Adaugă o altă piesă din această categorie în Dulap."
-            ) { replacement in
-                var updated = selection
-                updated.replace(current.id, with: replacement.id)
-                change(to: updated.outfit)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func wearControl(_ confirmWear: @escaping () throws -> Void) -> some View {
-        if let wearDay, store.isWearing(selection, on: wearDay) {
-            WearConfirmation(sticker: .memojiThumbsUp) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(Self.wearSavedTitle)
-                        .accessibilityIdentifier("wear-confirmed")
-                    Button {
-                        undoWear(on: wearDay)
-                    } label: {
-                        Text("Anulează purtarea de azi")
-                            .multilineTextAlignment(.leading)
-                            .frame(minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(WearStyle.accent)
-                    .accessibilityIdentifier("undo-wear-today")
-                }
-            }
-        } else {
-            Button("Port ținuta", systemImage: "checkmark") {
-                do {
-                    try confirmWear()
-                    message = nil
-                    AccessibilityNotification.Announcement(Self.wearSavedTitle).post()
-                } catch {
-                    message = "Alegerea nu a putut fi salvată. Încearcă din nou."
-                }
-            }
-            .buttonStyle(WearButton())
-            .disabled(choosingWithAI)
-            .accessibilityIdentifier("wear-today")
-        }
     }
 
     private func pieceCard(_ garment: Garment) -> some View {
         let kept = selection.keptIDs.contains(garment.id)
+        let category = garment.category.outfitCategory
+        let slot = currentGarments.filter { $0.category.outfitCategory == category }.count > 1
+            ? "\(category.rawValue)-\(garment.id.uuidString)" : category.rawValue
         return VStack(spacing: 0) {
             if kept {
                 pieceDetails(garment, kept: true)
@@ -150,7 +164,7 @@ struct OutfitEditor: View {
                 .buttonStyle(.plain)
                 .disabled(choosingWithAI)
                 .accessibilityLabel("\(garment.title), Schimbă piesa")
-                .accessibilityIdentifier("swap-\(garment.category.outfitCategory.rawValue)")
+                .accessibilityIdentifier("swap-\(slot)")
             }
 
             Button {
@@ -178,7 +192,7 @@ struct OutfitEditor: View {
             .disabled(choosingWithAI)
             .accessibilityLabel(kept ? "Eliberează \(garment.title)" : "Păstrează \(garment.title)")
             .accessibilityAddTraits(kept ? .isSelected : [])
-            .accessibilityIdentifier("keep-\(garment.category.outfitCategory.rawValue)")
+            .accessibilityIdentifier("keep-\(slot)")
         }
         .background(WearStyle.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -217,22 +231,30 @@ struct OutfitEditor: View {
         return selection.keptIDs.isEmpty ? "Altă ținută" : "Înlocuiește piesele libere"
     }
 
-    private func candidates(excluding shown: Set<Set<UUID>>) -> [Outfit] {
-        let options = store.recommender.suggestions(
-            for: selection.outfit.occasion, keeping: selection.keptIDs,
-            changing: selection.outfit, avoiding: store.recent + avoiding, excluding: shown
-        )
+    private func candidates(for original: OutfitSelection, excluding shown: Set<Set<UUID>>) async -> [Outfit] {
+        let context = context ?? RecommendationContext(day: .today, occasion: original.outfit.occasion, conditions: .init(allSeasons: true))
+        let request = RecommendationRequest(context: context, requiredIDs: original.keptIDs, previous: original.outfit,
+                                            avoiding: store.recent + avoiding, shown: shown, mode: .regenerate)
+        let engine = store.recommender
+        let result = await engine.recommend(request)
+        guard !Task.isCancelled, selection == original, engine.revision == store.recommendationRevision else { return [] }
+        let options = result.candidates.map(\.outfit).filter { $0.isComplete(in: store.garments) }
         guard let best = options.first else { return [] }
-        let free = Set(selection.outfit.garmentIDs).subtracting(selection.keptIDs)
+        let free = original.outfit.pieces.subtracting(original.keptIDs)
         let replaced = free.subtracting(best.garmentIDs).count
         return options.filter { free.subtracting($0.garmentIDs).count == replaced }
     }
 
-    private func nextOptions() -> [Outfit] {
+    private func nextOptions() async -> [Outfit] {
+        let original = selection
+        let revision = store.recommendationRevision
         if exhausted { shown.removeAll() }
-        let options = candidates(excluding: shown)
+        let options = await candidates(for: original, excluding: shown)
+        guard !Task.isCancelled, selection == original, revision == store.recommendationRevision else { return [] }
         if options.isEmpty {
-            exhausted = !shown.isEmpty && !candidates(excluding: []).isEmpty
+            let possible = shown.isEmpty ? [] : await candidates(for: original, excluding: [])
+            guard !Task.isCancelled, selection == original, revision == store.recommendationRevision else { return [] }
+            exhausted = !possible.isEmpty
             if exhausted {
                 message = "Ai parcurs variantele disponibile pentru selecția ta."
             } else if selection.keptIDs.isEmpty {
@@ -245,22 +267,25 @@ struct OutfitEditor: View {
     }
 
     private func regenerate() {
-        guard let next = nextOptions().first else { return }
-        change(to: next)
-    }
-
-    private func undoWear(on day: CalendarDay) {
-        do {
-            try store.undoWear(selection.outfit, on: day)
-            message = nil
-        } catch {
-            message = "Purtarea nu a putut fi anulată. Încearcă din nou."
+        guard regeneration == nil else { return }
+        regeneration = Task {
+            let next = await nextOptions().first
+            guard !Task.isCancelled else { return }
+            regeneration = nil
+            if let next { change(to: next) }
         }
     }
 
-    private func change(to outfit: Outfit) {
+    private func change(to outfit: Outfit, manual: Bool = false) {
         guard outfit != selection.outfit else { return }
         previous = selection
+        previousComparison = comparison?.wrappedValue
+        if manual {
+            let original = previousComparison ?? selection.outfit
+            comparison?.wrappedValue = original.pieces == outfit.pieces ? nil : original
+        } else {
+            comparison?.wrappedValue = nil
+        }
         shown.insert(Set(selection.outfit.garmentIDs))
         selection.outfit = outfit
         exhausted = false
@@ -268,11 +293,11 @@ struct OutfitEditor: View {
     }
 
     private func pickWithAI() async {
-        let options = nextOptions()
-        guard !options.isEmpty else { return }
         choosingWithAI = true
         let original = selection
         defer { choosingWithAI = false }
+        let options = await nextOptions()
+        guard !options.isEmpty, selection == original else { return }
         do {
             if let choice = try await AppleOutfitChoice.choose(from: options, wardrobe: store.garments),
                selection == original, choice.isComplete(in: store.garments) {
@@ -287,6 +312,73 @@ struct OutfitEditor: View {
     }
 }
 
+struct OutfitWearControl: View {
+    let selection: OutfitSelection
+    let day: CalendarDay
+    let choosingWithAI: Bool
+    let onConfirm: () throws -> Void
+
+    @Environment(WardrobeStore.self) private var store
+    @State private var message: String?
+
+    private static let savedTitle = "Purtare salvată în istoric"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if store.isWearing(selection, on: day) {
+                WearConfirmation(sticker: .memojiThumbsUp) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(Self.savedTitle)
+                            .accessibilityIdentifier("wear-confirmed")
+                        Button(action: undoWear) {
+                            Text("Anulează purtarea de azi")
+                                .multilineTextAlignment(.leading)
+                                .frame(minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(WearStyle.accent)
+                        .accessibilityIdentifier("undo-wear-today")
+                    }
+                }
+            } else {
+                Button("Port ținuta", systemImage: "checkmark", action: confirmWear)
+                    .buttonStyle(WearButton())
+                    .disabled(choosingWithAI)
+                    .accessibilityIdentifier("wear-today")
+            }
+            if let message {
+                Label(message, systemImage: "exclamationmark.circle")
+                    .font(.footnote)
+                    .foregroundStyle(WearStyle.secondary)
+                    .accessibilityIdentifier("wear-action-message")
+            }
+        }
+        .onChange(of: selection.outfit) { _, _ in message = nil }
+    }
+
+    private func confirmWear() {
+        do {
+            try onConfirm()
+            message = nil
+            AccessibilityNotification.Announcement(Self.savedTitle).post()
+        } catch {
+            message = "Alegerea nu a putut fi salvată. Încearcă din nou."
+        }
+    }
+
+    private func undoWear() {
+        do {
+            try store.undoWear(selection.outfit, on: day)
+            message = nil
+            AccessibilityNotification.Announcement("Purtare anulată").post()
+        } catch {
+            message = "Purtarea nu a putut fi anulată. Încearcă din nou."
+        }
+    }
+}
+
 struct GarmentChoiceSheet: View {
     let title: String
     let garments: [Garment]
@@ -294,14 +386,25 @@ struct GarmentChoiceSheet: View {
     let onPick: (Garment) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+
+    private var matches: [Garment] {
+        let terms = search.split(whereSeparator: \.isWhitespace)
+        return garments.filter { $0.matchesSearch(terms) }
+    }
 
     var body: some View {
+        let results = matches
+
         NavigationStack {
             List {
                 if garments.isEmpty {
                     Text(emptyMessage).foregroundStyle(WearStyle.secondary)
+                } else if results.isEmpty {
+                    Text("Nicio piesă găsită. Încearcă alt termen.")
+                        .foregroundStyle(WearStyle.secondary)
                 }
-                ForEach(garments) { garment in
+                ForEach(results) { garment in
                     Button {
                         onPick(garment)
                         dismiss()
@@ -332,6 +435,7 @@ struct GarmentChoiceSheet: View {
             .background(WearStyle.canvas)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Caută o piesă")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Închide") { dismiss() } } }
         }
     }
