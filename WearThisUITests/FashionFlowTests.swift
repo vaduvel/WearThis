@@ -41,6 +41,24 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertTrue(element("style-sparse", in: app).exists)
     }
 
+    @MainActor func testChangingOccasionWithAVisibleOutfitReloadsTheEditor() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        XCTAssertTrue(app.buttons["swap-shoes"].waitForExistence(timeout: 10))
+
+        for option in ["Cumpărături", "Eveniment", "Birou"] {
+            let menu = app.buttons["today-occasion"]
+            XCTAssertTrue(menu.isHittable)
+            menu.tap()
+            app.buttons[option].tap()
+
+            let selectedMenu = app.buttons.matching(identifier: "today-occasion")
+                .matching(NSPredicate(format: "label CONTAINS %@", option)).firstMatch
+            XCTAssertTrue(selectedMenu.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["swap-shoes"].waitForExistence(timeout: 10))
+            XCTAssertEqual(app.state, .runningForeground)
+        }
+    }
+
     @MainActor func testPackingPreviewReachesExplicitCalendarReview() {
         let app = launch("-wearthis-qa-seasonal-fixture")
         app.tabBars.buttons["Dulap"].tap()

@@ -81,13 +81,14 @@ struct TodayView: View {
                 if selection == nil && pendingRequest == nil {
                     setupCard
                 } else {
-                    if let selection = Binding($selection) {
-                        if let calendarLook, calendarLook.selection.outfit == selection.wrappedValue.outfit {
+                    if let visibleSelection = selection {
+                        if let calendarLook, calendarLook.selection.outfit == visibleSelection.outfit {
                             Label(occasion == .office ? "Din planul de birou" : "Din calendar", systemImage: "calendar")
                                 .font(.footnote.weight(.medium))
                                 .foregroundStyle(WearStyle.secondary)
                         }
-                        OutfitEditor(selection: selection, choosingWithAI: $choosingWithAI, context: context, comparison: $comparison)
+                        OutfitEditor(selection: editorBinding(for: visibleSelection, id: editorID),
+                                     choosingWithAI: $choosingWithAI, context: context, comparison: $comparison)
                             .id(editorID)
                             .disabled(pendingRequest != nil)
                     }
@@ -218,6 +219,17 @@ struct TodayView: View {
             }
         }
         .disabled(choosingWithAI)
+    }
+
+    private func editorBinding(for visibleSelection: OutfitSelection, id: UUID) -> Binding<OutfitSelection> {
+        Binding {
+            // SwiftUI can still read the outgoing editor while a new occasion loads.
+            guard editorID == id, let selection else { return visibleSelection }
+            return selection
+        } set: { edited in
+            guard editorID == id, selection != nil else { return }
+            selection = edited
+        }
     }
 
     private var anchorButton: some View {
