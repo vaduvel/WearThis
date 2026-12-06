@@ -311,6 +311,33 @@ struct FashionEngineTests {
         #expect(!engine.result(for: .init(context: strict)).candidates.isEmpty)
     }
 
+    @Test func rainUsesOnlyManualContextAndKnownGarmentProperties() throws {
+        let wardrobe = fashionFixture()
+        var shoe = wardrobe[3]
+        shoe.fashionAttributes = .init(rainSuitable: true)
+        let cover = Garment(name: "Geacă de ploaie", category: .outerwear, color: .navy,
+                            fashionAttributes: .init(rainSuitable: true))
+        let base = [wardrobe[0], wardrobe[2], shoe].map { FashionPiece($0) }
+        let day = fashionDay("2027-12-01")
+        let rain = RecommendationContext(day: day, occasion: .vacation,
+                                         conditions: .init(seasonOverride: .summer, rain: true, exposure: .outdoor, temperatureCelsius: 21))
+        let withCover = base + [FashionPiece(cover)]
+        let protected = FashionScoring.quality(withCover, context: rain)
+        let exposed = FashionScoring.quality(base, context: rain)
+        #expect((protected.weather ?? 0) > (exposed.weather ?? 0))
+        #expect(FashionScoring.reasons(withCover, quality: protected, context: rain).contains(.suitableRain))
+        #expect(FashionScoring.reasons(base, quality: exposed, context: rain).contains(.missingRainLayer))
+        var indoor = rain
+        indoor.conditions.exposure = .indoor
+        let sheltered = FashionScoring.quality(base, context: indoor)
+        #expect(sheltered.weather == nil)
+        #expect(!FashionScoring.reasons(base, quality: sheltered, context: indoor).contains(.missingRainLayer))
+        let defaultFuture = RecommendationContext(day: day.adding(10), occasion: .office)
+        #expect(FashionScoring.quality(withCover, context: defaultFuture).weather == nil)
+        let roundTrip = try JSONDecoder().decode(RecommendationContext.self, from: JSONEncoder().encode(rain))
+        #expect(roundTrip == rain)
+    }
+
     @Test func okLabPaletteRejectsTransparencyAndHandlesNeutrals() throws {
         #expect(abs(FashionLab(rgb: 0xFF0000).lightness - 0.627955) < 0.00001)
         #expect(FashionColor.label(FashionLab(rgb: 0)) == .black)

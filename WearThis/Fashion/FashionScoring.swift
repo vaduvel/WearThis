@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum FashionRules {
-    static let version = 3
+    static let version = 4
     static let beamWidth = 40
     static let poolLimit = 20
     static let completeLimit = 120
@@ -117,6 +117,8 @@ enum FashionReason: Equatable, Sendable {
     case personalConditions
     case retainedSelection
     case suitableTemperature
+    case suitableRain
+    case missingRainLayer
     case complementaryRoles
     case balancedProportions
     case coordinatedMaterials
@@ -136,6 +138,8 @@ enum FashionReason: Equatable, Sendable {
         case .personalConditions: "Ține cont de feedbackul tău în condiții similare."
         case .retainedSelection: "Include piesele pe care ai ales să le păstrezi."
         case .suitableTemperature: "Grosimea pieselor se potrivește temperaturii alese."
+        case .suitableRain: "Geaca și încălțămintea sunt marcate ca potrivite pentru ploaie."
+        case .missingRainLayer: "Verifică dacă ai nevoie de o geacă pentru ploaie."
         case .complementaryRoles: "Tipurile de piese se completează pentru această combinație."
         case .balancedProportions: "Croielile înregistrate echilibrează volumele pieselor."
         case .coordinatedMaterials: "Materialele sau texturile cunoscute se potrivesc."
@@ -260,8 +264,24 @@ enum FashionScoring {
 
     static func reasons(_ pieces: [FashionPiece], quality: FashionQuality, context: RecommendationContext) -> [FashionReason] {
         var reasons: [FashionReason] = []
+        let outside = context.conditions.exposure != .indoor
+        let rain = outside && context.conditions.rain
+        let outerwear = pieces.first { $0.role == .outerwear }
+        let shoes = pieces.first { $0.role == .footwear }
+        if rain && outerwear?.garment.fashionAttributes?.rainSuitable != true {
+            reasons.append(.missingRainLayer)
+        } else if rain && shoes?.garment.fashionAttributes?.rainSuitable == true {
+            reasons.append(.suitableRain)
+        }
+        if outside && (context.effectiveTemperature ?? 22) < 12,
+           !pieces.contains(where: { $0.role == .outerwear || $0.role == .midLayer }) {
+            reasons.append(.missingColdLayer)
+        }
         if let season = context.season {
             reasons.append(pieces.allSatisfy { $0.isSeasonal(season) } ? .seasonal(season) : .includesOtherSeason)
+        }
+        if outside, context.effectiveTemperature != nil, let weather = quality.weather, weather >= 0.84 {
+            reasons.append(.suitableTemperature)
         }
         if pieces.filter({ !$0.palette.isEmpty && $0.paletteVerified }).count >= 2 && quality.color >= 0.77 {
             reasons.append(.coordinatedColors)
@@ -277,17 +297,11 @@ enum FashionScoring {
         }
         if needsLayers(context) && pieces.contains(where: { $0.role == .outerwear || $0.role == .midLayer }) {
             reasons.append(.addedLayer)
-        } else if ((context.effectiveTemperature ?? 22) < 12 || context.conditions.rain) && context.conditions.exposure != .indoor {
-            reasons.append(.missingColdLayer)
         }
-        if context.effectiveTemperature != nil, context.conditions.exposure != .indoor,
-           let weather = quality.weather, weather >= 0.84 {
-            reasons.append(.suitableTemperature)
-        }
-        if (context.conditions.rain || (context.effectiveTemperature ?? 22) < 12)
+        if outside && (rain || (context.effectiveTemperature ?? 22) < 12)
             && pieces.contains(where: { $0.role == .footwear || $0.role == .outerwear })
             && pieces.filter({ $0.role == .footwear || $0.role == .outerwear }).contains(where: {
-                context.conditions.rain ? $0.garment.fashionAttributes?.rainSuitable == nil : $0.warmth == nil
+                rain ? $0.garment.fashionAttributes?.rainSuitable == nil : $0.warmth == nil
             }) {
             reasons.append(.unknownWeatherAttributes)
         }
@@ -335,13 +349,19 @@ enum FashionScoring {
         let sum = known.reduce(0, +)
         let distance = max(0, target.lowerBound - sum, sum - target.upperBound)
         let score = known.count * 2 <= warmth.count ? 0.60 : FashionRules.clamp(1 - Double(distance) / 4)
-        return context.conditions.rain && rainFit(pieces) == 0.50 ? max(0, score - 0.10) : score
+        if context.conditions.rain { return 0.70 * score + 0.30 * rainFit(pieces) }
+        return score
     }
 
     private static func rainFit(_ pieces: [FashionPiece]) -> Double {
         let exposed = pieces.filter { $0.role == .footwear || $0.role == .outerwear }
         if exposed.contains(where: { $0.garment.fashionAttributes?.rainSuitable == false }) { return 0.50 }
-        return exposed.allSatisfy { $0.garment.fashionAttributes?.rainSuitable == true } ? 0.90 : 0.60
+        let protected = exposed.filter { $0.garment.fashionAttributes?.rainSuitable == true }.count
+        switch protected {
+        case 2...: return 0.95
+        case 1: return 0.75
+        default: return 0.60
+        }
     }
 
     private static func needsLayers(_ context: RecommendationContext) -> Bool {
