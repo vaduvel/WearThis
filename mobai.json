@@ -1,0 +1,14 @@
+{
+  "build": {
+    "ios": {
+      "debug": {
+        "command": "xcodebuild -project WearThis.xcodeproj -scheme WearThis -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath .build/Device build",
+        "app": ".build/Device/Build/Products/Debug-iphoneos/WearThis.app"
+      },
+      "release": {
+        "command": "xcodebuild -project WearThis.xcodeproj -scheme WearThis -configuration Release -destination 'generic/platform=iOS' -derivedDataPath .build/Device build",
+        "app": ".build/Device/Build/Products/Release-iphoneos/WearThis.app"
+      }
+    }
+  }
+}

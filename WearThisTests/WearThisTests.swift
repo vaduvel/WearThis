@@ -1,0 +1,297 @@
+import Foundation
+import Testing
+import UserNotifications
+@testable import WearThis
+
+struct WearThisTests {
+    @Test func regeneratingKeepsBlouseAndReplacesTrousersAndShoes() throws {
+        let wardrobe = exampleWardrobe()
+        let original = Outfit(occasion: .office, garmentIDs: [wardrobe[0].id, wardrobe[2].id, wardrobe[4].id])
+        let generator = OutfitRecommender(wardrobe: wardrobe)
+        let result = try #require(
+            generator.suggestions(for: .office, keeping: [wardrobe[0].id], changing: original).first
+        )
+
+        #expect(result.isComplete(in: wardrobe))
+        #expect(result.garmentIDs.contains(wardrobe[0].id))
+        #expect(result.garmentIDs.contains(wardrobe[3].id))
+        #expect(result.garmentIDs.contains(wardrobe[5].id))
+        #expect(Set(result.garmentIDs).intersection(original.garmentIDs) == [wardrobe[0].id])
+    }
+
+    @Test func regenerationSupportsTwoKeptPiecesAndAnEntirelyNewOutfit() throws {
+        let wardrobe = exampleWardrobe()
+        let old = Outfit(occasion: .office, garmentIDs: [wardrobe[0].id, wardrobe[2].id, wardrobe[4].id])
+        let generator = OutfitRecommender(wardrobe: wardrobe)
+        let locked: Set<UUID> = [wardrobe[0].id, wardrobe[2].id]
+
+        let partial = try #require(generator.suggestions(for: .office, keeping: locked, changing: old).first)
+        #expect(Set(partial.garmentIDs).intersection(old.garmentIDs) == locked)
+        let full = try #require(generator.suggestions(for: .office, changing: old).first)
+        #expect(Set(full.garmentIDs).isDisjoint(with: old.garmentIDs))
+    }
+
+    @Test func singleReplacementLeavesEveryOtherPieceAndRespectsLocks() {
+        let wardrobe = exampleWardrobe()
+        let ids = [wardrobe[0].id, wardrobe[2].id, wardrobe[4].id]
+        var selection = OutfitSelection(outfit: Outfit(occasion: .goingOut, garmentIDs: ids), keptIDs: [ids[0]])
+
+        selection.replace(ids[0], with: wardrobe[1].id)
+        #expect(selection.outfit.garmentIDs == ids)
+        selection.replace(ids[1], with: wardrobe[3].id)
+        #expect(selection.outfit.garmentIDs == [ids[0], wardrobe[3].id, ids[2]])
+        #expect(selection.keptIDs == [ids[0]])
+    }
+
+    @Test func regenerationVisitsOtherCombinationsBeforeRepeating() throws {
+        let wardrobe = exampleWardrobe()
+        let generator = OutfitRecommender(wardrobe: wardrobe)
+        let kept: Set<UUID> = [wardrobe[0].id]
+        var current = try #require(generator.suggestions(for: .office, keeping: kept).first)
+        var shown: Set<Set<UUID>> = []
+
+        for _ in 0..<3 {
+            shown.insert(Set(current.garmentIDs))
+            current = try #require(generator.suggestions(
+                for: .office, keeping: kept, changing: current, excluding: shown
+            ).first)
+            #expect(kept.isSubset(of: current.garmentIDs))
+            #expect(!shown.contains(Set(current.garmentIDs)))
+        }
+        #expect(generator.suggestions(for: .office, keeping: kept, changing: current, excluding: shown).isEmpty)
+    }
+
+    @Test func earlierDulapFormatKeepsPiecesAvailableAndStartsWithoutDrafts() throws {
+        let json = """
+        {"garments":[{"id":"717237A9-E5D9-4B10-8BFE-126795F4652C","name":"Fustă","category":"bottom","color":"black","style":"versatile"}]}
+        """
+        let opened = try JSONDecoder().decode(WearThisData.self, from: Data(json.utf8))
+        #expect(opened.garments.first?.isAvailable == true)
+        #expect(opened.drafts.isEmpty)
+    }
+
+    @Test func officeAlternativesPreferAppropriateShoesBeforeVariety() throws {
+        var wardrobe = exampleWardrobe()
+        wardrobe[5].style = .casual
+        let current = Outfit(occasion: .office, garmentIDs: [wardrobe[0].id, wardrobe[2].id, wardrobe[4].id])
+        let generator = OutfitRecommender(wardrobe: wardrobe)
+        let eligible = generator.suggestions(for: .office, changing: current, avoiding: [current, current])
+        try #require(!eligible.isEmpty)
+        #expect(eligible.allSatisfy { $0.garmentIDs.contains(wardrobe[4].id) })
+        let deliberatelyKept = generator.suggestions(for: .office, keeping: [wardrobe[5].id])
+        #expect(deliberatelyKept.first?.garmentIDs.contains(wardrobe[5].id) == true)
+
+        wardrobe[4].unavailable = true
+        let fallback = OutfitRecommender(wardrobe: wardrobe).suggestions(for: .office)
+        #expect(fallback.first?.garmentIDs.contains(wardrobe[5].id) == true)
+    }
+
+    @MainActor
+    @Test func adjustingTheSecondOfThreeDatesPreservesTheOtherTwoAfterRelaunch() throws {
+        let directory = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        for garment in exampleWardrobe() { try store.save(garment, photo: nil) }
+        let monday = CalendarDay.today.weekStart.adding(7)
+        let dates = Set([monday, monday.adding(1), monday.adding(2)])
+        try store.generateDrafts(for: dates)
+        let proposals = store.drafts
+        try #require(proposals.count == 3)
+        #expect(store.plan.isEmpty)
+        #expect(Set(proposals.map { Set($0.selection.outfit.garmentIDs) }).count == 3)
+
+        var changed = proposals
+        let original = changed[1].selection.outfit
+        let shirt = try #require(original.garments(in: store.garments).first { $0.category == .top })
+        changed[1].selection.toggleKeeping(shirt.id)
+        changed[1].selection.outfit = try #require(
+            store.recommender.suggestions(for: .office, keeping: [shirt.id], changing: original).first
+        )
+        try store.saveDraft(changed[1])
+
+        let reopened = WardrobeStore(directory: directory)
+        #expect(reopened.drafts == changed)
+        #expect(reopened.drafts[1].selection.keptIDs == [shirt.id])
+        #expect(reopened.drafts[1].selection.outfit != original)
+        let upcoming = OfficeReminder.upcoming(plan: reopened.plan, wardrobe: reopened.garments, schedule: reopened.schedule)
+        #expect(upcoming.isEmpty)
+
+        let count = try reopened.publishDrafts()
+        #expect(count == 3)
+        #expect(reopened.drafts.isEmpty)
+        #expect(reopened.plan == changed)
+        try reopened.saveLooks([proposals[1]])
+        let readAgain = WardrobeStore(directory: directory)
+        #expect(readAgain.plan == proposals)
+    }
+
+    @MainActor
+    @Test func unavailableDraftLeavesOtherDateFreeToPublish() throws {
+        let directory = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let wardrobe = exampleWardrobe()
+        for garment in wardrobe { try store.save(garment, photo: nil) }
+        let first = CalendarDay.today.adding(7)
+        let second = first.adding(1)
+        try store.generateDrafts(for: [first, second])
+
+        let selection = OutfitSelection(outfit: Outfit(
+            occasion: .office, garmentIDs: [wardrobe[0].id, wardrobe[2].id, wardrobe[4].id]
+        ))
+        let valid = OutfitSelection(outfit: Outfit(
+            occasion: .office, garmentIDs: [wardrobe[1].id, wardrobe[3].id, wardrobe[5].id]
+        ))
+        try store.saveDraft(PlannedLook(day: first, selection: selection))
+        try store.saveDraft(PlannedLook(day: second, selection: valid))
+        var atLaundry = wardrobe[4]
+        atLaundry.unavailable = true
+        try store.save(atLaundry, photo: nil)
+
+        let count = try store.publishDrafts()
+        #expect(count == 1)
+        #expect(store.plannedLook(on: second)?.selection == valid)
+        #expect(store.plannedLook(on: first) == nil)
+        #expect(store.drafts == [PlannedLook(day: first, selection: selection)])
+    }
+
+    @MainActor
+    @Test func movingARecurringLookPreservesTheLineupAndSkipsTheOldDate() throws {
+        let directory = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        for garment in exampleWardrobe() { try store.save(garment, photo: nil) }
+        let source = CalendarDay.today.weekStart.adding(8)
+        let destination = source.adding(2)
+        let occupied = source.adding(1)
+        try store.generateDrafts(for: [occupied])
+        try store.updateSchedule(OfficeSchedule(weekdays: [source.weekday]), today: source)
+        let saved = try #require(store.plannedLook(on: source))
+        let otherDate = try #require(store.plannedLook(on: source.adding(7)))
+        var adjusted = saved.selection
+        adjusted.toggleKeeping(try #require(adjusted.outfit.garmentIDs.first))
+
+        #expect(throws: WardrobeStore.SelectionError.dateUnavailable) {
+            try store.moveLook(from: source, to: occupied, today: source)
+        }
+        #expect(store.plannedLook(on: source) == saved)
+        try store.moveLook(from: source, to: destination, selection: adjusted, today: source)
+
+        let reopened = WardrobeStore(directory: directory)
+        try reopened.refreshSchedule(today: source)
+        #expect(reopened.plannedLook(on: source) == nil)
+        #expect(reopened.plannedLook(on: destination) == PlannedLook(day: destination, selection: adjusted))
+        #expect(reopened.plannedLook(on: otherDate.day) == otherDate)
+        #expect(reopened.drafts.map(\.day) == [occupied])
+        let reminders = OfficeReminder.upcoming(plan: reopened.plan, wardrobe: reopened.garments, schedule: reopened.schedule)
+        #expect(!reminders.contains { $0.day == source })
+        #expect(reminders.contains { $0.day == destination && !$0.needsRepair })
+    }
+
+    @Test func repairReplacesUnavailablePieceAndKeepsTheRest() throws {
+        var wardrobe = exampleWardrobe()
+        wardrobe[4].unavailable = true
+        let initial = OutfitSelection(
+            outfit: Outfit(occasion: .office, garmentIDs: [wardrobe[0].id, wardrobe[2].id, wardrobe[4].id]),
+            keptIDs: [wardrobe[0].id, wardrobe[4].id]
+        )
+        let generator = OutfitRecommender(wardrobe: wardrobe)
+        #expect(!initial.outfit.isComplete(in: wardrobe))
+        #expect(generator.suggestions(for: .office, keeping: [wardrobe[4].id]).isEmpty)
+        #expect(!generator.replacements(for: wardrobe[5].id, in: OutfitSelection(
+            outfit: Outfit(occasion: .office, garmentIDs: [wardrobe[0].id, wardrobe[2].id, wardrobe[5].id])
+        )).contains(where: { $0.id == wardrobe[4].id }))
+        let repaired = try #require(generator.repair(initial))
+        #expect(repaired.keptIDs == [wardrobe[0].id])
+        #expect(repaired.outfit.garmentIDs == [wardrobe[0].id, wardrobe[2].id, wardrobe[5].id])
+    }
+
+    @MainActor
+    @Test func recurringDateStaysInCalendarWhenNoReplacementExists() throws {
+        let directory = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let wardrobe = exampleWardrobe()
+        for index in [0, 2, 4] { try store.save(wardrobe[index], photo: nil) }
+        let day = CalendarDay.today.adding(2)
+        try store.updateSchedule(OfficeSchedule(weekdays: [day.weekday]))
+        let original = try #require(store.plannedLook(on: day))
+        var shoe = wardrobe[4]
+        shoe.unavailable = true
+        try store.save(shoe, photo: nil)
+        #expect(store.plannedLook(on: day) == original)
+        #expect(store.wardrobeNeed?.contains("pantofi") == true)
+        let reminders = OfficeReminder.upcoming(plan: store.plan, wardrobe: store.garments, schedule: store.schedule)
+        #expect(reminders.contains { $0.day == day && $0.needsRepair })
+
+        shoe.unavailable = nil
+        try store.save(shoe, photo: nil)
+        #expect(store.canDress)
+        #expect(store.plannedLook(on: day) == original)
+    }
+
+    @MainActor
+    @Test func weeklyScheduleCanSkipOneDateWithoutChangingAnotherDate() throws {
+        let directory = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        for garment in exampleWardrobe() { try store.save(garment, photo: nil) }
+        let monday = CalendarDay.today.weekStart.adding(7)
+        let tuesday = monday.adding(1)
+        let wednesday = monday.adding(2)
+        let mondayLook = try #require(store.draftLooks(for: [monday]).first)
+        try store.saveLooks([mondayLook])
+        try store.updateSchedule(OfficeSchedule(weekdays: [tuesday.weekday, wednesday.weekday]), today: monday)
+        #expect(store.plan.count == 9)
+        #expect(store.plannedLook(on: tuesday)?.selection.outfit != mondayLook.selection.outfit)
+        let originalWednesday = try #require(store.plannedLook(on: wednesday))
+
+        try store.removeLook(on: tuesday)
+        let reopened = WardrobeStore(directory: directory)
+        try reopened.refreshSchedule(today: monday)
+        #expect(reopened.plannedLook(on: tuesday) == nil)
+        #expect(reopened.plannedLook(on: wednesday) == originalWednesday)
+        #expect(reopened.plannedLook(on: tuesday.adding(7)) != nil)
+    }
+
+    @Test func notificationsReferToTheExactDateAndShowWhenTheLookNeedsRepair() throws {
+        let wardrobe = exampleWardrobe()
+        let day = CalendarDay.today.adding(2)
+        let outfit = Outfit(occasion: .office, garmentIDs: [wardrobe[0].id, wardrobe[2].id, wardrobe[4].id])
+        let complete = PlannedLook(day: day, selection: OutfitSelection(outfit: outfit))
+        let invalid = PlannedLook(
+            day: day.adding(1),
+            selection: OutfitSelection(outfit: Outfit(occasion: .office, garmentIDs: [wardrobe[0].id]))
+        )
+        let deliveries = OfficeReminder.upcoming(
+            plan: [complete, invalid], wardrobe: wardrobe, schedule: OfficeSchedule(hour: 8, minute: 15)
+        )
+        try #require(deliveries.count == 2)
+        let request = deliveries[0].request()
+        let calendarTrigger = try #require(request.trigger as? UNCalendarNotificationTrigger)
+        #expect(request.content.userInfo[OfficeReminder.dayKey] as? String == day.id)
+        #expect(request.content.body.contains(wardrobe[0].title))
+        #expect(calendarTrigger.dateComponents.hour == 8)
+        #expect(calendarTrigger.dateComponents.minute == 15)
+        #expect(!calendarTrigger.repeats)
+        let repair = deliveries[1].request()
+        #expect(repair.content.userInfo[OfficeReminder.dayKey] as? String == invalid.day.id)
+        #expect(repair.content.title == "Ajustează ținuta de birou")
+        #expect(!repair.content.body.contains(wardrobe[0].title))
+    }
+
+    private func exampleWardrobe() -> [Garment] {
+        [
+            Garment(name: "Bluză roz", category: .top, color: .pink),
+            Garment(name: "Cămașă albă", category: .top, color: .white),
+            Garment(name: "Pantaloni bleumarin", category: .bottom, color: .navy),
+            Garment(name: "Pantaloni bej", category: .bottom, color: .beige),
+            Garment(name: "Pantofi negri", category: .shoes, color: .black),
+            Garment(name: "Pantofi maro", category: .shoes, color: .brown),
+        ]
+    }
+
+    private func temporaryStore() -> URL {
+        FileManager.default.temporaryDirectory.appending(path: "wearthis-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+    }
+}

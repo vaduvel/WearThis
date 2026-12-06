@@ -1,0 +1,462 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		15CE516C8E566AB07C6A17DD /* Outfit.swift in Sources */ = {isa = PBXBuildFile; fileRef = B94852629E32E7E224FA820B /* Outfit.swift */; };
+		2215E0B22BE4E68A262A1857 /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = F83E9EF59CB78ACDBBFA724C /* Appearance.swift */; };
+		22F74EDACFAF391D5E33D267 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A8CC9A60C22D28C2741C85E /* TodayView.swift */; };
+		338B07669E832DB87E1BED2E /* GarmentImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0ADEF1730266BAFCF97D56 /* GarmentImages.swift */; };
+		40DC1366C55A29C8C5C66C5C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 676C12BFD199121309137BFB /* Assets.xcassets */; };
+		47E8EA2B9F78C1E7027B871D /* AppleOutfitChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A3750F45A42B9A120774580 /* AppleOutfitChoice.swift */; };
+		5479DCCD58CA63306984843E /* WardrobeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC6F5CFF579531735DE4D22A /* WardrobeView.swift */; };
+		63B4406792E3D6E2B45E5A03 /* OutfitEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C8716AC7EA0E546A3D6B948 /* OutfitEditor.swift */; };
+		6650C484BC487C62EF63F6DB /* OutfitRecommender.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B5A6E0DB96CC0CB1017CB0 /* OutfitRecommender.swift */; };
+		7FD065FD3AB37C5B7DCC4A33 /* Garment.swift in Sources */ = {isa = PBXBuildFile; fileRef = C619BF5CCE3DA06CC272F07D /* Garment.swift */; };
+		85A8B178DC9AD86CC3977B8F /* WearThisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F184C2D367C8B77707A1AC73 /* WearThisTests.swift */; };
+		8D3101CC47D6730860F2C04A /* WardrobeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDC4D8025D382866E67A30C4 /* WardrobeStore.swift */; };
+		C4E6A5A6480CBA7B52DE6C32 /* OfficeReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B611E9F7E63CEA22CA4856 /* OfficeReminders.swift */; };
+		F002B33D94B81DDF7E93AF1A /* OfficeCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 471A4E8B95BBBF982190C6E2 /* OfficeCalendar.swift */; };
+		F2A7CCA5838B8121550D50A1 /* WearThisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B985C4CB7717DE90CD86698A /* WearThisApp.swift */; };
+		F2B2E866FE12813A0B0BB3DF /* PlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63CB1DD661B0564F577CDB43 /* PlanView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E82E107232F339A16259BC46 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 86909B661B0720390D0C0576 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 942AA5354F5A79D488115E21;
+			remoteInfo = WearThis;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		1A0ADEF1730266BAFCF97D56 /* GarmentImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GarmentImages.swift; sourceTree = "<group>"; };
+		3A3750F45A42B9A120774580 /* AppleOutfitChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleOutfitChoice.swift; sourceTree = "<group>"; };
+		3BB7A329820C50BAA57BD8DC /* WearThisTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = WearThisTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		471A4E8B95BBBF982190C6E2 /* OfficeCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfficeCalendar.swift; sourceTree = "<group>"; };
+		62B7FB9C40DD19F0CD53FF76 /* WearThis.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WearThis.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		63CB1DD661B0564F577CDB43 /* PlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanView.swift; sourceTree = "<group>"; };
+		676C12BFD199121309137BFB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6A8CC9A60C22D28C2741C85E /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		6C8716AC7EA0E546A3D6B948 /* OutfitEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitEditor.swift; sourceTree = "<group>"; };
+		94B5A6E0DB96CC0CB1017CB0 /* OutfitRecommender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitRecommender.swift; sourceTree = "<group>"; };
+		AC6F5CFF579531735DE4D22A /* WardrobeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeView.swift; sourceTree = "<group>"; };
+		B94852629E32E7E224FA820B /* Outfit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outfit.swift; sourceTree = "<group>"; };
+		B985C4CB7717DE90CD86698A /* WearThisApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WearThisApp.swift; sourceTree = "<group>"; };
+		C3B611E9F7E63CEA22CA4856 /* OfficeReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfficeReminders.swift; sourceTree = "<group>"; };
+		C619BF5CCE3DA06CC272F07D /* Garment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Garment.swift; sourceTree = "<group>"; };
+		CDC4D8025D382866E67A30C4 /* WardrobeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WardrobeStore.swift; sourceTree = "<group>"; };
+		F184C2D367C8B77707A1AC73 /* WearThisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WearThisTests.swift; sourceTree = "<group>"; };
+		F83E9EF59CB78ACDBBFA724C /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Appearance.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0F271BE20579C25FAB245351 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				62B7FB9C40DD19F0CD53FF76 /* WearThis.app */,
+				3BB7A329820C50BAA57BD8DC /* WearThisTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4E933951E38BFC20D62CCC40 /* WearThisTests */ = {
+			isa = PBXGroup;
+			children = (
+				F184C2D367C8B77707A1AC73 /* WearThisTests.swift */,
+			);
+			path = WearThisTests;
+			sourceTree = "<group>";
+		};
+		A41E05FBE0121ECC238D1D1C = {
+			isa = PBXGroup;
+			children = (
+				F690F7091BB5AD44506E95C0 /* WearThis */,
+				4E933951E38BFC20D62CCC40 /* WearThisTests */,
+				0F271BE20579C25FAB245351 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F690F7091BB5AD44506E95C0 /* WearThis */ = {
+			isa = PBXGroup;
+			children = (
+				F83E9EF59CB78ACDBBFA724C /* Appearance.swift */,
+				3A3750F45A42B9A120774580 /* AppleOutfitChoice.swift */,
+				676C12BFD199121309137BFB /* Assets.xcassets */,
+				C619BF5CCE3DA06CC272F07D /* Garment.swift */,
+				1A0ADEF1730266BAFCF97D56 /* GarmentImages.swift */,
+				471A4E8B95BBBF982190C6E2 /* OfficeCalendar.swift */,
+				C3B611E9F7E63CEA22CA4856 /* OfficeReminders.swift */,
+				B94852629E32E7E224FA820B /* Outfit.swift */,
+				6C8716AC7EA0E546A3D6B948 /* OutfitEditor.swift */,
+				94B5A6E0DB96CC0CB1017CB0 /* OutfitRecommender.swift */,
+				63CB1DD661B0564F577CDB43 /* PlanView.swift */,
+				6A8CC9A60C22D28C2741C85E /* TodayView.swift */,
+				CDC4D8025D382866E67A30C4 /* WardrobeStore.swift */,
+				AC6F5CFF579531735DE4D22A /* WardrobeView.swift */,
+				B985C4CB7717DE90CD86698A /* WearThisApp.swift */,
+			);
+			path = WearThis;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		942AA5354F5A79D488115E21 /* WearThis */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 39FCFA8427C7E84C9E8F8BBA /* Build configuration list for PBXNativeTarget "WearThis" */;
+			buildPhases = (
+				D642888BE485732D8CBA9925 /* Sources */,
+				A3F5C2CB572ED74B66BBF359 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WearThis;
+			packageProductDependencies = (
+			);
+			productName = WearThis;
+			productReference = 62B7FB9C40DD19F0CD53FF76 /* WearThis.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B3A8F16B93A64FFFC564C7CA /* WearThisTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF828F7283A012523A5D637F /* Build configuration list for PBXNativeTarget "WearThisTests" */;
+			buildPhases = (
+				18CC29ECD70528BFA59472A3 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3A7C4408569BE75A6071DB36 /* PBXTargetDependency */,
+			);
+			name = WearThisTests;
+			packageProductDependencies = (
+			);
+			productName = WearThisTests;
+			productReference = 3BB7A329820C50BAA57BD8DC /* WearThisTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		86909B661B0720390D0C0576 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = EC0CDB03B1E8DF141B41AB3B /* Build configuration list for PBXProject "WearThis" */;
+			developmentRegion = ro;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				ro,
+			);
+			mainGroup = A41E05FBE0121ECC238D1D1C;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 0F271BE20579C25FAB245351 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				942AA5354F5A79D488115E21 /* WearThis */,
+				B3A8F16B93A64FFFC564C7CA /* WearThisTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A3F5C2CB572ED74B66BBF359 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				40DC1366C55A29C8C5C66C5C /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		18CC29ECD70528BFA59472A3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				85A8B178DC9AD86CC3977B8F /* WearThisTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D642888BE485732D8CBA9925 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2215E0B22BE4E68A262A1857 /* Appearance.swift in Sources */,
+				47E8EA2B9F78C1E7027B871D /* AppleOutfitChoice.swift in Sources */,
+				7FD065FD3AB37C5B7DCC4A33 /* Garment.swift in Sources */,
+				338B07669E832DB87E1BED2E /* GarmentImages.swift in Sources */,
+				F002B33D94B81DDF7E93AF1A /* OfficeCalendar.swift in Sources */,
+				C4E6A5A6480CBA7B52DE6C32 /* OfficeReminders.swift in Sources */,
+				15CE516C8E566AB07C6A17DD /* Outfit.swift in Sources */,
+				63B4406792E3D6E2B45E5A03 /* OutfitEditor.swift in Sources */,
+				6650C484BC487C62EF63F6DB /* OutfitRecommender.swift in Sources */,
+				F2B2E866FE12813A0B0BB3DF /* PlanView.swift in Sources */,
+				22F74EDACFAF391D5E33D267 /* TodayView.swift in Sources */,
+				8D3101CC47D6730860F2C04A /* WardrobeStore.swift in Sources */,
+				5479DCCD58CA63306984843E /* WardrobeView.swift in Sources */,
+				F2A7CCA5838B8121550D50A1 /* WearThisApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3A7C4408569BE75A6071DB36 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 942AA5354F5A79D488115E21 /* WearThis */;
+			targetProxy = E82E107232F339A16259BC46 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		42103E90E80773DB71C65AAD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ro.wearthis.ios.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WearThis.app/WearThis";
+			};
+			name = Release;
+		};
+		48B386F39CC210520431241C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		5CF185614D44C9273C4E1200 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		6BC4A6E42063757A1D6210C1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = WearThis;
+				INFOPLIST_KEY_NSCameraUsageDescription = "WearThis folosește camera pentru a adăuga poze cu haine în dulapul tău.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ro.wearthis.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C253ED81D57E11B313B756E3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = WearThis;
+				INFOPLIST_KEY_NSCameraUsageDescription = "WearThis folosește camera pentru a adăuga poze cu haine în dulapul tău.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ro.wearthis.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		DC8DF8E841E5927E3E1943AD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ro.wearthis.ios.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WearThis.app/WearThis";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		39FCFA8427C7E84C9E8F8BBA /* Build configuration list for PBXNativeTarget "WearThis" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6BC4A6E42063757A1D6210C1 /* Debug */,
+				C253ED81D57E11B313B756E3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EC0CDB03B1E8DF141B41AB3B /* Build configuration list for PBXProject "WearThis" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				48B386F39CC210520431241C /* Debug */,
+				5CF185614D44C9273C4E1200 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FF828F7283A012523A5D637F /* Build configuration list for PBXNativeTarget "WearThisTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DC8DF8E841E5927E3E1943AD /* Debug */,
+				42103E90E80773DB71C65AAD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 86909B661B0720390D0C0576 /* Project object */;
+}
