@@ -14,6 +14,7 @@ struct OutfitEditor: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lockFeedback = 0
     @State private var showingPieces = false
+    @State private var showingAllReasons = false
     @State private var showingQuickAdjustments = false
     @State private var afterQuickSheet: QuickSheetDestination?
 
@@ -64,7 +65,6 @@ struct OutfitEditor: View {
                         showingCanvasHelp = true
                     }
                 }
-                if FashionFeatures.pfieEnabled { quickAdjustments }
             } else {
                 garmentGrid
             }
@@ -72,15 +72,7 @@ struct OutfitEditor: View {
             if let context {
                 let reasons = store.recommender.explain(selection.outfit, context: context, keeping: selection.keptIDs)
                 if !reasons.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(Array(reasons.enumerated()), id: \.offset) { _, reason in
-                            Text(editorialBoard ? editorialReason(reason) : reason.title)
-                                .font(.footnote)
-                                .foregroundStyle(WearStyle.secondary)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("outfit-reasons")
+                    reasonSummary(reasons)
                 }
             }
             if let context, FashionFeatures.pfieEnabled {
@@ -95,7 +87,7 @@ struct OutfitEditor: View {
                 Button {
                     showingPieces.toggle()
                 } label: {
-                    Label(showingPieces ? "Închide ajustările" : "Ajustează", systemImage: "slider.horizontal.3")
+                    Label(showingPieces ? "Ascunde piesele" : "Vezi toate piesele", systemImage: "square.grid.2x2")
                 }
                 .buttonStyle(WearButton(primary: false))
                 .accessibilityValue(showingPieces ? "Deschis" : "Închis")
@@ -145,6 +137,41 @@ struct OutfitEditor: View {
         }
     }
 
+    private func isCaution(_ reason: FashionReason) -> Bool {
+        switch reason {
+        case .includesOtherSeason, .unknownWeatherAttributes, .unknownDressCodeAttributes,
+             .missingColdLayer, .limitedMatch, .missingRainLayer:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func reasonSummary(_ reasons: [FashionReason]) -> some View {
+        let cautions = reasons.filter { isCaution($0) }
+        let positives = reasons.filter { !isCaution($0) }
+        let visible = editorialBoard && !showingAllReasons
+            ? cautions + Array(positives.prefix(2)) : reasons
+        return VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(visible.enumerated()), id: \.offset) { _, reason in
+                Text(editorialBoard ? editorialReason(reason) : reason.title)
+                    .font(.footnote)
+                    .foregroundStyle(WearStyle.secondary)
+            }
+            if editorialBoard && positives.count > 2 {
+                Button(showingAllReasons ? "Arată mai puțin" : "De ce această ținută?") {
+                    showingAllReasons.toggle()
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(WearStyle.editorialAccent)
+                .frame(minHeight: 44)
+                .accessibilityValue(showingAllReasons ? "Extins" : "Restrâns")
+                .accessibilityIdentifier("outfit-reasons-expand")
+            }
+        }
+        .accessibilityIdentifier("outfit-reasons")
+    }
+
     private var editorialTitle: String {
         let colors = Set(currentGarments.map(\.color).filter { $0 != .other })
         let hasLayer = currentGarments.contains { $0.fashionRole == .outerwear || $0.fashionRole == .midLayer }
@@ -188,7 +215,7 @@ struct OutfitEditor: View {
                 ProgressView().accessibilityLabel("Căutăm altă combinație")
                     .frame(minHeight: 44)
             } else {
-                Label("Ajustări rapide", systemImage: "slider.horizontal.3")
+                Label("Ajustează", systemImage: "slider.horizontal.3")
             }
         }
         .buttonStyle(WearButton(primary: false))
@@ -402,6 +429,9 @@ struct OutfitEditor: View {
                 .buttonStyle(WearButton(primary: false))
                 .disabled(choosingWithAI || regeneration != nil || everythingKept)
                 .accessibilityIdentifier("outfit-regenerate")
+                if editorialBoard && FashionFeatures.pfieEnabled && !AppleOutfitChoice.isAvailable && !choosingWithAI {
+                    quickAdjustments
+                }
                 if AppleOutfitChoice.isAvailable || choosingWithAI {
                     Button {
                         Task { await pickWithAI() }
@@ -415,6 +445,9 @@ struct OutfitEditor: View {
                     .buttonStyle(WearButton(primary: false))
                     .disabled(choosingWithAI || regeneration != nil || everythingKept)
                 }
+            }
+            if editorialBoard && FashionFeatures.pfieEnabled && (AppleOutfitChoice.isAvailable || choosingWithAI) {
+                quickAdjustments
             }
             if everythingKept {
                 Text("Eliberează o piesă pentru a încerca altă combinație.")
