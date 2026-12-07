@@ -162,7 +162,7 @@ struct WearConfirmation<Content: View>: View {
     }
 }
 
-// Read-only studio presentation. Never crops a garment or rewrites stored photos.
+// Photo Studio presentation may crop the rendered copy, never the stored assets.
 // Downsample outside the UI actor, bound the decoded cache, and discard stale tasks.
 // CGImage is immutable; only its read-only backing image crosses the actor boundary.
 private struct WearDecodedPhoto: @unchecked Sendable {
@@ -172,7 +172,7 @@ private struct WearDecodedPhoto: @unchecked Sendable {
 private actor WearPhotoDecoder {
     static let shared = WearPhotoDecoder()
 
-    func decode(url: URL, maxPixels: Int) -> WearDecodedPhoto? {
+    func decode(url: URL, maxPixels: Int, framing: GarmentPhotoFraming?) -> WearDecodedPhoto? {
         guard !Task.isCancelled,
               let source = CGImageSourceCreateWithURL(url as CFURL,
                 [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
@@ -182,7 +182,10 @@ private actor WearPhotoDecoder {
             kCGImageSourceThumbnailMaxPixelSize: maxPixels,
             kCGImageSourceShouldCacheImmediately: true
         ] as CFDictionary), !Task.isCancelled else { return nil }
-        return WearDecodedPhoto(image: image)
+        guard let framing, !framing.isIdentity,
+              let cropped = image.cropping(to: framing.rect(width: image.width, height: image.height))
+        else { return WearDecodedPhoto(image: image) }
+        return WearDecodedPhoto(image: cropped)
     }
 }
 
@@ -209,13 +212,15 @@ struct WearStudioPhoto: View {
     var seamless = false
     // Only committed immutable photo IDs are cacheable; staged photos are not.
     var cacheable = false
+    var framing: GarmentPhotoFraming?
 
     @State private var decoded: UIImage?
     @State private var displayedKey: String?
     @State private var finished = false
 
     private var key: String {
-        "\(url?.absoluteString ?? "none")|\(fullSize ? 1280 : 320)"
+        let crop = framing.map { "\($0.effectiveZoom)|\($0.horizontal)|\($0.vertical)" } ?? "full"
+        return "\(url?.absoluteString ?? "none")|\(fullSize ? 1280 : 320)|\(crop)"
     }
 
     var body: some View {
@@ -252,8 +257,8 @@ struct WearStudioPhoto: View {
                 finished = true
                 return
             }
-            let size = fullSize ? 1280 : 320
-            let result = await WearPhotoDecoder.shared.decode(url: url, maxPixels: size)
+            let size = fullSize ? 1280 : Int(320 * (framing?.effectiveZoom ?? 1))
+            let result = await WearPhotoDecoder.shared.decode(url: url, maxPixels: size, framing: framing)
             guard !Task.isCancelled, displayedKey == current else { return }
             if let result {
                 let image = UIImage(cgImage: result.image)
@@ -275,9 +280,12 @@ struct GarmentPhoto: View {
     @Environment(WardrobeStore.self) private var store
 
     var body: some View {
-        WearStudioPhoto(url: store.photoURL(for: garment, thumbnail: !fullSize),
-                        placeholder: garment.category.symbol, fullSize: fullSize,
-                        seamless: seamless, cacheable: true)
+        let ordinaryURL = store.photoDisplayURL(for: garment, thumbnail: !fullSize)
+        let framing = ordinaryURL?.pathExtension == "png" ? garment.cutoutPhotoFraming : garment.originalPhotoFraming
+        let imageURL = framing?.isIdentity == false && !fullSize
+            ? store.photoDisplayURL(for: garment, thumbnail: false) : ordinaryURL
+        WearStudioPhoto(url: imageURL, placeholder: garment.category.symbol, fullSize: fullSize,
+                        seamless: seamless, cacheable: true, framing: framing)
             .accessibilityHidden(true)
     }
 }

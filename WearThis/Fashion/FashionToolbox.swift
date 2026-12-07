@@ -185,7 +185,8 @@ struct PurchasePreview: Sendable {
         var owned = garment
         owned.id = saveID
         owned.photoID = nil
-        try store.save(owned, photo: imageData, palette: photo.palette, paletteEstimated: photo.paletteEstimated)
+        try store.save(owned, photo: photo.original, palette: photo.palette, paletteEstimated: photo.paletteEstimated,
+                       cutout: photo.cutout, originalSource: photo.sourceBytes)
         return store.garments.first { $0.id == owned.id }
     }
 }

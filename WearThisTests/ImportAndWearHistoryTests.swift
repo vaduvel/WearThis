@@ -1,4 +1,6 @@
+import CoreImage
 import Foundation
+import ImageIO
 import Testing
 import UIKit
 @testable import WearThis
@@ -89,6 +91,108 @@ struct ImportAndWearHistoryTests {
         #expect((try FileManager.default.contentsOfDirectory(atPath: wardrobe.path)).isEmpty)
         #expect(try store.importGarments([incoming]) == 1)
         #expect(WardrobeStore(directory: wardrobe).garments.map(\.category) == [.sweaters])
+    }
+
+    @MainActor
+    @Test func photoStudioPersistsCanonicalOriginalSourceAndTransparentVariants() async throws {
+        let folder = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = WardrobeStore(directory: folder)
+        let normalized = try makePhoto(.yellow).original
+        let photoSource = try #require(UIGraphicsImageRenderer(size: .init(width: 50, height: 40)).image { _ in
+            UIColor.blue.setFill()
+            UIRectFill(CGRect(x: 0, y: 0, width: 50, height: 40))
+        }.pngData())
+        let cutout = try studioCutout()
+        let prepared = PreparedGarmentPhoto(original: normalized, cutout: cutout, sourceBytes: photoSource)
+        let batch = GarmentImportBatch()
+        await batch.add([GarmentImportSource { prepared }], category: .shirts)
+        #expect(try batch.save(to: store) == 1)
+
+        let reopened = WardrobeStore(directory: folder)
+        let garment = try #require(reopened.garments.first)
+        let revision = try #require(garment.photoID)
+        let canonicalURL = try #require(reopened.photoURL(for: garment, thumbnail: false))
+        let derivedURL = try #require(reopened.photoDisplayURL(for: garment, thumbnail: false))
+        let thumbnailURL = try #require(reopened.photoDisplayURL(for: garment))
+        let archivedSourceURL = folder.appending(path: "\(revision.uuidString)-source-v1")
+        #expect(try Data(contentsOf: canonicalURL) == normalized)
+        #expect(try Data(contentsOf: archivedSourceURL) == photoSource)
+        #expect(try Data(contentsOf: derivedURL) == cutout)
+        #expect(derivedURL.pathExtension == "png")
+        #expect(garment.photoDigest == GarmentVisualEvidence.fingerprint(normalized))
+        for url in [derivedURL, thumbnailURL] {
+            let encoded = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+            let image = try #require(CGImageSourceCreateImageAtIndex(encoded, 0, nil))
+            #expect(image.alphaInfo == .premultipliedLast || image.alphaInfo == .last
+                    || image.alphaInfo == .premultipliedFirst || image.alphaInfo == .first)
+            #expect(image.width > 40)
+            let color = try #require(image.cropping(to: CGRect(x: 0, y: 0, width: 1, height: 1)))
+            var pixel = [UInt8](repeating: 255, count: 4)
+            let space = CGColorSpaceCreateDeviceRGB()
+            try pixel.withUnsafeMutableBytes { raw in
+                let context = try #require(CGContext(data: raw.baseAddress, width: 1, height: 1,
+                    bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.setBlendMode(.copy)
+                context.draw(color, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            }
+            #expect(pixel[3] == 0)
+        }
+
+        try reopened.save(garment, photo: nil, showsOriginal: true)
+        let preferredStore = WardrobeStore(directory: folder)
+        let preferred = try #require(preferredStore.garments.first)
+        #expect(preferredStore.photoDisplayURL(for: preferred, thumbnail: false) == canonicalURL)
+        #expect(preferredStore.photoDisplayURL(for: preferred, thumbnail: false, showsOriginal: false) == derivedURL)
+        #expect(preferred.photoID == revision)
+        #expect(preferred.photoDigest == garment.photoDigest)
+    }
+
+    @MainActor
+    @Test func replacingAndRestoringKeepsLegacyPhotoBytesAndGarmentIdentity() throws {
+        let folder = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = WardrobeStore(directory: folder)
+        let legacy = try makePhoto(.green).original
+        let replacement = try makePhoto(.red).original
+        try store.save(Garment(category: .shirts), photo: legacy)
+        let original = try #require(store.garments.first)
+        let originalURL = try #require(store.photoURL(for: original, thumbnail: false))
+        #expect(!store.hasPhotoCutout(for: original))
+        #expect(store.photoDisplayURL(for: original, thumbnail: false) == originalURL)
+
+        var framed = original
+        framed.originalPhotoFraming = .init(zoom: 2, horizontal: 0.2, vertical: 0.8)
+        try store.save(framed, photo: nil)
+        #expect(store.garments.first?.originalPhotoFraming == framed.originalPhotoFraming)
+        try store.save(original, photo: replacement, cutout: studioCutout())
+        let edited = try #require(store.garments.first)
+        let replacementURL = try #require(store.photoURL(for: edited, thumbnail: false))
+        #expect(edited.id == original.id)
+        #expect(edited.photoID != original.photoID)
+        #expect(try Data(contentsOf: originalURL) == legacy)
+        #expect(store.canRestorePriorPhoto(for: edited))
+        try store.restorePriorPhoto(for: edited)
+        let restored = try #require(WardrobeStore(directory: folder).garments.first)
+        #expect(restored.id == original.id)
+        #expect(restored.photoID == original.photoID)
+        #expect(restored.photoDigest == original.photoDigest)
+        #expect(restored.originalPhotoFraming == framed.originalPhotoFraming)
+        #expect(try Data(contentsOf: replacementURL) == replacement)
+    }
+
+    @Test func photoFramingClampsToImageBoundsAndDoesNotMutateSource() {
+        let centered = GarmentPhotoFraming(zoom: 2)
+        #expect(centered.rect(width: 100, height: 80) == CGRect(x: 25, y: 20, width: 50, height: 40))
+        let moved = GarmentPhotoFraming(zoom: 2, horizontal: -1, vertical: 2)
+        #expect(moved.rect(width: 100, height: 80) == CGRect(x: 0, y: 40, width: 50, height: 40))
+        #expect(GarmentPhotoFraming(zoom: .infinity).isIdentity)
+    }
+
+    private func studioCutout() throws -> Data {
+        try GarmentImages.transparentCutout(from: CIImage(color: CIColor(red: 0.8, green: 0.1, blue: 0.1))
+            .cropped(to: CGRect(x: 0, y: 0, width: 64, height: 40)))
     }
 
     @Test func newCategoriesShareSlotsAndAnAccessoryCanBeKept() throws {

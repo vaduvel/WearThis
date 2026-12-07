@@ -8,6 +8,7 @@ struct WardrobeImportView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(WardrobeStore.self) private var store
     @State private var batch = GarmentImportBatch(requiresDuplicateReview: true)
     @State private var category: GarmentCategory?
@@ -429,6 +430,9 @@ struct WardrobeImportView: View {
     private func save() {
         do {
             let count = try batch.save(to: store)
+            if count > 0 && !reduceMotion {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            }
             savedCount += count
             storageMessage = nil
             if count > 0 { AccessibilityNotification.Announcement(savedTitle).post() }
@@ -498,9 +502,10 @@ struct SmartImportPreview: View {
     let url: URL?
     var label: String?
     var fullSize = true
+    var framing: GarmentPhotoFraming?
 
     var body: some View {
-        let preview = WearStudioPhoto(url: url, placeholder: "photo", fullSize: fullSize)
+        let preview = WearStudioPhoto(url: url, placeholder: "photo", fullSize: fullSize, framing: framing)
         if let label {
             preview.accessibilityLabel(label).accessibilityAddTraits(.isImage)
         } else {

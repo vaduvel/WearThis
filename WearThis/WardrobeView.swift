@@ -575,6 +575,7 @@ struct GarmentEditor: View {
     @State private var confirmClose = false
     @State private var showComparison = false
     @State private var showPhotoActions = false
+    @State private var framingSession: PhotoFramingSession?
     @State private var showDetails = false
     @State private var message: String?
     @State private var analysisMessage: String?
@@ -587,12 +588,14 @@ struct GarmentEditor: View {
         self.onReviewPlan = onReviewPlan
         self.startAnalysis = startAnalysis
         _draft = State(initialValue: GarmentAttributeDraft(garment: garment, existing: true))
+        _original = State(initialValue: garment.photoShowsOriginal ?? false)
     }
 
     private var garment: Garment { draft.garment }
 
     private var hasUnsavedChanges: Bool {
         photo != nil || existing != garment
+            || (store.hasPhotoCutout(for: existing) && original != existing.photoShowsOriginal)
     }
 
     var body: some View {
@@ -684,6 +687,15 @@ struct GarmentEditor: View {
                 selection = nil
                 Task { await loadPhoto(.library(selected)) }
             }
+            .sheet(item: $framingSession) { session in
+                PhotoFramingEditor(session: session) { updated in
+                    var edited = garment
+                    let framing = updated.isIdentity ? nil : updated
+                    if session.isCutout { edited.cutoutPhotoFraming = framing }
+                    else { edited.originalPhotoFraming = framing }
+                    draft.edit(edited)
+                }
+            }
             .fullScreenCover(isPresented: $camera) {
                 GarmentCamera { captured in
                     camera = false
@@ -714,13 +726,19 @@ struct GarmentEditor: View {
         .foregroundStyle(WearStyle.ink)
     }
 
+    private var displayedPhotoURL: URL? {
+        photo.map { (original ? $0.original : $0.cutout ?? $0.original).full }
+            ?? store.photoDisplayURL(for: existing, thumbnail: false, showsOriginal: original)
+    }
+
     @ViewBuilder private var photoSection: some View {
-        if let photo {
-            SmartImportPreview(url: (original ? photo.original : photo.cutout ?? photo.original).full,
-                               label: "Fotografia piesei")
+        let savedCutout = photo == nil && store.hasPhotoCutout(for: existing)
+        if let url = displayedPhotoURL {
+            let frame = url.pathExtension == "png" ? garment.cutoutPhotoFraming : garment.originalPhotoFraming
+            SmartImportPreview(url: url, label: "Fotografia piesei", framing: frame)
                 .frame(height: 288)
                 .clipShape(RoundedRectangle(cornerRadius: 24))
-            if photo.cutout != nil {
+            if photo?.cutout != nil || savedCutout {
                 VStack(alignment: .leading, spacing: 8) {
                     WearEyebrow(text: "Photo Studio")
                     Picker("Prezentarea fotografiei", selection: $original) {
@@ -732,10 +750,6 @@ struct GarmentEditor: View {
                     .disabled(working)
                 }
             }
-        } else if let url = store.photoURL(for: existing, thumbnail: false) {
-            SmartImportPreview(url: url, label: "Fotografia piesei")
-                .frame(height: 288)
-                .clipShape(RoundedRectangle(cornerRadius: 24))
         } else {
             GarmentPhoto(garment: existing, fullSize: true)
                 .frame(height: 220)
@@ -760,6 +774,27 @@ struct GarmentEditor: View {
             .accessibilityIdentifier("garment-photos-picker")
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                 Button("Fotografiază", systemImage: "camera") { camera = true }.frame(minHeight: 44)
+            }
+            if let url = displayedPhotoURL {
+                Button("Ajustează încadrarea", systemImage: "crop") {
+                    let isCutout = url.pathExtension == "png"
+                    let framing = isCutout ? garment.cutoutPhotoFraming : garment.originalPhotoFraming
+                    framingSession = PhotoFramingSession(url: url, isCutout: isCutout, initial: framing ?? .init())
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("garment-photo-framing")
+            }
+            if !hasUnsavedChanges && store.canRestorePriorPhoto(for: existing) {
+                Button("Restaurează poza precedentă", systemImage: "arrow.uturn.backward") {
+                    do {
+                        try store.restorePriorPhoto(for: existing)
+                        dismiss()
+                    } catch {
+                        message = "Poza precedentă nu a putut fi restaurată. Încearcă din nou."
+                    }
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("garment-restore-photo")
             }
             if existing.photoID != nil || photo != nil {
                 Button("Reanalizează poza", systemImage: "viewfinder") { Task { await reanalyze() } }
@@ -873,6 +908,10 @@ struct GarmentEditor: View {
             photo = staged
             original = false
             draft.replacePhoto()
+            var reset = garment
+            reset.originalPhotoFraming = nil
+            reset.cutoutPhotoFraming = nil
+            draft.edit(reset)
             draft.updateAssessment(assessment, apply: false)
             showComparison = true
         } catch {
@@ -882,10 +921,11 @@ struct GarmentEditor: View {
 
     private func persist() -> Bool {
         do {
-            var bytes: Data?
-            if let photo { bytes = try Data(contentsOf: (original ? photo.original : photo.cutout ?? photo.original).full) }
+            let bytes = try photo.map { try Data(contentsOf: $0.original.full) }
+            let cutout = try photo?.cutout.map { try Data(contentsOf: $0.full) }
+            let source = try photo?.originalSourceURL.map { try Data(contentsOf: $0, options: .mappedIfSafe) }
             try store.save(draft.confirmed(), photo: bytes, palette: photo?.palette, paletteEstimated: photo?.paletteEstimated ?? false,
-                           evidence: draft.assessment?.evidence)
+                           evidence: draft.assessment?.evidence, cutout: cutout, originalSource: source, showsOriginal: original)
             return true
         } catch {
             message = "Piesa nu a putut fi salvată. Încearcă din nou."
@@ -909,6 +949,74 @@ struct GarmentEditor: View {
             dismiss()
         } catch {
             message = "Piesa nu a putut fi ștearsă. Încearcă din nou."
+        }
+    }
+}
+
+private struct PhotoFramingSession: Identifiable {
+    let id = UUID()
+    let url: URL
+    let isCutout: Bool
+    let initial: GarmentPhotoFraming
+}
+
+private struct PhotoFramingEditor: View {
+    let session: PhotoFramingSession
+    let apply: (GarmentPhotoFraming) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var framing: GarmentPhotoFraming
+
+    init(session: PhotoFramingSession, apply: @escaping (GarmentPhotoFraming) -> Void) {
+        self.session = session
+        self.apply = apply
+        _framing = State(initialValue: session.initial)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    SmartImportPreview(url: session.url, label: "Previzualizarea încadrării", framing: framing)
+                        .frame(height: 256)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                    SmartImportCard {
+                        slider("Apropiere", value: $framing.zoom, range: 1...3)
+                        slider("Poziție orizontală", value: $framing.horizontal, range: 0...1)
+                            .disabled(framing.isIdentity)
+                        slider("Poziție verticală", value: $framing.vertical, range: 0...1)
+                            .disabled(framing.isIdentity)
+                        Button("Resetează încadrarea") { framing = .init() }
+                            .frame(minHeight: 44)
+                    }
+                    Text("Încadrarea schimbă doar afișarea. Fotografia rămâne neschimbată.")
+                        .font(.footnote)
+                        .foregroundStyle(WearStyle.secondary)
+                }
+                .padding(WearStyle.gutter)
+                .frame(maxWidth: 600)
+                .frame(maxWidth: .infinity)
+            }
+            .background(WearStyle.canvas.ignoresSafeArea())
+            .navigationTitle("Încadrează fotografia")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Anulează") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Aplică") { apply(framing); dismiss() }
+                }
+            }
+        }
+        .tint(WearStyle.editorialAccent)
+    }
+
+    private func slider(_ label: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).font(.subheadline)
+                .accessibilityHidden(true)
+            Slider(value: value, in: range, step: 0.05) { Text(label) }
+                .frame(minHeight: 44)
         }
     }
 }
