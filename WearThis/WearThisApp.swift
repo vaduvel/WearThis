@@ -10,7 +10,7 @@ struct WearThisApp: App {
     @State private var requestedDay: String?
     @State private var requestedGarment: UUID?
 
-    private enum Tab { case today, wardrobe, plan }
+    private enum Tab { case today, wardrobe, plan, style }
 
     private static func makeStore() -> WardrobeStore {
         #if DEBUG
@@ -71,10 +71,22 @@ struct WearThisApp: App {
             PlanView(requestedDay: $requestedDay)
                 .tabItem { Label("Plan", systemImage: "calendar") }
                 .tag(Tab.plan)
+            if FashionFeatures.pfieEnabled {
+                FashionToolsHome(styleGarment: { garment in
+                    requestedGarment = garment.id
+                    tab = .today
+                }, reviewPlan: { day in
+                    showPlan(for: day.id)
+                }, presentedAsSheet: false)
+                    .tabItem { Label("Stilul meu", systemImage: "sparkles") }
+                    .tag(Tab.style)
+            }
         }
+        .toolbarBackground(WearStyle.surface, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
         .environment(store)
         .environment(reminders)
-        .tint(WearStyle.accent)
+        .tint(WearStyle.editorialAccent)
         .task {
             refreshRecurringPlan()
             store.queuePhotoAnalysis()
