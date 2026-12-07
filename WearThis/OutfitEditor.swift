@@ -15,6 +15,12 @@ struct OutfitEditor: View {
     @State private var lockFeedback = 0
     @State private var showingPieces = false
     @State private var showingQuickAdjustments = false
+    @State private var afterQuickSheet: QuickSheetDestination?
+
+    private enum QuickSheetDestination {
+        case replacement(Garment)
+        case locks
+    }
     @State private var showingCanvasHelp = false
     @State private var choosingLocks = false
     @State private var draftLocks: Set<UUID> = []
@@ -62,6 +68,7 @@ struct OutfitEditor: View {
             } else {
                 garmentGrid
             }
+            if editorialBoard { outfitAlternatives }
             if let context {
                 let reasons = store.recommender.explain(selection.outfit, context: context, keeping: selection.keptIDs)
                 if !reasons.isEmpty {
@@ -79,7 +86,7 @@ struct OutfitEditor: View {
             if let context, FashionFeatures.pfieEnabled {
                 OutfitFeedback(outfit: selection.outfit, context: context)
             }
-            outfitAlternatives
+            if !editorialBoard { outfitAlternatives }
             Text(store.wearSummary(for: selection.outfit).detail)
                 .font(.caption)
                 .foregroundStyle(WearStyle.secondary)
@@ -117,7 +124,7 @@ struct OutfitEditor: View {
             }
         }
         .sheet(isPresented: $choosingLocks) { lockPicker }
-        .sheet(isPresented: $showingQuickAdjustments) {
+        .sheet(isPresented: $showingQuickAdjustments, onDismiss: openQuickDestination) {
             quickAdjustmentSheet
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
@@ -167,7 +174,7 @@ struct OutfitEditor: View {
                 return "Include " + layer.title.lowercased() + " ca strat suplimentar."
             }
         case .seasonal(let season):
-            return "Piesele sunt marcate ca potrivite pentru " + season.title.lowercased() + "."
+            return "Piesele se potrivesc sezonului selectat: " + season.title.lowercased() + "."
         default: break
         }
         return reason.title
@@ -208,8 +215,8 @@ struct OutfitEditor: View {
                     Text("Alege piesele").font(WearStyle.title)
                     if let shoes {
                         adjustmentRow("Schimbă încălțămintea", symbol: "shoe") {
+                            afterQuickSheet = .replacement(shoes)
                             showingQuickAdjustments = false
-                            replacing = shoes
                         }
                         .disabled(selection.keptIDs.contains(shoes.id))
                         .accessibilityIdentifier("outfit-intent-swap-shoes")
@@ -224,9 +231,8 @@ struct OutfitEditor: View {
                         .accessibilityIdentifier("outfit-intent-keep-trousers")
                     }
                     adjustmentRow("Alege piesele de păstrat", symbol: "lock") {
-                        draftLocks = selection.keptIDs
+                        afterQuickSheet = .locks
                         showingQuickAdjustments = false
-                        choosingLocks = true
                     }
                     .accessibilityIdentifier("outfit-intent-select-pieces")
                 }
@@ -240,6 +246,21 @@ struct OutfitEditor: View {
                     Button("Închide") { showingQuickAdjustments = false }
                 }
             }
+        }
+    }
+
+    private func openQuickDestination() {
+        let destination = afterQuickSheet
+        afterQuickSheet = nil
+        guard !choosingWithAI, regeneration == nil else { return }
+        switch destination {
+        case .replacement(let garment):
+            guard selection.outfit.pieces.contains(garment.id), !selection.keptIDs.contains(garment.id) else { return }
+            replacing = garment
+        case .locks:
+            draftLocks = selection.keptIDs
+            choosingLocks = true
+        case nil: break
         }
     }
 
