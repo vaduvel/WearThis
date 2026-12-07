@@ -34,7 +34,7 @@ An unsigned Release compile does not prove signing, installation, or physical-de
 | Native Debug | Xcode 27.2 `build-for-testing` passed for app revision `81ea3a0` (arm64 simulator). The app installed and launched on the isolated iPhone 17 Pro simulator (iOS 26.5). The earlier purchase photo-picker isolation warning was fixed; the later build only printed the App Intents metadata skip notices. |
 | Unit and UI regression | All 97 unit tests passed on `9b05dad`. All 14 UI regression tests passed on `81ea3a0`; application sources are identical through the tested and published revisions. The earlier failed assertion expected a replaced photo to be deleted; the corrected test now verifies archived bytes, independent recovery, invalidated classification evidence, and removal on explicit garment deletion. |
 | Native Release | The unsigned Release build for generic iOS succeeded on Xcode 27.2. The Release app passed the clean-bundle check (no FashionCLIP model or Smart Import QA fixtures). Device signing and install are not implied. |
-| Editorial visual comparison | Recovered the original 24 reference PNGs. Captured Today in both appearances with garment-record fixtures and empty state. A side-by-side review exposed different secondary-action placement and native tab styling; the fixture contains no garment photos. Remaining screens and real-photo parity are pending. |
+| Editorial visual comparison | All 24 capture routes passed for 12 screens in Light and Dark on the isolated iPhone 17 Pro simulator (iOS 26.5, app/test run `9b05dad`). Each was compared side by side with the approved reference; the fixtures do not establish parity for real photographs or fully populated states. |
 | Accessibility | Verify Dynamic Type, VoiceOver navigation, action reachability, Reduce Motion, contrast and focus. A simulator can verify layout but not physical haptic feedback. |
 | Personal collections | Check existing wardrobes without a collections archive, favorites, rename/delete, UUID-only membership, relaunch, and error handling without replacing incompatible archives. |
 | Outfit intents | Check real attribute direction, strict dress/season constraints, locked pieces, undo and an honest no-change state when the closet has no evidence-backed improvement. |
@@ -46,3 +46,11 @@ An unsigned Release compile does not prove signing, installation, or physical-de
 | Human UX timings | Not measured. Record task timings for first outfit, swap, import confirmation, search, and Plan separately from automated XCTest elapsed time. |
 
 Do not merge to `main` or describe the app as production-ready on the basis of these partial checks.
+
+
+### Visual findings
+
+- The two palettes and serif hierarchy carried over. The system floating tab bar and several button placements still differ from the reference.
+- The Today and Alternatives fixtures lack garment photos. On Today, the primary wear action stays visible, but secondary actions sit lower than on the design board. Recheck hierarchy with real garment photos and realistic outfit data.
+- Plan and Style Journal were captured with empty/sparse evidence. Before You Buy and Smart Packing were captured at entry, while the reference shows result states. Smart Import captured the review state while the reference shows photo entry. These are state-coverage gaps, not evidence that the underlying visuals match or fail.
+- Do not promote the draft based on screenshot count. A representative real-photo pass, VoiceOver and broader Dynamic Type coverage, and a signed physical-device pass remain open.
