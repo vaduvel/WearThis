@@ -60,72 +60,10 @@ struct TodayView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .top, spacing: 8) {
-                    WearHeader(title: greeting, detail: "O ținută care se simte ca tine.", eyebrow: date.label.capitalizedFirst)
-                    WearCircleAction(symbol: "clock", label: "Istoric") { showingHistory = true }
-                        .accessibilityIdentifier("today-wear-history")
-                }
-                if let calendarLook, !calendarLook.selection.outfit.isComplete(in: store.garments) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Ținuta din plan are piese care nu mai sunt disponibile.")
-                            .font(.subheadline)
-                            .foregroundStyle(WearStyle.secondary)
-                        Button("Ajustează planul", systemImage: "calendar.badge.exclamationmark") {
-                            openPlan(date)
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("today-repair-plan")
-                    }
-                }
-                outfitOptions
-                if pendingRequest != nil {
-                    ProgressView("Căutăm în dulap…")
-                }
-                if selection == nil && pendingRequest == nil {
-                    setupCard
-                } else {
-                    if let visibleSelection = selection {
-                        if let calendarLook, calendarLook.selection.outfit == visibleSelection.outfit {
-                            Label(occasion == .office ? "Din planul de birou" : "Din calendar", systemImage: "calendar")
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(WearStyle.secondary)
-                        }
-                        OutfitEditor(selection: editorBinding(for: visibleSelection, id: editorID),
-                                     choosingWithAI: $choosingWithAI, context: context, comparison: $comparison,
-                                     editorialBoard: true)
-                            .id(editorID)
-                            .disabled(pendingRequest != nil)
-                    }
-                    if !comparisonAlternatives.isEmpty, pendingRequest == nil {
-                        Button("Compară variantele", systemImage: "rectangle.stack") { showingAlternatives = true }
-                            .font(.subheadline.weight(.medium))
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("today-alternatives")
-                    } else if pendingRequest == nil, let selection,
-                              !selection.outfit.pieces.isSubset(of: selection.keptIDs) {
-                        Button("Compară variantele", systemImage: "rectangle.stack") {
-                            suggest(SuggestionAction(kept: selection.keptIDs, preserveOnFailure: true, previewOnly: true))
-                        }
-                        .font(.subheadline.weight(.medium))
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("today-find-alternatives")
-                    }
-                }
-                if let message {
-                    Text(message)
-                        .foregroundStyle(WearStyle.secondary)
-                        .accessibilityIdentifier("today-message")
-                }
-            }
-            .padding(.horizontal, WearStyle.gutter)
-            .padding(.vertical, 16)
-            .frame(maxWidth: 600)
-            .frame(maxWidth: .infinity)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // Reserve actual layout space for the footer instead of overlaying
+        // a scrollable action with another tappable surface.
+        VStack(spacing: 0) {
+            todayScroll
             if let selection, pendingRequest == nil {
                 WearActionBar {
                     OutfitWearControl(selection: selection, day: date, choosingWithAI: choosingWithAI) {
@@ -137,6 +75,8 @@ struct TodayView: View {
                 }
             }
         }
+        // Respect the tab's safe region with a small visual clearance.
+        .padding(.bottom, 12)
         .background(WearStyle.canvas.ignoresSafeArea())
         .sensoryFeedback(.success, trigger: confirmedOutfitFeedback)
         .sensoryFeedback(.selection, trigger: selectedAlternativeFeedback)
@@ -255,14 +195,100 @@ struct TodayView: View {
         }
     }
 
+    private var todayScroll: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top, spacing: 8) {
+                    WearHeader(title: greeting, detail: "O ținută care se simte ca tine.", eyebrow: date.label.capitalizedFirst)
+                    WearCircleAction(symbol: "clock", label: "Istoric") { showingHistory = true }
+                        .accessibilityIdentifier("today-wear-history")
+                }
+                if let calendarLook, !calendarLook.selection.outfit.isComplete(in: store.garments) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Ținuta din plan are piese care nu mai sunt disponibile.")
+                            .font(.subheadline)
+                            .foregroundStyle(WearStyle.secondary)
+                        Button("Ajustează planul", systemImage: "calendar.badge.exclamationmark") {
+                            openPlan(date)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("today-repair-plan")
+                    }
+                }
+                if store.canDress { outfitOptions }
+                if pendingRequest != nil {
+                    ProgressView("Căutăm în dulap…")
+                }
+                if selection == nil && pendingRequest == nil {
+                    setupCard
+                } else {
+                    if let visibleSelection = selection {
+                        if let calendarLook, calendarLook.selection.outfit == visibleSelection.outfit {
+                            Label(occasion == .office ? "Din planul de birou" : "Din calendar", systemImage: "calendar")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(WearStyle.secondary)
+                        }
+                        OutfitEditor(selection: editorBinding(for: visibleSelection, id: editorID),
+                                     choosingWithAI: $choosingWithAI, context: context, comparison: $comparison,
+                                     editorialBoard: true)
+                            .id(editorID)
+                            .disabled(pendingRequest != nil)
+                    }
+
+                }
+                if let message {
+                    Text(message)
+                        .foregroundStyle(WearStyle.secondary)
+                        .accessibilityIdentifier("today-message")
+                }
+            }
+            .padding(.horizontal, WearStyle.gutter)
+            .padding(.top, 16)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity)
+        }
+        .frame(maxHeight: .infinity)
+        .clipped()
+        .contentShape(Rectangle())
+        .accessibilityIdentifier("today-scroll")
+    }
+
+    @ViewBuilder private var comparisonAction: some View {
+        if !comparisonAlternatives.isEmpty, pendingRequest == nil {
+            Button("Compară variantele", systemImage: "rectangle.stack") { showingAlternatives = true }
+                .font(.subheadline.weight(.medium))
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("today-alternatives")
+        } else if pendingRequest == nil, let selection,
+                  !selection.outfit.pieces.isSubset(of: selection.keptIDs) {
+            Button("Compară variantele", systemImage: "rectangle.stack") {
+                suggest(SuggestionAction(kept: selection.keptIDs, preserveOnFailure: true, previewOnly: true))
+            }
+            .font(.subheadline.weight(.medium))
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("today-find-alternatives")
+        }
+    }
+
     private var outfitOptions: some View {
         VStack(alignment: .leading, spacing: 4) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { occasionPicker; conditionsChip }
                 VStack(alignment: .leading, spacing: 8) { occasionPicker; conditionsChip }
             }
-            anchorButton
-                .foregroundStyle(WearStyle.editorialAccent)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    anchorButton.fixedSize(horizontal: true, vertical: false)
+                    comparisonAction.fixedSize(horizontal: true, vertical: false)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    anchorButton
+                    comparisonAction
+                }
+            }
+            .foregroundStyle(WearStyle.editorialAccent)
         }
         .disabled(choosingWithAI)
     }
@@ -337,6 +363,14 @@ struct TodayView: View {
                 Text("Nu ai nevoie de tot dulapul. Ajung o rochie și pantofi sau un top, pantaloni ori fustă și pantofi.")
                     .font(.subheadline)
                     .foregroundStyle(WearStyle.secondary)
+                Button("Fotografiază primele piese", systemImage: "camera") {
+                    showingStarterImport = true
+                }
+                .buttonStyle(WearButton())
+                .accessibilityIdentifier("today-starter-import")
+                Button("Mergi la dulap", systemImage: "arrow.right", action: openWardrobe)
+                    .buttonStyle(WearButton(primary: false))
+                    .accessibilityIdentifier("today-open-wardrobe")
                 if hasDress {
                     starterRole("Rochie", symbol: "hanger", ready: true)
                 } else {
@@ -348,14 +382,7 @@ struct TodayView: View {
                     .font(.footnote)
                     .foregroundStyle(WearStyle.secondary)
                     .accessibilityIdentifier("today-wardrobe-need")
-                Button("Fotografiază primele piese", systemImage: "camera") {
-                    showingStarterImport = true
-                }
-                .buttonStyle(WearButton())
-                .accessibilityIdentifier("today-starter-import")
-                Button("Mergi la dulap", systemImage: "arrow.right", action: openWardrobe)
-                    .buttonStyle(WearButton(primary: false))
-                    .accessibilityIdentifier("today-open-wardrobe")
+
             } else {
                 WearEyebrow(text: "The Daily Edit")
                 Text("Hai să găsim o ținută.")
