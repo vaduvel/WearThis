@@ -7,6 +7,8 @@ struct PlanView: View {
     @Environment(WardrobeStore.self) private var store
     @Environment(OfficeReminders.self) private var reminders
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var planSavedFeedback = 0
     @State private var week = CalendarDay.today.weekStart
     @State private var selected: Set<CalendarDay> = []
     @State private var editing: PlanEdit?
@@ -57,10 +59,12 @@ struct PlanView: View {
         ScrollViewReader { reader in
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 24) {
-                    WearHeader(title: store.plan.contains { $0.selection.outfit.occasion != .office } ? "Planul de ținute" : "Planul de birou")
-                    VStack(alignment: .leading, spacing: 8) {
-                        scheduleButton
-                        reminderStatus
+                    HStack(alignment: .top, spacing: 8) {
+                        WearHeader(title: "Agenda de stil", detail: "Planifică ținutele în ritmul tău.", eyebrow: "The Weekly Edit")
+                        WearCircleAction(symbol: "calendar", label: "Program și notificări") {
+                            editingSchedule = true
+                        }
+                        .accessibilityIdentifier("plan-schedule")
                     }
                     weekPicker
                     if !daysToGenerate.isEmpty {
@@ -68,6 +72,7 @@ struct PlanView: View {
                             editingConditions = true
                         }
                         .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(WearStyle.editorialAccent)
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("plan-conditions")
                         Button {
@@ -86,8 +91,18 @@ struct PlanView: View {
                     planFeedback
                     if !drafts.isEmpty { proposalList.id("proposals") }
                     if !visiblePlan.isEmpty { savedList }
+                    if visiblePlan.isEmpty && !drafts.contains(where: { weekDays.contains($0.day) }) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Săptămâna ta").font(WearStyle.title)
+                            Text("Alege o zi pentru a pregăti prima ținută.").font(.subheadline).foregroundStyle(WearStyle.secondary)
+                        }
+                    }
+                    scheduleButton
+                    reminderStatus
                 }
                 .padding(WearStyle.gutter)
+                .frame(maxWidth: 600)
+                .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if readyCount > 0 {
@@ -113,6 +128,7 @@ struct PlanView: View {
             }
         }
         .background(WearStyle.canvas.ignoresSafeArea())
+        .sensoryFeedback(.success, trigger: planSavedFeedback)
         .onDisappear {
             generation?.cancel()
             generation = nil
@@ -193,7 +209,7 @@ struct PlanView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Program și notificări")
         .accessibilityValue(detail)
-        .accessibilityIdentifier("plan-schedule")
+        .accessibilityIdentifier("plan-schedule-details")
     }
 
     @ViewBuilder
@@ -229,7 +245,7 @@ struct PlanView: View {
                     .disabled(week <= CalendarDay.today.weekStart)
                 Spacer(minLength: 0)
                 Text("\(week.shortLabel) – \(week.adding(6).shortLabel)")
-                    .font(.subheadline.weight(.semibold))
+                    .font(WearStyle.title)
                     .foregroundStyle(WearStyle.ink)
                     .accessibilityIdentifier("plan-week-label")
                 Spacer(minLength: 0)
@@ -251,13 +267,16 @@ struct PlanView: View {
                 .font(.caption)
                 .foregroundStyle(WearStyle.secondary)
             }
+            Text("\(visiblePlan.count) ținute în calendar · \(weekDays.filter { day in !visiblePlan.contains { $0.day == day } && !drafts.contains { $0.day == day } }.count) zile fără ținută")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(WearStyle.secondary)
             Text("Alege date libere pentru ținute noi. Atinge o dată cu ținută pentru detalii.")
                 .font(.footnote)
                 .foregroundStyle(WearStyle.secondary)
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 12)
-        .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+        .padding(.vertical, 16)
+        .background(WearStyle.muted, in: RoundedRectangle(cornerRadius: 24))
     }
 
     private var weekDates: some View {
@@ -335,13 +354,13 @@ struct PlanView: View {
             .padding(.vertical, 8)
             .frame(minWidth: 44, maxWidth: .infinity, minHeight: 68)
             .background {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(picked ? WearStyle.accent : WearStyle.photo)
+                Capsule()
+                    .fill(picked ? WearStyle.accent : Color.clear)
                     .padding(.horizontal, 2)
             }
             .overlay {
                 if day == today && !picked {
-                    RoundedRectangle(cornerRadius: 12)
+                    Capsule()
                         .strokeBorder(WearStyle.accent)
                         .padding(.horizontal, 2)
                         .allowsHitTesting(false)
@@ -385,7 +404,7 @@ struct PlanView: View {
 
     private var savedList: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("În calendar")
+            Text("Săptămâna ta")
                 .font(WearStyle.title)
                 .foregroundStyle(WearStyle.ink)
                 .accessibilityAddTraits(.isHeader)
@@ -401,43 +420,64 @@ struct PlanView: View {
         return Button {
             editing = PlanEdit(look: look, isDraft: isDraft)
         } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    Text(look.day.label.capitalizedFirst)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(WearStyle.ink)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(WearStyle.accent)
-                        .accessibilityHidden(true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    planThumbnail(pieces)
+                    planRowText(look, status: status, isDraft: isDraft)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.medium))
+                        .foregroundStyle(WearStyle.secondary).accessibilityHidden(true)
                 }
-                HStack(spacing: 8) {
-                    ForEach(pieces) { piece in
-                        GarmentPhoto(garment: piece)
-                            .frame(height: 52)
-                            .frame(maxWidth: 64)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
-                }
-                if let status {
-                    Text(status)
-                        .font(.caption)
-                        .foregroundStyle(WearStyle.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    planThumbnail(pieces)
+                    planRowText(look, status: status, isDraft: isDraft)
                 }
             }
-            .padding(12)
-            .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 16))
-            .overlay {
-                RoundedRectangle(cornerRadius: 16).strokeBorder(WearStyle.border)
+            .padding(.vertical, 12)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(WearStyle.border).frame(height: 1).allowsHitTesting(false)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 16))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(([look.day.label.capitalizedFirst] + pieces.map(\.title)).joined(separator: ", "))
         .accessibilityValue(status ?? "")
         .accessibilityHint("Deschide ținuta pentru ajustări")
         .accessibilityIdentifier("plan-\(isDraft ? "draft" : "saved")-\(look.day.id)")
+    }
+
+    private func planThumbnail(_ pieces: [Garment]) -> some View {
+        ZStack(alignment: .bottomTrailing) {
+            HStack(spacing: 2) {
+                ForEach(Array(pieces.prefix(3))) { piece in
+                    GarmentPhoto(garment: piece)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            if pieces.count > 3 {
+                Text("+\(pieces.count - 3)")
+                    .font(.caption2.weight(.semibold))
+                    .padding(4)
+                    .background(WearStyle.surface, in: Capsule())
+            }
+        }
+        .frame(width: 92, height: 78)
+        .background(WearStyle.photo, in: RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .accessibilityHidden(true)
+    }
+
+    private func planRowText(_ look: PlannedLook, status: String?, isDraft: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            WearEyebrow(text: look.day.label.capitalizedFirst)
+            Text(look.selection.outfit.occasion.title)
+                .font(.subheadline.weight(.semibold)).foregroundStyle(WearStyle.ink)
+            Text(status ?? (isDraft ? "Propunere" : "Planificată"))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(status == nil ? WearStyle.onRoseSoft : WearStyle.warning)
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(status == nil ? WearStyle.roseSoft : WearStyle.warningSurface, in: Capsule())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -515,6 +555,7 @@ struct PlanView: View {
             let saved = count == 1 ? "O ținută salvată în calendar." : "\(count) ținute salvate în calendar."
             let needsRepair = drafts.contains { $0.day >= CalendarDay.today }
             feedback = .saved(saved, needsRepair: needsRepair)
+            if !reduceMotion { planSavedFeedback &+= 1 }
             let announcement = needsRepair ? "\(saved) Ajustează propunerile rămase." : saved
             AccessibilityNotification.Announcement(announcement).post()
             updateReminders(askPermission: true)

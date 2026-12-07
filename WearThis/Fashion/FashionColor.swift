@@ -99,6 +99,20 @@ enum FashionColor {
         return [FashionSwatch(rgb: rgb, fraction: 1, color: color)]
     }
 
+    /// Saved secondary labels describe accents, not measured surface coverage.
+    /// Keep a known primary dominant and ignore duplicates and the unknown color.
+    static func labeled(_ primary: GarmentColor, secondaryColors: Set<GarmentColor>) -> [FashionSwatch] {
+        guard let dominant = labeled(primary).first else { return [] }
+        let accents = GarmentColor.allCases.compactMap { color -> FashionSwatch? in
+            guard color != primary, secondaryColors.contains(color) else { return nil }
+            return labeled(color).first
+        }
+        guard !accents.isEmpty else { return [dominant] }
+        let portion = min(0.14, 0.28 / Double(accents.count))
+        let main = FashionSwatch(rgb: dominant.rgb, fraction: 1 - portion * Double(accents.count), color: primary)
+        return [main] + accents.map { FashionSwatch(rgb: $0.rgb, fraction: portion, color: $0.color) }
+    }
+
     static func hueDistance(_ first: Double, _ second: Double) -> Double {
         let distance = abs(first - second)
         return min(distance, 360 - distance)

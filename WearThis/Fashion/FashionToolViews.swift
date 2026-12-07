@@ -13,16 +13,29 @@ struct WardrobeOptimizerView: View {
         let summary = FashionToolbox.opportunities(in: store.garments, wear: store.wearHistory, on: day, season: seasonal ? day.season : nil)
         let visible = summary.items.filter { !hidden.contains($0.id) }
         let suggestions = visible.filter { pinned.contains($0.id) } + visible.filter { !pinned.contains($0.id) }
-        List {
-            Section {
-                Toggle("Doar piese de \(day.season.title.lowercased())", isOn: $seasonal)
-                LabeledContent("Zile cu purtări înregistrate în ultima lună", value: summary.recordedDays.formatted())
-                if summary.sufficientHistory {
-                    Text("Ai înregistrat purtări pentru \(summary.wornActiveCount) din \(summary.activeCount) piese disponibile.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                WearHeader(title: "Redescoperă piese", detail: "O garderobă cu mai multe posibilități.", eyebrow: "Wardrobe Optimizer")
+                SmartImportCard {
+                    WearEyebrow(text: "Ultimele 30 de zile")
+                    Text("\(summary.recordedDays) zile")
+                        .font(WearStyle.display)
+                        .foregroundStyle(WearStyle.ink)
+                    Text("cu purtări înregistrate")
+                        .font(.subheadline)
                         .foregroundStyle(WearStyle.secondary)
+                    if summary.sufficientHistory {
+                        Text("Ai înregistrat purtări pentru \(summary.wornActiveCount) din \(summary.activeCount) piese disponibile.")
+                            .foregroundStyle(WearStyle.secondary)
+                    } else {
+                        Text("Istoricul este încă scurt. Îți propunem idei fără să presupunem că piesele nu au fost purtate.")
+                            .foregroundStyle(WearStyle.secondary)
+                    }
+                    Toggle("Doar piese de \(day.season.title.lowercased())", isOn: $seasonal)
+                        .frame(minHeight: 44)
                 }
-            }
-            Section(summary.sufficientHistory ? "Piese de redescoperit" : "Încearcă altceva") {
+                Text(summary.sufficientHistory ? "Piese de redescoperit" : "Încearcă altceva")
+                    .font(WearStyle.title).accessibilityAddTraits(.isHeader)
                 if suggestions.isEmpty {
                     Text("Nu sunt sugestii pentru selecția ta.").foregroundStyle(WearStyle.secondary)
                         .accessibilityIdentifier("optimizer-empty")
@@ -31,27 +44,42 @@ struct WardrobeOptimizerView: View {
                     NavigationLink {
                         VersatilityView(item: item, day: day, seasonal: seasonal, styleGarment: styleGarment)
                     } label: {
-                        HStack(spacing: 10) {
-                            GarmentPhoto(garment: item.garment).frame(width: 42, height: 55).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(item.garment.title)
+                        HStack(spacing: 16) {
+                            GarmentPhoto(garment: item.garment)
+                                .frame(width: 92, height: 112)
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(item.garment.title).font(WearStyle.title).foregroundStyle(WearStyle.ink)
                                 Text(item.signal.title).font(.footnote).foregroundStyle(WearStyle.secondary)
+                                Label("Vezi combinațiile", systemImage: "arrow.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(WearStyle.editorialAccent)
+                                if pinned.contains(item.id) {
+                                    Label("Fixată", systemImage: "pin.fill")
+                                        .font(.caption.weight(.medium)).foregroundStyle(WearStyle.editorialAccent)
+                                }
                             }
-                            if pinned.contains(item.id) { Image(systemName: "pin.fill").accessibilityLabel("Fixată") }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(minHeight: 44)
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .combine)
                     }
+                    .buttonStyle(.plain)
                     .contextMenu {
                         Button(pinned.contains(item.id) ? "Anulează fixarea" : "Fixează sugestia", systemImage: "pin") {
                             if pinned.remove(item.id) == nil { pinned.insert(item.id) }
                         }
                         Button("Ascunde din această sesiune", systemImage: "eye.slash") { hidden.insert(item.id) }
                     }
+                    Divider()
                 }
             }
+            .padding(WearStyle.gutter)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity, alignment: .center)
         }
-        .scrollContentBackground(.hidden)
-        .background(WearStyle.canvas)
+        .background(WearStyle.canvas.ignoresSafeArea())
         .navigationTitle("Redescoperă piese")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -72,6 +100,15 @@ private struct VersatilityView: View {
     var body: some View {
         List {
             Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    GarmentPhoto(garment: item.garment, fullSize: true)
+                        .aspectRatio(1.25, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 24))
+                    WearHeader(title: item.garment.title, detail: item.signal.title, eyebrow: "O piesă, mai multe ținute")
+                }
+            }
+            .listRowBackground(WearStyle.canvas)
+            Section {
                 if let result {
                     if result.count == 0 {
                         Text(result.issue?.title ?? "Nu am găsit combinații suficient de potrivite.")
@@ -86,7 +123,7 @@ private struct VersatilityView: View {
                     ProgressView("Căutăm combinații…")
                 }
                 Button("Pornește de la această piesă", systemImage: "pin") { styleGarment(item.garment) }
-                    .frame(minHeight: 44)
+                    .buttonStyle(WearButton())
                 Button("Condiții pentru combinații", systemImage: "slider.horizontal.3") { choosingConditions = true }
                     .frame(minHeight: 44)
             }
@@ -122,15 +159,35 @@ struct PurchasePreviewView: View {
     @State private var message: String?
 
     var body: some View {
-        Form {
+        let photoPickerTitle = preview == nil ? "Alege o poză" : "Alege altă poză"
+        return Form {
+            Section {
+                WearHeader(title: "Înainte să cumperi", detail: "O piesă nouă. Se potrivește garderobei tale?", eyebrow: "Before You Buy")
+            }
+            .listRowBackground(WearStyle.canvas)
             Section {
                 if let previewImage {
-                    Image(uiImage: previewImage).resizable().scaledToFit().frame(maxHeight: 190)
-                        .frame(maxWidth: .infinity).accessibilityLabel("Poza piesei pe care o verifici")
+                    Image(uiImage: previewImage).resizable().scaledToFit().frame(maxHeight: 260)
+                        .frame(maxWidth: .infinity)
+                        .background(WearStyle.photo, in: RoundedRectangle(cornerRadius: 24))
+                        .clipShape(RoundedRectangle(cornerRadius: 24))
+                        .accessibilityLabel("Poza piesei pe care o verifici")
+                } else {
+                    VStack(spacing: 12) {
+                        Image(systemName: "bag").font(.system(size: 42, weight: .light))
+                            .foregroundStyle(WearStyle.editorialAccent)
+                            .accessibilityHidden(true)
+                        Text("Adaugă fotografia piesei")
+                            .font(WearStyle.title)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 150)
+                    .background(WearStyle.muted, in: RoundedRectangle(cornerRadius: 24))
                 }
-                PhotosPicker(preview == nil ? "Alege o poză" : "Alege altă poză", selection: $picker,
-                             matching: .images, preferredItemEncoding: .compatible)
-                    .frame(minHeight: 44)
+                PhotosPicker(selection: $picker, matching: .images, preferredItemEncoding: .compatible) {
+                    Label(photoPickerTitle, systemImage: "photo.on.rectangle")
+                }
+                    .buttonStyle(WearButton(primary: false))
                     .accessibilityIdentifier("purchase-photo")
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button("Fotografiază", systemImage: "camera") { capture = true }.frame(minHeight: 44)
@@ -151,7 +208,7 @@ struct PurchasePreviewView: View {
                     }
                     GarmentSeasonLink(title: "Sezoane", suggested: garment.wrappedValue.suggestedSeasons, seasons: garment.seasons)
                     Button("Compară cu dulapul", systemImage: "sparkles", action: compare)
-                        .frame(minHeight: 44)
+                        .buttonStyle(WearButton())
                         .disabled(loading != nil || comparing != nil)
                         .accessibilityIdentifier("purchase-compare")
                 }
@@ -166,7 +223,7 @@ struct PurchasePreviewView: View {
                             .accessibilityIdentifier("purchase-added")
                     } else {
                         Button("Adaugă în dulap", systemImage: "plus", action: add)
-                            .frame(minHeight: 44)
+                            .buttonStyle(WearButton())
                             .disabled(loading != nil || comparing != nil)
                             .accessibilityIdentifier("purchase-add")
                         Button("Șterge previzualizarea", systemImage: "xmark", action: discard)

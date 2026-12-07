@@ -53,7 +53,7 @@ extension RecommendationRequest {
             avoiding.suffix(7).map { key($0.pieces) }.joined(separator: ";"),
             shown.map(key).sorted().joined(separator: ";"),
             key(preferredIDs), excludedOutfits.map(key).sorted().joined(separator: ";"),
-            String(limit), String(minimumQuality), String(operationLimit),
+            String(limit), String(minimumQuality), String(operationLimit), refinement?.rawValue ?? "",
         ]
         let payload = (contextParts + varietyParts).map { "\($0.utf8.count):\($0)" }.joined()
         return SHA256.hash(data: Data(payload.utf8)).map { String(format: "%02x", $0) }.joined()

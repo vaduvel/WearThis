@@ -110,6 +110,38 @@ enum GarmentStyle: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
+/// Presentation-only crop. Coordinates are normalized and never affect the
+/// canonical source, classification, or duplicate fingerprint.
+struct GarmentPhotoFraming: Codable, Equatable, Sendable {
+    var zoom: Double = 1
+    var horizontal: Double = 0.5
+    var vertical: Double = 0.5
+
+    var effectiveZoom: Double { Self.clamp(zoom, 1...3, fallback: 1) }
+    var isIdentity: Bool { effectiveZoom == 1 }
+
+    func rect(width: Int, height: Int) -> CGRect {
+        let w = max(1, Int((Double(width) / effectiveZoom).rounded(.down)))
+        let h = max(1, Int((Double(height) / effectiveZoom).rounded(.down)))
+        let x = Double(max(0, width - w)) * Self.clamp(horizontal, 0...1, fallback: 0.5)
+        let y = Double(max(0, height - h)) * Self.clamp(vertical, 0...1, fallback: 0.5)
+        return CGRect(x: Int(x.rounded()), y: Int(y.rounded()), width: w, height: h)
+    }
+
+    private static func clamp(_ value: Double, _ range: ClosedRange<Double>, fallback: Double) -> Double {
+        guard value.isFinite else { return fallback }
+        return min(max(value, range.lowerBound), range.upperBound)
+    }
+}
+
+struct GarmentPhotoArchive: Codable, Equatable, Sendable {
+    let id: UUID
+    let digest: String?
+    let showsOriginal: Bool?
+    let originalFraming: GarmentPhotoFraming?
+    let cutoutFraming: GarmentPhotoFraming?
+}
+
 struct Garment: Codable, Equatable, Identifiable, Sendable {
     var id = UUID()
     var name = ""
@@ -124,6 +156,10 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
     var fashionAttributes: FashionAttributes?
     var attributeProvenance: [GarmentAttribute: GarmentAttributeRecord]?
     var photoDigest: String?
+    var photoShowsOriginal: Bool?
+    var priorPhotos: [GarmentPhotoArchive]?
+    var originalPhotoFraming: GarmentPhotoFraming?
+    var cutoutPhotoFraming: GarmentPhotoFraming?
 
     var isSold: Bool { sold == true }
     var isAvailable: Bool { unavailable != true && !isSold }
@@ -158,5 +194,9 @@ extension Garment {
         fashionAttributes = try values.decodeIfPresent(FashionAttributes.self, forKey: .fashionAttributes)
         attributeProvenance = try? values.decodeIfPresent([GarmentAttribute: GarmentAttributeRecord].self, forKey: .attributeProvenance)
         photoDigest = try? values.decodeIfPresent(String.self, forKey: .photoDigest)
+        photoShowsOriginal = try? values.decodeIfPresent(Bool.self, forKey: .photoShowsOriginal)
+        priorPhotos = try? values.decodeIfPresent([GarmentPhotoArchive].self, forKey: .priorPhotos)
+        originalPhotoFraming = try? values.decodeIfPresent(GarmentPhotoFraming.self, forKey: .originalPhotoFraming)
+        cutoutPhotoFraming = try? values.decodeIfPresent(GarmentPhotoFraming.self, forKey: .cutoutPhotoFraming)
     }
 }

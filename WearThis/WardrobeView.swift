@@ -7,60 +7,154 @@ struct WardrobeView: View {
 
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editedGarment: Garment?
     @State private var adding = false
     @State private var category: GarmentCategory?
+    @State private var collection: SmartCollection = .all
+    @State private var personalCollections = PersonalCollectionsStore()
+    @State private var personalSelection: UUID?
+    @State private var showingPersonalCollections = false
+    @State private var collectionError: String?
     @State private var wearFilter: GarmentWearFilter = .all
     @State private var seasonFilter: WearSeason?
     @State private var search = ""
+    @State private var alphabetical = false
+    @AppStorage("wearthis.editorial.wardrobe.layout") private var layout: GalleryLayout = .editorial
+
+    // These are derived collections, never duplicated wardrobe records.
+    private enum SmartCollection: String, CaseIterable, Identifiable {
+        case all, seasonal, available, casual, elegant
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .all: "Toate piesele"
+            case .seasonal: "De sezon"
+            case .available: "Disponibile"
+            case .casual: "Casual"
+            case .elegant: "Elegante"
+            }
+        }
+
+        func includes(_ garment: Garment, day: CalendarDay) -> Bool {
+            switch self {
+            case .all: true
+            case .seasonal: garment.isAvailable && garment.wearableSeasons.contains(day.season)
+            case .available: garment.isAvailable
+            case .casual: garment.isAvailable && garment.style == .casual
+            case .elegant: garment.isAvailable && garment.style == .formal
+            }
+        }
+    }
+
+    private enum GalleryLayout: String, CaseIterable, Identifiable {
+        case editorial, compact, list
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .editorial: "Editorial"
+            case .compact: "Compact"
+            case .list: "Listă"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .editorial: "square.grid.2x2"
+            case .compact: "square.grid.3x3"
+            case .list: "list.bullet"
+            }
+        }
+    }
+
+    private var effectiveLayout: GalleryLayout { typeSize.isAccessibilitySize ? .list : layout }
     @State private var showingFashionTools = false
     @FocusState private var searching: Bool
 
     private var searchTerms: [Substring] { search.split(whereSeparator: \.isWhitespace) }
-    private var isFiltering: Bool { category != nil || wearFilter != .all || seasonFilter != nil || !searchTerms.isEmpty }
+    private var selectedPersonalCollection: PersonalGarmentCollection? {
+        personalCollections.collections.first { $0.id == personalSelection }
+    }
+    private var isFiltering: Bool {
+        category != nil || collection != .all || selectedPersonalCollection != nil ||
+        wearFilter != .all || seasonFilter != nil || !searchTerms.isEmpty
+    }
 
     private var displayedGarments: [Garment] {
         let summaries = wearFilter == .all ? [:] : store.wearByGarment
         let today = CalendarDay.today
         let terms = searchTerms
-        return store.garments.filter { garment in
+        let personalIDs = selectedPersonalCollection?.garmentIDs
+        let filtered = store.garments.filter { garment in
             (category == nil || garment.category == category)
+                && collection.includes(garment, day: today)
+                && (personalIDs?.contains(garment.id) ?? true)
                 && wearFilter.includes(garment, summary: summaries[garment.id] ?? WearSummary(), today: today)
                 && garment.matchesSearch(terms)
                 && (seasonFilter.map(garment.wearableSeasons.contains) ?? true)
         }
+        if alphabetical {
+            return filtered.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        }
+        return Array(filtered.reversed())
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                WearHeader(title: "Dulapul tău", detail: wardrobeCount)
+                HStack(alignment: .top, spacing: 8) {
+                    WearHeader(title: "Dulapul meu", detail: wardrobeCount ?? "Garderoba ta începe aici.", eyebrow: "The Collection")
+                    if !store.storageUnavailable && !store.garments.isEmpty {
+                        WearCircleAction(symbol: "plus", label: "Adaugă haine") {
+                            searching = false
+                            adding = true
+                        }
+                        .accessibilityIdentifier("wardrobe-add")
+                    }
+                }
                 if store.storageUnavailable {
                     Label("Dulapul salvat nu a putut fi deschis.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(WearStyle.secondary)
                 } else if store.garments.isEmpty {
                     emptyWardrobe
-                } else {
-                    Button("Adaugă haine", systemImage: "plus") {
-                        searching = false
-                        adding = true
+                    Button { showingPersonalCollections = true } label: {
+                        WearToolRow(title: "Colecțiile mele", detail: "Organizează-ți piesele așa cum îți place.", symbol: "square.stack")
                     }
-                    .buttonStyle(WearButton())
-                    .accessibilityIdentifier("wardrobe-add")
-                }
-                if !store.storageUnavailable, FashionFeatures.pfieEnabled {
-                    Button("Stilul tău", systemImage: "sparkles") { showingFashionTools = true }
-                        .buttonStyle(WearButton(primary: false))
-                        .accessibilityIdentifier("wardrobe-fashion-tools")
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("wardrobe-personal-collections")
                 }
                 if !store.garments.isEmpty, !store.storageUnavailable { wardrobeBrowser }
+                if !store.storageUnavailable, FashionFeatures.pfieEnabled {
+                    Button { showingFashionTools = true } label: {
+                        WearToolRow(title: "Stilul meu", detail: "Profilul și instrumentele tale.", symbol: "sparkles")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("wardrobe-fashion-tools")
+                }
             }
             .padding(WearStyle.gutter)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(WearStyle.canvas.ignoresSafeArea())
         .sheet(isPresented: $adding) { WardrobeImportView() }
         .sheet(item: $editedGarment) { GarmentEditor(garment: $0, onBuildOutfit: onBuildOutfit, onReviewPlan: onReviewPlan) }
+        .sheet(isPresented: $showingPersonalCollections) {
+            PersonalCollectionsSheet(collections: personalCollections) { selected in
+                collection = .all
+                personalSelection = selected
+                showingPersonalCollections = false
+            }
+            .environment(store)
+        }
+        .alert("Colecțiile mele", isPresented: Binding(
+            get: { collectionError != nil },
+            set: { if !$0 { collectionError = nil } }
+        )) {
+            Button("OK") { collectionError = nil }
+        } message: {
+            Text(collectionError ?? "")
+        }
         .sheet(isPresented: $showingFashionTools) {
             FashionToolsHome(styleGarment: { garment in
                 showingFashionTools = false
@@ -77,10 +171,23 @@ struct WardrobeView: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             searchField
+            categoryChips
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { categoryFilter; wearMenu; seasonMenu }
+                HStack(spacing: 12) { collectionMenu; wearMenu; seasonMenu }
                     .fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading, spacing: 0) { categoryFilter; wearMenu; seasonMenu }
+                VStack(alignment: .leading, spacing: 0) { collectionMenu; wearMenu; seasonMenu }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    WearEyebrow(text: "\(garments.count) piese")
+                    Spacer(minLength: 8)
+                    sortMenu
+                    layoutMenu
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    WearEyebrow(text: "\(garments.count) piese")
+                    HStack { sortMenu; layoutMenu }
+                }
             }
             if isFiltering {
                 ViewThatFits(in: .horizontal) {
@@ -100,7 +207,9 @@ struct WardrobeView: View {
                     Text("Nicio piesă găsită")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(WearStyle.ink)
-                    Text("Încearcă alt termen sau schimbă filtrele.")
+                    Text(selectedPersonalCollection?.garmentIDs.isEmpty == true
+                         ? "Adaugă piese din Colecțiile mele."
+                         : "Încearcă alt termen sau schimbă filtrele.")
                         .font(.footnote)
                         .foregroundStyle(WearStyle.secondary)
                 }
@@ -109,19 +218,127 @@ struct WardrobeView: View {
                 .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 16))
                 .accessibilityIdentifier("wardrobe-no-results")
             } else {
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2),
-                    spacing: 12
-                ) {
-                    ForEach(garments) { garment in
-                        Button {
-                            searching = false
-                            editedGarment = garment
-                        } label: {
-                            garmentCard(garment)
+                if effectiveLayout == .list {
+                    LazyVStack(spacing: 0) {
+                        ForEach(garments) { garment in
+                            garmentLink(garment, list: true)
+                            Divider()
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("garment-\(garment.title)")
+                    }
+                } else {
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: effectiveLayout == .compact ? 3 : 2),
+                        spacing: 12
+                    ) {
+                        ForEach(garments) { garment in
+                            garmentLink(garment, list: false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var categoryChips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                categoryChip("Toate", option: nil)
+                ForEach(GarmentCategory.allCases.filter { option in
+                    store.garments.contains { $0.category == option }
+                }) { option in
+                    categoryChip(option.title, option: option)
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func categoryChip(_ title: String, option: GarmentCategory?) -> some View {
+        Button {
+            category = option
+        } label: {
+            WearChipLabel(title: title, selected: category == option)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(category == option ? .isSelected : [])
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            Picker("Ordine", selection: $alphabetical) {
+                Text("Cele mai recente").tag(false)
+                Text("Alfabetic").tag(true)
+            }
+        } label: {
+            Label(alphabetical ? "Alfabetic" : "Cele mai recente", systemImage: "chevron.down")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(WearStyle.editorialAccent)
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("wardrobe-sort")
+    }
+
+    private var layoutMenu: some View {
+        Menu {
+            ForEach(GalleryLayout.allCases) { mode in
+                Button {
+                    guard layout != mode else { return }
+                    layout = mode
+                    if !reduceMotion { UISelectionFeedbackGenerator().selectionChanged() }
+                } label: {
+                    Label(mode.title, systemImage: mode == layout ? "checkmark" : mode.symbol)
+                }
+                .accessibilityIdentifier("wardrobe-layout-\(mode.rawValue)")
+            }
+        } label: {
+            Image(systemName: effectiveLayout.symbol)
+                .font(.body.weight(.medium))
+                .foregroundStyle(WearStyle.editorialAccent)
+                .frame(width: 44, height: 44)
+                .background(WearStyle.surface, in: Circle())
+                .overlay { Circle().strokeBorder(WearStyle.editorialStrongBorder) }
+        }
+        .disabled(typeSize.isAccessibilitySize)
+        .accessibilityLabel("Mod de afișare")
+        .accessibilityValue(effectiveLayout.title)
+        .accessibilityIdentifier("wardrobe-layout")
+    }
+
+    private func garmentLink(_ garment: Garment, list: Bool) -> some View {
+        Button {
+            searching = false
+            editedGarment = garment
+        } label: {
+            if list {
+                HStack(spacing: 12) {
+                    GarmentPhoto(garment: garment)
+                        .frame(width: 74, height: 84)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    garmentLabels(garment)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .foregroundStyle(WearStyle.secondary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+            } else {
+                garmentCard(garment)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("garment-\(garment.title)")
+        .contextMenu {
+            if !personalCollections.storageUnavailable {
+                ForEach(personalCollections.collections) { group in
+                    let contains = group.garmentIDs.contains(garment.id)
+                    Button {
+                        do { try personalCollections.toggle(garment.id, in: group.id) }
+                        catch { collectionError = "Modificarea nu a putut fi salvată. Încearcă din nou." }
+                    } label: {
+                        Label(contains ? "Scoate din \(group.name)" : "Adaugă în \(group.name)",
+                              systemImage: contains ? "minus.circle" : "plus.circle")
                     }
                 }
             }
@@ -154,9 +371,9 @@ struct WardrobeView: View {
         .padding(.leading, 14)
         .padding(.trailing, search.isEmpty ? 14 : 2)
         .frame(minHeight: 48)
-        .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 16))
+        .background(WearStyle.surface, in: Capsule())
         .overlay {
-            RoundedRectangle(cornerRadius: 16).strokeBorder(WearStyle.border)
+            Capsule().strokeBorder(WearStyle.editorialStrongBorder)
                 .allowsHitTesting(false)
         }
     }
@@ -173,6 +390,8 @@ struct WardrobeView: View {
         Button {
             search = ""
             category = nil
+            collection = .all
+            personalSelection = nil
             wearFilter = .all
             seasonFilter = nil
             searching = false
@@ -227,21 +446,56 @@ struct WardrobeView: View {
         .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 24))
     }
 
-    private var categoryFilter: some View {
-        Menu {
-            Picker("Categorie", selection: $category) {
-                Text("Toate piesele").tag(GarmentCategory?.none)
-                ForEach(GarmentCategory.allCases.filter { option in
-                    store.garments.contains { $0.category == option }
-                }) { category in
-                    Text(category.title).tag(Optional(category))
+    private var collectionMenu: some View {
+        let today = CalendarDay.today
+        let wardrobeIDs = Set(store.garments.map(\.id))
+        return Menu {
+            Section("Colecții inteligente") {
+                ForEach(SmartCollection.allCases) { group in
+                    let count = store.garments.filter { group.includes($0, day: today) }.count
+                    Button {
+                        collection = group
+                        personalSelection = nil
+                    } label: {
+                        Label("\(group.title) · \(count)", systemImage: group == collection ? "checkmark" : "folder")
+                    }
+                    .accessibilityIdentifier("wardrobe-collection-\(group.rawValue)")
+                }
+            }
+            Section("Colecțiile mele") {
+                if !personalCollections.storageUnavailable {
+                    ForEach(personalCollections.collections) { group in
+                        Button {
+                            personalSelection = group.id
+                            collection = .all
+                        } label: {
+                            Label("\(group.name) · \(group.garmentIDs.intersection(wardrobeIDs).count)",
+                                  systemImage: group.id == personalSelection ? "checkmark" : (group.isFavorites ? "heart" : "folder"))
+                        }
+                        .accessibilityIdentifier(group.isFavorites ? "wardrobe-collection-favorites" : "wardrobe-collection-personal-\(group.id)")
+                    }
+                }
+                Button("Gestionează colecțiile", systemImage: "slider.horizontal.3") {
+                    searching = false
+                    showingPersonalCollections = true
+                }
+                .accessibilityIdentifier("wardrobe-personal-collections")
+            }
+            Section("Categorii") {
+                Picker("Categorie", selection: $category) {
+                    Text("Toate piesele").tag(GarmentCategory?.none)
+                    ForEach(GarmentCategory.allCases.filter { option in
+                        store.garments.contains { $0.category == option }
+                    }) { option in
+                        Text(option.title).tag(Optional(option))
+                    }
                 }
             }
         } label: {
-            Label(category?.title ?? "Toate piesele", systemImage: "line.3.horizontal.decrease")
+            Label(selectedPersonalCollection?.name ?? (collection == .all ? "Colecții" : collection.title), systemImage: "square.stack")
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
-                .foregroundStyle(WearStyle.accent)
+                .foregroundStyle(WearStyle.editorialAccent)
         }
         .accessibilityIdentifier("wardrobe-category-filter")
     }
@@ -266,39 +520,41 @@ struct WardrobeView: View {
     private func garmentCard(_ garment: Garment) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             GarmentPhoto(garment: garment)
-                .aspectRatio(1, contentMode: .fit)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(garment.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(WearStyle.ink)
-                Text(garment.category.title)
-                    .font(.caption)
-                    .foregroundStyle(WearStyle.secondary)
-                if garment.seasons != nil || garment.wearableSeasons != WearSeason.all {
-                    Text(garment.seasonLabel)
-                        .font(.caption)
-                        .foregroundStyle(WearStyle.secondary)
-                }
-                if garment.isSold {
-                    Label("Vândută", systemImage: "tag")
-                        .font(.caption)
-                        .foregroundStyle(WearStyle.secondary)
-                } else if !garment.isAvailable {
-                    Label("Indisponibilă", systemImage: "pause.circle")
-                        .font(.caption)
-                        .foregroundStyle(WearStyle.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-        }
-        .background(WearStyle.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay {
-            RoundedRectangle(cornerRadius: 16).strokeBorder(WearStyle.border)
+                .aspectRatio(1.05, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+            garmentLabels(garment)
+                .padding(.vertical, 8)
         }
         .accessibilityElement(children: .combine)
     }
+
+    private func garmentLabels(_ garment: Garment) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(garment.title)
+                .font(effectiveLayout == .compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                .foregroundStyle(WearStyle.ink)
+                .lineLimit(effectiveLayout == .compact ? 2 : nil)
+            Text(garment.category.title)
+                .font(.caption)
+                .foregroundStyle(WearStyle.secondary)
+            if effectiveLayout != .compact, garment.seasons != nil || garment.wearableSeasons != WearSeason.all {
+                Text(garment.seasonLabel)
+                    .font(.caption)
+                    .foregroundStyle(WearStyle.secondary)
+            }
+            if garment.isSold {
+                Label("Vândută", systemImage: "tag")
+                    .font(.caption)
+                    .foregroundStyle(WearStyle.secondary)
+            } else if !garment.isAvailable {
+                Label("Indisponibilă", systemImage: "pause.circle")
+                    .font(.caption)
+                    .foregroundStyle(WearStyle.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
 }
 
 struct GarmentEditor: View {
@@ -318,6 +574,9 @@ struct GarmentEditor: View {
     @State private var confirmDeletion = false
     @State private var confirmClose = false
     @State private var showComparison = false
+    @State private var showPhotoActions = false
+    @State private var framingSession: PhotoFramingSession?
+    @State private var showDetails = false
     @State private var message: String?
     @State private var analysisMessage: String?
     @State private var workspace = GarmentPhotoWorkspace()
@@ -329,28 +588,53 @@ struct GarmentEditor: View {
         self.onReviewPlan = onReviewPlan
         self.startAnalysis = startAnalysis
         _draft = State(initialValue: GarmentAttributeDraft(garment: garment, existing: true))
+        _original = State(initialValue: garment.photoShowsOriginal ?? false)
     }
 
     private var garment: Garment { draft.garment }
 
     private var hasUnsavedChanges: Bool {
         photo != nil || existing != garment
+            || (store.hasPhotoCutout(for: existing) && original != existing.photoShowsOriginal)
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    SmartImportHeading(title: garment.title)
                     photoSection
+                    WearHeader(title: garment.title, detail: garment.category.title + " · " + garment.style.title, eyebrow: "Piesă din dulap")
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { detailChips }
+                        VStack(alignment: .leading, spacing: 8) { detailChips }
+                    }
+                    if garment.isAvailable {
+                        Button(hasUnsavedChanges ? "Salvează și fă o ținută" : "Creează o ținută cu asta",
+                               systemImage: "sparkles", action: buildOutfit)
+                            .buttonStyle(WearButton())
+                            .disabled(working)
+                            .accessibilityIdentifier("garment-build-outfit")
+                    }
                     if showComparison {
                         GarmentSuggestionComparison(draft: $draft)
                     }
                     if let analysisMessage {
                         Text(analysisMessage).font(.subheadline).foregroundStyle(WearStyle.secondary)
                     }
-                    GarmentAttributeFields(draft: $draft, importing: false)
-                        .disabled(working)
+                    HStack {
+                        Text("Detalii").font(WearStyle.title).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Button(showDetails ? "Restrânge" : "Editează") { showDetails.toggle() }
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("garment-edit-details")
+                    }
+                    if showDetails || showComparison {
+                        GarmentAttributeFields(draft: $draft, importing: false)
+                            .disabled(working)
+                    } else {
+                        detailSummary
+                    }
                     calendarReview
                     actions
                     history
@@ -360,6 +644,8 @@ struct GarmentEditor: View {
                     Button("Șterge piesa", role: .destructive) { confirmDeletion = true }.frame(minHeight: 44)
                 }
                 .padding(WearStyle.gutter)
+                .frame(maxWidth: 600)
+                .frame(maxWidth: .infinity)
             }
             .foregroundStyle(WearStyle.editorialInk)
             .scrollDismissesKeyboard(.interactively)
@@ -401,6 +687,15 @@ struct GarmentEditor: View {
                 selection = nil
                 Task { await loadPhoto(.library(selected)) }
             }
+            .sheet(item: $framingSession) { session in
+                PhotoFramingEditor(session: session) { updated in
+                    var edited = garment
+                    let framing = updated.isIdentity ? nil : updated
+                    if session.isCutout { edited.cutoutPhotoFraming = framing }
+                    else { edited.originalPhotoFraming = framing }
+                    draft.edit(edited)
+                }
+            }
             .fullScreenCover(isPresented: $camera) {
                 GarmentCamera { captured in
                     camera = false
@@ -413,22 +708,68 @@ struct GarmentEditor: View {
         .interactiveDismissDisabled(working || hasUnsavedChanges)
     }
 
-    @ViewBuilder private var photoSection: some View {
-        if let photo {
-            SmartImportPreview(url: (original ? photo.original : photo.cutout ?? photo.original).full,
-                               label: "Fotografia piesei")
-                .frame(height: 288)
-                .clipShape(RoundedRectangle(cornerRadius: 24))
-        } else if let url = store.photoURL(for: existing, thumbnail: false) {
-            SmartImportPreview(url: url, label: "Fotografia piesei")
-                .frame(height: 288)
-                .clipShape(RoundedRectangle(cornerRadius: 24))
+    @ViewBuilder private var detailChips: some View {
+        WearChipLabel(title: garment.isAvailable ? "Disponibilă" : (garment.isSold ? "Vândută" : "Indisponibilă"),
+                      symbol: garment.isAvailable ? "checkmark" : nil, selected: garment.isAvailable)
+        WearChipLabel(title: garment.seasonLabel)
+    }
+
+    private var detailSummary: some View {
+        VStack(spacing: 12) {
+            LabeledContent("Culoare", value: garment.color.title)
+            Divider()
+            LabeledContent("Stil", value: garment.style.title)
+            Divider()
+            LabeledContent("Sezoane", value: garment.seasonLabel)
         }
+        .font(.subheadline)
+        .foregroundStyle(WearStyle.ink)
+    }
+
+    private var displayedPhotoURL: URL? {
+        photo.map { (original ? $0.original : $0.cutout ?? $0.original).full }
+            ?? store.photoDisplayURL(for: existing, thumbnail: false, showsOriginal: original)
+    }
+
+    @ViewBuilder private var photoSection: some View {
+        let savedCutout = photo == nil && store.hasPhotoCutout(for: existing)
+        if let url = displayedPhotoURL {
+            let cutout = url.pathExtension == "png"
+            let frame = cutout ? garment.cutoutPhotoFraming : garment.originalPhotoFraming
+            let fallbackURL = cutout ? (photo?.original.full ?? store.photoURL(for: existing, thumbnail: false)) : nil
+            SmartImportPreview(url: url, label: "Fotografia piesei", framing: frame, fallbackURL: fallbackURL,
+                               fallbackFraming: cutout ? garment.originalPhotoFraming : nil)
+                .frame(height: 288)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+            if photo?.cutout != nil || savedCutout {
+                VStack(alignment: .leading, spacing: 8) {
+                    WearEyebrow(text: "Photo Studio")
+                    Picker("Prezentarea fotografiei", selection: $original) {
+                        Text("Decupată").tag(false)
+                        Text("Originală").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("garment-photo-presentation")
+                    .disabled(working)
+                }
+            }
+        } else {
+            GarmentPhoto(garment: existing, fullSize: true)
+                .frame(height: 220)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .accessibilityLabel("Piesă fără fotografie")
+        }
+        Button {
+            showPhotoActions.toggle()
+        } label: {
+            Label(showPhotoActions ? "Ascunde opțiunile foto" : "Opțiuni fotografie", systemImage: "ellipsis.circle")
+                .font(.subheadline.weight(.medium))
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("garment-photo-actions")
+        if showPhotoActions || working || startAnalysis {
         SmartImportCard {
             if working { ProgressView("Analizăm fotografia…").frame(minHeight: 44) }
-            if photo?.cutout != nil {
-                Toggle("Păstrează fundalul", isOn: $original).frame(minHeight: 44)
-            }
             PhotosPicker(selection: $selection, matching: .images, preferredItemEncoding: .compatible) {
                 Label(existing.photoID == nil ? "Adaugă o poză" : "Schimbă poza", systemImage: "photo.on.rectangle")
                     .frame(minHeight: 44)
@@ -437,6 +778,27 @@ struct GarmentEditor: View {
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                 Button("Fotografiază", systemImage: "camera") { camera = true }.frame(minHeight: 44)
             }
+            if let url = displayedPhotoURL {
+                Button("Ajustează încadrarea", systemImage: "crop") {
+                    let isCutout = url.pathExtension == "png"
+                    let framing = isCutout ? garment.cutoutPhotoFraming : garment.originalPhotoFraming
+                    framingSession = PhotoFramingSession(url: url, isCutout: isCutout, initial: framing ?? .init())
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("garment-photo-framing")
+            }
+            if !hasUnsavedChanges && store.canRestorePriorPhoto(for: existing) {
+                Button("Restaurează poza precedentă", systemImage: "arrow.uturn.backward") {
+                    do {
+                        try store.restorePriorPhoto(for: existing)
+                        dismiss()
+                    } catch {
+                        message = "Poza precedentă nu a putut fi restaurată. Încearcă din nou."
+                    }
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("garment-restore-photo")
+            }
             if existing.photoID != nil || photo != nil {
                 Button("Reanalizează poza", systemImage: "viewfinder") { Task { await reanalyze() } }
                     .frame(minHeight: 44)
@@ -444,6 +806,7 @@ struct GarmentEditor: View {
             }
         }
         .disabled(working)
+        }
     }
 
     @ViewBuilder private var calendarReview: some View {
@@ -468,12 +831,6 @@ struct GarmentEditor: View {
 
     private var actions: some View {
         SmartImportCard {
-            if garment.isAvailable {
-                Button(hasUnsavedChanges ? "Salvează și fă o ținută" : "Fă-mi o ținută cu asta",
-                       systemImage: "pin", action: buildOutfit)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("garment-build-outfit")
-            }
             if !garment.isSold {
                 Toggle("Disponibilă pentru ținute", isOn: Binding(
                     get: { garment.isAvailable },
@@ -554,6 +911,10 @@ struct GarmentEditor: View {
             photo = staged
             original = false
             draft.replacePhoto()
+            var reset = garment
+            reset.originalPhotoFraming = nil
+            reset.cutoutPhotoFraming = nil
+            draft.edit(reset)
             draft.updateAssessment(assessment, apply: false)
             showComparison = true
         } catch {
@@ -563,10 +924,11 @@ struct GarmentEditor: View {
 
     private func persist() -> Bool {
         do {
-            var bytes: Data?
-            if let photo { bytes = try Data(contentsOf: (original ? photo.original : photo.cutout ?? photo.original).full) }
+            let bytes = try photo.map { try Data(contentsOf: $0.original.full) }
+            let cutout = try photo?.cutout.map { try Data(contentsOf: $0.full) }
+            let source = try photo?.originalSourceURL.map { try Data(contentsOf: $0, options: .mappedIfSafe) }
             try store.save(draft.confirmed(), photo: bytes, palette: photo?.palette, paletteEstimated: photo?.paletteEstimated ?? false,
-                           evidence: draft.assessment?.evidence)
+                           evidence: draft.assessment?.evidence, cutout: cutout, originalSource: source, showsOriginal: original)
             return true
         } catch {
             message = "Piesa nu a putut fi salvată. Încearcă din nou."
@@ -590,6 +952,74 @@ struct GarmentEditor: View {
             dismiss()
         } catch {
             message = "Piesa nu a putut fi ștearsă. Încearcă din nou."
+        }
+    }
+}
+
+private struct PhotoFramingSession: Identifiable {
+    let id = UUID()
+    let url: URL
+    let isCutout: Bool
+    let initial: GarmentPhotoFraming
+}
+
+private struct PhotoFramingEditor: View {
+    let session: PhotoFramingSession
+    let apply: (GarmentPhotoFraming) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var framing: GarmentPhotoFraming
+
+    init(session: PhotoFramingSession, apply: @escaping (GarmentPhotoFraming) -> Void) {
+        self.session = session
+        self.apply = apply
+        _framing = State(initialValue: session.initial)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    SmartImportPreview(url: session.url, label: "Previzualizarea încadrării", framing: framing)
+                        .frame(height: 256)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                    SmartImportCard {
+                        slider("Apropiere", value: $framing.zoom, range: 1...3)
+                        slider("Poziție orizontală", value: $framing.horizontal, range: 0...1)
+                            .disabled(framing.isIdentity)
+                        slider("Poziție verticală", value: $framing.vertical, range: 0...1)
+                            .disabled(framing.isIdentity)
+                        Button("Resetează încadrarea") { framing = .init() }
+                            .frame(minHeight: 44)
+                    }
+                    Text("Încadrarea schimbă doar afișarea. Fotografia rămâne neschimbată.")
+                        .font(.footnote)
+                        .foregroundStyle(WearStyle.secondary)
+                }
+                .padding(WearStyle.gutter)
+                .frame(maxWidth: 600)
+                .frame(maxWidth: .infinity)
+            }
+            .background(WearStyle.canvas.ignoresSafeArea())
+            .navigationTitle("Încadrează fotografia")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Anulează") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Aplică") { apply(framing); dismiss() }
+                }
+            }
+        }
+        .tint(WearStyle.editorialAccent)
+    }
+
+    private func slider(_ label: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).font(.subheadline)
+                .accessibilityHidden(true)
+            Slider(value: value, in: range, step: 0.05) { Text(label) }
+                .frame(minHeight: 44)
         }
     }
 }
@@ -630,6 +1060,273 @@ struct GarmentCamera: UIViewControllerRepresentable {
                 image.draw(in: CGRect(origin: .zero, size: size))
             }
             onFinish(reduced.jpegData(compressionQuality: 0.9))
+        }
+    }
+}
+
+struct PersonalGarmentCollection: Identifiable, Codable, Equatable {
+    static let favoritesID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+
+    let id: UUID
+    var name: String
+    var garmentIDs: Set<UUID>
+
+    var isFavorites: Bool { id == Self.favoritesID }
+
+    static var favorites: Self { .init(id: favoritesID, name: "Favorite", garmentIDs: []) }
+}
+
+/// A versioned, local-only sidecar. It stores identifiers, not garment copies, and never modifies wardrobe.json.
+@MainActor
+@Observable
+final class PersonalCollectionsStore {
+    enum Failure: Error, Equatable { case invalidName, duplicateName, missingCollection, unavailable }
+    private struct Archive: Codable {
+        var version = 1
+        var collections: [PersonalGarmentCollection]
+    }
+
+    private(set) var collections: [PersonalGarmentCollection] = [.favorites]
+    private(set) var storageUnavailable = false
+    private let file: URL
+
+    init(file: URL? = nil) {
+        self.file = file ?? Self.defaultFile()
+        do {
+            let archive = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: self.file))
+            guard archive.version == 1, Set(archive.collections.map(\.id)).count == archive.collections.count else {
+                throw Failure.unavailable
+            }
+            var restored = archive.collections
+            if let index = restored.firstIndex(where: \.isFavorites) {
+                restored[index].name = PersonalGarmentCollection.favorites.name
+            } else {
+                restored.insert(.favorites, at: 0)
+            }
+            collections = restored
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            // An existing wardrobe needs no data migration until the first collection edit.
+        } catch {
+            // Never replace a file whose contents we could not read or understand.
+            storageUnavailable = true
+        }
+    }
+
+    @discardableResult
+    func save(id: UUID? = nil, name: String, garmentIDs: Set<UUID>) throws -> UUID {
+        let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty, cleaned.count <= 40, cleaned.rangeOfCharacter(from: .newlines) == nil else {
+            throw Failure.invalidName
+        }
+        if collections.contains(where: {
+            $0.id != id && $0.name.compare(cleaned, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }) { throw Failure.duplicateName }
+
+        var next = collections
+        if let id {
+            guard let index = next.firstIndex(where: { $0.id == id }) else { throw Failure.missingCollection }
+            if !next[index].isFavorites { next[index].name = cleaned }
+            next[index].garmentIDs = garmentIDs
+            try persist(next)
+            return id
+        }
+        let created = PersonalGarmentCollection(id: UUID(), name: cleaned, garmentIDs: garmentIDs)
+        next.append(created)
+        try persist(next)
+        return created.id
+    }
+
+    func delete(_ id: UUID) throws {
+        guard id != PersonalGarmentCollection.favoritesID, collections.contains(where: { $0.id == id }) else {
+            throw Failure.missingCollection
+        }
+        try persist(collections.filter { $0.id != id })
+    }
+
+    func toggle(_ garment: UUID, in collection: UUID) throws {
+        guard var group = collections.first(where: { $0.id == collection }) else { throw Failure.missingCollection }
+        if group.garmentIDs.remove(garment) == nil { group.garmentIDs.insert(garment) }
+        try save(id: group.id, name: group.name, garmentIDs: group.garmentIDs)
+    }
+
+    private func persist(_ next: [PersonalGarmentCollection]) throws {
+        guard !storageUnavailable else { throw Failure.unavailable }
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(Archive(collections: next)).write(to: file, options: .atomic)
+        collections = next
+    }
+
+    private static func defaultFile() -> URL {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if SmartImportQA.active || arguments.contains("-wearthis-qa-empty") || arguments.contains("-wearthis-qa-seasonal-fixture") {
+            let prefix = "-wearthis-qa-wardrobe="
+            let sessionID = arguments.first { $0.hasPrefix(prefix) }
+                .flatMap { UUID(uuidString: String($0.dropFirst(prefix.count))) } ?? UUID()
+            return URL.temporaryDirectory.appending(path: "wearthis-ui-test-collections-\(sessionID.uuidString).json")
+        }
+        #endif
+        return URL.applicationSupportDirectory.appending(path: "WearThis/personal-collections.json")
+    }
+}
+
+private struct PersonalCollectionsSheet: View {
+    private struct Edit: Identifiable {
+        var id = UUID()
+        var existing: PersonalGarmentCollection?
+        var name = ""
+    }
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(WardrobeStore.self) private var store
+    let collections: PersonalCollectionsStore
+    let onSelect: (UUID) -> Void
+    @State private var edit: Edit?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if collections.storageUnavailable {
+                    Label("Colecțiile salvate nu au putut fi deschise. Fișierul nu a fost modificat.",
+                          systemImage: "exclamationmark.triangle")
+                } else {
+                    Section {
+                        ForEach(collections.collections) { group in
+                            collectionRow(group)
+                        }
+                    } footer: {
+                        Text("O piesă poate face parte din mai multe colecții. Ștergerea unei colecții nu șterge hainele din dulap.")
+                    }
+                    Menu("Colecție nouă", systemImage: "plus") {
+                        Button("Nume personalizat") { edit = Edit() }
+                        ForEach(["Birou", "Vacanță", "Capsulă de sezon", "Evenimente"], id: \.self) { name in
+                            if !collections.collections.contains(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) {
+                                Button(name) { edit = Edit(name: name) }
+                            }
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("personal-collection-new")
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(WearStyle.canvas)
+            .navigationTitle("Colecțiile mele")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Închide") { dismiss() } } }
+            .sheet(item: $edit) { item in
+                PersonalCollectionEditor(collections: collections, existing: item.existing, name: item.name)
+                    .environment(store)
+            }
+        }
+        .tint(WearStyle.editorialAccent)
+    }
+
+    private func collectionRow(_ group: PersonalGarmentCollection) -> some View {
+        let count = store.garments.lazy.filter { group.garmentIDs.contains($0.id) }.count
+        return HStack(spacing: 12) {
+            Button { onSelect(group.id) } label: {
+                Label("\(group.name) · \(count)", systemImage: group.isFavorites ? "heart" : "folder")
+                    .foregroundStyle(WearStyle.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+            Button {
+                edit = Edit(existing: group, name: group.name)
+            } label: {
+                Image(systemName: "pencil")
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Editează \(group.name)")
+        }
+    }
+}
+
+private struct PersonalCollectionEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(WardrobeStore.self) private var store
+    let collections: PersonalCollectionsStore
+    let existing: PersonalGarmentCollection?
+    @State private var name: String
+    @State private var selected: Set<UUID>
+    @State private var search = ""
+    @State private var confirmDelete = false
+    @State private var error: String?
+
+    init(collections: PersonalCollectionsStore, existing: PersonalGarmentCollection?, name: String) {
+        self.collections = collections
+        self.existing = existing
+        _name = State(initialValue: name)
+        _selected = State(initialValue: existing?.garmentIDs ?? [])
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if existing?.isFavorites != true {
+                    Section("Nume") {
+                        TextField("Numele colecției", text: $name)
+                            .accessibilityIdentifier("personal-collection-name")
+                    }
+                }
+                Section("Piese din dulap") {
+                    if store.garments.isEmpty {
+                        Text("Adaugă mai întâi o piesă în dulap.")
+                            .foregroundStyle(WearStyle.secondary)
+                    } else {
+                        TextField("Caută o piesă", text: $search)
+                        ForEach(store.garments.filter { $0.matchesSearch(search.split(whereSeparator: \.isWhitespace)) }) { garment in
+                            Button {
+                                if selected.remove(garment.id) == nil { selected.insert(garment.id) }
+                            } label: {
+                                Label(garment.title, systemImage: selected.contains(garment.id) ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(WearStyle.ink)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected.contains(garment.id) ? .isSelected : [])
+                        }
+                    }
+                }
+                if let existing, !existing.isFavorites {
+                    Button("Șterge colecția", role: .destructive) { confirmDelete = true }
+                        .frame(minHeight: 44)
+                }
+                if let error {
+                    Label(error, systemImage: "exclamationmark.circle").foregroundStyle(WearStyle.editorialAccent)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(WearStyle.canvas)
+            .navigationTitle(existing?.name ?? "Colecție nouă")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Renunță") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Salvează", action: save) }
+            }
+            .confirmationDialog("Ștergi această colecție?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Șterge colecția", role: .destructive) {
+                    guard let existing else { return }
+                    do { try collections.delete(existing.id); dismiss() }
+                    catch { self.error = "Colecția nu a putut fi ștearsă." }
+                }
+            } message: { Text("Piesele din dulap nu vor fi șterse.") }
+        }
+        .tint(WearStyle.editorialAccent)
+    }
+
+    private func save() {
+        do {
+            try collections.save(id: existing?.id, name: name,
+                                 garmentIDs: selected.intersection(Set(store.garments.map(\.id))))
+            dismiss()
+        } catch PersonalCollectionsStore.Failure.invalidName {
+            error = "Alege un nume între 1 și 40 de caractere, pe un singur rând."
+        } catch PersonalCollectionsStore.Failure.duplicateName {
+            error = "Ai deja o colecție cu acest nume."
+        } catch {
+            self.error = "Colecția nu a putut fi salvată. Încearcă din nou."
         }
     }
 }

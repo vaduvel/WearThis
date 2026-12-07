@@ -425,6 +425,54 @@ final class WardrobeStore: TasteLearning {
         garment.photoID.map { photoURL(id: $0, thumbnail: thumbnail) }
     }
 
+    func photoDisplayURL(for garment: Garment, thumbnail: Bool = true, showsOriginal: Bool? = nil) -> URL? {
+        guard let id = garment.photoID else { return nil }
+        if (showsOriginal ?? garment.photoShowsOriginal) == false {
+            let derived = cutoutURL(id: id, thumbnail: thumbnail)
+            if FileManager.default.fileExists(atPath: derived.path) { return derived }
+        }
+        return photoURL(id: id, thumbnail: thumbnail)
+    }
+
+    func hasPhotoCutout(for garment: Garment) -> Bool {
+        guard let id = garment.photoID, garment.photoShowsOriginal != nil else { return false }
+        return FileManager.default.fileExists(atPath: cutoutURL(id: id, thumbnail: false).path)
+    }
+
+    func canRestorePriorPhoto(for garment: Garment) -> Bool {
+        guard let id = garment.priorPhotos?.last?.id else { return false }
+        return FileManager.default.fileExists(atPath: photoURL(id: id, thumbnail: false).path)
+    }
+
+    // Restore the previous revision without rewriting either photo or reusing its
+    // invalidated classification evidence. A subsequent analysis uses the restored original.
+    func restorePriorPhoto(for garment: Garment) throws {
+        var updated = data
+        guard let index = updated.garments.firstIndex(where: { $0.id == garment.id && $0.photoID == garment.photoID }),
+              let oldID = updated.garments[index].photoID,
+              var prior = updated.garments[index].priorPhotos,
+              let restored = prior.popLast(), restored.id != oldID,
+              !updated.garments.contains(where: { $0.id != garment.id && $0.photoID == restored.id })
+        else { throw CocoaError(.fileReadNoSuchFile) }
+        let canonical = photoURL(id: restored.id, thumbnail: false)
+        let bytes = try Data(contentsOf: canonical, options: .mappedIfSafe)
+        prior.append(archivedPhoto(updated.garments[index], id: oldID))
+        updated.garments[index].priorPhotos = prior
+        updated.garments[index].photoID = restored.id
+        updated.garments[index].photoDigest = restored.digest ?? GarmentVisualEvidence.fingerprint(bytes)
+        updated.garments[index].photoShowsOriginal = restored.showsOriginal
+        updated.garments[index].originalPhotoFraming = restored.originalFraming
+        updated.garments[index].cutoutPhotoFraming = restored.cutoutFraming
+        for field in (updated.garments[index].attributeProvenance ?? [:]).keys {
+            updated.garments[index].attributeProvenance?[field]?.original = nil
+        }
+        updated.fashionProfiles.removeValue(forKey: garment.id)
+        updated.classification.invalidate(oldID)
+        updated.classification.invalidate(restored.id)
+        updated.plan = recurringPlan(for: updated, today: .today)
+        try commit(updated)
+    }
+
     var smartImportContext: GarmentImportContext {
         let digests = Set(data.garments.compactMap { $0.photoDigest ?? data.fashionProfiles[$0.id]?.fingerprint })
         return .init(analyzer: .init(provider: importProvider), history: data.classification, existingDigests: digests)
@@ -514,13 +562,18 @@ final class WardrobeStore: TasteLearning {
         do {
             for piece in pieces where piece.category != .unknown && known.insert(piece.id).inserted {
                 let photoID = piece.evidence?.photoRevision ?? UUID()
+                try ensureNewPhotoID(photoID)
                 photoIDs.append(photoID)
                 let photo = try Data(contentsOf: piece.photoURL)
-                try writePhoto(photo, id: photoID)
+                let cutout = try piece.cutoutURL.map { try Data(contentsOf: $0) }
+                let source = try piece.originalSourceURL.map { try Data(contentsOf: $0, options: .mappedIfSafe) }
+                try writePhoto(photo, id: photoID, cutout: cutout, originalSource: source)
                 var garment = piece.reviewed ?? Garment(id: piece.id, category: piece.category, seasons: piece.seasons)
                 garment.id = piece.id
                 garment.category = piece.category
                 garment.photoID = photoID
+                garment.photoShowsOriginal = cutout == nil ? nil : piece.showsOriginal
+                garment.priorPhotos = nil
                 garment.addedOn = today
                 garment.photoDigest = piece.evidence?.digest ?? GarmentVisualEvidence.fingerprint(photo)
                 updated.garments.append(garment)
@@ -543,11 +596,22 @@ final class WardrobeStore: TasteLearning {
     }
 
     func save(_ garment: Garment, photo: Data?, palette: [FashionSwatch]? = nil, paletteEstimated: Bool = false,
-              evidence: GarmentVisualEvidence? = nil) throws {
+              evidence: GarmentVisualEvidence? = nil, cutout: Data? = nil, originalSource: Data? = nil,
+              showsOriginal: Bool? = nil) throws {
         var updatedGarment = garment
         let previous = garments.first { $0.id == garment.id }
         let photoID = photo == nil ? previous?.photoID : (evidence?.photoRevision ?? UUID())
         updatedGarment.photoID = photoID
+        updatedGarment.priorPhotos = previous?.priorPhotos
+        if let previous, let oldID = previous.photoID, oldID != photoID {
+            updatedGarment.priorPhotos = (previous.priorPhotos ?? []) + [archivedPhoto(previous, id: oldID)]
+        }
+        if photo != nil {
+            if let photoID { try ensureNewPhotoID(photoID) }
+            updatedGarment.photoShowsOriginal = cutout == nil ? nil : (showsOriginal ?? false)
+        } else {
+            updatedGarment.photoShowsOriginal = previous?.photoShowsOriginal.map { showsOriginal ?? $0 }
+        }
         updatedGarment.photoDigest = photo.map { evidence?.digest ?? GarmentVisualEvidence.fingerprint($0) } ?? previous?.photoDigest
         if let previous, previous.category != updatedGarment.category,
            let subtype = updatedGarment.fashionAttributes?.subtype,
@@ -564,7 +628,7 @@ final class WardrobeStore: TasteLearning {
 
         do {
             if let photo, let photoID {
-                try writePhoto(photo, id: photoID)
+                try writePhoto(photo, id: photoID, cutout: cutout, originalSource: originalSource)
             }
             var updated = data
             if let index = updated.garments.firstIndex(where: { $0.id == garment.id }) {
@@ -592,19 +656,20 @@ final class WardrobeStore: TasteLearning {
             if photo != nil, let photoID { removePhotos(id: photoID) }
             throw error
         }
-
-        if let oldID = previous?.photoID, oldID != photoID { removePhotos(id: oldID) }
     }
 
     func remove(_ garment: Garment) throws {
         var updated = data
-        let retiredPhoto = updated.garments.first { $0.id == garment.id }?.photoID
+        let retiredGarment = updated.garments.first { $0.id == garment.id }
+        let retiredPhoto = retiredGarment?.photoID
         updated.garments.removeAll { $0.id == garment.id }
         updated.fashionProfiles.removeValue(forKey: garment.id)
         updated.classification.invalidate(retiredPhoto)
         updated.plan = recurringPlan(for: updated, today: .today)
         try commit(updated)
-        if let retiredPhoto { removePhotos(id: retiredPhoto) }
+        let retainedPhotoIDs = Set(updated.garments.flatMap { ($0.priorPhotos ?? []).map(\.id) + [$0.photoID].compactMap { $0 } })
+        let retiredIDs = (retiredGarment?.priorPhotos ?? []).map(\.id) + [retiredPhoto].compactMap { $0 }
+        for id in retiredIDs where !retainedPhotoIDs.contains(id) { removePhotos(id: id) }
     }
 
     func commit(_ updated: WearThisData) throws {
@@ -742,16 +807,47 @@ final class WardrobeStore: TasteLearning {
         directory.appending(path: "\(id.uuidString)\(thumbnail ? "-thumb" : "").jpg")
     }
 
-    private func writePhoto(_ photo: Data, id: UUID) throws {
+    private func archivedPhoto(_ garment: Garment, id: UUID) -> GarmentPhotoArchive {
+        .init(id: id, digest: garment.photoDigest, showsOriginal: garment.photoShowsOriginal,
+              originalFraming: garment.originalPhotoFraming, cutoutFraming: garment.cutoutPhotoFraming)
+    }
+
+    private func cutoutURL(id: UUID, thumbnail: Bool) -> URL {
+        directory.appending(path: "\(id.uuidString)-cutout-v1\(thumbnail ? "-thumb" : "").png")
+    }
+
+    private func originalSourceURL(id: UUID) -> URL {
+        directory.appending(path: "\(id.uuidString)-source-v1")
+    }
+
+    private func allPhotoURLs(id: UUID) -> [URL] {
+        [photoURL(id: id, thumbnail: false), photoURL(id: id, thumbnail: true),
+         cutoutURL(id: id, thumbnail: false), cutoutURL(id: id, thumbnail: true), originalSourceURL(id: id)]
+    }
+
+    private func ensureNewPhotoID(_ id: UUID) throws {
+        guard !data.garments.contains(where: { $0.photoID == id || $0.priorPhotos?.contains(where: { $0.id == id }) == true }),
+              !allPhotoURLs(id: id).contains(where: { FileManager.default.fileExists(atPath: $0.path) })
+        else { throw CocoaError(.fileWriteFileExists) }
+    }
+
+    private func writePhoto(_ photo: Data, id: UUID, cutout: Data?, originalSource: Data?) throws {
         let thumbnail = try GarmentImages.thumbnail(from: photo)
+        let cutoutThumbnail = try cutout.map { try GarmentImages.thumbnail(from: $0, preserveAlpha: true) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try photo.write(to: photoURL(id: id, thumbnail: false), options: .atomic)
         try thumbnail.write(to: photoURL(id: id, thumbnail: true), options: .atomic)
+        if let cutout, let cutoutThumbnail {
+            try cutout.write(to: cutoutURL(id: id, thumbnail: false), options: .atomic)
+            try cutoutThumbnail.write(to: cutoutURL(id: id, thumbnail: true), options: .atomic)
+        }
+        if let originalSource, originalSource != photo {
+            try originalSource.write(to: originalSourceURL(id: id), options: .atomic)
+        }
     }
 
     private func removePhotos(id: UUID) {
-        try? FileManager.default.removeItem(at: photoURL(id: id, thumbnail: false))
-        try? FileManager.default.removeItem(at: photoURL(id: id, thumbnail: true))
+        for url in allPhotoURLs(id: id) { try? FileManager.default.removeItem(at: url) }
     }
 
     private func recurringPlan(for updated: WearThisData, today: CalendarDay) -> [PlannedLook] {

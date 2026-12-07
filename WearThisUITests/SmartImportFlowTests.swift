@@ -5,7 +5,10 @@ final class SmartImportFlowTests: XCTestCase {
         let app = launch(style: "Light")
         openImport(app)
         snapshot("Smart Import Light – photo entry")
-        app.buttons["smart-import-qa-photos"].tap()
+        let samples = app.buttons["smart-import-qa-photos"]
+        reveal(samples, in: app)
+        XCTAssertTrue(samples.isHittable)
+        samples.tap()
 
         let photo = element("import-garment-photo", in: app)
         XCTAssertTrue(photo.waitForExistence(timeout: 12))
@@ -37,7 +40,10 @@ final class SmartImportFlowTests: XCTestCase {
     @MainActor func testMixedBatchBulkSelectionAndDarkAppearance() {
         let app = launch(style: "Dark", extra: ["-wearthis-qa-import-three"])
         openImport(app)
-        app.buttons["smart-import-qa-photos"].tap()
+        let samples = app.buttons["smart-import-qa-photos"]
+        reveal(samples, in: app)
+        XCTAssertTrue(samples.isHittable)
+        samples.tap()
         let select = app.buttons["import-select-rows"]
         XCTAssertTrue(select.waitForExistence(timeout: 12))
         waitUntilEnabled(select)

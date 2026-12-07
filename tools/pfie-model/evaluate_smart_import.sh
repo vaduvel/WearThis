@@ -18,6 +18,7 @@ xcrun swiftc -O -swift-version 6 -module-name SmartImportEvaluation \
     WearThis/Fashion/FashionRecommendation.swift WearThis/Fashion/FashionScoring.swift WearThis/Fashion/FashionTaste.swift \
     WearThis/Fashion/GarmentAttributeDraft.swift WearThis/Fashion/GarmentCorrectionEngine.swift \
     WearThis/Fashion/GarmentPhotoAssessment.swift WearThis/Fashion/RecommendationCache.swift \
-    WearThis/Fashion/TasteReplay.swift tools/pfie-model/evaluate_smart_import.swift -o "$binary"
+    WearThis/Fashion/TasteReplay.swift tools/pfie-model/smart_import_hybrid.swift \
+    tools/pfie-model/evaluate_smart_import.swift -o "$binary"
 cd - >/dev/null
 "$binary" "$@"

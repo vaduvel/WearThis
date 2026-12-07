@@ -147,7 +147,8 @@ struct SmartImportTests {
         var adjusted = draft.garment
         adjusted.setAttribute(.subtype, value: FashionSubtype.chinos.rawValue)
         draft.edit(adjusted, at: date)
-        try store.save(draft.confirmed(), photo: makePhoto(0).original, evidence: photo.evidence)
+        let initialPhoto = try makePhoto(0).original
+        try store.save(draft.confirmed(), photo: initialPhoto, evidence: photo.evidence)
         let old = try #require(store.garments.first)
         #expect(store.classificationHistory.events.map(\.attribute) == [.subtype])
         #expect(store.classificationHistory.events.first?.categoryScope == .trousers)
@@ -165,13 +166,18 @@ struct SmartImportTests {
         #expect(saved.id == old.id)
         #expect(saved.photoID != old.photoID)
         let oldURL = try #require(store.photoURL(for: old, thumbnail: false))
-        #expect(!FileManager.default.fileExists(atPath: oldURL.path))
+        #expect(try Data(contentsOf: oldURL) == initialPhoto)
+        let reopened = WardrobeStore(directory: directory)
+        let persisted = try #require(reopened.garments.first)
+        #expect(persisted.priorPhotos?.last?.id == old.photoID)
+        #expect(reopened.canRestorePriorPhoto(for: persisted))
         #expect(store.classificationHistory.evidence(for: old.photoID) == nil)
         #expect(store.classificationHistory.events.isEmpty)
         #expect(saved.category == .trousers)
         #expect(saved.fashionAttributes?.subtype == .chinos)
         try store.remove(saved)
         #expect(store.classificationHistory.evidence(for: saved.photoID) == nil)
+        #expect(!FileManager.default.fileExists(atPath: oldURL.path))
     }
 
     @Test func reanalysisComparesConfirmedInformationUntilTheUserChoosesAReplacement() throws {

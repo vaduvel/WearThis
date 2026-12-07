@@ -41,4 +41,7 @@ jobs:
         run: |
           xcrun simctl bootstatus "$WEARTHIS_SIMULATOR" -b
           xcrun simctl ui "$WEARTHIS_SIMULATOR" appearance dark
-          xcodebuild -project WearThis.xcodeproj -scheme WearThis +            -destination "id=$WEARTHIS_SIMULATOR" -parallel-testing-enabled NO +            -derivedDataPath "$RUNNER_TEMP/wearthis-derived" +            -resultBundlePath "$RUNNER_TEMP/wearthis.xcresult" CODE_SIGNING_ALLOWED=NO test
+          xcodebuild -project WearThis.xcodeproj -scheme WearThis \
+            -destination "id=$WEARTHIS_SIMULATOR" -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/wearthis-derived" \
+            -resultBundlePath "$RUNNER_TEMP/wearthis.xcresult" CODE_SIGNING_ALLOWED=NO test

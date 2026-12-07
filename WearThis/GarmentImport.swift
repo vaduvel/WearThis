@@ -10,6 +10,9 @@ struct GarmentFileImport {
     var paletteEstimated = false
     var reviewed: Garment?
     var evidence: GarmentVisualEvidence?
+    var cutoutURL: URL?
+    var originalSourceURL: URL?
+    var showsOriginal = false
 }
 
 struct GarmentImportSource {
@@ -49,16 +52,18 @@ struct StagedGarmentPhoto: Sendable {
         let full: URL
         let thumbnail: URL
 
-        init(data: Data, name: String, directory: URL) throws {
-            full = directory.appending(path: "\(name).jpg")
-            thumbnail = directory.appending(path: "\(name)-thumb.jpg")
+        init(data: Data, name: String, directory: URL, transparent: Bool = false) throws {
+            let suffix = transparent ? "png" : "jpg"
+            full = directory.appending(path: "\(name).\(suffix)")
+            thumbnail = directory.appending(path: "\(name)-thumb.\(suffix)")
             try data.write(to: full)
-            try GarmentImages.thumbnail(from: data).write(to: thumbnail)
+            try GarmentImages.thumbnail(from: data, preserveAlpha: transparent).write(to: thumbnail)
         }
     }
 
     let original: Image
     let cutout: Image?
+    let originalSourceURL: URL?
     let directory: URL
     let palette: [FashionSwatch]
     let paletteEstimated: Bool
@@ -73,8 +78,15 @@ struct StagedGarmentPhoto: Sendable {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         do {
             original = try Image(data: prepared.original, name: "original", directory: directory)
+            if let source = prepared.sourceBytes, source != prepared.original {
+                let url = directory.appending(path: "source-image")
+                try source.write(to: url)
+                originalSourceURL = url
+            } else {
+                originalSourceURL = nil
+            }
             if let data = prepared.cutout {
-                cutout = try? Image(data: data, name: "cutout", directory: directory)
+                cutout = try? Image(data: data, name: "cutout-v1", directory: directory, transparent: true)
             } else {
                 cutout = nil
             }
@@ -244,13 +256,14 @@ final class GarmentImportBatch {
         guard !isWorking else { return 0 }
         existingDigests = store.smartImportContext.existingDigests
         let ready = entries.filter(isReady).compactMap { entry -> GarmentFileImport? in
-            guard let image = entry.image, let photo = entry.photo else { return nil }
+            guard let photo = entry.photo else { return nil }
             let evidence = entry.draft.assessment?.evidence
                 ?? GarmentVisualEvidence(photoRevision: photo.revision, digest: photo.digest, vector: nil)
             return GarmentFileImport(
-                id: entry.id, category: entry.category, photoURL: image.full, seasons: entry.seasons,
+                id: entry.id, category: entry.category, photoURL: photo.original.full, seasons: entry.seasons,
                 palette: photo.palette, paletteEstimated: photo.paletteEstimated,
-                reviewed: entry.draft.confirmed(), evidence: evidence
+                reviewed: entry.draft.confirmed(), evidence: evidence, cutoutURL: photo.cutout?.full,
+                originalSourceURL: photo.originalSourceURL, showsOriginal: entry.useOriginal
             )
         }
         let saved = try store.importGarments(ready)

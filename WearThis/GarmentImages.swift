@@ -23,6 +23,9 @@ struct PreparedGarmentPhoto: Sendable {
     let cutout: Data?
     var palette: [FashionSwatch] = []
     var paletteEstimated = false
+    // Exact bytes supplied by the PhotosPicker or camera bridge, separate from the
+    // normalized JPEG whose bytes and fingerprints Smart Import already expects.
+    var sourceBytes: Data?
 }
 
 enum GarmentImages {
@@ -36,31 +39,32 @@ enum GarmentImages {
 
     static func prepare(at url: URL) throws -> PreparedGarmentPhoto {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        return try prepare(source: CGImageSourceCreateWithURL(url as CFURL, options))
+        let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
+        return try prepare(source: CGImageSourceCreateWithData(bytes as CFData, options), sourceBytes: bytes)
     }
 
     static func prepare(cameraData: Data) throws -> PreparedGarmentPhoto {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        return try prepare(source: CGImageSourceCreateWithData(cameraData as CFData, options))
+        return try prepare(source: CGImageSourceCreateWithData(cameraData as CFData, options), sourceBytes: cameraData)
     }
 
-    static func thumbnail(from data: Data) throws -> Data {
+    static func thumbnail(from data: Data, preserveAlpha: Bool = false) throws -> Data {
         let source = CGImageSourceCreateWithData(data as CFData, nil)
         guard let image = downsample(source, maxDimension: 320) else { throw ImageError.unreadable }
-        return try jpeg(image)
+        return try preserveAlpha ? encode(image, as: .png) : jpeg(image)
     }
 
-    private static func prepare(source: CGImageSource?) throws -> PreparedGarmentPhoto {
+    private static func prepare(source: CGImageSource?, sourceBytes: Data) throws -> PreparedGarmentPhoto {
         guard let image = downsample(source, maxDimension: 1280) else {
             throw ImageError.unreadable
         }
         let original = try jpeg(image)
         let processed = try? removeBackground(from: image)
         if let palette = processed?.palette, !palette.isEmpty {
-            return PreparedGarmentPhoto(original: original, cutout: processed?.image, palette: palette)
+            return PreparedGarmentPhoto(original: original, cutout: processed?.image, palette: palette, sourceBytes: sourceBytes)
         }
         let estimate = FashionColor.flatBackdropPalette(from: image)
-        return PreparedGarmentPhoto(original: original, cutout: processed?.image, palette: estimate, paletteEstimated: !estimate.isEmpty)
+        return PreparedGarmentPhoto(original: original, cutout: processed?.image, palette: estimate, paletteEstimated: !estimate.isEmpty, sourceBytes: sourceBytes)
     }
 
     static func profile(at url: URL, photoID: UUID, useForeground: Bool = true) throws -> FashionImageProfile {
@@ -114,20 +118,36 @@ enum GarmentImages {
     private static func removeBackground(from image: CGImage) throws -> (image: Data, palette: [FashionSwatch])? {
         guard let selected = try foreground(from: image) else { return nil }
         let foreground = selected.image
-        let padding = min(foreground.extent.width, foreground.extent.height) * 0.08
-        let frame = foreground.extent.insetBy(dx: -padding, dy: -padding)
-        let background = CIImage(color: CIColor(red: 0.96, green: 0.94, blue: 0.91)).cropped(to: frame)
-        let composite = foreground.composited(over: background)
-        guard let cutout = CIContext().createCGImage(composite, from: frame) else { return nil }
-        return (try jpeg(cutout), paletteFromForeground(foreground, count: selected.count))
+        // A single subject is required. Multiple Vision instances can indicate
+        // unrelated foreground objects; keep the original presentation instead.
+        guard selected.count == 1 else { return nil }
+        return (try transparentCutout(from: foreground), paletteFromForeground(foreground, count: selected.count))
+    }
+
+    static func transparentCutout(from foreground: CIImage) throws -> Data {
+        let extent = foreground.extent
+        guard !extent.isEmpty, !extent.isInfinite else { throw ImageError.unreadable }
+        let padding = ceil(min(extent.width, extent.height) * 0.08)
+        let frame = extent.insetBy(dx: -padding, dy: -padding).integral
+        let transparent = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0)).cropped(to: frame)
+        let composite = foreground.composited(over: transparent)
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let cutout = CIContext().createCGImage(composite, from: frame, format: .RGBA8, colorSpace: colorSpace)
+        else { throw ImageError.unreadable }
+        return try encode(cutout, as: .png)
     }
 
     private static func jpeg(_ image: CGImage) throws -> Data {
+        try encode(image, as: .jpeg)
+    }
+
+    private static func encode(_ image: CGImage, as type: UTType) throws -> Data {
         let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else {
+        guard let destination = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else {
             throw ImageError.unreadable
         }
-        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        let options = type == .jpeg ? [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary : nil
+        CGImageDestinationAddImage(destination, image, options)
         guard CGImageDestinationFinalize(destination) else { throw ImageError.unreadable }
         return data as Data
     }

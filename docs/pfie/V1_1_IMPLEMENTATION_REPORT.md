@@ -47,4 +47,4 @@ Physical iPhone 17 Pro latency and resource measurements, real style/pattern/for
 | `87aedc6` | Accessible feedback and undo targets. |
 | `1b3f547` | Transient optional model vectors and source for the installed build 7. |
 
-The remaining commit holds the evaluation tooling, CI workflow and this evidence. The branch is `codex/pfie-v1-1`. No v1.1 commit has been pushed and no App Store or billing action was taken.
+The published review head is `0015a50856079c6ee8f6420f557be4fdee229766` on `codex/pfie-v1-1`. It includes the evaluation tooling, the workflow and this report. [Reviewed branch](https://github.com/vaduvel/WearThis/tree/codex/pfie-v1-1).
