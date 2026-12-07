@@ -102,6 +102,7 @@ struct WearThisApp: App {
         .onChange(of: store.plan) { _, _ in synchronizeReminders() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             store.releaseFashionMemory()
+            WearPhotoCache.clear()
         }
         .onChange(of: store.garments) { _, _ in
             synchronizeReminders()
