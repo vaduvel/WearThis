@@ -765,8 +765,9 @@ struct GarmentChoiceSheet: View {
                         .foregroundStyle(WearStyle.secondary)
                 }
                 if let season = preferredSeason, !results.isEmpty {
-                    let suitable = results.filter { $0.wearableSeasons.contains(season) }
-                    let outside = results.filter { !$0.wearableSeasons.contains(season) }
+                    let groups = SeasonalReplacementChoices(results, season: season)
+                    let suitable = groups.suitable
+                    let outside = groups.otherSeason
                     if !suitable.isEmpty {
                         Section("Potrivite pentru " + season.title.lowercased()) {
                             ForEach(suitable) { garment in choiceRow(garment, outsideSeason: false) }
