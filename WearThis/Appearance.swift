@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 
 enum WearStyle {
     // Editorial 2027: single adaptive palette shared by old and new views.
@@ -59,6 +60,7 @@ struct WearButton: ButtonStyle {
     var editorial = true
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -80,7 +82,9 @@ struct WearButton: ButtonStyle {
                         .strokeBorder(editorial ? WearStyle.editorialStrongBorder : WearStyle.border)
                 }
             }
-            .opacity(isEnabled ? (configuration.isPressed ? 0.72 : 1) : 0.5)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.82 : 1) : 0.5)
+            .scaleEffect(configuration.isPressed && isEnabled && !reduceMotion ? 0.985 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -158,31 +162,123 @@ struct WearConfirmation<Content: View>: View {
     }
 }
 
+// Read-only studio presentation. Never crops a garment or rewrites stored photos.
+// Downsample outside the UI actor, bound the decoded cache, and discard stale tasks.
+private enum WearPhotoDecoder {
+    nonisolated static func decode(url: URL, maxPixels: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL,
+                [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            kCGImageSourceShouldCacheImmediately: true
+        ] as CFDictionary)
+    }
+}
+
+@MainActor
+enum WearPhotoCache {
+    private static let images: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 32 * 1024 * 1024
+        cache.countLimit = 100
+        return cache
+    }()
+
+    static func image(for key: String) -> UIImage? { images.object(forKey: key as NSString) }
+    static func insert(_ image: UIImage, key: String, cost: Int) {
+        images.setObject(image, forKey: key as NSString, cost: cost)
+    }
+    static func clear() { images.removeAllObjects() }
+}
+
+struct WearStudioPhoto: View {
+    let url: URL?
+    let placeholder: String
+    var fullSize = false
+    var seamless = false
+    // Only committed immutable photo IDs are cacheable; staged photos are not.
+    var cacheable = false
+
+    @State private var decoded: UIImage?
+    @State private var displayedKey: String?
+    @State private var finished = false
+
+    private var key: String {
+        "\(url?.absoluteString ?? "none")|\(fullSize ? 1280 : 320)"
+    }
+
+    var body: some View {
+        let current = key
+        Color.clear.overlay {
+            GeometryReader { proxy in
+                let inset = min(12, min(proxy.size.width, proxy.size.height) * 0.055)
+                ZStack {
+                    if displayedKey == current, let decoded {
+                        Image(uiImage: decoded)
+                            .resizable()
+                            .scaledToFit()
+                            .padding(inset)
+                    } else if url != nil && (displayedKey != current || !finished) {
+                        ProgressView().tint(WearStyle.editorialAccent)
+                    } else {
+                        Image(systemName: placeholder)
+                            .font(.title2.weight(.light))
+                            .foregroundStyle(WearStyle.secondary)
+                    }
+                }
+                .frame(width: proxy.size.width, height: proxy.size.height)
+            }
+        }
+        .background(seamless ? Color.clear : WearStyle.photo)
+        .clipped()
+        .task(id: current) {
+            decoded = nil
+            displayedKey = current
+            finished = false
+            guard let url else { finished = true; return }
+            if cacheable, let image = WearPhotoCache.image(for: current) {
+                decoded = image
+                finished = true
+                return
+            }
+            let size = fullSize ? 1280 : 320
+            let worker = Task.detached(priority: .utility) {
+                WearPhotoDecoder.decode(url: url, maxPixels: size)
+            }
+            let result = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: { worker.cancel() }
+            guard !Task.isCancelled, displayedKey == current else { return }
+            if let result {
+                let image = UIImage(cgImage: result)
+                decoded = image
+                if cacheable {
+                    WearPhotoCache.insert(image, key: current, cost: result.bytesPerRow * result.height)
+                }
+            }
+            finished = true
+        }
+    }
+}
+
 struct GarmentPhoto: View {
     let garment: Garment
     var fullSize = false
+    var seamless = false
 
     @Environment(WardrobeStore.self) private var store
 
     var body: some View {
-        Color.clear
-            .overlay {
-                if let url = store.photoURL(for: garment, thumbnail: !fullSize),
-                   let image = UIImage(contentsOfFile: url.path) {
-                    Image(uiImage: image).resizable().scaledToFit()
-                } else {
-                    Image(systemName: garment.category.symbol)
-                        .font(.title2)
-                        .foregroundStyle(WearStyle.secondary)
-                }
-            }
-            .background(WearStyle.photo)
-            .clipped()
+        WearStudioPhoto(url: store.photoURL(for: garment, thumbnail: !fullSize),
+                        placeholder: garment.category.symbol, fullSize: fullSize,
+                        seamless: seamless, cacheable: true)
             .accessibilityHidden(true)
     }
 }
 
- // Shared editorial controls; all interactive labels retain native accessibility.
+// Shared editorial controls; all interactive labels retain native accessibility.
 struct WearEyebrow: View {
     let text: String
     var body: some View {
