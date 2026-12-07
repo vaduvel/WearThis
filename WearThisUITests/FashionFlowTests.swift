@@ -25,6 +25,8 @@ final class FashionFlowTests: XCTestCase {
     @MainActor func testRecommendationFeedbackAndStyleProfile() {
         let app = launch("-wearthis-qa-seasonal-fixture")
         XCTAssertTrue(app.buttons["today-conditions"].waitForExistence(timeout: 10))
+        XCTAssertTrue(element("editorial-outfit-board", in: app).waitForExistence(timeout: 10))
+        openAdjustments(in: app)
         XCTAssertTrue(app.buttons["swap-top"].waitForExistence(timeout: 10))
         let like = app.buttons["outfit-vote-like"]
         scrollTo(like, in: app)
@@ -41,8 +43,7 @@ final class FashionFlowTests: XCTestCase {
         colorReason.tap()
         XCTAssertTrue(element("outfit-feedback-reason", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(dislike.isSelected)
-        app.tabBars.buttons["Dulap"].tap()
-        app.buttons["wardrobe-fashion-tools"].tap()
+        app.tabBars.buttons["Stilul meu"].tap()
         app.buttons["fashion-style-profile"].tap()
         let evidence = element("style-evidence-count", in: app)
         XCTAssertTrue(evidence.waitForExistence(timeout: 5))
@@ -55,6 +56,7 @@ final class FashionFlowTests: XCTestCase {
         let shoes = app.buttons["swap-shoes"]
         let menu = app.buttons["today-occasion"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        openAdjustments(in: app)
         scrollTo(shoes, in: app)
         XCTAssertTrue(shoes.isHittable)
 
@@ -67,6 +69,7 @@ final class FashionFlowTests: XCTestCase {
             let selectedMenu = app.buttons.matching(identifier: "today-occasion")
                 .matching(NSPredicate(format: "label CONTAINS %@", option)).firstMatch
             XCTAssertTrue(selectedMenu.waitForExistence(timeout: 10))
+            openAdjustments(in: app)
             scrollTo(shoes, in: app)
             XCTAssertTrue(shoes.isHittable)
             XCTAssertEqual(app.state, .runningForeground)
@@ -75,10 +78,11 @@ final class FashionFlowTests: XCTestCase {
 
     @MainActor func testPackingPreviewReachesExplicitCalendarReview() {
         let app = launch("-wearthis-qa-seasonal-fixture")
-        app.tabBars.buttons["Dulap"].tap()
-        XCTAssertTrue(app.buttons["wardrobe-fashion-tools"].waitForExistence(timeout: 10))
-        app.buttons["wardrobe-fashion-tools"].tap()
-        app.buttons["fashion-packing"].tap()
+        app.tabBars.buttons["Stilul meu"].tap()
+        let packing = app.buttons["fashion-packing"]
+        scrollTo(packing, in: app)
+        XCTAssertTrue(packing.waitForExistence(timeout: 10))
+        packing.tap()
         let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'packing-day-'")).firstMatch
         scrollTo(day, in: app)
         day.tap()
@@ -104,6 +108,39 @@ final class FashionFlowTests: XCTestCase {
         let confirm = app.buttons["packing-calendar-confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Poate fi adăugată"].firstMatch.exists)
+    }
+
+    @MainActor func testEditorialWardrobeDetailPreservesEditAndPhotoActions() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        app.tabBars.buttons["Dulap"].tap()
+        let add = app.buttons["wardrobe-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        let garment = app.buttons["garment-Cămașă albă"]
+        scrollTo(garment, in: app)
+        XCTAssertTrue(garment.isHittable)
+        garment.tap()
+        let build = app.buttons["garment-build-outfit"]
+        scrollTo(build, in: app)
+        XCTAssertTrue(build.isHittable)
+        let edit = app.buttons["garment-edit-details"]
+        scrollTo(edit, in: app)
+        XCTAssertTrue(edit.isHittable)
+        edit.tap()
+        XCTAssertTrue(app.buttons["garment-category"].waitForExistence(timeout: 5))
+        let photoActions = app.buttons["garment-photo-actions"]
+        scrollTo(photoActions, in: app, towardTop: true)
+        XCTAssertTrue(photoActions.isHittable)
+        photoActions.tap()
+        XCTAssertTrue(element("garment-photos-picker", in: app).waitForExistence(timeout: 5))
+    }
+
+    @MainActor private func openAdjustments(in app: XCUIApplication) {
+        let adjust = app.buttons["outfit-adjust"]
+        XCTAssertTrue(adjust.waitForExistence(timeout: 10))
+        scrollTo(adjust, in: app)
+        XCTAssertTrue(adjust.isHittable)
+        if adjust.value as? String != "Deschis" { adjust.tap() }
     }
 
     @MainActor private func launch(_ fixture: String) -> XCUIApplication {
