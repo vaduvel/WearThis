@@ -1,6 +1,6 @@
 # Editorial 2027: native screenshot pass
 
-`EditorialVisualCaptureTests` has 24 independent routes for the 12 approved reference basenames in Light and Dark. Tests are skipped before launching the app unless the XCTest runner receives `WEARTHIS_CAPTURE_VISUALS=1`. Run each capture against the integrated commit under review in a **dedicated non-owner simulator**. Never reuse an owner's app data or connect a physical device for this pass.
+`EditorialVisualCaptureTests` has 24 entry-state routes for the 12 approved reference basenames in Light and Dark, plus four result-state captures for Plan and Packing. Tests are skipped before launching the app unless the XCTest runner receives `WEARTHIS_CAPTURE_VISUALS=1`. Run each capture against the integrated commit under review in a **dedicated non-owner simulator**. Never reuse an owner's app data or connect a physical device for this pass.
 
 ## Run
 
@@ -54,6 +54,6 @@ Even if a route fails, export any successful attachments from the result bundle.
 
 - Each test launches a fresh app with a distinct DEBUG scratch wardrobe ID and a forced in-app appearance provided by the existing Smart Import QA hook. No production code is changed.
 - Today, Wardrobe, Detail, Alternatives and Editor use the seven-item seasonal fixture, whose clothing metadata is real test data but whose garment photos are missing. Smart Import uses preexisting one-photo QA input (bundled fixture if present; otherwise the generated fallback).
-- Plan captures the starting week, Style and Style Journal capture sparse evidence, Optimizer captures its fixture-dependent state, and Purchase and Packing capture entry states. These are native routing and appearance captures, not equivalent to populated production photos, history, completed trips, or model validation.
+- The original Plan and Packing routes capture their entry states. The additional result routes capture a generated Plan draft and a Packing preview with three of three days covered. They assert a visible result before taking the screenshots; no look or trip is committed. Style and Style Journal remain sparse, Optimizer depends on the fixture, and Purchase still captures the entry state. In the follow-up, the system photo picker opened, but simulator automation could not select the photo reliably enough to verify a Purchase result capture. This does not establish an import failure in the app.
 - A failed route does not attach a screen with the target name. Absence of a screenshot is a coverage gap, not a match. Simulator status-bar appearance can differ from the forced in-app mode.
 - This pass does not replace manual layout review, extra state captures, VoiceOver assessment, device testing, or product quality approval.

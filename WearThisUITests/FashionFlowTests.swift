@@ -307,6 +307,8 @@ final class EditorialVisualCaptureTests: XCTestCase {
         case optimizer = "10_optimizer"
         case purchase = "11_purchase"
         case packing = "12_packing"
+        case planResults = "04_plan_results"
+        case packingResults = "12_packing_results"
     }
 
     @MainActor func test01TodayLight() throws { try capture(.today, .light) }
@@ -333,6 +335,11 @@ final class EditorialVisualCaptureTests: XCTestCase {
     @MainActor func test11PurchaseDark() throws { try capture(.purchase, .dark) }
     @MainActor func test12PackingLight() throws { try capture(.packing, .light) }
     @MainActor func test12PackingDark() throws { try capture(.packing, .dark) }
+
+    @MainActor func test04PlanResultsLight() throws { try capture(.planResults, .light) }
+    @MainActor func test04PlanResultsDark() throws { try capture(.planResults, .dark) }
+    @MainActor func test12PackingResultsLight() throws { try capture(.packingResults, .light) }
+    @MainActor func test12PackingResultsDark() throws { try capture(.packingResults, .dark) }
 
     @MainActor private func capture(_ screen: Screen, _ theme: Theme) throws {
         let environment = ProcessInfo.processInfo.environment
@@ -409,6 +416,24 @@ final class EditorialVisualCaptureTests: XCTestCase {
         case .packing:
             openStyleTool("fashion-packing", in: app)
             marker = app.navigationBars["Bagaj de călătorie"]
+        case .planResults:
+            tapTab("Plan", in: app)
+            tap(app.buttons["plan-week-next"], in: app)
+            let firstDay = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'plan-day-'")).firstMatch
+            tap(firstDay, in: app)
+            tap(app.buttons["plan-generate"], in: app)
+            marker = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier BEGINSWITH 'plan-draft-'")).firstMatch
+            XCTAssertTrue(app.buttons["plan-save"].waitForExistence(timeout: 12))
+            reveal(marker, in: app)
+            XCTAssertTrue(marker.isHittable)
+        case .packingResults:
+            openStyleTool("fashion-packing", in: app)
+            tap(app.buttons["packing-generate"], in: app)
+            marker = element("packing-coverage", in: app)
+            reveal(marker, in: app)
+            XCTAssertTrue(marker.isHittable)
+            XCTAssertTrue(marker.label.contains("3 din 3"), marker.label)
         }
         guard marker.waitForExistence(timeout: 15), app.state == .runningForeground else {
             XCTFail("Did not reach \(screen.rawValue); refusing to attach a misleading screenshot")
