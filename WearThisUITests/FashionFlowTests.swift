@@ -4,12 +4,21 @@ final class FashionFlowTests: XCTestCase {
     @MainActor func testEmptyWardrobeAndAccessibleMultiseasonImport() {
         let app = launch("-wearthis-qa-empty")
         XCTAssertTrue(element("today-wardrobe-need", in: app).waitForExistence(timeout: 10))
-        app.buttons["today-open-wardrobe"].tap()
+        let wardrobe = app.buttons["today-open-wardrobe"]
+        scrollTo(wardrobe, in: app)
+        XCTAssertTrue(wardrobe.isHittable)
+        wardrobe.tap()
         XCTAssertTrue(app.buttons["wardrobe-add"].waitForExistence(timeout: 5))
         app.buttons["wardrobe-add"].tap()
         XCTAssertTrue(app.buttons["import-category-shirts"].waitForExistence(timeout: 5))
-        app.buttons["import-category-shirts"].tap()
-        app.buttons["garment-seasons"].tap()
+        let category = app.buttons["import-category-shirts"]
+        scrollTo(category, in: app)
+        XCTAssertTrue(category.isHittable)
+        category.tap()
+        let seasons = app.buttons["garment-seasons"]
+        scrollTo(seasons, in: app)
+        XCTAssertTrue(seasons.isHittable)
+        seasons.tap()
         let summer = app.buttons["season-summer"]
         let autumn = app.buttons["season-autumn"]
         XCTAssertTrue(summer.waitForExistence(timeout: 5))
@@ -131,6 +140,52 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertTrue(photoActions.isHittable)
         photoActions.tap()
         XCTAssertTrue(element("garment-photos-picker", in: app).waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testStarterImportOpensDirectlyFromToday() {
+        let app = launch("-wearthis-qa-empty")
+        let starter = app.buttons["today-starter-import"]
+        XCTAssertTrue(starter.waitForExistence(timeout: 10))
+        scrollTo(starter, in: app)
+        XCTAssertTrue(starter.isHittable)
+        XCTAssertGreaterThanOrEqual(starter.frame.height, 44)
+        starter.tap()
+        XCTAssertTrue(app.buttons["import-select-photos"].waitForExistence(timeout: 8))
+        app.buttons["Închide"].tap()
+        XCTAssertTrue(starter.waitForExistence(timeout: 8))
+    }
+
+    @MainActor func testOutfitBoardOpensExistingReplacementPicker() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        let piece = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'board-piece-'")).firstMatch
+        XCTAssertTrue(piece.waitForExistence(timeout: 10))
+        scrollTo(piece, in: app)
+        XCTAssertTrue(piece.isHittable)
+        XCTAssertGreaterThanOrEqual(piece.frame.height, 44)
+        piece.tap()
+        XCTAssertTrue(app.navigationBars["Schimbă piesa"].waitForExistence(timeout: 5))
+        app.buttons["Închide"].tap()
+        XCTAssertTrue(piece.waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testWardrobeLayoutModesRetainGarmentAccess() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        app.tabBars.buttons["Dulap"].tap()
+        let layout = app.buttons["wardrobe-layout"]
+        for title in ["Compact", "Listă", "Editorial"] {
+            scrollTo(layout, in: app, towardTop: true)
+            XCTAssertTrue(layout.isHittable)
+            layout.tap()
+            let choice = app.buttons[title]
+            XCTAssertTrue(choice.waitForExistence(timeout: 5))
+            choice.tap()
+            XCTAssertEqual(layout.value as? String, title)
+            XCTAssertTrue(app.buttons["garment-Cămașă albă"].waitForExistence(timeout: 5))
+            let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            screenshot.name = "Wardrobe – " + title
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+        }
     }
 
     @MainActor private func openAdjustments(in app: XCUIApplication) {
