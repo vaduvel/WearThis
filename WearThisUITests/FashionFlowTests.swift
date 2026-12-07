@@ -58,6 +58,53 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertTrue(element("style-sparse", in: app).exists)
     }
 
+    @MainActor func testContextFeedbackLeavesTheLikedOutfitSelectedAndCanBeUndoneSeparately() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        let like = app.buttons["outfit-vote-like"]
+        scrollTo(like, in: app)
+        XCTAssertTrue(like.isHittable)
+        like.tap()
+        let dislike = app.buttons["outfit-vote-dislike"]
+        scrollTo(dislike, in: app)
+        dislike.tap()
+        let temporary = app.buttons["feedback-reason-notToday"]
+        scrollTo(temporary, in: app)
+        XCTAssertTrue(temporary.isHittable)
+        temporary.tap()
+        let contextual = element("outfit-context-feedback-reason", in: app)
+        XCTAssertTrue(contextual.waitForExistence(timeout: 5))
+        XCTAssertTrue(like.isSelected)
+        XCTAssertTrue(dislike.isSelected)
+        let undo = app.buttons["outfit-undo-context-feedback"]
+        scrollTo(undo, in: app)
+        undo.tap()
+        XCTAssertTrue(like.isSelected)
+        XCTAssertFalse(dislike.isSelected)
+        XCTAssertFalse(contextual.exists)
+    }
+
+    @MainActor func testPersonalizationOffExplainsWhyOutfitFeedbackIsUnavailable() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        app.tabBars.buttons["Dulap"].tap()
+        app.buttons["wardrobe-fashion-tools"].tap()
+        app.buttons["fashion-style-profile"].tap()
+        let candidate = app.switches["style-personalization"]
+        let inner = candidate.switches.firstMatch
+        let toggle = inner.exists ? inner : candidate
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        app.navigationBars.buttons.firstMatch.tap()
+        let close = app.buttons["Închide"]
+        if close.exists { close.tap() }
+        app.tabBars.buttons["Azi"].tap()
+        let paused = element("outfit-personalization-off", in: app)
+        scrollTo(paused, in: app)
+        XCTAssertTrue(paused.isHittable)
+        XCTAssertFalse(app.buttons["outfit-vote-like"].exists)
+        XCTAssertFalse(app.buttons["outfit-vote-dislike"].exists)
+    }
+
     @MainActor func testChangingOccasionWithAVisibleOutfitReloadsTheEditor() {
         let app = launch("-wearthis-qa-seasonal-fixture")
         let shoes = app.buttons["swap-shoes"]

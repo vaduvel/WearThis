@@ -123,7 +123,7 @@ struct FashionTasteTests {
         #expect(rotation.repeatPenalty(for: outfit, in: .init(day: day.adding(-1))) == 0)
     }
 
-    @MainActor @Test func structuredFeedbackReplacesVotesAndRestoresAcrossRelaunch() throws {
+    @MainActor @Test func contextualFeedbackKeepsThePermanentVoteAcrossRestartAndUndo() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = WardrobeStore(directory: directory)
@@ -132,23 +132,100 @@ struct FashionTasteTests {
         let outfit = Outfit(occasion: .office, garmentIDs: [items[1].id, items[2].id, items[3].id])
         let day = fashionDay("2027-01-03")
         let context = RecommendationContext(day: day, occasion: .office, conditions: .init(temperature: .hot))
-        try store.vote(.dislike, for: outfit, on: day, at: day.date)
-        let legacy = try #require(store.tasteHistory.vote(for: outfit))
-        #expect(legacy.reason == nil)
-        #expect(store.tasteSnapshot.personalWeight > 0)
+        try store.vote(.like, for: outfit, on: day, at: day.date)
+        let permanent = try #require(store.tasteHistory.vote(for: outfit))
+        let preference = store.tasteSnapshot
+        #expect(preference.personalWeight > 0)
+
         try store.vote(.dislike, for: outfit, on: day, reason: .unavailable, context: context)
-        let replacement = try #require(store.tasteHistory.vote(for: outfit))
+        let rejection = try #require(store.tasteHistory.contextFeedback(for: outfit, in: context))
         try store.vote(.dislike, for: outfit, on: day, reason: .unavailable, context: context)
-        #expect(store.tasteHistory.events == [replacement])
-        #expect(legacy.sourceAction == replacement.sourceAction)
-        #expect(store.tasteSnapshot == .empty)
+        try store.vote(.like, for: outfit, on: day)
+        #expect(store.tasteHistory.events == [permanent, rejection])
+        #expect(permanent.sourceAction != rejection.sourceAction)
+        #expect(store.tasteSnapshot == preference)
+
         let reopened = WardrobeStore(directory: directory)
-        #expect(reopened.tasteHistory.events == [replacement])
+        #expect(reopened.tasteHistory.events == [permanent, rejection])
         #expect(reopened.availableGarments == reopened.garments)
         #expect(reopened.wearHistory.isEmpty)
-        try reopened.revokeTasteEvent(replacement.id)
-        #expect(reopened.tasteHistory.events.isEmpty)
+        try reopened.revokeTasteEvent(rejection.id)
+        #expect(reopened.tasteHistory.events == [permanent])
+        #expect(reopened.tasteSnapshot == preference)
+
+        try reopened.vote(.dislike, for: outfit, on: day, reason: .color, context: context)
+        let changedVote = try #require(reopened.tasteHistory.vote(for: outfit))
+        #expect(changedVote.sourceAction == permanent.sourceAction)
+        #expect(changedVote.reason == .color)
+        #expect(reopened.tasteHistory.events == [changedVote])
+        try reopened.revokeTasteEvent(changedVote.id)
         #expect(reopened.tasteSnapshot == .empty)
+    }
+
+    @Test func contextualFeedbackIsIndependentAcrossDatesAndConditionBuckets() throws {
+        let day = fashionDay("2027-01-03")
+        let laterDay = day.adding(7)
+        let outfit = Outfit(occasion: .office, garmentIDs: [UUID()])
+        let features = TasteFeatures(["style/classic": 0.4, "thermal/warmth": 0.3])
+        let outdoor = RecommendationContext(day: day, occasion: .office,
+                                            conditions: .init(temperature: .cool, rain: true, exposure: .outdoor))
+        let indoor = RecommendationContext(day: day, occasion: .office,
+                                           conditions: .init(temperature: .mild, exposure: .indoor))
+        let later = RecommendationContext(day: laterDay, occasion: .office, conditions: outdoor.conditions)
+        var history = TasteHistory()
+        history.setVote(.like, outfit: outfit, day: day, at: day.date, features: features)
+        history.setVote(.dislike, outfit: outfit, day: day, at: day.date, features: features,
+                        reason: .alreadyWorn, context: .init(outdoor))
+        history.setVote(.dislike, outfit: outfit, day: laterDay, at: day.date, features: features,
+                        reason: .alreadyWorn, context: .init(later))
+        history.setVote(.dislike, outfit: outfit, day: day, at: day.date, features: features,
+                        reason: .tooWarm, context: .init(indoor))
+        #expect(history.events.count == 4)
+        #expect(history.contextFeedback(for: outfit, in: indoor)?.reason == .tooWarm)
+        #expect(history.contextFeedback(for: outfit, in: outdoor)?.reason == .alreadyWorn)
+        let snapshot = TasteSnapshot(history: history)
+        #expect(snapshot.repeatPenalty(for: outfit, in: outdoor) > 0)
+        #expect(snapshot.repeatPenalty(for: outfit, in: later) > 0)
+        #expect(snapshot.repeatPenalty(for: outfit, in: .init(day: day.adding(4))) == 0)
+        let previous = try #require(history.contextFeedback(for: outfit, in: outdoor))
+        history.setVote(.dislike, outfit: outfit, day: day, at: day.date, features: features,
+                        reason: .notToday, context: .init(outdoor))
+        #expect(history.events.count == 4)
+        #expect(history.contextFeedback(for: outfit, in: outdoor)?.id != previous.id)
+        #expect(TasteSnapshot(history: history).repeatPenalty(for: outfit, in: outdoor) == 0)
+        #expect(TasteSnapshot(history: history).repeatPenalty(for: outfit, in: later) > 0)
+        #expect(history.vote(for: outfit)?.kind == .like)
+    }
+
+    @Test func legacyRejectionMigratesWithoutInventingVotesAndKeepsItsUndoID() throws {
+        struct LegacyHistory: Encodable {
+            let enabled = true
+            let events: [TasteEvent]
+        }
+        let day = fashionDay("2027-01-03")
+        let outfit = Outfit(occasion: .office, garmentIDs: [UUID()])
+        let context = RecommendationContext(day: day, occasion: .office, conditions: .init(temperature: .cold, rain: true))
+        let features = TasteFeatures(["style/classic": 0.4, "weather/outerwear:false": 0.3])
+        let legacy = TasteEvent(sourceAction: "vote/office/\(outfit.fashionSignature)", timestamp: day.date, day: day,
+                                occasion: .office, signature: outfit.fashionSignature, kind: .dislike, features: features,
+                                targetDay: day, reason: .weather, context: .init(context))
+        let duplicate = TasteEvent(sourceAction: legacy.sourceAction, timestamp: day.date.addingTimeInterval(-5), day: day,
+                                    occasion: .office, signature: outfit.fashionSignature, kind: .dislike, features: features,
+                                    targetDay: day, reason: .unavailable, context: .init(context))
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        let migrated = try decoder.decode(TasteHistory.self, from: encoder.encode(LegacyHistory(events: [legacy, duplicate])))
+        let event = try #require(migrated.contextFeedback(for: outfit, in: context))
+        #expect(migrated.events.count == 1)
+        #expect(migrated.vote(for: outfit) == nil)
+        #expect(event.id == legacy.id)
+        #expect(event.timestamp == legacy.timestamp)
+        #expect(event.sourceAction != legacy.sourceAction)
+        #expect(event.features == features)
+        var reopened = try decoder.decode(TasteHistory.self, from: encoder.encode(migrated))
+        #expect(reopened == migrated)
+        reopened.revoke(legacy.id)
+        #expect(reopened.events.isEmpty)
     }
 
     @MainActor @Test func actualActionsPersistOnceAndUndoKeepsTheWardrobeIntact() throws {

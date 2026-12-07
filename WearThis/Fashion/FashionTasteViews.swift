@@ -8,43 +8,26 @@ struct OutfitFeedback: View {
     @State private var choosingReason = false
 
     var body: some View {
-        let current = store.tasteHistory.vote(for: outfit)
-        VStack(alignment: .leading, spacing: 2) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { votes(current) }.fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading, spacing: 4) { votes(current) }
-            }
-            if let current {
-                if let reason = current.reason {
-                    Text(reason.title)
-                        .font(.footnote)
-                        .foregroundStyle(WearStyle.secondary)
-                        .accessibilityIdentifier("outfit-feedback-reason")
-                }
-                Button {
-                    update { try store.revokeTasteEvent(current.id) }
-                } label: {
-                    Label("Anulează feedbackul", systemImage: "arrow.uturn.backward")
-                        .font(.footnote.weight(.semibold))
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityIdentifier("outfit-undo-feedback")
-            }
-            if failed {
-                Text("Feedbackul nu a putut fi salvat. Încearcă din nou.")
+        Group {
+            if store.tasteHistory.enabled {
+                feedback
+            } else {
+                Label("Personalizarea este oprită. O poți activa din Stilul meu.", systemImage: "pause.circle")
                     .font(.footnote)
                     .foregroundStyle(WearStyle.secondary)
+                    .accessibilityIdentifier("outfit-personalization-off")
             }
         }
         .sheet(isPresented: $choosingReason) {
             NavigationStack {
                 List {
-                    Button("Fără motiv") { dislike(because: nil) }
-                        .accessibilityIdentifier("feedback-no-reason")
-                    ForEach(OutfitFeedbackReason.allCases) { reason in
-                        Button(reason.title) { dislike(because: reason) }
-                            .accessibilityIdentifier("feedback-reason-\(reason.rawValue)")
+                    Section("Ținuta în general") {
+                        Button("Fără motiv") { dislike(because: nil) }
+                            .accessibilityIdentifier("feedback-no-reason")
+                        ForEach(OutfitFeedbackReason.allCases.filter { !$0.isContextual }, content: reasonButton)
+                    }
+                    Section("Pentru această zi și condițiile ei") {
+                        ForEach(OutfitFeedbackReason.allCases.filter(\.isContextual), content: reasonButton)
                     }
                 }
                 .scrollContentBackground(.hidden)
@@ -54,15 +37,70 @@ struct OutfitFeedback: View {
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Închide") { choosingReason = false } } }
             }
         }
-        .onChange(of: outfit) { _, _ in
-            choosingReason = false
-            failed = false
+        .onChange(of: outfit) { _, _ in clearTransientFeedback() }
+        .onChange(of: context) { _, _ in clearTransientFeedback() }
+        .onChange(of: store.tasteHistory.enabled) { _, _ in clearTransientFeedback() }
+    }
+
+    private var feedback: some View {
+        let vote = store.tasteHistory.vote(for: outfit)
+        let contextFeedback = store.tasteHistory.contextFeedback(for: outfit, in: context)
+        return VStack(alignment: .leading, spacing: 4) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { votes(vote, hasContextFeedback: contextFeedback != nil) }
+                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 4) { votes(vote, hasContextFeedback: contextFeedback != nil) }
+            }
+            if let vote {
+                if let reason = vote.reason {
+                    feedbackReason(reason.title, identifier: "outfit-feedback-reason")
+                }
+                undo(vote, title: "Anulează votul", identifier: "outfit-undo-feedback")
+            }
+            if let contextFeedback, let reason = contextFeedback.reason {
+                feedbackReason("Pentru această zi · \(reason.title)", identifier: "outfit-context-feedback-reason")
+                undo(contextFeedback, title: "Anulează feedbackul zilei", identifier: "outfit-undo-context-feedback")
+            }
+            if failed {
+                Text("Feedbackul nu a putut fi salvat. Încearcă din nou.")
+                    .font(.footnote)
+                    .foregroundStyle(WearStyle.secondary)
+            }
         }
     }
 
-    @ViewBuilder private func votes(_ current: TasteEvent?) -> some View {
+    private func reasonButton(_ reason: OutfitFeedbackReason) -> some View {
+        Button(reason.title) { dislike(because: reason) }
+            .accessibilityIdentifier("feedback-reason-\(reason.rawValue)")
+    }
+
+    private func feedbackReason(_ title: String, identifier: String) -> some View {
+        Text(title)
+            .font(.footnote)
+            .foregroundStyle(WearStyle.secondary)
+            .accessibilityIdentifier(identifier)
+    }
+
+    private func undo(_ event: TasteEvent, title: String, identifier: String) -> some View {
+        Button {
+            update { try store.revokeTasteEvent(event.id) }
+        } label: {
+            Label(title, systemImage: "arrow.uturn.backward")
+                .font(.footnote.weight(.semibold))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier(identifier)
+    }
+
+    @ViewBuilder private func votes(_ current: TasteEvent?, hasContextFeedback: Bool) -> some View {
         vote(.like, selected: current?.kind == .like, symbol: "hand.thumbsup")
-        vote(.dislike, selected: current?.kind == .dislike, symbol: "hand.thumbsdown")
+        vote(.dislike, selected: current?.kind == .dislike || hasContextFeedback, symbol: "hand.thumbsdown")
+    }
+
+    private func clearTransientFeedback() {
+        choosingReason = false
+        failed = false
     }
 
     private func vote(_ vote: TasteVote, selected: Bool, symbol: String) -> some View {

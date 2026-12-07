@@ -69,7 +69,7 @@ struct OutfitEditor: View {
                     .accessibilityIdentifier("outfit-reasons")
                 }
             }
-            if let context, FashionFeatures.pfieEnabled, store.tasteHistory.enabled {
+            if let context, FashionFeatures.pfieEnabled {
                 OutfitFeedback(outfit: selection.outfit, context: context)
             }
             outfitAlternatives
