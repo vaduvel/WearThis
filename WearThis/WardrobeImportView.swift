@@ -3,6 +3,8 @@ import PhotosUI
 import SwiftUI
 
 struct WardrobeImportView: View {
+    var onFirstOutfit: (() -> Void)? = nil
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -96,7 +98,7 @@ struct WardrobeImportView: View {
     private var start: some View {
         VStack(alignment: .leading, spacing: 24) {
             SmartImportHeading(title: "Adaugă în dulap",
-                               detail: typeSize.isAccessibilitySize ? nil : "Alege fotografii, apoi confirmă detaliile.")
+                               detail: "O fotografie pentru fiecare piesă. Verifică sugestiile, apoi salvează.")
             sourcePanel
             #if DEBUG
             if SmartImportQA.active {
@@ -130,10 +132,14 @@ struct WardrobeImportView: View {
                     Text("Fotografiază o piesă")
                         .font(WearStyle.editorialTitle)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Un fundal simplu ajută analiza locală.")
+                    Text("Pe umeraș sau pe pat. O singură haină în cadru, cu lumină naturală dacă se poate.")
                         .foregroundStyle(WearStyle.editorialSecondary)
                 }
                 .multilineTextAlignment(.center)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { photoGuide }
+                VStack(spacing: 10) { photoGuide }
             }
             sourceButtons
         }
@@ -146,6 +152,27 @@ struct WardrobeImportView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+    }
+
+    @ViewBuilder private var photoGuide: some View {
+        guideTile("Pe umeraș", symbol: "hanger")
+        guideTile("Pe o suprafață", symbol: "tshirt")
+    }
+
+    private func guideTile(_ title: String, symbol: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.title2.weight(.light))
+                .foregroundStyle(WearStyle.editorialAccent)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.footnote.weight(.medium))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(WearStyle.ink)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity)
+        .background(WearStyle.photo, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var categoryPicker: some View {
@@ -195,8 +222,12 @@ struct WardrobeImportView: View {
                                detail: "\(batch.readyCount) din \(batch.entries.count) piese gata de adăugat",
                                identifier: "import-review")
             if batch.isWorking {
-                ProgressView("Se pregătesc pozele…")
-                    .accessibilityIdentifier("import-batch-progress")
+                ProgressView(value: Double(batch.entries.filter { !$0.processing && ($0.photo != nil || $0.failed) }.count),
+                             total: Double(max(1, batch.entries.count))) {
+                    Text("Se pregătesc pozele…")
+                }
+                .tint(WearStyle.editorialAccent)
+                .accessibilityIdentifier("import-batch-progress")
             }
             if savedCount > 0 {
                 Text(savedTitle).font(.subheadline.weight(.semibold))
@@ -258,7 +289,7 @@ struct WardrobeImportView: View {
 
     private func entryTile(_ entry: GarmentImportEntry) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            SmartImportPreview(url: entry.image?.thumbnail)
+            SmartImportPreview(url: entry.image?.thumbnail, fullSize: false)
                 .aspectRatio(1, contentMode: .fit)
                 .overlay(alignment: .topTrailing) {
                     if selectingRows {
@@ -326,8 +357,16 @@ struct WardrobeImportView: View {
                     }
                     .buttonStyle(WearButton(primary: false, editorial: true))
                     .accessibilityIdentifier("import-another-category")
-                    Button("Mergi la Dulap") { dismiss() }
-                        .buttonStyle(WearButton(editorial: true))
+                    if let onFirstOutfit, store.canDress {
+                        Button("Vezi prima ținută", systemImage: "sparkles") {
+                            dismiss()
+                            onFirstOutfit()
+                        }
+                        .buttonStyle(WearButton())
+                        .accessibilityIdentifier("import-first-outfit")
+                    }
+                    Button(onFirstOutfit == nil ? "Mergi la Dulap" : "Închide") { dismiss() }
+                        .buttonStyle(WearButton(primary: onFirstOutfit == nil || !store.canDress))
                         .accessibilityIdentifier("import-done")
                 } else {
                     if let storageMessage {
@@ -454,18 +493,10 @@ struct SmartImportHeading: View {
 struct SmartImportPreview: View {
     let url: URL?
     var label: String?
+    var fullSize = true
 
     var body: some View {
-        let preview = WearStyle.editorialPhoto.overlay {
-            if let url, let image = UIImage(contentsOfFile: url.path) {
-                Image(uiImage: image).resizable().scaledToFit()
-            } else {
-                Image(systemName: "photo")
-                    .font(.title2)
-                    .foregroundStyle(WearStyle.editorialSecondary)
-            }
-        }
-        .clipped()
+        let preview = WearStudioPhoto(url: url, placeholder: "photo", fullSize: fullSize)
         if let label {
             preview.accessibilityLabel(label).accessibilityAddTraits(.isImage)
         } else {
@@ -519,6 +550,24 @@ private struct SmartImportEntryReview: View {
                         .frame(height: typeSize.isAccessibilitySize ? 184 : 288)
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                         .accessibilityIdentifier("import-garment-photo")
+                    if entry.photo?.cutout != nil {
+                        VStack(alignment: .leading, spacing: 8) {
+                            WearEyebrow(text: "Photo Studio")
+                            Picker("Prezentarea fotografiei", selection: Binding(
+                                get: { batch.entry(id)?.useOriginal ?? false },
+                                set: { batch.setOriginal($0, for: id) }
+                            )) {
+                                Text("Decupată").tag(false)
+                                Text("Originală").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .accessibilityIdentifier("import-photo-presentation")
+                            .disabled(batch.isWorking)
+                            Text("Alege fotografia care va fi salvată în dulap. Poți înlocui poza ulterior.")
+                                .font(.footnote)
+                                .foregroundStyle(WearStyle.secondary)
+                        }
+                    }
                 } else if !entry.failed {
                     ProgressView(entry.processing ? "Analizăm fotografia…" : "Poza este în așteptare…")
                         .frame(maxWidth: .infinity, minHeight: 144)
@@ -575,12 +624,6 @@ private struct SmartImportEntryReview: View {
 
     private func photoActions(_ entry: GarmentImportEntry) -> some View {
         SmartImportCard {
-            if entry.photo?.cutout != nil {
-                Toggle("Păstrează fundalul", isOn: Binding(
-                    get: { batch.entry(id)?.useOriginal ?? false }, set: { batch.setOriginal($0, for: id) }
-                ))
-                .frame(minHeight: 44)
-            }
             if entry.failed || entry.draft.assessment?.modelFailed == true {
                 Text(entry.failed ? "Poza nu a putut fi pregătită." : "Poți alege categoria sau poți reîncerca analiza.")
                     .foregroundStyle(WearStyle.editorialSecondary)
