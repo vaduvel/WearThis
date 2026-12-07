@@ -63,15 +63,15 @@ struct OutfitEditor: View {
             }
             outfitAlternatives
             if editorialBoard {
-                DisclosureGroup(isExpanded: $showingPieces) {
-                    garmentGrid.padding(.top, 12)
+                Button {
+                    showingPieces.toggle()
                 } label: {
-                    Label("Ajustează", systemImage: "slider.horizontal.3")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minHeight: 44)
+                    Label(showingPieces ? "Închide ajustările" : "Ajustează", systemImage: "slider.horizontal.3")
                 }
-                .tint(WearStyle.editorialAccent)
+                .buttonStyle(WearButton(primary: false))
+                .accessibilityValue(showingPieces ? "Deschis" : "Închis")
                 .accessibilityIdentifier("outfit-adjust")
+                if showingPieces { garmentGrid }
             }
         }
         .sheet(item: $replacing) { current in
@@ -473,9 +473,47 @@ struct WearOutfitBoard: View {
     let occasion: String
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var columns: Int {
-        if typeSize.isAccessibilitySize { return 1 }
-        return garments.count > 4 ? 3 : 2
+    private var columns: Int { typeSize.isAccessibilitySize ? 1 : 2 }
+
+    private var left: [Garment] {
+        let editorial = garments.filter {
+            $0.category.outfitCategory == .layer || $0.category.outfitCategory == .dress
+                || $0.category == .accessory || $0.category.outfitCategory == .shoes
+        }
+        // Keep a balanced board when a category is absent or every piece belongs to one column.
+        if editorial.isEmpty || editorial.count == garments.count || editorial.count > 3 {
+            return Array(garments.prefix((garments.count + 1) / 2))
+        }
+        return editorial.sorted { boardPriority($0) < boardPriority($1) }
+    }
+
+    private var right: [Garment] {
+        let leftIDs = Set(left.map(\.id))
+        return garments.filter { !leftIDs.contains($0.id) }
+            .sorted { boardPriority($0) < boardPriority($1) }
+    }
+
+    private func boardPriority(_ garment: Garment) -> Int {
+        switch garment.category.outfitCategory {
+        case .layer, .dress: 0
+        case .top: 1
+        case .bottom: 2
+        case .accessory: 3
+        case .shoes: 4
+        default: 5
+        }
+    }
+
+    private func boardColumn(_ pieces: [Garment]) -> some View {
+        VStack(spacing: 8) {
+            ForEach(pieces) { garment in
+                GarmentPhoto(garment: garment)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     var body: some View {
@@ -487,13 +525,25 @@ struct WearOutfitBoard: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(WearStyle.secondary)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
-                ForEach(garments) { garment in
-                    GarmentPhoto(garment: garment)
-                        .aspectRatio(1.04, contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .accessibilityHidden(true)
+            if typeSize.isAccessibilitySize || garments.count > 5 || right.isEmpty {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+                    ForEach(garments) { garment in
+                        GarmentPhoto(garment: garment)
+                            .aspectRatio(1.04, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                            .accessibilityHidden(true)
+                    }
                 }
+            } else {
+                // Compact two-column editorial arrangement with no obscured garments.
+                GeometryReader { proxy in
+                    HStack(spacing: 8) {
+                        boardColumn(left)
+                        boardColumn(right)
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                }
+                .aspectRatio(1.16, contentMode: .fit)
             }
             WearEyebrow(text: occasion)
         }
@@ -501,5 +551,6 @@ struct WearOutfitBoard: View {
         .background(WearStyle.photo, in: RoundedRectangle(cornerRadius: 24))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Ținută: " + garments.map(\.title).joined(separator: ", "))
+        .accessibilityIdentifier("editorial-outfit-board")
     }
 }
