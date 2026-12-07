@@ -40,6 +40,7 @@ struct EvaluateHousehold {
         let expectedColor: GarmentColor?
         let baseline: Prediction
         let candidate: Prediction
+        let baselinePreview: String?
         let preview: String?
         let previewKind: String
         let prepareMillis: Double
@@ -108,6 +109,7 @@ struct EvaluateHousehold {
         var samples = 0
         var baseline = Metrics()
         var candidate = Metrics()
+        var baselinePreviews = 0
         var visionPreviews = 0
         var experimentalPreviews = 0
         var noPreview = 0
@@ -179,6 +181,15 @@ struct EvaluateHousehold {
                   GarmentVisualEvidence.fingerprint(try Data(contentsOf: source)) == sample.sha256 else {
                 throw CocoaError(.fileReadCorruptFile)
             }
+            // Separate from candidate preparation timing; this is paired
+            // visual evidence of the prior policy, not a timing comparison.
+            let legacy = try GarmentImages.legacyVisionPreview(at: source)
+            var baselinePreview: String?
+            if let legacy {
+                let name = String(format: "%04d-baseline.png", index + 1)
+                try legacy.write(to: previews.appending(path: name), options: .withoutOverwriting)
+                baselinePreview = name
+            }
             let prepStart = ContinuousClock.now
             let prepared = try GarmentImages.prepare(at: source)
             let prepMillis = milliseconds(prepStart.duration(to: .now))
@@ -196,7 +207,7 @@ struct EvaluateHousehold {
             var preview: String?
             let kind: String
             if let cutout = prepared.cutout {
-                let name = String(format: "%04d.png", index + 1)
+                let name = String(format: "%04d-candidate.png", index + 1)
                 try cutout.write(to: previews.appending(path: name), options: .withoutOverwriting)
                 preview = name
                 kind = prepared.cutoutNeedsReview ? "experimental" : "vision"
@@ -204,6 +215,7 @@ struct EvaluateHousehold {
             let key = sample.split.rawValue + "/" + sample.scene.rawValue
             var group = groups[key, default: Comparison()]
             group.samples += 1
+            if baselinePreview != nil { group.baselinePreviews += 1 }
             group.baseline.record(sample, before)
             group.candidate.record(sample, after)
             switch kind {
@@ -215,7 +227,8 @@ struct EvaluateHousehold {
             outcomes.append(.init(id: sample.id, split: sample.split, scene: sample.scene,
                                   expectedCategory: sample.category, expectedSubtype: sample.subtype,
                                   expectedColor: sample.color, baseline: before, candidate: after,
-                                  preview: preview, previewKind: kind, prepareMillis: prepMillis, inferenceMillis: latency))
+                                  baselinePreview: baselinePreview, preview: preview, previewKind: kind,
+                                  prepareMillis: prepMillis, inferenceMillis: latency))
         }
         await baseline.unload()
         await candidate.unload()
