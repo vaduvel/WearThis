@@ -61,6 +61,24 @@ struct FashionSwatch: Codable, Equatable, Sendable {
 }
 
 enum FashionColor {
+    /// Group shades by the existing user-facing color vocabulary. A dark and
+    /// light swatch of the same color must not compete as separate colors when
+    /// proposing attributes. Keep the original measured swatches for other uses.
+    static func labelCoverage(_ palette: [FashionSwatch]) -> [(color: GarmentColor, fraction: Double)] {
+        var totals: [GarmentColor: Double] = [:]
+        for swatch in palette where swatch.fraction.isFinite && swatch.fraction > 0 {
+            totals[swatch.color, default: 0] += swatch.fraction
+        }
+        let total = totals.values.reduce(0, +)
+        guard total.isFinite, total > 0 else { return [] }
+        return GarmentColor.allCases.compactMap { color -> (color: GarmentColor, fraction: Double)? in
+            guard let fraction = totals[color] else { return nil }
+            return (color, fraction / total)
+        }.sorted { first, second in
+            first.fraction == second.fraction ? first.color.rawValue < second.color.rawValue : first.fraction > second.fraction
+        }
+    }
+
     static func label(_ color: FashionLab) -> GarmentColor {
         guard let hue = color.hue else {
             if color.lightness < 0.22 { return .black }
