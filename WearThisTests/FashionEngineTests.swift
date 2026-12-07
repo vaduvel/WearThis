@@ -25,6 +25,44 @@ func fashionFixture() -> [Garment] {
 
 struct FashionEngineTests {
 
+    @Test func manualSeasonalReplacementGroupingPreservesOrderAndOverrides() {
+        let sandals = Garment(name: "Sandale", category: .shoes, seasons: [.summer])
+        let boots = Garment(name: "Ghete", category: .shoes, seasons: [.winter])
+        let loafers = Garment(name: "Mocasini", category: .shoes)
+        let adjusted = Garment(name: "Sandale pentru interior", category: .shoes,
+                               seasons: [.winter], fashionAttributes: .init(subtype: .sandals))
+        let items = [sandals, loafers, adjusted, boots]
+        let winter = SeasonalReplacementChoices(items, season: .winter)
+        #expect(winter.suitable.map(\.id) == [loafers.id, adjusted.id, boots.id])
+        #expect(winter.otherSeason.map(\.id) == [sandals.id])
+        let unfiltered = SeasonalReplacementChoices(items, season: nil)
+        #expect(unfiltered.suitable.map(\.id) == items.map(\.id))
+        #expect(unfiltered.otherSeason.isEmpty)
+        let onlyOther = SeasonalReplacementChoices([sandals], season: .winter)
+        #expect(onlyOther.suitable.isEmpty)
+        #expect(onlyOther.otherSeason.map(\.id) == [sandals.id])
+    }
+
+    @Test func manualSeasonalReplacementNeverRestoresStrictlyExcludedItems() {
+        let shirt = Garment(name: "Cămașă", category: .shirts)
+        let pants = Garment(name: "Chinos", category: .trousers)
+        let shoes = Garment(name: "Mocasini", category: .shoes)
+        let sandals = Garment(name: "Sandale", category: .shoes, seasons: [.summer])
+        let boots = Garment(name: "Ghete", category: .shoes, seasons: [.winter])
+        let engine = OutfitRecommender(wardrobe: [shirt, pants, shoes, sandals, boots])
+        let selection = OutfitSelection(outfit: Outfit(occasion: .office, garmentIDs: [shirt.id, pants.id, shoes.id]))
+        var context = RecommendationContext(day: fashionDay("2027-01-15"), occasion: .office)
+        let soft = engine.replacements(for: shoes.id, in: selection, context: context)
+        let grouped = SeasonalReplacementChoices(soft, season: context.season)
+        #expect(grouped.suitable.map(\.id) == [boots.id])
+        #expect(grouped.otherSeason.map(\.id) == [sandals.id])
+        context.conditions.strictSeason = true
+        let strict = engine.replacements(for: shoes.id, in: selection, context: context)
+        #expect(strict.map(\.id) == [boots.id])
+        #expect(SeasonalReplacementChoices(strict, season: context.season).otherSeason.isEmpty)
+    }
+
+
     @Test func regenerationQualityGateProtectsGoodAlternativesAndRetainsFallback() {
         // A very different candidate must not conceal a better, less novel one.
         let qualities = [0.42, 0.79, 0.56]
