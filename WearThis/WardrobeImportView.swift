@@ -294,7 +294,7 @@ struct WardrobeImportView: View {
 
     private func entryTile(_ entry: GarmentImportEntry) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            SmartImportPreview(url: entry.image?.thumbnail, fullSize: false)
+            SmartImportPreview(url: entry.image?.thumbnail, fullSize: false, fallbackURL: entry.photo?.original.thumbnail)
                 .aspectRatio(1, contentMode: .fit)
                 .overlay(alignment: .topTrailing) {
                     if selectingRows {
@@ -503,9 +503,12 @@ struct SmartImportPreview: View {
     var label: String?
     var fullSize = true
     var framing: GarmentPhotoFraming?
+    var fallbackURL: URL?
+    var fallbackFraming: GarmentPhotoFraming?
 
     var body: some View {
-        let preview = WearStudioPhoto(url: url, placeholder: "photo", fullSize: fullSize, framing: framing)
+        let preview = WearStudioPhoto(url: url, placeholder: "photo", fullSize: fullSize, framing: framing,
+                                      fallbackURL: fallbackURL, fallbackFraming: fallbackFraming)
         if let label {
             preview.accessibilityLabel(label).accessibilityAddTraits(.isImage)
         } else {
@@ -555,7 +558,7 @@ private struct SmartImportEntryReview: View {
                 SmartImportHeading(title: "Noua ta piesă", detail: typeSize.isAccessibilitySize ? nil : detail(entry),
                                    identifier: "import-review")
                 if let image = entry.image {
-                    SmartImportPreview(url: image.full, label: "Fotografia piesei")
+                    SmartImportPreview(url: image.full, label: "Fotografia piesei", fallbackURL: entry.photo?.original.full)
                         .frame(height: typeSize.isAccessibilitySize ? 184 : 288)
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                         .accessibilityIdentifier("import-garment-photo")

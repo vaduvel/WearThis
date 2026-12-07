@@ -165,14 +165,28 @@ struct WearConfirmation<Content: View>: View {
 // Photo Studio presentation may crop the rendered copy, never the stored assets.
 // Downsample outside the UI actor, bound the decoded cache, and discard stale tasks.
 // CGImage is immutable; only its read-only backing image crosses the actor boundary.
-private struct WearDecodedPhoto: @unchecked Sendable {
+struct WearDecodedPhoto: @unchecked Sendable {
     let image: CGImage
+    var usedFallback = false
 }
 
-private actor WearPhotoDecoder {
+actor WearPhotoDecoder {
     static let shared = WearPhotoDecoder()
 
-    func decode(url: URL, maxPixels: Int, framing: GarmentPhotoFraming?) -> WearDecodedPhoto? {
+    func decode(url: URL, maxPixels: Int, framing: GarmentPhotoFraming?,
+                fallbackURL: URL? = nil, fallbackMaxPixels: Int? = nil,
+                fallbackFraming: GarmentPhotoFraming? = nil) -> WearDecodedPhoto? {
+        if let result = decodeImage(url: url, maxPixels: maxPixels, framing: framing) {
+            return result
+        }
+        guard !Task.isCancelled, let fallbackURL, fallbackURL != url,
+              var result = decodeImage(url: fallbackURL, maxPixels: fallbackMaxPixels ?? maxPixels,
+                                       framing: fallbackFraming) else { return nil }
+        result.usedFallback = true
+        return result
+    }
+
+    private func decodeImage(url: URL, maxPixels: Int, framing: GarmentPhotoFraming?) -> WearDecodedPhoto? {
         guard !Task.isCancelled,
               let source = CGImageSourceCreateWithURL(url as CFURL,
                 [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
@@ -213,14 +227,20 @@ struct WearStudioPhoto: View {
     // Only committed immutable photo IDs are cacheable; staged photos are not.
     var cacheable = false
     var framing: GarmentPhotoFraming?
+    var fallbackURL: URL?
+    var fallbackFraming: GarmentPhotoFraming?
 
     @State private var decoded: UIImage?
     @State private var displayedKey: String?
     @State private var finished = false
 
-    private var key: String {
+    private func photoKey(url: URL?, framing: GarmentPhotoFraming?) -> String {
         let crop = framing.map { "\($0.effectiveZoom)|\($0.horizontal)|\($0.vertical)" } ?? "full"
         return "\(url?.absoluteString ?? "none")|\(fullSize ? 1280 : 320)|\(crop)"
+    }
+
+    private var key: String {
+        photoKey(url: url, framing: framing) + "|" + photoKey(url: fallbackURL, framing: fallbackFraming)
     }
 
     var body: some View {
@@ -258,12 +278,18 @@ struct WearStudioPhoto: View {
                 return
             }
             let size = fullSize ? 1280 : Int(320 * (framing?.effectiveZoom ?? 1))
-            let result = await WearPhotoDecoder.shared.decode(url: url, maxPixels: size, framing: framing)
+            let fallbackSize = fullSize ? 1280 : Int(320 * (fallbackFraming?.effectiveZoom ?? 1))
+            let result = await WearPhotoDecoder.shared.decode(
+                url: url, maxPixels: size, framing: framing, fallbackURL: fallbackURL,
+                fallbackMaxPixels: fallbackSize, fallbackFraming: fallbackFraming
+            )
             guard !Task.isCancelled, displayedKey == current else { return }
             if let result {
                 let image = UIImage(cgImage: result.image)
                 decoded = image
-                if cacheable {
+                // Never pin the fallback under the primary key; the derived file
+                // could be repaired later without changing the photo revision.
+                if cacheable && !result.usedFallback {
                     WearPhotoCache.insert(image, key: current, cost: result.image.bytesPerRow * result.image.height)
                 }
             }
@@ -284,8 +310,12 @@ struct GarmentPhoto: View {
         let framing = ordinaryURL?.pathExtension == "png" ? garment.cutoutPhotoFraming : garment.originalPhotoFraming
         let imageURL = framing?.isIdentity == false && !fullSize
             ? store.photoDisplayURL(for: garment, thumbnail: false) : ordinaryURL
+        let fallbackURL = imageURL?.pathExtension == "png"
+            ? store.photoURL(for: garment, thumbnail: !fullSize && garment.originalPhotoFraming?.isIdentity != false)
+            : nil
         WearStudioPhoto(url: imageURL, placeholder: garment.category.symbol, fullSize: fullSize,
-                        seamless: seamless, cacheable: true, framing: framing)
+                        seamless: seamless, cacheable: true, framing: framing, fallbackURL: fallbackURL,
+                        fallbackFraming: fallbackURL == nil ? nil : garment.originalPhotoFraming)
             .accessibilityHidden(true)
     }
 }

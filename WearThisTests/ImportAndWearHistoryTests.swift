@@ -182,6 +182,26 @@ struct ImportAndWearHistoryTests {
         #expect(try Data(contentsOf: replacementURL) == replacement)
     }
 
+    @MainActor
+    @Test func studioDecodeFallsBackToOriginalWhenCutoutIsCorrupt() async throws {
+        let folder = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let cutout = folder.appending(path: "cutout-v1.png")
+        let canonical = folder.appending(path: "original.jpg")
+        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: cutout)
+        try makePhoto(.yellow).original.write(to: canonical)
+
+        let decoder = WearPhotoDecoder.shared
+        let image = await decoder.decode(url: cutout, maxPixels: 320, framing: nil, fallbackURL: canonical)
+        #expect(image?.usedFallback == true)
+        #expect((image?.image.width ?? 0) > 0)
+
+        try studioCutout().write(to: cutout)
+        let valid = await decoder.decode(url: cutout, maxPixels: 320, framing: nil, fallbackURL: canonical)
+        #expect(valid?.usedFallback == false)
+    }
+
     @Test func photoFramingClampsToImageBoundsAndDoesNotMutateSource() {
         let centered = GarmentPhotoFraming(zoom: 2)
         #expect(centered.rect(width: 100, height: 80) == CGRect(x: 25, y: 20, width: 50, height: 40))

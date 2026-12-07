@@ -734,8 +734,11 @@ struct GarmentEditor: View {
     @ViewBuilder private var photoSection: some View {
         let savedCutout = photo == nil && store.hasPhotoCutout(for: existing)
         if let url = displayedPhotoURL {
-            let frame = url.pathExtension == "png" ? garment.cutoutPhotoFraming : garment.originalPhotoFraming
-            SmartImportPreview(url: url, label: "Fotografia piesei", framing: frame)
+            let cutout = url.pathExtension == "png"
+            let frame = cutout ? garment.cutoutPhotoFraming : garment.originalPhotoFraming
+            let fallbackURL = cutout ? (photo?.original.full ?? store.photoURL(for: existing, thumbnail: false)) : nil
+            SmartImportPreview(url: url, label: "Fotografia piesei", framing: frame, fallbackURL: fallbackURL,
+                               fallbackFraming: cutout ? garment.originalPhotoFraming : nil)
                 .frame(height: 288)
                 .clipShape(RoundedRectangle(cornerRadius: 24))
             if photo?.cutout != nil || savedCutout {
