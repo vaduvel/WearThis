@@ -61,6 +61,24 @@ struct FashionSwatch: Codable, Equatable, Sendable {
 }
 
 enum FashionColor {
+    /// Group shades by the existing user-facing color vocabulary. A dark and
+    /// light swatch of the same color must not compete as separate colors when
+    /// proposing attributes. Keep the original measured swatches for other uses.
+    static func labelCoverage(_ palette: [FashionSwatch]) -> [(color: GarmentColor, fraction: Double)] {
+        var totals: [GarmentColor: Double] = [:]
+        for swatch in palette where swatch.fraction.isFinite && swatch.fraction > 0 {
+            totals[swatch.color, default: 0] += swatch.fraction
+        }
+        let total = totals.values.reduce(0, +)
+        guard total.isFinite, total > 0 else { return [] }
+        return GarmentColor.allCases.compactMap { color -> (color: GarmentColor, fraction: Double)? in
+            guard let fraction = totals[color] else { return nil }
+            return (color, fraction / total)
+        }.sorted { first, second in
+            first.fraction == second.fraction ? first.color.rawValue < second.color.rawValue : first.fraction > second.fraction
+        }
+    }
+
     static func label(_ color: FashionLab) -> GarmentColor {
         guard let hue = color.hue else {
             if color.lightness < 0.22 { return .black }
@@ -111,6 +129,35 @@ enum FashionColor {
         let portion = min(0.14, 0.28 / Double(accents.count))
         let main = FashionSwatch(rgb: dominant.rgb, fraction: 1 - portion * Double(accents.count), color: primary)
         return [main] + accents.map { FashionSwatch(rgb: $0.rgb, fraction: portion, color: $0.color) }
+    }
+
+    /// Use the actual measured shade only where the accepted color came from
+    /// that photo and agrees with a current, non-estimated profile. Preserve
+    /// the existing primary/secondary weights; manual color choices retain
+    /// canonical swatches rather than being silently reinterpreted.
+    static func resolvedPalette(for garment: Garment, profile: FashionImageProfile?) -> [FashionSwatch] {
+        let canonical = labeled(garment.color, secondaryColors: garment.fashionAttributes?.secondaryColors ?? [])
+        guard !canonical.isEmpty, let profile, profile.photoID == garment.photoID,
+              profile.schemaVersion == FashionImageProfile.version, profile.status == .ready,
+              labelCoverage(profile.palette).first?.color == garment.color,
+              let primary = garment.attributeProvenance?[.color],
+              primary.source == .userConfirmed, primary.original?.source == .colorAnalysis,
+              primary.original?.value == garment.color.rawValue else { return canonical }
+
+        let secondary = garment.attributeProvenance?[.secondaryColors]
+        let allowMeasuredAccents = secondary?.source == .userConfirmed
+            && secondary?.original?.source == .colorAnalysis
+            && secondary?.original?.value == garment.attributeValue(.secondaryColors)
+        return canonical.enumerated().map { index, fallback in
+            guard index == 0 || allowMeasuredAccents else { return fallback }
+            let samples = profile.palette.filter {
+                $0.color == fallback.color && $0.fraction.isFinite && $0.fraction > 0
+            }
+            guard let representative = samples.sorted(by: {
+                $0.fraction == $1.fraction ? $0.rgb < $1.rgb : $0.fraction > $1.fraction
+            }).first else { return fallback }
+            return FashionSwatch(rgb: representative.rgb, fraction: fallback.fraction, color: fallback.color)
+        }
     }
 
     static func hueDistance(_ first: Double, _ second: Double) -> Double {

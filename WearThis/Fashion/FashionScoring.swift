@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum FashionRules {
-    static let version = 6 // Regeneration quality gate precedes novelty ranking.
+    static let version = 7 // Expanded garment priors and provenance-aware color shades.
     static let beamWidth = 40
     static let poolLimit = 20
     static let completeLimit = 120
@@ -61,7 +61,7 @@ struct FashionPiece: Sendable {
         silhouette = garment.fashionAttributes?.silhouette ?? FashionSilhouette.confirmed(by: garment.fashionAttributes?.fit)
         length = garment.fashionAttributes?.length
         texture = garment.fashionAttributes?.texture ?? material?.texture
-        let knownColor = FashionColor.labeled(garment.color, secondaryColors: garment.fashionAttributes?.secondaryColors ?? [])
+        let knownColor = FashionColor.resolvedPalette(for: garment, profile: profile)
         if !knownColor.isEmpty {
             palette = knownColor
             paletteVerified = true

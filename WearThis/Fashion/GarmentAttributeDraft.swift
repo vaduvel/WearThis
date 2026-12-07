@@ -129,7 +129,7 @@ extension FashionSubtype {
     // Keep older wardrobe categories and PFIE scoring intact.
     static func importOptions(for category: GarmentCategory) -> [Self] {
         switch category {
-        case .shirts: [.tee, .polo, .dressShirt]
+        case .shirts: [.tee, .polo, .dressShirt, .blouse, .camisole, .bodysuit]
         case .sweaters: [.hoodie, .sweater, .cardigan]
         default: options(for: category)
         }

@@ -97,6 +97,9 @@ enum FashionSubtype: String, Codable, CaseIterable, Identifiable, Sendable {
     case straightSkirt, flowySkirt, casualDress, tailoredDress, eveningDress, jumpsuit
     case sneakers, loafers, formalShoes, sandals, boots, blazer, cardigan, lightJacket, coat, rainShell
     case bag, belt, scarf, hat, jewelry
+    // Additive vocabulary: existing persisted raw values and v2 model labels remain valid.
+    case blouse, camisole, bodysuit, leggings, wideLegTrousers, pleatedSkirt, denimSkirt
+    case trenchCoat, pufferJacket, balletFlats, heels, ankleBoots
 
     var id: Self { self }
 
@@ -136,7 +139,7 @@ enum FashionSubtype: String, Codable, CaseIterable, Identifiable, Sendable {
         case .tailoredTrousers: .init("Pantaloni de costum", ["pantaloni de costum", "pantaloni eleganti", "tailored trousers"], .bottom, 0.80, 1, [.business, .classic])
         case .shorts: .init("Pantaloni scurți", ["pantaloni scurti", "shorts"], .bottom, 0.15, 0, [.casual, .sporty], [.summer])
         case .straightSkirt: .init("Fustă dreaptă", ["fusta dreapta", "fusta creion", "pencil skirt"], .bottom, 0.75, 1, [.business, .classic])
-        case .flowySkirt: .init("Fustă fluidă", ["fusta fluida", "fusta plisata", "pleated skirt"], .bottom, 0.52, 1, [.classic, .smartCasual])
+        case .flowySkirt: .init("Fustă fluidă", ["fusta fluida", "flowy skirt"], .bottom, 0.52, 1, [.classic, .smartCasual])
         case .casualDress: .init("Rochie de zi", ["rochie de zi", "rochie casual", "day dress"], .onePiece, 0.38, 1, [.casual, .minimalist])
         case .tailoredDress: .init("Rochie structurată", ["rochie structurata", "rochie tip sacou", "tailored dress"], .onePiece, 0.76, 1, [.business, .classic])
         case .eveningDress: .init("Rochie de seară", ["rochie de seara", "rochie de ocazie", "evening dress"], .onePiece, 0.92, 1, [.formal, .classic])
@@ -156,11 +159,24 @@ enum FashionSubtype: String, Codable, CaseIterable, Identifiable, Sendable {
         case .scarf: .init("Eșarfă sau fular", ["esarfa", "fular", "scarf"], .accessory, nil, nil, [])
         case .hat: .init("Pălărie sau căciulă", ["palarie", "caciula", "sapca", "hat"], .accessory, nil, nil, [])
         case .jewelry: .init("Bijuterie", ["colier", "cercei", "inel", "bijuterie"], .accessory, nil, nil, [])
+        // Defaults are conservative styling priors, not measured garment properties.
+        case .blouse: .init("Bluză", ["bluza", "blouse"], .top, 0.60, nil, [.smartCasual, .classic])
+        case .camisole: .init("Top cu bretele", ["top cu bretele", "camisole", "maiou"], .top, nil, 0, [.casual, .minimalist], [.spring, .summer])
+        case .bodysuit: .init("Body", ["body", "bodysuit"], .top, nil, nil, [])
+        case .leggings: .init("Colanți", ["colanti", "leggings"], .bottom, 0.18, nil, [.casual, .sporty])
+        case .wideLegTrousers: .init("Pantaloni largi", ["pantaloni largi", "wide leg trousers", "pantaloni palazzo"], .bottom, 0.55, nil, [.classic, .smartCasual])
+        case .pleatedSkirt: .init("Fustă plisată", ["fusta plisata", "pleated skirt"], .bottom, 0.58, nil, [.classic, .smartCasual])
+        case .denimSkirt: .init("Fustă denim", ["fusta denim", "fusta de blugi", "denim skirt"], .bottom, 0.30, nil, [.casual, .streetwear])
+        case .trenchCoat: .init("Trench", ["trench", "trench coat"], .outerwear, 0.65, 1, [.classic, .smartCasual], [.spring, .autumn])
+        case .pufferJacket: .init("Geacă matlasată", ["geaca matlasata", "puffer jacket", "geaca pufoasa"], .outerwear, 0.35, 3, [.casual], [.autumn, .winter])
+        case .balletFlats: .init("Balerini", ["balerini", "ballet flats"], .footwear, 0.60, 0, [.classic, .smartCasual], [.spring, .summer, .autumn])
+        case .heels: .init("Pantofi cu toc", ["pantofi cu toc", "heels", "high heels"], .footwear, 0.78, 0, [.formal, .classic])
+        case .ankleBoots: .init("Botine", ["botine", "ankle boots"], .footwear, 0.60, 0, [.classic, .smartCasual], [.autumn, .winter])
         }
     }
 
     static func options(for category: GarmentCategory) -> [Self] {
-        let skirts: Set<Self> = [.straightSkirt, .flowySkirt]
+        let skirts: Set<Self> = [.straightSkirt, .flowySkirt, .pleatedSkirt, .denimSkirt]
         if category == .skirts { return allCases.filter(skirts.contains) }
         let roles: Set<FashionRole>
         switch category.outfitCategory {
@@ -187,7 +203,9 @@ enum FashionSubtype: String, Codable, CaseIterable, Identifiable, Sendable {
             let matched = subtype.definition.terms.filter { text.contains(" \($0) ") }
             guard let length = matched.map(\.count).max() else { return nil }
             return (subtype, length)
-        }.max { $0.1 < $1.1 }?.0
+        }.sorted { first, second in
+            first.1 == second.1 ? first.0.rawValue < second.0.rawValue : first.1 > second.1
+        }.first?.0
     }
 }
 

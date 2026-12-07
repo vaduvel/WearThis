@@ -751,6 +751,11 @@ struct GarmentEditor: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("garment-photo-presentation")
                     .disabled(working)
+                    if photo?.cutoutNeedsReview == true {
+                        Text("Decupare de probă. Verifică marginile și detaliile înainte să o alegi.")
+                            .font(.footnote)
+                            .foregroundStyle(WearStyle.secondary)
+                    }
                 }
             }
         } else {
@@ -909,7 +914,7 @@ struct GarmentEditor: View {
             let assessment = await store.smartImportContext.assess(staged)
             if let photo { try? FileManager.default.removeItem(at: photo.directory) }
             photo = staged
-            original = false
+            original = staged.cutoutNeedsReview
             draft.replacePhoto()
             var reset = garment
             reset.originalPhotoFraming = nil

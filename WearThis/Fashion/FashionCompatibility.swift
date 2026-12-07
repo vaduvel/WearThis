@@ -24,6 +24,20 @@ enum FashionCompatibility {
         .eveningDress: [.formalShoes: 0.96, .jewelry: 0.91, .sneakers: 0.39, .rainShell: 0.43],
         .jumpsuit: [.sandals: 0.86, .loafers: 0.83, .sneakers: 0.79, .belt: 0.84],
         .rainShell: [.boots: 0.83, .sneakers: 0.77],
+        // New vocabulary only. These are explicit, testable styling priors,
+        // not human preference measurements or universal fashion constraints.
+        .blouse: [.wideLegTrousers: 0.91, .tailoredTrousers: 0.91, .pleatedSkirt: 0.88, .balletFlats: 0.87, .blazer: 0.89],
+        .camisole: [.denimSkirt: 0.84, .wideLegTrousers: 0.84, .cardigan: 0.85],
+        .bodysuit: [.wideLegTrousers: 0.87, .pleatedSkirt: 0.84, .jeans: 0.85],
+        .leggings: [.hoodie: 0.88, .sneakers: 0.90, .pufferJacket: 0.84, .heels: 0.52, .blazer: 0.65],
+        .wideLegTrousers: [.balletFlats: 0.86, .heels: 0.88, .blazer: 0.88, .trenchCoat: 0.85],
+        .pleatedSkirt: [.sweater: 0.88, .ankleBoots: 0.87, .balletFlats: 0.88, .heels: 0.87],
+        .denimSkirt: [.tee: 0.86, .sneakers: 0.88, .ankleBoots: 0.83],
+        .trenchCoat: [.dressShirt: 0.88, .ankleBoots: 0.89, .loafers: 0.87],
+        .pufferJacket: [.jeans: 0.88, .boots: 0.89, .sweater: 0.87, .ankleBoots: 0.86],
+        .balletFlats: [.casualDress: 0.88, .tailoredDress: 0.88, .straightSkirt: 0.89],
+        .heels: [.eveningDress: 0.94, .tailoredDress: 0.92, .tailoredTrousers: 0.89],
+        .ankleBoots: [.jeans: 0.89, .tailoredTrousers: 0.84, .casualDress: 0.84],
     ]
 
     private static let adjacentStyles: [FashionStyle: Set<FashionStyle>] = [

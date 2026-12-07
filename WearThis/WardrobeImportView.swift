@@ -575,7 +575,9 @@ private struct SmartImportEntryReview: View {
                             .pickerStyle(.segmented)
                             .accessibilityIdentifier("import-photo-presentation")
                             .disabled(batch.isWorking)
-                            Text("Alege cum apare piesa în dulap. Fotografia originală rămâne disponibilă.")
+                            Text(entry.photo?.cutoutNeedsReview == true
+                                 ? "Decupare de probă. Verifică marginile și detaliile înainte să o alegi. Originalul rămâne disponibil."
+                                 : "Alege cum apare piesa în dulap. Fotografia originală rămâne disponibilă.")
                                 .font(.footnote)
                                 .foregroundStyle(WearStyle.secondary)
                         }

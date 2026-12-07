@@ -250,6 +250,18 @@ enum GarmentDisplayName {
             case .scarf: base = ("Eșarfă / fular", .masculine)
             case .hat: base = ("Pălărie / căciulă", .feminine)
             case .jewelry: base = ("Bijuterie", .feminine)
+            case .blouse: base = ("Bluză", .feminine)
+            case .camisole: base = ("Top cu bretele", .masculine)
+            case .bodysuit: base = ("Body", .masculine)
+            case .leggings: base = ("Colanți", .pluralMasculine)
+            case .wideLegTrousers: base = ("Pantaloni largi", .pluralMasculine)
+            case .pleatedSkirt: base = ("Fustă plisată", .feminine)
+            case .denimSkirt: base = ("Fustă denim", .feminine)
+            case .trenchCoat: base = ("Trench", .masculine)
+            case .pufferJacket: base = ("Geacă matlasată", .feminine)
+            case .balletFlats: base = ("Balerini", .pluralMasculine)
+            case .heels: base = ("Pantofi cu toc", .pluralMasculine)
+            case .ankleBoots: base = ("Botine", .pluralFeminine)
             }
         } else {
             switch category {

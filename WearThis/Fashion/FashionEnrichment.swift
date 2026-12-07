@@ -124,6 +124,7 @@ actor FashionCLIPProvider {
     private let modelURL: URL?
     private let prototypeURL: URL?
     private let reclaimModelWhenIdle: Bool
+    private let expectedPrototypeVersion: Int
     private var releaseTask: Task<Void, Never>?
     private var prototypes: [Prototype]?
     private var model: MLModel?
@@ -134,11 +135,18 @@ actor FashionCLIPProvider {
     init(enabled: Bool = FashionFeatures.fashionCLIPEnabled,
          modelURL: URL? = Bundle.main.url(forResource: "FashionCLIP", withExtension: "mlmodelc"),
          prototypeURL: URL? = Bundle.main.url(forResource: "FashionCLIP-prototypes", withExtension: "json"),
-         reclaimModelWhenIdle: Bool = false) {
+         reclaimModelWhenIdle: Bool = false,
+         expectedPrototypeVersion: Int = FashionCLIPInput.prototypeVersion) {
         self.enabled = enabled
         self.modelURL = modelURL
         self.prototypeURL = prototypeURL
         self.reclaimModelWhenIdle = reclaimModelWhenIdle
+        #if PFIE_EVALUATION
+        self.expectedPrototypeVersion = expectedPrototypeVersion
+        #else
+        // The shipping/QA runtime always rejects experimental prototype versions.
+        self.expectedPrototypeVersion = FashionCLIPInput.prototypeVersion
+        #endif
     }
 
     func analyze(_ input: GarmentAnalysisInput) -> FashionSemanticHints? {
@@ -199,7 +207,7 @@ actor FashionCLIPProvider {
               let bytes = try? Data(contentsOf: prototypeURL),
               let decoded = try? JSONDecoder().decode(PrototypeSet.self, from: bytes),
               decoded.modelVersion == FashionCLIPInput.modelVersion, decoded.preprocessing == FashionCLIPInput.preprocessing,
-              decoded.version == FashionCLIPInput.prototypeVersion, decoded.dimension == FashionCLIPInput.dimension,
+              decoded.version == expectedPrototypeVersion, decoded.dimension == FashionCLIPInput.dimension,
               (1...128).contains(decoded.entries.count),
               Set(decoded.entries.map { "\($0.group)/\($0.label)" }).count == decoded.entries.count,
               decoded.entries.allSatisfy({ entry in

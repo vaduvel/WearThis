@@ -267,7 +267,9 @@ private struct SmartAttributeRow: View {
             }
         }
         .foregroundStyle(WearStyle.editorialInk)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        // Leave a small margin above the 44pt accessibility minimum.
+        // Fractional screen coordinates can round a nominal 44pt frame down.
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
