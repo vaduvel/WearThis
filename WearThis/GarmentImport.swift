@@ -67,6 +67,7 @@ struct StagedGarmentPhoto: Sendable {
     let directory: URL
     let palette: [FashionSwatch]
     let paletteEstimated: Bool
+    let cutoutNeedsReview: Bool
     let revision = UUID()
     let digest: String
 
@@ -74,6 +75,7 @@ struct StagedGarmentPhoto: Sendable {
         directory = workspace.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         palette = prepared.palette
         paletteEstimated = prepared.paletteEstimated
+        cutoutNeedsReview = prepared.cutoutNeedsReview
         digest = GarmentVisualEvidence.fingerprint(prepared.original)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         do {
@@ -317,6 +319,7 @@ final class GarmentImportBatch {
             }
             entries[index].draft.updateAssessment(assessment, apply: true)
             entries[index].photo = photo
+            if photo.cutoutNeedsReview { entries[index].useOriginal = true }
             entries[index].allowDuplicate = false
             entries[index].source = nil
             entries[index].processing = false
