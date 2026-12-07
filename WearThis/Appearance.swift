@@ -1,15 +1,7 @@
 import SwiftUI
 
 enum WearStyle {
-    static let canvas = adaptive(day: 0xF9F5ED, night: 0x1B1719)
-    static let surface = adaptive(day: 0xFFFCF6, night: 0x282226)
-    static let photo = adaptive(day: 0xEFE8DE, night: 0x342A30)
-    static let ink = adaptive(day: 0x2C2128, night: 0xF4EBEF)
-    static let secondary = adaptive(day: 0x6E5B63, night: 0xCDB8C2)
-    static let border = adaptive(day: 0xE7DDD7, night: 0x4A3C43)
-    static let accent = adaptive(day: 0x6E324B, night: 0xF0B9D0)
-    static let onAccent = adaptive(day: 0xFFF9F6, night: 0x341828)
-
+    // Editorial 2027: single adaptive palette shared by old and new views.
     static let editorialCanvas = adaptive(day: 0xFAF7F3, night: 0x211B1E)
     static let editorialSurface = adaptive(day: 0xFFFCF9, night: 0x2B2327)
     static let editorialPhoto = adaptive(day: 0xF0E9E1, night: 0x3D3235)
@@ -20,10 +12,34 @@ enum WearStyle {
     static let editorialStrongBorder = adaptive(day: 0x9D7F86, night: 0xA98F95)
     static let editorialPrimary = adaptive(day: 0x432C35, night: 0xE4B7C3)
     static let editorialOnPrimary = adaptive(day: 0xFFF9F5, night: 0x39222D)
-    static let editorialTitle = Font.system(.title2, design: .serif, weight: .regular)
+    static let muted = adaptive(day: 0xEFE5E2, night: 0x3A2D34)
+    static let raised = adaptive(day: 0xFFFFFF, night: 0x352A30)
+    static let rose = adaptive(day: 0xD6A9B2, night: 0xB98091)
+    static let roseSoft = adaptive(day: 0xF2DFE2, night: 0x503640)
+    static let onRoseSoft = adaptive(day: 0x432C35, night: 0xF8E8EC)
+    static let photoAlt = adaptive(day: 0xE9E1D8, night: 0x493B40)
+    static let tertiary = adaptive(day: 0x78676B, night: 0xC3AEB6)
+    static let success = adaptive(day: 0x426354, night: 0xB5D9C1)
+    static let warning = adaptive(day: 0x80531D, night: 0xF2C98C)
+    static let danger = adaptive(day: 0x9B3D4D, night: 0xF2A9B5)
+    static let successSurface = adaptive(day: 0xE3ECE4, night: 0x2D4439)
+    static let warningSurface = adaptive(day: 0xF7EAD5, night: 0x4A3625)
+    static let dangerSurface = adaptive(day: 0xF6E1E3, night: 0x4D2B34)
+    static let focus = adaptive(day: 0x905D70, night: 0xF0B9D0)
+
+    static let canvas = editorialCanvas
+    static let surface = editorialSurface
+    static let photo = editorialPhoto
+    static let ink = editorialInk
+    static let secondary = editorialSecondary
+    static let border = editorialBorder
+    // Keep legacy selected controls paired with their contrasting foreground.
+    static let accent = editorialPrimary
+    static let onAccent = editorialOnPrimary
     static let gutter: CGFloat = 24
-    static let display = Font.system(.largeTitle, design: .serif, weight: .semibold)
-    static let title = Font.system(.title2, design: .serif, weight: .semibold)
+    static let display = Font.system(.largeTitle, design: .serif, weight: .regular)
+    static let title = Font.system(.title2, design: .serif, weight: .regular)
+    static let editorialTitle = title
 
     private static func adaptive(day: UInt32, night: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
@@ -40,7 +56,7 @@ enum WearStyle {
 
 struct WearButton: ButtonStyle {
     var primary = true
-    var editorial = false
+    var editorial = true
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -89,11 +105,16 @@ struct WearActionBar<Content: View>: View {
 struct WearHeader: View {
     let title: String
     var detail: String?
+    var eyebrow: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
+            if let eyebrow {
+                WearEyebrow(text: eyebrow)
+            }
             Text(title)
                 .font(WearStyle.display)
+                .tracking(-0.8)
                 .foregroundStyle(WearStyle.ink)
                 .accessibilityAddTraits(.isHeader)
             if let detail {
@@ -158,5 +179,82 @@ struct GarmentPhoto: View {
             .background(WearStyle.photo)
             .clipped()
             .accessibilityHidden(true)
+    }
+}
+
+ // Shared editorial controls; all interactive labels retain native accessibility.
+struct WearEyebrow: View {
+    let text: String
+    var body: some View {
+        Text(text.uppercased())
+            .font(.caption2.weight(.semibold))
+            .tracking(1.5)
+            .foregroundStyle(WearStyle.editorialAccent)
+    }
+}
+
+struct WearCircleAction: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.medium))
+                .foregroundStyle(WearStyle.editorialAccent)
+                .frame(width: 44, height: 44)
+                .background(WearStyle.surface, in: Circle())
+                .overlay { Circle().strokeBorder(WearStyle.editorialStrongBorder) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+struct WearChipLabel: View {
+    let title: String
+    var symbol: String? = nil
+    var selected = false
+    var body: some View {
+        HStack(spacing: 5) {
+            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(title)
+        }
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(selected ? WearStyle.onAccent : WearStyle.ink)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 44)
+        .background(selected ? WearStyle.accent : WearStyle.surface, in: Capsule())
+        .overlay {
+            if !selected { Capsule().strokeBorder(WearStyle.editorialStrongBorder) }
+        }
+    }
+}
+
+struct WearToolRow: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(WearStyle.onRoseSoft)
+                .frame(width: 48, height: 48)
+                .background(WearStyle.roseSoft, in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(WearStyle.ink)
+                Text(detail).font(.footnote).foregroundStyle(WearStyle.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(WearStyle.secondary)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
