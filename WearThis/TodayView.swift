@@ -12,6 +12,7 @@ struct TodayView: View {
     @State private var choosingAnchor = false
     @State private var choosingWithAI = false
     @State private var showingHistory = false
+    @State private var showingStarterImport = false
     @State private var date = CalendarDay.today
     @State private var message: String?
     @State private var editorID = UUID()
@@ -120,6 +121,9 @@ struct TodayView: View {
             }
         }
         .background(WearStyle.canvas.ignoresSafeArea())
+        .sheet(isPresented: $showingStarterImport, onDismiss: { updateIfNeeded() }) {
+            WardrobeImportView(onFirstOutfit: { updateIfNeeded() })
+        }
         .onAppear { updateIfNeeded() }
         .onChange(of: occasion) { _, _ in changeOccasion() }
         .onChange(of: store.recommendationRevision) { _, _ in
@@ -288,28 +292,86 @@ struct TodayView: View {
 
     private var setupCard: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 8) {
-                ForEach(["tshirt", "hanger", "shoe"], id: \.self) { symbol in
-                    Image(systemName: symbol)
-                        .font(.system(size: 28, weight: .light))
-                        .foregroundStyle(WearStyle.accent)
-                        .frame(maxWidth: .infinity, minHeight: 76)
-                        .background(WearStyle.photo, in: RoundedRectangle(cornerRadius: 12))
-                        .accessibilityHidden(true)
+            if store.storageUnavailable {
+                WearEyebrow(text: "Garderoba ta")
+                Text("Dulapul nu a putut fi deschis.")
+                    .font(WearStyle.title)
+                Text("Verifică accesul la datele salvate înainte să adaugi alte piese.")
+                    .foregroundStyle(WearStyle.secondary)
+                    .accessibilityIdentifier("today-wardrobe-need")
+            } else if !store.canDress {
+                let roles = Set(store.availableGarments.map(\.fashionRole))
+                let hasDress = roles.contains(.onePiece)
+                let hasTop = roles.contains(.top)
+                let hasBottom = roles.contains(.bottom)
+                let hasShoes = roles.contains(.footwear)
+                WearEyebrow(text: "Prima ta ținută")
+                Text("Începe cu piesele pe care le iubești.")
+                    .font(WearStyle.title)
+                    .foregroundStyle(WearStyle.ink)
+                Text("Nu ai nevoie de tot dulapul. Ajung o rochie și pantofi sau un top, pantaloni ori fustă și pantofi.")
+                    .font(.subheadline)
+                    .foregroundStyle(WearStyle.secondary)
+                if hasDress {
+                    starterRole("Rochie", symbol: "hanger", ready: true)
+                } else {
+                    starterRole("Top sau bluză", symbol: "tshirt", ready: hasTop)
+                    starterRole("Pantaloni sau fustă", symbol: "figure.stand", ready: hasBottom)
                 }
-            }
-            Text("Ținute din hainele tale")
-                .font(WearStyle.title)
-                .foregroundStyle(WearStyle.ink)
-            Text(store.wardrobeNeed ?? "Verifică piesele disponibile în Dulap.")
-                .foregroundStyle(WearStyle.secondary)
-                .accessibilityIdentifier("today-wardrobe-need")
-            Button("Mergi la dulap", systemImage: "arrow.right", action: openWardrobe)
+                starterRole("Încălțăminte", symbol: "shoe", ready: hasShoes)
+                Text(store.wardrobeNeed ?? "Verifică piesele disponibile în Dulap.")
+                    .font(.footnote)
+                    .foregroundStyle(WearStyle.secondary)
+                    .accessibilityIdentifier("today-wardrobe-need")
+                Button("Fotografiază primele piese", systemImage: "camera") {
+                    showingStarterImport = true
+                }
                 .buttonStyle(WearButton())
-                .accessibilityIdentifier("today-open-wardrobe")
+                .accessibilityIdentifier("today-starter-import")
+                Button("Mergi la dulap", systemImage: "arrow.right", action: openWardrobe)
+                    .buttonStyle(WearButton(primary: false))
+                    .accessibilityIdentifier("today-open-wardrobe")
+            } else {
+                WearEyebrow(text: "The Daily Edit")
+                Text("Hai să găsim o ținută.")
+                    .font(WearStyle.title)
+                    .foregroundStyle(WearStyle.ink)
+                Text(message ?? "Încearcă altă ocazie sau verifică disponibilitatea hainelor.")
+                    .foregroundStyle(WearStyle.secondary)
+                    .accessibilityIdentifier("today-wardrobe-need")
+                Button("Încearcă din nou", systemImage: "sparkles") {
+                    reset()
+                }
+                .buttonStyle(WearButton())
+                .accessibilityIdentifier("today-retry-outfit")
+                Button("Mergi la dulap", systemImage: "arrow.right", action: openWardrobe)
+                    .buttonStyle(WearButton(primary: false))
+                    .accessibilityIdentifier("today-open-wardrobe")
+            }
         }
         .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 24))
+    }
+
+    private func starterRole(_ title: String, symbol: String, ready: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title3.weight(.light))
+                .foregroundStyle(WearStyle.editorialAccent)
+                .frame(width: 44, height: 44)
+                .background(WearStyle.photo, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(WearStyle.ink)
+            Spacer(minLength: 4)
+            Image(systemName: ready ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(ready ? WearStyle.success : WearStyle.secondary)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(ready ? "Disponibilă" : "De adăugat")
     }
 
     private func updateIfNeeded() {
