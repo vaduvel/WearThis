@@ -270,6 +270,21 @@ enum GarmentImages {
         return masked.cropping(to: CGRect(x: x, y: y, width: endX - x, height: endY - y))
     }
 
+    #if PFIE_EVALUATION
+    // Reproduce the earlier single-instance policy for paired local review.
+    // Not available in the app target; uses the same Vision implementation
+    // and normalized source size as the experimental path on this host.
+    static func legacyVisionPreview(at url: URL) throws -> Data? {
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
+        guard let image = downsample(CGImageSourceCreateWithData(bytes as CFData, options), maxDimension: 1280) else {
+            throw ImageError.unreadable
+        }
+        guard let selected = try? foreground(from: image), selected.count == 1 else { return nil }
+        return try? transparentCutout(from: selected.image)
+    }
+    #endif
+
     static func transparentCutout(from foreground: CIImage) throws -> Data {
         let extent = foreground.extent
         guard !extent.isEmpty, !extent.isInfinite else { throw ImageError.unreadable }
