@@ -1,6 +1,38 @@
 import XCTest
 
 final class FashionFlowTests: XCTestCase {
+
+    @MainActor func testEditorialQuickAdjustmentsOpensReplacementAfterSheetDismisses() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        let quick = app.buttons["outfit-quick-adjustments"]
+        XCTAssertTrue(quick.waitForExistence(timeout: 10))
+        scrollTo(quick, in: app)
+        XCTAssertTrue(quick.isHittable)
+        quick.tap()
+        let shoes = app.buttons["outfit-intent-swap-shoes"]
+        XCTAssertTrue(shoes.waitForExistence(timeout: 5))
+        scrollTo(shoes, in: app)
+        shoes.tap()
+        XCTAssertTrue(app.navigationBars["Schimbă piesa"].waitForExistence(timeout: 8))
+        app.buttons["Închide"].tap()
+        XCTAssertTrue(quick.waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testCompactWearConfirmationStillAllowsUndo() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        let wear = app.buttons["wear-today"]
+        XCTAssertTrue(wear.waitForExistence(timeout: 10))
+        XCTAssertTrue(wear.isHittable)
+        wear.tap()
+        let undo = app.buttons["undo-wear-today"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(element("wear-confirmed", in: app).exists)
+        XCTAssertTrue(undo.isHittable)
+        XCTAssertGreaterThanOrEqual(undo.frame.height, 44)
+        undo.tap()
+        XCTAssertTrue(wear.waitForExistence(timeout: 5))
+    }
+
     @MainActor func testEmptyWardrobeAndAccessibleMultiseasonImport() {
         let app = launch("-wearthis-qa-empty")
         XCTAssertTrue(element("today-wardrobe-need", in: app).waitForExistence(timeout: 10))

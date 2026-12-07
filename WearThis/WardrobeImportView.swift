@@ -575,10 +575,20 @@ private struct SmartImportEntryReview: View {
                             .pickerStyle(.segmented)
                             .accessibilityIdentifier("import-photo-presentation")
                             .disabled(batch.isWorking)
-                            Text("Alege fotografia care va fi salvată în dulap. Poți înlocui poza ulterior.")
+                            Text("Alege cum apare piesa în dulap. Fotografia originală rămâne disponibilă.")
                                 .font(.footnote)
                                 .foregroundStyle(WearStyle.secondary)
                         }
+                    } else if entry.photo != nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("Am păstrat fotografia originală", systemImage: "photo")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(WearStyle.ink)
+                            Text("Decuparea automată nu a fost disponibilă. Poți adăuga piesa așa sau alege o poză cu o singură haină pe un fundal simplu.")
+                                .font(.footnote)
+                                .foregroundStyle(WearStyle.secondary)
+                        }
+                        .accessibilityIdentifier("import-original-fallback")
                     }
                 } else if !entry.failed {
                     ProgressView(entry.processing ? "Analizăm fotografia…" : "Poza este în așteptare…")
