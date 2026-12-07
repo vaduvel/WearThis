@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "modelVersion": "fashionclip-2.0-7e3ba62",
+  "preprocessing": "center-bilinear-srgb-v1",
+  "prototypeVersion": 2,
+  "embeddingDimension": 512,
+  "compiledFiles": {
+    "analytics/coremldata.bin": {"bytes": 243, "sha256": "26143ae766c3725848fe4248c53c084c110768116262bfcbaa989e3b76dec0f3"},
+    "coremldata.bin": {"bytes": 383, "sha256": "ca0764b5ebcb8bfd00627e1535f8d332c60aa9a48bf35362ddd08037c9345825"},
+    "metadata.json": {"bytes": 2112, "sha256": "414d914b58c03be55536d0775706595f9b42b21a96cc3021ef522c0ea2bbeb41"},
+    "model.mil": {"bytes": 156699, "sha256": "7d81d11ee912142cd238e91e1148bf2d17694d3ff278d43d86e702391e8f2ee7"},
+    "weights/weight.bin": {"bytes": 88160000, "sha256": "625794ca7eddc788096e107d8583a2dcfb452c1a0bb69a3d9cd36060ba58e424"}
+  },
+  "prototypes": {"bytes": 600810, "sha256": "1d90f3c493b636bbfaf3943a17b789415fb7c3cbffb2aa4e7804d1475ced30b7"}
+}
