@@ -4,6 +4,30 @@ import UIKit
 @testable import WearThis
 
 struct SmartImportTests {
+
+    @Test func generatedDisplayNamesRespectKnownColorAndUserNames() {
+        var garment = Garment(category: .shirts, color: .white,
+                              fashionAttributes: .init(subtype: .dressShirt))
+        #expect(garment.title == "Cămașă albă")
+        #expect(garment.name.isEmpty)
+        garment.name = "Cămașa mea"
+        #expect(garment.title == "Cămașa mea")
+
+        var draft = emptyDraft
+        draft.updateAssessment(assessment(), apply: true)
+        let committed = draft.confirmed(at: date)
+        #expect(committed.title == "Blugi albaștri")
+        #expect(committed.name == "Blugi")
+        var edited = committed
+        edited.name = "Blugii mei"
+        draft.edit(edited, at: date)
+        #expect(draft.confirmed(at: date).title == "Blugii mei")
+        #expect(GarmentDisplayName.make(category: .trousers, subtype: nil, color: .beige) == "Pantaloni bej")
+        #expect(GarmentDisplayName.make(category: .shoes, subtype: .boots, color: .blue) == "Ghete sau cizme albastre")
+        #expect(GarmentDisplayName.make(category: .skirts, subtype: .jeans, color: .navy) == "Fustă bleumarin")
+        #expect(GarmentDisplayName.make(category: .shirts, subtype: .dressShirt, color: .other) == "Cămașă")
+    }
+
     @Test func automaticReviewOffersSupportedFieldsWithoutARequiredCategory() throws {
         var draft = emptyDraft
         draft.updateAssessment(assessment(), apply: true)
