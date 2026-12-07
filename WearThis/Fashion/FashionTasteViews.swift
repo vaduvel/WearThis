@@ -360,11 +360,15 @@ struct StyleEvolutionView: View {
 
     private func observedColors(_ colors: [GarmentColor]) -> some View {
         ForEach(Array(colors.prefix(5))) { color in
-            Circle()
-                .fill(color.swatch)
-                .frame(width: 40, height: 40)
-                .overlay { Circle().strokeBorder(WearStyle.editorialStrongBorder) }
-                .accessibilityLabel(color.title)
+            if let swatch = FashionColor.labeled(color).first {
+                Circle()
+                    .fill(Color(red: Double((swatch.rgb >> 16) & 255) / 255,
+                                green: Double((swatch.rgb >> 8) & 255) / 255,
+                                blue: Double(swatch.rgb & 255) / 255))
+                    .frame(width: 40, height: 40)
+                    .overlay { Circle().strokeBorder(WearStyle.editorialStrongBorder) }
+                    .accessibilityLabel(color.title)
+            }
         }
     }
 
