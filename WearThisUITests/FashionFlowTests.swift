@@ -2,6 +2,78 @@ import XCTest
 
 final class FashionFlowTests: XCTestCase {
 
+    @MainActor func testComparisonWithLockedTrousersCannotRecordWear() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        let quick = app.buttons["outfit-quick-adjustments"]
+        XCTAssertTrue(quick.waitForExistence(timeout: 10))
+        revealTodayAction(quick, in: app)
+        quick.tap()
+        let keep = app.buttons["outfit-intent-keep-trousers"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        scrollTo(keep, in: app)
+        XCTAssertTrue(keep.isHittable)
+        keep.tap()
+        XCTAssertTrue(element("outfit-kept-summary", in: app).waitForExistence(timeout: 5))
+
+        let compare = app.buttons.matching(NSPredicate(format: "identifier IN %@",
+            ["today-alternatives", "today-find-alternatives"])).firstMatch
+        XCTAssertTrue(compare.waitForExistence(timeout: 5))
+        revealTodayAction(compare, in: app)
+        let wear = app.buttons["wear-today"]
+        XCTAssertTrue(wear.exists)
+        XCTAssertFalse(compare.frame.intersects(wear.frame))
+        compare.tap()
+        XCTAssertTrue(app.navigationBars["Combinații"].waitForExistence(timeout: 10))
+        app.buttons["Închide"].tap()
+        XCTAssertTrue(wear.waitForExistence(timeout: 5))
+        XCTAssertFalse(element("wear-confirmed", in: app).exists)
+
+        revealTodayAction(compare, in: app)
+        compare.tap()
+        XCTAssertTrue(app.navigationBars["Combinații"].waitForExistence(timeout: 10))
+        let candidate = app.buttons.matching(identifier: "today-choose-alternative").firstMatch
+        XCTAssertTrue(candidate.waitForExistence(timeout: 5))
+        scrollTo(candidate, in: app)
+        candidate.tap()
+        XCTAssertTrue(wear.waitForExistence(timeout: 5))
+        XCTAssertTrue(element("outfit-kept-summary", in: app).exists)
+        XCTAssertFalse(element("wear-confirmed", in: app).exists)
+        let history = app.buttons["today-wear-history"]
+        revealTodayAction(history, in: app)
+        history.tap()
+        XCTAssertTrue(app.navigationBars["Istoric de purtare"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Ținutele apar aici după ce apeși „Port ținuta”."].exists)
+    }
+
+    /// isHittable alone is insufficient for a partially covered target.
+    /// Assert the complete frame is inside the visible scroll region and above
+    /// both independent bottom controls before a tap.
+    @MainActor private func revealTodayAction(_ target: XCUIElement, in app: XCUIApplication) {
+        let scroll = app.scrollViews["today-scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 5))
+        for _ in 0..<12 {
+            var visible = scroll.frame
+            let tab = app.tabBars.buttons["Azi"]
+            let wear = app.buttons["wear-today"]
+            let undo = app.buttons["undo-wear-today"]
+            let boundaries = [tab, wear, undo].filter { $0.exists && !$0.frame.isEmpty }.map { $0.frame.minY }
+            if let bottom = boundaries.min(), bottom < visible.maxY {
+                visible.size.height = max(0, bottom - visible.minY)
+            }
+            if target.exists {
+                let frame = target.frame
+                if target.isHittable && !frame.isEmpty && visible.insetBy(dx: -1, dy: -1).contains(frame) { return }
+                if frame.minY < visible.minY {
+                    scroll.swipeDown(velocity: .slow)
+                    continue
+                }
+            }
+            scroll.swipeUp(velocity: .slow)
+        }
+        XCTFail("Today action is not fully visible above the wear control and native tab bar: \(target.identifier)")
+    }
+
+
     @MainActor func testEditorialQuickAdjustmentsOpensReplacementAfterSheetDismisses() {
         let app = launch("-wearthis-qa-seasonal-fixture")
         let quick = app.buttons["outfit-quick-adjustments"]
@@ -37,8 +109,7 @@ final class FashionFlowTests: XCTestCase {
         let app = launch("-wearthis-qa-empty")
         XCTAssertTrue(element("today-wardrobe-need", in: app).waitForExistence(timeout: 10))
         let wardrobe = app.buttons["today-open-wardrobe"]
-        scrollTo(wardrobe, in: app)
-        XCTAssertTrue(wardrobe.isHittable)
+        revealTodayAction(wardrobe, in: app)
         wardrobe.tap()
         XCTAssertTrue(app.buttons["wardrobe-add"].waitForExistence(timeout: 5))
         app.buttons["wardrobe-add"].tap()
