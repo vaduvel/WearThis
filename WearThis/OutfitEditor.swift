@@ -108,7 +108,8 @@ struct OutfitEditor: View {
             GarmentChoiceSheet(
                 title: "Schimbă piesa",
                 garments: store.recommender.replacements(for: current.id, in: selection, context: context),
-                emptyMessage: "Adaugă o altă piesă din această categorie în Dulap."
+                emptyMessage: "Adaugă o altă piesă din această categorie în Dulap.",
+                preferredSeason: context?.season
             ) { replacement in
                 var updated = selection
                 updated.replace(current.id, with: replacement.id)
@@ -429,10 +430,10 @@ struct OutfitEditor: View {
                 .buttonStyle(WearButton(primary: false))
                 .disabled(choosingWithAI || regeneration != nil || everythingKept)
                 .accessibilityIdentifier("outfit-regenerate")
-                if editorialBoard && FashionFeatures.pfieEnabled && !AppleOutfitChoice.isAvailable && !choosingWithAI {
+                if editorialBoard && FashionFeatures.pfieEnabled {
                     quickAdjustments
                 }
-                if AppleOutfitChoice.isAvailable || choosingWithAI {
+                if !editorialBoard && (AppleOutfitChoice.isAvailable || choosingWithAI) {
                     Button {
                         Task { await pickWithAI() }
                     } label: {
@@ -446,8 +447,21 @@ struct OutfitEditor: View {
                     .disabled(choosingWithAI || regeneration != nil || everythingKept)
                 }
             }
-            if editorialBoard && FashionFeatures.pfieEnabled && (AppleOutfitChoice.isAvailable || choosingWithAI) {
-                quickAdjustments
+            if editorialBoard && (AppleOutfitChoice.isAvailable || choosingWithAI) {
+                Button {
+                    Task { await pickWithAI() }
+                } label: {
+                    if choosingWithAI {
+                        ProgressView().accessibilityLabel("Apple Intelligence alege ținuta")
+                    } else {
+                        Label("Alege cu Apple Intelligence", systemImage: "sparkles")
+                            .font(.footnote.weight(.medium))
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(WearStyle.editorialAccent)
+                .frame(minHeight: 44)
+                .disabled(choosingWithAI || regeneration != nil || everythingKept)
             }
             if everythingKept {
                 Text("Eliberează o piesă pentru a încerca altă combinație.")
@@ -568,7 +582,7 @@ struct OutfitEditor: View {
 
     private var regenerationTitle: String {
         if exhausted { return "Reia combinațiile" }
-        return selection.keptIDs.isEmpty ? "Alte combinații" : "Înlocuiește piesele libere"
+        return selection.keptIDs.isEmpty ? (editorialBoard ? "Altă ținută" : "Alte combinații") : "Înlocuiește piesele libere"
     }
 
     private func candidates(for original: OutfitSelection, excluding shown: Set<Set<UUID>>) async -> RecommendationResult? {
@@ -727,10 +741,12 @@ struct GarmentChoiceSheet: View {
     let title: String
     let garments: [Garment]
     let emptyMessage: String
+    var preferredSeason: WearSeason? = nil
     let onPick: (Garment) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
+    @State private var pendingSeasonOverride: Garment?
 
     private var matches: [Garment] {
         let terms = search.split(whereSeparator: \.isWhitespace)
@@ -748,31 +764,29 @@ struct GarmentChoiceSheet: View {
                     Text("Nicio piesă găsită. Încearcă alt termen.")
                         .foregroundStyle(WearStyle.secondary)
                 }
-                ForEach(results) { garment in
-                    Button {
-                        onPick(garment)
-                        dismiss()
-                    } label: {
-                        HStack(spacing: 12) {
-                            GarmentPhoto(garment: garment)
-                                .frame(width: 56, height: 56)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(garment.title).foregroundStyle(WearStyle.ink)
-                                Text(garment.category.title)
-                                    .font(.caption)
-                                    .foregroundStyle(WearStyle.secondary)
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(WearStyle.accent)
-                                .accessibilityHidden(true)
+                if let season = preferredSeason, !results.isEmpty {
+                    let suitable = results.filter { $0.wearableSeasons.contains(season) }
+                    let outside = results.filter { !$0.wearableSeasons.contains(season) }
+                    if !suitable.isEmpty {
+                        Section("Potrivite pentru " + season.title.lowercased()) {
+                            ForEach(suitable) { garment in choiceRow(garment, outsideSeason: false) }
                         }
-                        .contentShape(Rectangle())
+                    } else {
+                        Text("Nu ai alte piese potrivite sezonului selectat.")
+                            .foregroundStyle(WearStyle.secondary)
+                            .accessibilityIdentifier("replacement-no-seasonal-options")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("choose-\(garment.title)")
+                    if !outside.isEmpty {
+                        Section {
+                            ForEach(outside) { garment in choiceRow(garment, outsideSeason: true) }
+                        } header: {
+                            Text("Din alte sezoane")
+                        } footer: {
+                            Text("Le poți alege manual dacă se potrivesc planurilor tale.")
+                        }
+                    }
+                } else {
+                    ForEach(results) { garment in choiceRow(garment, outsideSeason: false) }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -781,7 +795,55 @@ struct GarmentChoiceSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Caută o piesă")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Închide") { dismiss() } } }
+            .confirmationDialog("Piesa este din alt sezon", isPresented: Binding(
+                get: { pendingSeasonOverride != nil },
+                set: { if !$0 { pendingSeasonOverride = nil } }
+            ), titleVisibility: .visible, presenting: pendingSeasonOverride) { garment in
+                Button("Alege oricum") {
+                    onPick(garment)
+                    dismiss()
+                }
+                .accessibilityIdentifier("replacement-confirm-season-override")
+                Button("Anulează", role: .cancel) {}
+            } message: { garment in
+                Text(garment.title + " · " + garment.seasonLabel)
+            }
         }
+    }
+
+    private func choiceRow(_ garment: Garment, outsideSeason: Bool) -> some View {
+        Button {
+            if outsideSeason {
+                pendingSeasonOverride = garment
+            } else {
+                onPick(garment)
+                dismiss()
+            }
+        } label: {
+            HStack(spacing: 12) {
+                GarmentPhoto(garment: garment)
+                    .frame(width: 56, height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(garment.title).foregroundStyle(WearStyle.ink)
+                    Text(garment.category.title)
+                        .font(.caption).foregroundStyle(WearStyle.secondary)
+                    if outsideSeason {
+                        Label(garment.seasonLabel, systemImage: "exclamationmark.circle")
+                            .font(.caption).foregroundStyle(WearStyle.warning)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(WearStyle.accent)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(outsideSeason ? "Necesită confirmare, piesa este din alt sezon" : "Înlocuiește piesa")
+        .accessibilityIdentifier("choose-\(garment.title)")
     }
 }
 
