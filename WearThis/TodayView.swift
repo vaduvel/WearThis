@@ -174,21 +174,45 @@ struct TodayView: View {
         }
         .sheet(isPresented: $showingAlternatives) {
             NavigationStack {
-                List(alternatives) { candidate in
-                    Button {
-                        guard candidate.outfit.isComplete(in: store.garments) else { return }
-                        let kept = selection?.keptIDs ?? []
-                        guard kept.isSubset(of: candidate.outfit.pieces) else { return }
-                        selection = OutfitSelection(outfit: candidate.outfit, keptIDs: kept)
-                        comparison = nil
-                        editorID = UUID()
-                        alternatives = []
-                        showingAlternatives = false
-                    } label: {
-                        FashionLookRow(candidate: candidate, wardrobe: store.garments)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        WearHeader(title: "Alte combinații", detail: "Alege varianta care ți se potrivește.", eyebrow: "The Daily Edit")
+                        ForEach(alternatives) { candidate in
+                            Button {
+                                guard candidate.outfit.isComplete(in: store.garments) else { return }
+                                let kept = selection?.keptIDs ?? []
+                                guard kept.isSubset(of: candidate.outfit.pieces) else { return }
+                                selection = OutfitSelection(outfit: candidate.outfit, keptIDs: kept)
+                                comparison = nil
+                                editorID = UUID()
+                                alternatives = []
+                                showingAlternatives = false
+                            } label: {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    WearOutfitBoard(garments: candidate.outfit.garments(in: store.garments),
+                                                   occasion: candidate.outfit.occasion.title)
+                                    ForEach(candidate.reasons.prefix(2).map(\.title), id: \.self) { reason in
+                                        Text(reason).font(.footnote).foregroundStyle(WearStyle.secondary)
+                                    }
+                                    HStack {
+                                        Text("Alege această ținută")
+                                            .font(.subheadline.weight(.semibold))
+                                        Spacer()
+                                        Image(systemName: "arrow.right")
+                                    }
+                                    .foregroundStyle(WearStyle.editorialAccent)
+                                    .frame(minHeight: 44)
+                                }
+                                .contentShape(Rectangle())
+                                .accessibilityElement(children: .combine)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
+                    .padding(WearStyle.gutter)
+                    .frame(maxWidth: 600)
+                    .frame(maxWidth: .infinity)
                 }
-                .scrollContentBackground(.hidden)
                 .background(WearStyle.canvas)
                 .navigationTitle("Combinații")
                 .navigationBarTitleDisplayMode(.inline)
