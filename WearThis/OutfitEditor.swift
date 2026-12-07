@@ -11,7 +11,11 @@ struct OutfitEditor: View {
 
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var lockFeedback = 0
     @State private var showingPieces = false
+    @State private var choosingLocks = false
+    @State private var draftLocks: Set<UUID> = []
     @State private var replacing: Garment?
     @State private var lockedAction: Garment?
     @State private var message: String?
@@ -48,6 +52,7 @@ struct OutfitEditor: View {
                         .foregroundStyle(WearStyle.ink)
                         .accessibilityAddTraits(.isHeader)
                 }
+                if FashionFeatures.pfieEnabled { quickAdjustments }
             } else {
                 garmentGrid
             }
@@ -105,6 +110,8 @@ struct OutfitEditor: View {
                 change(to: updated.outfit, manual: true)
             }
         }
+        .sheet(isPresented: $choosingLocks) { lockPicker }
+        .sensoryFeedback(.selection, trigger: lockFeedback) { _, _ in !reduceMotion }
         .onDisappear { regeneration?.cancel(); regeneration = nil }
         .onChange(of: context) { _, _ in
             regeneration?.cancel()
@@ -112,6 +119,136 @@ struct OutfitEditor: View {
             shown = []
             exhausted = false
             message = nil
+        }
+    }
+
+    private var quickAdjustments: some View {
+        let shoes = currentGarments.first { $0.fashionRole == .footwear }
+        let trousers = currentGarments.first { $0.category == .trousers }
+        return Menu {
+            Section("Adaptează ținuta") {
+                ForEach(OutfitRefinement.allCases) { intent in
+                    Button(intent.title, systemImage: intent.symbol) { refine(intent) }
+                        .disabled(everythingKept)
+                        .accessibilityIdentifier("outfit-intent-\(intent.rawValue)")
+                }
+            }
+            Section("Alege piesele") {
+                if let shoes {
+                    Button("Schimbă încălțămintea", systemImage: "shoe") { replacing = shoes }
+                        .disabled(selection.keptIDs.contains(shoes.id))
+                        .accessibilityIdentifier("outfit-intent-swap-shoes")
+                }
+                if let trousers {
+                    let kept = selection.keptIDs.contains(trousers.id)
+                    Button(kept ? "Eliberează pantalonii" : "Păstrează pantalonii",
+                           systemImage: kept ? "lock.open" : "lock") {
+                        keepQuickly(trousers)
+                    }
+                    .accessibilityIdentifier("outfit-intent-keep-trousers")
+                }
+                Button("Alege piesele de păstrat", systemImage: "lock") {
+                    draftLocks = selection.keptIDs
+                    choosingLocks = true
+                }
+                .accessibilityIdentifier("outfit-intent-select-pieces")
+            }
+        } label: {
+            if regeneration != nil {
+                ProgressView().accessibilityLabel("Căutăm altă combinație")
+                    .frame(minHeight: 44)
+            } else {
+                Label("Ajustări rapide", systemImage: "slider.horizontal.3")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 12)
+                    .foregroundStyle(WearStyle.accent)
+                    .background(WearStyle.surface, in: Capsule())
+                    .overlay { Capsule().strokeBorder(WearStyle.border).allowsHitTesting(false) }
+            }
+        }
+        .disabled(choosingWithAI || regeneration != nil)
+        .accessibilityIdentifier("outfit-quick-adjustments")
+    }
+
+    private var lockPicker: some View {
+        NavigationStack {
+            List(currentGarments) { garment in
+                let kept = draftLocks.contains(garment.id)
+                Button {
+                    if draftLocks.remove(garment.id) == nil { draftLocks.insert(garment.id) }
+                } label: {
+                    HStack {
+                        Text(garment.title)
+                        Spacer()
+                        if kept { Image(systemName: "checkmark").accessibilityHidden(true) }
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(kept ? .isSelected : [])
+            }
+            .scrollContentBackground(.hidden)
+            .background(WearStyle.canvas)
+            .navigationTitle("Păstrează piesele")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Anulează") { choosingLocks = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Gata") {
+                        choosingLocks = false
+                        applyQuickLocks(draftLocks)
+                    }
+                }
+            }
+        }
+    }
+
+    private func keepQuickly(_ garment: Garment) {
+        var kept = selection.keptIDs
+        if kept.remove(garment.id) == nil { kept.insert(garment.id) }
+        applyQuickLocks(kept)
+    }
+
+    private func applyQuickLocks(_ ids: Set<UUID>) {
+        guard !choosingWithAI, regeneration == nil else { return }
+        let kept = ids.intersection(selection.outfit.pieces)
+        guard selection.keptIDs != kept else { return }
+        previous = selection
+        previousComparison = comparison?.wrappedValue
+        selection.keptIDs = kept
+        lockFeedback &+= 1
+        shown.removeAll()
+        exhausted = false
+        message = nil
+    }
+
+    private func refine(_ intent: OutfitRefinement) {
+        guard regeneration == nil, !choosingWithAI, !everythingKept else { return }
+        let original = selection
+        let base = context ?? RecommendationContext(day: .today, occasion: original.outfit.occasion,
+                                                      conditions: .init(allSeasons: true))
+        let request = RecommendationRequest(context: base, requiredIDs: original.keptIDs,
+                                            previous: original.outfit, avoiding: store.recent + avoiding,
+                                            limit: 1, mode: .regenerate, refinement: intent)
+        let engine = store.recommender
+        message = nil
+        regeneration = Task {
+            let result = await engine.recommend(request)
+            guard !Task.isCancelled else { return }
+            regeneration = nil
+            guard selection == original, engine.revision == store.recommendationRevision else { return }
+            if let next = result.candidates.first?.outfit, next.isComplete(in: store.garments),
+               original.keptIDs.isSubset(of: next.pieces) {
+                change(to: next, manual: true)
+            } else {
+                let explanation = result.issue?.title ?? RecommendationIssue.noRefinementMatch.title
+                message = explanation
+                AccessibilityNotification.Announcement(explanation).post()
+            }
         }
     }
 
@@ -191,7 +328,7 @@ struct OutfitEditor: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .disabled(choosingWithAI || !previous.outfit.isComplete(in: store.garments))
+                .disabled(choosingWithAI || regeneration != nil || !previous.outfit.isComplete(in: store.garments))
                 .accessibilityIdentifier("outfit-undo")
             }
         }
@@ -200,6 +337,7 @@ struct OutfitEditor: View {
     private func toggleLock(_ garment: Garment) {
         guard !choosingWithAI, regeneration == nil, selection.outfit.pieces.contains(garment.id) else { return }
         selection.toggleKeeping(garment.id)
+        lockFeedback &+= 1
         shown.removeAll()
         previous = nil
         exhausted = false
@@ -222,7 +360,7 @@ struct OutfitEditor: View {
                     pieceDetails(garment, kept: false)
                 }
                 .buttonStyle(.plain)
-                .disabled(choosingWithAI)
+                .disabled(choosingWithAI || regeneration != nil)
                 .accessibilityLabel("\(garment.title), Schimbă piesa")
                 .accessibilityIdentifier("swap-\(slot)")
             }
@@ -245,7 +383,7 @@ struct OutfitEditor: View {
                     }
             }
             .buttonStyle(.plain)
-            .disabled(choosingWithAI)
+            .disabled(choosingWithAI || regeneration != nil)
             .accessibilityLabel(kept ? "Eliberează \(garment.title)" : "Păstrează \(garment.title)")
             .accessibilityAddTraits(kept ? .isSelected : [])
             .accessibilityIdentifier("keep-\(slot)")

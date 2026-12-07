@@ -24,6 +24,75 @@ func fashionFixture() -> [Garment] {
 }
 
 struct FashionEngineTests {
+    @Test func outfitCanvasRefinementUsesRealAttributesAndPreservesConstraints() throws {
+        let baseline = Garment(name: "Cămașă", category: .shirts, color: .white,
+                               fashionAttributes: .init(warmth: 1, formality: .smartCasual))
+        let refined = Garment(name: "Bluză elegantă", category: .shirts, color: .white,
+                              fashionAttributes: .init(warmth: 2, formality: .formal))
+        let relaxed = Garment(name: "Tricou", category: .shirts, color: .white,
+                              fashionAttributes: .init(warmth: 0, formality: .casual))
+        let trousers = Garment(name: "Pantaloni de costum", category: .trousers, color: .gray,
+                               fashionAttributes: .init(warmth: 1, formality: .smartCasual))
+        let shoes = Garment(name: "Mocasini", category: .shoes, color: .black,
+                            fashionAttributes: .init(formality: .smartCasual))
+        let outfit = Outfit(occasion: .office, garmentIDs: [baseline.id, trousers.id, shoes.id])
+        let wardrobe = [baseline, refined, relaxed, trousers, shoes]
+        let recommender = OutfitRecommender(wardrobe: wardrobe)
+        let context = RecommendationContext(day: fashionDay("2027-07-07"), occasion: .office,
+                                            conditions: .init(allSeasons: true, temperature: .mild))
+        let alternatives: [(OutfitRefinement, Garment)] = [
+            (.elegant, refined), (.relaxed, relaxed), (.warmer, refined), (.cooler, relaxed)
+        ]
+        for (intent, expected) in alternatives {
+            let request = RecommendationRequest(context: context, requiredIDs: [trousers.id, shoes.id],
+                                                previous: outfit, limit: 1, mode: .regenerate, refinement: intent)
+            let next = try #require(recommender.result(for: request).candidates.first)
+            #expect(next.outfit.occasion == .office)
+            #expect(next.outfit.pieces == [expected.id, trousers.id, shoes.id])
+        }
+        let noAlternative = RecommendationRequest(context: context, requiredIDs: outfit.pieces,
+                                                   previous: outfit, mode: .regenerate, refinement: .warmer)
+        #expect(recommender.result(for: noAlternative).issue == .noRefinementMatch)
+
+        var strict = context
+        strict.conditions.dressCode = .businessFormal
+        strict.conditions.strictDressCode = true
+        let strictlyRelaxed = RecommendationRequest(context: strict, requiredIDs: [trousers.id, shoes.id],
+                                                     previous: outfit, mode: .regenerate, refinement: .relaxed)
+        #expect(recommender.result(for: strictlyRelaxed).candidates.isEmpty)
+
+        let warm = RecommendationRequest(context: context, previous: outfit, refinement: .warmer)
+        let cool = RecommendationRequest(context: context, previous: outfit, refinement: .cooler)
+        #expect(warm.fingerprint(revision: 1) != cool.fingerprint(revision: 1))
+    }
+
+    @Test func outfitCanvasCanAddOrDropAWarmLayerWithoutReplacingLockedCorePieces() throws {
+        let shirt = Garment(name: "Cămașă", category: .shirts, color: .white, fashionAttributes: .init(warmth: 1))
+        let pants = Garment(name: "Chinos", category: .trousers, color: .gray, fashionAttributes: .init(warmth: 1))
+        let shoe = Garment(name: "Mocasini", category: .shoes, color: .black)
+        let coat = Garment(name: "Palton", category: .outerwear, color: .navy, fashionAttributes: .init(warmth: 2))
+        let core = [shirt.id, pants.id, shoe.id]
+        let engine = OutfitRecommender(wardrobe: [shirt, pants, shoe, coat])
+        let weather = RecommendationContext(day: fashionDay("2027-01-15"), occasion: .office,
+                                            conditions: .init(temperature: .cool))
+        let original = Outfit(occasion: .office, garmentIDs: core)
+        let warmer = RecommendationRequest(context: weather, requiredIDs: Set(core), previous: original,
+                                           mode: .regenerate, refinement: .warmer)
+        let layered = try #require(engine.result(for: warmer).candidates.first)
+        #expect(layered.outfit.pieces == Set(core + [coat.id]))
+        let cooler = RecommendationRequest(context: weather, requiredIDs: Set(core), previous: layered.outfit,
+                                           mode: .regenerate, refinement: .cooler)
+        #expect(engine.result(for: cooler).candidates.first?.outfit.pieces == Set(core))
+    }
+
+    @Test func outfitCanvasRefinementDoesNotGuessAtUnknownAttributes() {
+        let original = FashionPiece(Garment(name: "Cămașă", category: .shirts,
+                                           fashionAttributes: .init(warmth: 1, formality: .smartCasual)))
+        let unknown = FashionPiece(Garment(name: "Piesă fără atribute", category: .shirts))
+        #expect(OutfitRefinement.warmer.improvement(from: [original], to: [unknown]) == nil)
+        #expect(OutfitRefinement.relaxed.improvement(from: [original], to: [unknown]) == nil)
+    }
+
     @Test func shownOfficeLookDoesNotHideTheOnlyRemainingCompleteAlternative() throws {
         let shirt = Garment(name: "Cămașă", category: .shirts)
         let tee = Garment(name: "Tricou", category: .shirts, style: .casual)

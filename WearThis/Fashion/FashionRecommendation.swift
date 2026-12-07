@@ -1,5 +1,66 @@
 import Foundation
 
+/// A relative refinement of the visible outfit, not a change to the user's dress code,
+/// calendar, forecast, or permanent taste profile.
+enum OutfitRefinement: String, CaseIterable, Identifiable, Sendable {
+    case elegant, relaxed, warmer, cooler
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .elegant: "Mai elegantă"
+        case .relaxed: "Mai relaxată"
+        case .warmer: "Mai călduroasă"
+        case .cooler: "Mai răcoroasă"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .elegant: "sparkle"
+        case .relaxed: "tshirt"
+        case .warmer: "thermometer.sun"
+        case .cooler: "thermometer.snowflake"
+        }
+    }
+
+    private var measuresWarmth: Bool { self == .warmer || self == .cooler }
+    private var direction: Double { self == .elegant || self == .warmer ? 1 : -1 }
+
+    private func measures(_ piece: FashionPiece) -> Bool {
+        piece.role != .accessory && (!measuresWarmth || piece.role != .footwear)
+    }
+
+    private func value(_ piece: FashionPiece) -> Double? {
+        measuresWarmth ? piece.warmth.map(Double.init) : piece.formality
+    }
+
+    func preliminaryBias(_ piece: FashionPiece) -> Double {
+        guard measures(piece), let value = value(piece) else { return 0 }
+        return 0.30 * direction * (measuresWarmth ? value / 3 - 0.5 : value - 0.5)
+    }
+
+    func improvement(from before: [FashionPiece], to after: [FashionPiece]) -> Double? {
+        let old = before.filter(measures)
+        let new = after.filter(measures)
+        let oldIDs = Set(old.map(\.id))
+        let newIDs = Set(new.map(\.id))
+        // Unknown attributes on a piece being added or removed cannot be used as evidence.
+        guard old.filter({ !newIDs.contains($0.id) }).allSatisfy({ value($0) != nil }),
+              new.filter({ !oldIDs.contains($0.id) }).allSatisfy({ value($0) != nil }) else { return nil }
+        let oldValues = old.compactMap(value)
+        let newValues = new.compactMap(value)
+        guard !oldValues.isEmpty, !newValues.isEmpty else { return nil }
+        let oldTotal = oldValues.reduce(0, +)
+        let newTotal = newValues.reduce(0, +)
+        let change = measuresWarmth ? (newTotal - oldTotal) / 3
+            : newTotal / Double(newValues.count) - oldTotal / Double(oldValues.count)
+        let gain = direction * change
+        return gain >= (measuresWarmth ? 0.30 : 0.05) ? gain : nil
+    }
+}
+
 struct RecommendationRequest: Sendable {
     enum Mode: String, Sendable { case daily, styleItem, calendar, regenerate, optimizer, purchase, packing }
 
@@ -16,6 +77,7 @@ struct RecommendationRequest: Sendable {
     var minimumQuality = FashionRules.qualityFloor
     var mode: Mode = .daily
     var operationLimit = FashionRules.operationsLimit
+    var refinement: OutfitRefinement?
 }
 
 enum RecommendationIssue: Equatable, Sendable {
@@ -28,6 +90,7 @@ enum RecommendationIssue: Equatable, Sendable {
     case searchLimit
     case storageUnavailable
     case exhausted
+    case noRefinementMatch
     case cancelled
 
     var title: String {
@@ -44,6 +107,7 @@ enum RecommendationIssue: Equatable, Sendable {
         case .searchLimit: return "Căutarea s-a oprit la limita de variante. Încearcă altă piesă de pornire."
         case .storageUnavailable: return "Dulapul salvat nu a putut fi deschis."
         case .exhausted: return "Ai parcurs combinațiile disponibile pentru această selecție."
+        case .noRefinementMatch: return "Nu am găsit o variantă potrivită pentru această ajustare. Ținuta a rămas neschimbată."
         case .cancelled: return "Căutarea a fost oprită."
         }
     }
@@ -110,6 +174,7 @@ private struct RankedFashionOutfit {
     let score: Double
     let preference: TasteSnapshot.Estimate?
     let retained: Int
+    let refinementGain: Double?
     let changed: Int
     let order: String
 }
@@ -208,6 +273,11 @@ struct FashionSearch {
                 && pools[role, default: []].contains { !request.requiredIDs.contains($0.id) }
         }
         let old = request.previous?.pieces ?? []
+        let originalPieces = request.refinement == nil ? [] : pieces.filter { old.contains($0.id) }
+        func canShow(_ row: RankedFashionOutfit, excluding excluded: Set<Set<UUID>>) -> Bool {
+            !excluded.contains(row.outfit.pieces)
+                && (request.refinement == nil || (row.refinementGain != nil && row.quality.score >= request.minimumQuality))
+        }
         let changing = old.subtracting(request.requiredIDs)
         var excluded = request.excludedOutfits.union(request.shown)
         if !old.isEmpty { excluded.insert(old) }
@@ -241,6 +311,7 @@ struct FashionSearch {
                 outfit: outfit,
                 coreIDs: Set(ordered.filter(\.role.isCore).map(\.id)),
                 quality: quality, score: score, preference: preference, retained: request.preferredIDs.intersection(ids).count,
+                refinementGain: request.refinement?.improvement(from: originalPieces, to: ordered),
                 changed: changing.subtracting(ids).count, order: ordered.map { $0.id.uuidString }.joined(separator: "|")
             )
         }
@@ -281,7 +352,7 @@ struct FashionSearch {
                     let expanded = base.pieces + [piece]
                     guard FashionTemplate.canKeep(expanded), let other = rate(expanded, until: end) else { continue }
                     let improves = other.score >= base.score + (role == .accessory ? 0.02 : 0.004)
-                    if improves || request.preferredIDs.contains(piece.id) || excluded.contains(base.outfit.pieces) {
+                    if improves || other.refinementGain != nil || request.preferredIDs.contains(piece.id) || excluded.contains(base.outfit.pieces) {
                         next.append(other)
                     }
                 }
@@ -290,7 +361,7 @@ struct FashionSearch {
         }
 
         let resultLimit = max(1, min(50, request.limit))
-        var allowed = rows.filter { !excluded.contains($0.outfit.pieces) }
+        var allowed = rows.filter { canShow($0, excluding: excluded) }
         if allowed.isEmpty && budget.approximate {
             // Relax only the ranked pool. Locked roles and eligibility still come from the original groups.
             let baseProbes = optionalRoles.isEmpty ? recoveryReserve : recoveryReserve / 2
@@ -298,7 +369,7 @@ struct FashionSearch {
                 if budget.spent >= limit || Task.isCancelled { break }
                 let groups = templatesWithOptions[index % templatesWithOptions.count]
                 let base = recoveryBase(groups, at: index / templatesWithOptions.count)
-                if let row = rate(base + lockedOptions, until: limit), !excluded.contains(row.outfit.pieces) {
+                if let row = rate(base + lockedOptions, until: limit), canShow(row, excluding: excluded) {
                     allowed.append(row)
                 }
             }
@@ -316,7 +387,7 @@ struct FashionSearch {
                         guard !parent.outfit.pieces.contains(item.id) else { continue }
                         let pieces = parent.pieces + [item]
                         guard FashionTemplate.canKeep(pieces),
-                              let row = rate(pieces, until: limit), !excluded.contains(row.outfit.pieces) else { continue }
+                              let row = rate(pieces, until: limit), canShow(row, excluding: excluded) else { continue }
                         allowed.append(row)
                     }
                 }
@@ -324,12 +395,12 @@ struct FashionSearch {
         }
         if Task.isCancelled { return .init(issue: .cancelled, approximate: budget.approximate, operations: budget.spent) }
         guard let best = allowed.min(by: ranksBefore) else {
-            return .init(issue: budget.approximate ? .searchLimit : .exhausted,
+            return .init(issue: budget.approximate ? .searchLimit : (request.refinement == nil ? .exhausted : .noRefinementMatch),
                          approximate: budget.approximate, operations: budget.spent)
         }
 
         // Repair and explicit regeneration preferences are based only on candidates the user can see next.
-        let feasible = allowed.filter { $0.retained == best.retained && $0.changed == best.changed }
+        let feasible = allowed.filter { $0.retained == best.retained && (request.refinement != nil || $0.changed == best.changed) }
         let qualifying = feasible.filter { $0.quality.score >= request.minimumQuality }
         let selected = diverse((qualifying.isEmpty ? feasible : qualifying).sorted(by: ranksBefore), limit: resultLimit)
         return .init(candidates: selected.map { row in
@@ -436,10 +507,18 @@ struct FashionSearch {
         let preference = request.preferredIDs.contains(piece.id) ? 1.0 : 0
         return 0.4 * fit + 0.4 * prior + 0.2 * rotation.itemRecency(piece.id)
             + preference - FashionScoring.seasonalPenalty([piece], context: context)
+            + (request.refinement?.preliminaryBias(piece) ?? 0)
     }
 
     private func ranksBefore(_ first: RankedFashionOutfit, _ second: RankedFashionOutfit) -> Bool {
         if first.retained != second.retained { return first.retained > second.retained }
+        if request.refinement != nil {
+            // Prefer a fitting outfit over a maximal but less appropriate change.
+            let a = first.score + 0.12 * min(first.refinementGain ?? 0, 1)
+            let b = second.score + 0.12 * min(second.refinementGain ?? 0, 1)
+            if a != b { return a > b }
+            if first.changed != second.changed { return first.changed < second.changed }
+        }
         if first.changed != second.changed { return first.changed > second.changed }
         if first.score != second.score { return first.score > second.score }
         return first.order < second.order
