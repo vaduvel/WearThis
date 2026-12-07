@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum FashionRules {
-    static let version = 4
+    static let version = 5
     static let beamWidth = 40
     static let poolLimit = 20
     static let completeLimit = 120
@@ -61,7 +61,7 @@ struct FashionPiece: Sendable {
         silhouette = garment.fashionAttributes?.silhouette ?? FashionSilhouette.confirmed(by: garment.fashionAttributes?.fit)
         length = garment.fashionAttributes?.length
         texture = garment.fashionAttributes?.texture ?? material?.texture
-        let knownColor = FashionColor.labeled(garment.color)
+        let knownColor = FashionColor.labeled(garment.color, secondaryColors: garment.fashionAttributes?.secondaryColors ?? [])
         if !knownColor.isEmpty {
             palette = knownColor
             paletteVerified = true

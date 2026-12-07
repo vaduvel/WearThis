@@ -335,6 +335,21 @@ struct FashionEngineTests {
         #expect(engine.replacements(for: items[1].id, in: selection, context: soft).contains(items[0]))
     }
 
+    @Test func savedSecondaryColorsInfluenceHarmonyWithoutOverridingPrimary() {
+        let plain = FashionPiece(Garment(category: .shirts, color: .white))
+        let striped = FashionPiece(Garment(category: .shirts, color: .white,
+                                           fashionAttributes: FashionAttributes(secondaryColors: [.red, .white, .other])))
+        let trousers = FashionPiece(Garment(category: .trousers, color: .red))
+        let shoes = FashionPiece(Garment(category: .shoes, color: .black))
+        let context = RecommendationContext(day: fashionDay("2027-07-07"))
+        #expect(striped.palette.map(\.color) == [.white, .red])
+        #expect(striped.palette[0].fraction >= 0.72)
+        #expect(abs(striped.palette.reduce(0) { $0 + $1.fraction } - 1) < 0.001)
+        #expect(FashionScoring.quality([striped, trousers, shoes], context: context).color >
+                FashionScoring.quality([plain, trousers, shoes], context: context).color)
+        #expect(FashionColor.labeled(.other, secondaryColors: [.red]).isEmpty)
+    }
+
     @Test func missingDataAndQualityFloorAreExplicit() throws {
         let dress = Garment(category: .dress)
         let shoe = Garment(category: .shoes)
