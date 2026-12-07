@@ -255,10 +255,13 @@ struct StyleEvolutionView: View {
         let records = store.wearHistory.filter { $0.day >= today.adding(1 - period) && $0.day <= today }
         Form {
             Section {
-                WearHeader(title: "Profilul tău de stil", detail: "Descoperă ce se conturează din alegerile tale.", eyebrow: "Fashion DNA")
+                WearHeader(title: "Jurnalul tău de stil", detail: "Descoperă ce se conturează din alegerile tale.", eyebrow: "Fashion DNA")
                 VStack(alignment: .leading, spacing: 10) {
                     WearEyebrow(text: "Ultimele \(period) de zile")
-                    if current.outfits >= 5 && !current.styles.isEmpty {
+                    if !history.enabled {
+                        Text("Personalizarea este în pauză.")
+                            .font(WearStyle.title).foregroundStyle(WearStyle.ink)
+                    } else if current.outfits >= 5 && !current.styles.isEmpty {
                         Text(current.styles.prefix(2).map(\.title).joined(separator: " · "))
                             .font(WearStyle.display).foregroundStyle(WearStyle.ink)
                     } else {
@@ -273,6 +276,22 @@ struct StyleEvolutionView: View {
                     }
                     Text("\(current.outfits) alegeri pozitive în perioada selectată")
                         .font(.footnote).foregroundStyle(WearStyle.secondary)
+                    if current.outfits >= 5 {
+                        let insight = journalInsight(current: current, previous: previous)
+                        if let insight {
+                            Divider()
+                            WearEyebrow(text: "Observația perioadei")
+                            Text(insight)
+                                .font(.body)
+                                .foregroundStyle(WearStyle.ink)
+                                .accessibilityIdentifier("style-journal-insight")
+                        }
+                    } else {
+                        ProgressView(value: Double(min(5, current.outfits)), total: 5)
+                            .tint(WearStyle.editorialAccent)
+                        Text("Rezumat disponibil după 5 alegeri pozitive.")
+                            .font(.footnote).foregroundStyle(WearStyle.secondary)
+                    }
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -356,6 +375,20 @@ struct StyleEvolutionView: View {
         } message: {
             Text("Profilul va învăța din alegerile pe care le faci după resetare. Purtările rămân în istoricul dulapului.")
         }
+    }
+
+    private func journalInsight(current: StyleObservation, previous: StyleObservation) -> String? {
+        if previous.outfits >= 5, let old = previous.colors.first,
+           let new = current.colors.first, old != new {
+            return "În perioada aceasta, culoarea observată cel mai des este \(new.title.lowercased()), față de \(old.title.lowercased()) în perioada anterioară."
+        }
+        if let pair = current.colorCombinations.first {
+            return "Ai ales împreună \(pair.first.title.lowercased()) și \(pair.second.title.lowercased()). Încearcă să redescoperi această asociere în dulapul tău."
+        }
+        if let style = current.styles.first {
+            return "Stilul \(style.title.lowercased()) apare cel mai des în alegerile tale pozitive din perioada selectată."
+        }
+        return nil
     }
 
     private func observedColors(_ colors: [GarmentColor]) -> some View {
