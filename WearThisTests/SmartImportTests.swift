@@ -1,9 +1,117 @@
+import CoreImage
 import Foundation
 import Testing
 import UIKit
 @testable import WearThis
 
 struct SmartImportTests {
+
+    @Test func expandedSubtypeVocabularyPreservesCategoriesNamesAndRoundTrip() throws {
+        let cases: [(FashionSubtype, GarmentCategory, String)] = [
+            (.blouse, .shirts, "Bluză albă"), (.camisole, .shirts, "Top cu bretele alb"),
+            (.bodysuit, .shirts, "Body alb"), (.leggings, .trousers, "Colanți albi"),
+            (.wideLegTrousers, .trousers, "Pantaloni largi albi"),
+            (.pleatedSkirt, .skirts, "Fustă plisată albă"), (.denimSkirt, .skirts, "Fustă denim albă"),
+            (.trenchCoat, .outerwear, "Trench alb"), (.pufferJacket, .outerwear, "Geacă matlasată albă"),
+            (.balletFlats, .shoes, "Balerini albi"), (.heels, .shoes, "Pantofi cu toc albi"),
+            (.ankleBoots, .shoes, "Botine albe")
+        ]
+        for (subtype, category, expectedName) in cases {
+            #expect(FashionSubtype.importOptions(for: category).contains(subtype))
+            let item = Garment(category: category, color: .white, fashionAttributes: .init(subtype: subtype))
+            #expect(item.title == expectedName)
+            #expect(item.fashionRole == subtype.definition.role)
+            #expect(try JSONDecoder().decode(Garment.self, from: JSONEncoder().encode(item)) == item)
+        }
+        #expect(!FashionSubtype.importOptions(for: .trousers).contains(.pleatedSkirt))
+        #expect(!FashionSubtype.importOptions(for: .shirts).contains(.leggings))
+        #expect(FashionSubtype.infer(name: "Fustă plisată bleumarin", category: .skirts) == .pleatedSkirt)
+        #expect(FashionSubtype.infer(name: "Fustă fluidă", category: .skirts) == .flowySkirt)
+    }
+
+    @Test func mergedColorLabelsChooseTotalCoverageAndKeepUnknownDominance() {
+        let photo = assessment()
+        let shades: [FashionSwatch] = [
+            .init(rgb: 0xF5F5F5, fraction: 0.30, color: .white),
+            .init(rgb: 0x3355AA, fraction: 0.25, color: .blue),
+            .init(rgb: 0x5577CC, fraction: 0.22, color: .blue),
+            .init(rgb: 0xB04040, fraction: 0.08, color: .red),
+            .init(rgb: 0xD04040, fraction: 0.07, color: .red),
+            .init(rgb: 0x8855AA, fraction: 0.08, color: .other)
+        ]
+        var draft = emptyDraft
+        let merged = GarmentPhotoAssessment(evidence: photo.evidence, scores: photo.scores,
+                                            palette: shades, paletteEstimated: false)
+        draft.updateAssessment(merged, apply: true)
+        #expect(draft.garment.color == .blue)
+        #expect(draft.garment.fashionAttributes?.secondaryColors == [.white, .red])
+        let unknown = GarmentPhotoAssessment(evidence: photo.evidence, scores: photo.scores,
+                                             palette: [.init(rgb: 0x8844BB, fraction: 0.7, color: .other),
+                                                       .init(rgb: 0xF5F5F5, fraction: 0.3, color: .white)],
+                                             paletteEstimated: false)
+        var newDraft = emptyDraft
+        newDraft.updateAssessment(unknown, apply: true)
+        #expect(newDraft.garment.color == .other)
+        #expect(newDraft.garment.attributeProvenance?[.color] == nil)
+    }
+
+    @MainActor @Test func conservativePhotoFallbackRejectsTexturedBordersAndKeepsOriginalFirst() async throws {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 100), format: format)
+        let image = try #require(renderer.image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 25, y: 20, width: 50, height: 60))
+        }.cgImage)
+        let candidate = try #require(GarmentImages.flatBackgroundCutout(from: image))
+        #expect(candidate.width < image.width)
+        #expect(candidate.height < image.height)
+        #expect(GarmentImages.usableMask(CIImage(cgImage: candidate), source: image))
+        let textured = try #require(renderer.image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+            UIColor.gray.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 50, height: 100))
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 25, y: 20, width: 50, height: 60))
+        }.cgImage)
+        #expect(GarmentImages.flatBackgroundCutout(from: textured) == nil)
+
+        let original = try #require(UIImage(cgImage: image).jpegData(compressionQuality: 0.9))
+        let cutout = try GarmentImages.transparentCutout(from: CIImage(cgImage: candidate))
+        let prepared = PreparedGarmentPhoto(original: original, cutout: cutout, paletteEstimated: true,
+                                            sourceBytes: original, cutoutNeedsReview: true)
+        let batch = GarmentImportBatch()
+        await batch.add([GarmentImportSource { prepared }], category: .shirts)
+        let entry = try #require(batch.entries.first)
+        let photo = try #require(entry.photo)
+        #expect(entry.useOriginal)
+        #expect(entry.image?.full == photo.original.full)
+        #expect(try Data(contentsOf: photo.original.full) == original)
+        #expect(try Data(contentsOf: #require(photo.cutout?.full)) == cutout)
+        batch.setOriginal(false, for: entry.id)
+        #expect(batch.entries.first?.image?.full == photo.cutout?.full)
+    }
+
+    @MainActor @Test func maskSanityRejectsEmptyAndOpaqueFullFrameWithoutRejectingTightRectangles() throws {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let source = try #require(UIGraphicsImageRenderer(size: CGSize(width: 100, height: 100), format: format)
+            .image { context in
+                UIColor.white.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+            }.cgImage)
+        let opaque = CIImage(color: CIColor(red: 0, green: 0, blue: 1, alpha: 1))
+        let empty = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0))
+        let full = CGRect(x: 0, y: 0, width: 100, height: 100)
+        #expect(!GarmentImages.usableMask(opaque.cropped(to: full), source: source))
+        #expect(!GarmentImages.usableMask(empty.cropped(to: full), source: source))
+        #expect(GarmentImages.usableMask(opaque.cropped(to: CGRect(x: 0, y: 0, width: 50, height: 60)), source: source))
+    }
+
 
     @Test func generatedDisplayNamesRespectKnownColorAndUserNames() {
         var garment = Garment(category: .shirts, color: .white,
