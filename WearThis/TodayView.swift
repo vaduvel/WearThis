@@ -178,6 +178,7 @@ struct TodayView: View {
                                 .accessibilityElement(children: .combine)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityIdentifier("today-choose-alternative")
                         }
                     }
                     .padding(WearStyle.gutter)
@@ -235,7 +236,6 @@ struct TodayView: View {
                             .id(editorID)
                             .disabled(pendingRequest != nil)
                     }
-
                 }
                 if let message {
                     Text(message)
@@ -382,7 +382,6 @@ struct TodayView: View {
                     .font(.footnote)
                     .foregroundStyle(WearStyle.secondary)
                     .accessibilityIdentifier("today-wardrobe-need")
-
             } else {
                 WearEyebrow(text: "The Daily Edit")
                 Text("Hai să găsim o ținută.")
