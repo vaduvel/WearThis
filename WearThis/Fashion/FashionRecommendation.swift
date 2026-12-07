@@ -399,8 +399,16 @@ struct FashionSearch {
                          approximate: budget.approximate, operations: budget.spent)
         }
 
-        // Repair and explicit regeneration preferences are based only on candidates the user can see next.
-        let feasible = allowed.filter { $0.retained == best.retained && (request.refinement != nil || $0.changed == best.changed) }
+        // Keep explicit repair preferences. For ordinary regeneration, a more
+        // different but below-floor outfit must not hide a quality-qualified
+        // alternative with fewer changes. The gate is independent of learned scores.
+        let retained = allowed.filter { $0.retained == best.retained }
+        let eligibleForChangeRanking = FashionRegenerationQualityGate.select(
+            retained, active: request.mode == .regenerate && request.refinement == nil,
+            minimumQuality: request.minimumQuality, quality: { $0.quality.score }
+        )
+        let preferredChange = eligibleForChangeRanking.min(by: ranksBefore)?.changed ?? best.changed
+        let feasible = eligibleForChangeRanking.filter { request.refinement != nil || $0.changed == preferredChange }
         let qualifying = feasible.filter { $0.quality.score >= request.minimumQuality }
         let selected = diverse((qualifying.isEmpty ? feasible : qualifying).sorted(by: ranksBefore), limit: resultLimit)
         return .init(candidates: selected.map { row in
@@ -540,5 +548,17 @@ struct FashionSearch {
             chosen.append(remaining.remove(at: best.0))
         }
         return chosen
+    }
+}
+
+
+/// A quality floor must take precedence over novelty in a normal regeneration.
+/// Retention and hard eligibility have already been resolved by FashionSearch.
+enum FashionRegenerationQualityGate {
+    static func select<T>(_ eligible: [T], active: Bool, minimumQuality: Double,
+                          quality: (T) -> Double) -> [T] {
+        guard active else { return eligible }
+        let qualifying = eligible.filter { quality($0) >= minimumQuality }
+        return qualifying.isEmpty ? eligible : qualifying
     }
 }
