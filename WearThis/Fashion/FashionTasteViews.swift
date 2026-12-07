@@ -255,6 +255,31 @@ struct StyleEvolutionView: View {
         let records = store.wearHistory.filter { $0.day >= today.adding(1 - period) && $0.day <= today }
         Form {
             Section {
+                WearHeader(title: "Profilul tău de stil", detail: "Descoperă ce se conturează din alegerile tale.", eyebrow: "Fashion DNA")
+                VStack(alignment: .leading, spacing: 10) {
+                    WearEyebrow(text: "Ultimele \(period) de zile")
+                    if current.outfits >= 5 && !current.styles.isEmpty {
+                        Text(current.styles.prefix(2).map(\.title).joined(separator: " · "))
+                            .font(WearStyle.display).foregroundStyle(WearStyle.ink)
+                    } else {
+                        Text("Stilul tău se conturează.")
+                            .font(WearStyle.title).foregroundStyle(WearStyle.ink)
+                    }
+                    if current.outfits >= 5 && !current.colors.isEmpty {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { observedColors(current.colors) }
+                            VStack(alignment: .leading, spacing: 8) { observedColors(current.colors) }
+                        }
+                    }
+                    Text("\(current.outfits) alegeri pozitive în perioada selectată")
+                        .font(.footnote).foregroundStyle(WearStyle.secondary)
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(WearStyle.muted, in: RoundedRectangle(cornerRadius: 24))
+            }
+            .listRowBackground(WearStyle.canvas)
+            Section {
                 Toggle("Sugestii personalizate", isOn: Binding(get: { store.tasteHistory.enabled }, set: { enabled in
                     update { try store.setTasteEnabled(enabled) }
                 }))
@@ -330,6 +355,16 @@ struct StyleEvolutionView: View {
             Button("Resetează", role: .destructive) { update { try store.resetTaste() } }
         } message: {
             Text("Profilul va învăța din alegerile pe care le faci după resetare. Purtările rămân în istoricul dulapului.")
+        }
+    }
+
+    private func observedColors(_ colors: [GarmentColor]) -> some View {
+        ForEach(Array(colors.prefix(5))) { color in
+            Circle()
+                .fill(color.swatch)
+                .frame(width: 40, height: 40)
+                .overlay { Circle().strokeBorder(WearStyle.editorialStrongBorder) }
+                .accessibilityLabel(color.title)
         }
     }
 
