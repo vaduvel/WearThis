@@ -166,7 +166,14 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
 
     var title: String {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmedName.isEmpty ? category.pieceTitle : trimmedName
+        // Keep custom and legacy names verbatim. Enrich only empty names and
+        // untouched names generated from the old type-only import suggestion.
+        let record = attributeProvenance?[.name]
+        let automatic = record?.source != .userEdited
+            && record?.original?.source == .ruleInference
+            && record?.original?.value == trimmedName
+        guard trimmedName.isEmpty || automatic else { return trimmedName }
+        return GarmentDisplayName.make(category: category, subtype: fashionAttributes?.subtype, color: color)
     }
 
     func matchesSearch(_ terms: [Substring]) -> Bool {
@@ -198,5 +205,89 @@ extension Garment {
         priorPhotos = try? values.decodeIfPresent([GarmentPhotoArchive].self, forKey: .priorPhotos)
         originalPhotoFraming = try? values.decodeIfPresent(GarmentPhotoFraming.self, forKey: .originalPhotoFraming)
         cutoutPhotoFraming = try? values.decodeIfPresent(GarmentPhotoFraming.self, forKey: .cutoutPhotoFraming)
+    }
+}
+
+
+/// A presentation-only label. Does not mutate user data or infer an unobserved
+/// subtype, fabric, cut, or exact shade. Romanian agreement uses the label's
+/// grammatical gender/number, independently of the garment's intended wearer.
+enum GarmentDisplayName {
+    private enum Agreement { case masculine, feminine, pluralMasculine, pluralFeminine }
+
+    static func make(category: GarmentCategory, subtype: FashionSubtype?, color: GarmentColor) -> String {
+        let known = subtype.flatMap { FashionSubtype.options(for: category).contains($0) ? $0 : nil }
+        let base: (String, Agreement)
+        if let known {
+            switch known {
+            case .tee: base = ("Tricou", .masculine)
+            case .polo: base = ("Tricou polo", .masculine)
+            case .dressShirt: base = ("Cămașă", .feminine)
+            case .hoodie: base = ("Hanorac", .masculine)
+            case .sweater: base = ("Pulover", .masculine)
+            case .jeans: base = ("Blugi", .pluralMasculine)
+            case .chinos: base = ("Chinos", .pluralMasculine)
+            case .tailoredTrousers: base = ("Pantaloni de costum", .pluralMasculine)
+            case .shorts: base = ("Pantaloni scurți", .pluralMasculine)
+            case .straightSkirt: base = ("Fustă dreaptă", .feminine)
+            case .flowySkirt: base = ("Fustă fluidă", .feminine)
+            case .casualDress: base = ("Rochie de zi", .feminine)
+            case .tailoredDress: base = ("Rochie structurată", .feminine)
+            case .eveningDress: base = ("Rochie de seară", .feminine)
+            case .jumpsuit: base = ("Salopetă", .feminine)
+            case .sneakers: base = ("Pantofi sport", .pluralMasculine)
+            case .loafers: base = ("Mocasini", .pluralMasculine)
+            case .formalShoes: base = ("Pantofi eleganți", .pluralMasculine)
+            case .sandals: base = ("Sandale", .pluralFeminine)
+            case .boots: base = ("Ghete sau cizme", .pluralFeminine)
+            case .blazer: base = ("Sacou", .masculine)
+            case .cardigan: base = ("Cardigan", .masculine)
+            case .lightJacket: base = ("Geacă ușoară", .feminine)
+            case .coat: base = ("Geacă / palton de iarnă", .masculine)
+            case .rainShell: base = ("Jachetă de ploaie", .feminine)
+            case .bag: base = ("Geantă", .feminine)
+            case .belt: base = ("Curea", .feminine)
+            case .scarf: base = ("Eșarfă / fular", .masculine)
+            case .hat: base = ("Pălărie / căciulă", .feminine)
+            case .jewelry: base = ("Bijuterie", .feminine)
+            }
+        } else {
+            switch category {
+            case .top, .shirts: base = ("Top", .masculine)
+            case .bottom: base = ("Piesă de jos", .feminine)
+            case .trousers: base = ("Pantaloni", .pluralMasculine)
+            case .skirts: base = ("Fustă", .feminine)
+            case .dress: base = ("Rochie / salopetă", .feminine)
+            case .shoes: base = ("Încălțăminte", .feminine)
+            case .sweaters: base = ("Pulover", .masculine)
+            case .layer, .outerwear: base = ("Strat exterior", .masculine)
+            case .accessory: base = ("Accesoriu", .masculine)
+            case .unknown: return category.pieceTitle
+            }
+        }
+        guard color != .other else { return base.0 }
+        // Mixed-gender alternatives use a separate color label.
+        if base.0.contains(" / ") {
+            return base.0 + " · " + color.title.lowercased()
+        }
+        return base.0 + " " + adjective(color, agreement: base.1)
+    }
+
+    private static func adjective(_ color: GarmentColor, agreement: Agreement) -> String {
+        let forms: (String, String, String, String)
+        switch color {
+        case .black: forms = ("negru", "neagră", "negri", "negre")
+        case .white: forms = ("alb", "albă", "albi", "albe")
+        case .blue: forms = ("albastru", "albastră", "albaștri", "albastre")
+        case .green: forms = ("verde", "verde", "verzi", "verzi")
+        case .red: forms = ("roșu", "roșie", "roșii", "roșii")
+        default: return color.title.lowercased()
+        }
+        switch agreement {
+        case .masculine: return forms.0
+        case .feminine: return forms.1
+        case .pluralMasculine: return forms.2
+        case .pluralFeminine: return forms.3
+        }
     }
 }
