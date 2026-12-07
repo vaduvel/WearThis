@@ -470,3 +470,22 @@ extension Garment {
 
     var seasonLabel: String { WearSeason.label(for: wearableSeasons) }
 }
+
+
+/// Presentation policy for manual choices. Preserve the engine's existing order
+/// within each group. Explicit season overrides remain possible only for options
+/// already allowed by the recommendation engine's hard eligibility constraints.
+struct SeasonalReplacementChoices {
+    let suitable: [Garment]
+    let otherSeason: [Garment]
+
+    init(_ candidates: [Garment], season: WearSeason?) {
+        guard let season else {
+            suitable = candidates
+            otherSeason = []
+            return
+        }
+        suitable = candidates.filter { $0.wearableSeasons.contains(season) }
+        otherSeason = candidates.filter { !$0.wearableSeasons.contains(season) }
+    }
+}
