@@ -289,3 +289,166 @@ final class FashionFlowTests: XCTestCase {
         }
     }
 }
+
+// Separate, opt-in design evidence collection; normal regression runs skip this class.
+final class EditorialVisualCaptureTests: XCTestCase {
+    private enum Theme: String { case light, dark }
+
+    private enum Screen: String {
+        case today = "01_today"
+        case wardrobe = "02_wardrobe"
+        case detail = "03_detail"
+        case plan = "04_plan"
+        case style = "05_style"
+        case alternatives = "06_alternatives"
+        case editor = "07_editor"
+        case smartImport = "08_import"
+        case evolution = "09_evolution"
+        case optimizer = "10_optimizer"
+        case purchase = "11_purchase"
+        case packing = "12_packing"
+    }
+
+    @MainActor func test01TodayLight() throws { try capture(.today, .light) }
+    @MainActor func test01TodayDark() throws { try capture(.today, .dark) }
+    @MainActor func test02WardrobeLight() throws { try capture(.wardrobe, .light) }
+    @MainActor func test02WardrobeDark() throws { try capture(.wardrobe, .dark) }
+    @MainActor func test03DetailLight() throws { try capture(.detail, .light) }
+    @MainActor func test03DetailDark() throws { try capture(.detail, .dark) }
+    @MainActor func test04PlanLight() throws { try capture(.plan, .light) }
+    @MainActor func test04PlanDark() throws { try capture(.plan, .dark) }
+    @MainActor func test05StyleLight() throws { try capture(.style, .light) }
+    @MainActor func test05StyleDark() throws { try capture(.style, .dark) }
+    @MainActor func test06AlternativesLight() throws { try capture(.alternatives, .light) }
+    @MainActor func test06AlternativesDark() throws { try capture(.alternatives, .dark) }
+    @MainActor func test07EditorLight() throws { try capture(.editor, .light) }
+    @MainActor func test07EditorDark() throws { try capture(.editor, .dark) }
+    @MainActor func test08ImportLight() throws { try capture(.smartImport, .light) }
+    @MainActor func test08ImportDark() throws { try capture(.smartImport, .dark) }
+    @MainActor func test09EvolutionLight() throws { try capture(.evolution, .light) }
+    @MainActor func test09EvolutionDark() throws { try capture(.evolution, .dark) }
+    @MainActor func test10OptimizerLight() throws { try capture(.optimizer, .light) }
+    @MainActor func test10OptimizerDark() throws { try capture(.optimizer, .dark) }
+    @MainActor func test11PurchaseLight() throws { try capture(.purchase, .light) }
+    @MainActor func test11PurchaseDark() throws { try capture(.purchase, .dark) }
+    @MainActor func test12PackingLight() throws { try capture(.packing, .light) }
+    @MainActor func test12PackingDark() throws { try capture(.packing, .dark) }
+
+    @MainActor private func capture(_ screen: Screen, _ theme: Theme) throws {
+        let environment = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(environment["WEARTHIS_CAPTURE_VISUALS"] == "1", "Optional Editorial visual evidence")
+        continueAfterFailure = false
+        let xxxl = environment["WEARTHIS_VISUAL_XXXL"] == "1"
+        let app = XCUIApplication()
+        // The Smart Import QA flag also enables the production view hierarchy's DEBUG appearance override.
+        app.launchArguments += [
+            "-wearthis-qa-smart-import",
+            "-wearthis-qa-import-\(theme.rawValue)",
+            "-wearthis-qa-wardrobe=\(UUID().uuidString)"
+        ]
+        if screen == .smartImport {
+            app.launchArguments += ["-wearthis-qa-import-one"]
+        } else {
+            app.launchArguments += ["-wearthis-qa-seasonal-fixture"]
+        }
+        if xxxl {
+            app.launchArguments += [
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+            ]
+        }
+        app.launch()
+
+        let marker: XCUIElement
+        switch screen {
+        case .today:
+            marker = element("editorial-outfit-board", in: app)
+        case .wardrobe:
+            tapTab("Dulap", in: app)
+            marker = element("wardrobe-layout", in: app)
+        case .detail:
+            tapTab("Dulap", in: app)
+            tap(app.buttons["garment-Cămașă albă"], in: app)
+            marker = app.navigationBars["Piesă din dulap"]
+        case .plan:
+            tapTab("Plan", in: app)
+            marker = element("plan-week-label", in: app)
+        case .style:
+            tapTab("Stilul meu", in: app)
+            marker = element("fashion-style-profile", in: app)
+        case .alternatives:
+            XCTAssertTrue(element("editorial-outfit-board", in: app).waitForExistence(timeout: 12))
+            let alternatives = app.buttons["today-alternatives"]
+            if alternatives.waitForExistence(timeout: 3) {
+                tap(alternatives, in: app)
+            } else {
+                // In the saved-look state this button opens the sheet directly.
+                tap(app.buttons["today-find-alternatives"], in: app)
+            }
+            marker = app.navigationBars["Combinații"]
+        case .editor:
+            XCTAssertTrue(element("editorial-outfit-board", in: app).waitForExistence(timeout: 12))
+            let adjust = app.buttons["outfit-adjust"]
+            tap(adjust, in: app)
+            marker = app.buttons["swap-shoes"]
+            reveal(marker, in: app)
+            XCTAssertTrue(marker.isHittable, "The expanded editor is not visible")
+        case .smartImport:
+            tapTab("Dulap", in: app)
+            tap(app.buttons["wardrobe-add"], in: app)
+            tap(app.buttons["smart-import-qa-photos"], in: app)
+            marker = element("import-garment-photo", in: app)
+        case .evolution:
+            openStyleTool("fashion-style-profile", in: app)
+            marker = app.navigationBars["Stilul tău"]
+        case .optimizer:
+            openStyleTool("fashion-optimizer", in: app)
+            marker = app.navigationBars["Redescoperă piese"]
+        case .purchase:
+            openStyleTool("fashion-purchase", in: app)
+            marker = app.buttons["purchase-photo"]
+        case .packing:
+            openStyleTool("fashion-packing", in: app)
+            marker = app.navigationBars["Bagaj de călătorie"]
+        }
+        guard marker.waitForExistence(timeout: 15), app.state == .runningForeground else {
+            XCTFail("Did not reach \(screen.rawValue); refusing to attach a misleading screenshot")
+            return
+        }
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "\(screen.rawValue)_\(theme.rawValue)\(xxxl ? "_axxxl" : "")"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor private func tapTab(_ title: String, in app: XCUIApplication) {
+        let tab = app.tabBars.buttons[title]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8), "Missing tab: \(title)")
+        XCTAssertTrue(tab.isHittable, "Tab unavailable: \(title)")
+        tab.tap()
+    }
+
+    @MainActor private func openStyleTool(_ identifier: String, in app: XCUIApplication) {
+        tapTab("Stilul meu", in: app)
+        tap(app.buttons[identifier], in: app)
+    }
+
+    @MainActor private func tap(_ control: XCUIElement, in app: XCUIApplication) {
+        reveal(control, in: app)
+        XCTAssertTrue(control.isHittable, "Cannot reach control: \(control)")
+        control.tap()
+    }
+
+    @MainActor private func reveal(_ control: XCUIElement, in app: XCUIApplication) {
+        _ = control.waitForExistence(timeout: 3)
+        for _ in 0..<8 {
+            if control.isHittable { return }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.53, dy: 0.69))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.53, dy: 0.43))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+        }
+    }
+
+    @MainActor private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+}
