@@ -65,6 +65,8 @@ struct WardrobeView: View {
                 }
             }
             .padding(WearStyle.gutter)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(WearStyle.canvas.ignoresSafeArea())
@@ -441,6 +443,8 @@ struct GarmentEditor: View {
                     Button("Șterge piesa", role: .destructive) { confirmDeletion = true }.frame(minHeight: 44)
                 }
                 .padding(WearStyle.gutter)
+                .frame(maxWidth: 600)
+                .frame(maxWidth: .infinity)
             }
             .foregroundStyle(WearStyle.editorialInk)
             .scrollDismissesKeyboard(.interactively)
@@ -522,6 +526,11 @@ struct GarmentEditor: View {
             SmartImportPreview(url: url, label: "Fotografia piesei")
                 .frame(height: 288)
                 .clipShape(RoundedRectangle(cornerRadius: 24))
+        } else {
+            GarmentPhoto(garment: existing, fullSize: true)
+                .frame(height: 220)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .accessibilityLabel("Piesă fără fotografie")
         }
         Button {
             showPhotoActions.toggle()
