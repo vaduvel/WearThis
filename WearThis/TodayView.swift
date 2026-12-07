@@ -105,6 +105,8 @@ struct TodayView: View {
                 }
             }
             .padding(WearStyle.gutter)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let selection, pendingRequest == nil {
