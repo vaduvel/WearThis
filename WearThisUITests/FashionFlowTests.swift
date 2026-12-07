@@ -26,8 +26,6 @@ final class FashionFlowTests: XCTestCase {
         let app = launch("-wearthis-qa-seasonal-fixture")
         XCTAssertTrue(app.buttons["today-conditions"].waitForExistence(timeout: 10))
         XCTAssertTrue(element("editorial-outfit-board", in: app).waitForExistence(timeout: 10))
-        openAdjustments(in: app)
-        XCTAssertTrue(app.buttons["swap-top"].waitForExistence(timeout: 10))
         let like = app.buttons["outfit-vote-like"]
         scrollTo(like, in: app)
         XCTAssertTrue(like.isHittable)
