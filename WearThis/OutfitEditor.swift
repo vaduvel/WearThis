@@ -7,9 +7,11 @@ struct OutfitEditor: View {
     var avoiding: [Outfit] = []
     var context: RecommendationContext?
     var comparison: Binding<Outfit?>?
+    var editorialBoard = false
 
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var showingPieces = false
     @State private var replacing: Garment?
     @State private var message: String?
     @State private var previous: OutfitSelection?
@@ -26,13 +28,17 @@ struct OutfitEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 3),
-                spacing: 8
-            ) {
-                ForEach(currentGarments) { item in
-                    pieceCard(item)
+            if editorialBoard {
+                WearOutfitBoard(garments: currentGarments, occasion: selection.outfit.occasion.title)
+                VStack(alignment: .leading, spacing: 6) {
+                    WearEyebrow(text: "Aleasă pentru tine")
+                    Text(selection.outfit.occasion.title)
+                        .font(WearStyle.title)
+                        .foregroundStyle(WearStyle.ink)
+                        .accessibilityAddTraits(.isHeader)
                 }
+            } else {
+                garmentGrid
             }
             Text(store.wearSummary(for: selection.outfit).detail)
                 .font(.footnote)
@@ -52,9 +58,20 @@ struct OutfitEditor: View {
                     .accessibilityIdentifier("outfit-reasons")
                 }
             }
-            outfitAlternatives
             if let context, FashionFeatures.pfieEnabled, store.tasteHistory.enabled {
                 OutfitFeedback(outfit: selection.outfit, context: context)
+            }
+            outfitAlternatives
+            if editorialBoard {
+                DisclosureGroup(isExpanded: $showingPieces) {
+                    garmentGrid.padding(.top, 12)
+                } label: {
+                    Label("Ajustează", systemImage: "slider.horizontal.3")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                }
+                .tint(WearStyle.editorialAccent)
+                .accessibilityIdentifier("outfit-adjust")
             }
         }
         .sheet(item: $replacing) { current in
@@ -75,6 +92,17 @@ struct OutfitEditor: View {
             shown = []
             exhausted = false
             message = nil
+        }
+    }
+
+    private var garmentGrid: some View {
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2),
+            spacing: 12
+        ) {
+            ForEach(currentGarments) { item in
+                pieceCard(item)
+            }
         }
     }
 
@@ -231,7 +259,7 @@ struct OutfitEditor: View {
 
     private var regenerationTitle: String {
         if exhausted { return "Reia combinațiile" }
-        return selection.keptIDs.isEmpty ? "Altă ținută" : "Înlocuiește piesele libere"
+        return selection.keptIDs.isEmpty ? "Alte combinații" : "Înlocuiește piesele libere"
     }
 
     private func candidates(for original: OutfitSelection, excluding shown: Set<Set<UUID>>) async -> RecommendationResult? {
@@ -434,5 +462,44 @@ struct GarmentChoiceSheet: View {
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Caută o piesă")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Închide") { dismiss() } } }
         }
+    }
+}
+
+
+// A real outfit board, not a generated try-on: all pieces come from the wardrobe.
+// Editing remains in the same OutfitEditor, with its original lock and swap actions.
+struct WearOutfitBoard: View {
+    let garments: [Garment]
+    let occasion: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var columns: Int {
+        if typeSize.isAccessibilitySize { return 1 }
+        return garments.count > 4 ? 3 : 2
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                WearEyebrow(text: "The Daily Edit")
+                Spacer(minLength: 4)
+                Text("\(garments.count) piese")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(WearStyle.secondary)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+                ForEach(garments) { garment in
+                    GarmentPhoto(garment: garment)
+                        .aspectRatio(1.04, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .accessibilityHidden(true)
+                }
+            }
+            WearEyebrow(text: occasion)
+        }
+        .padding(16)
+        .background(WearStyle.photo, in: RoundedRectangle(cornerRadius: 24))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Ținută: " + garments.map(\.title).joined(separator: ", "))
     }
 }
