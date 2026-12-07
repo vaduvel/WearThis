@@ -95,9 +95,12 @@ struct PlanView: View {
                             Text("Alege o zi pentru a pregăti prima ținută.").font(.subheadline).foregroundStyle(WearStyle.secondary)
                         }
                     }
+                    scheduleButton
                     reminderStatus
                 }
                 .padding(WearStyle.gutter)
+                .frame(maxWidth: 600)
+                .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if readyCount > 0 {
@@ -203,7 +206,7 @@ struct PlanView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Program și notificări")
         .accessibilityValue(detail)
-        .accessibilityIdentifier("plan-schedule")
+        .accessibilityIdentifier("plan-schedule-details")
     }
 
     @ViewBuilder
