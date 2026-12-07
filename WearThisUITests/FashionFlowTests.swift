@@ -188,6 +188,29 @@ final class FashionFlowTests: XCTestCase {
         }
     }
 
+    @MainActor func testSmartCollectionCombinesWithSearchAndCanReset() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        app.tabBars.buttons["Dulap"].tap()
+        let collections = app.buttons["wardrobe-category-filter"]
+        scrollTo(collections, in: app)
+        XCTAssertTrue(collections.isHittable)
+        collections.tap()
+        let available = app.buttons["wardrobe-collection-available"]
+        XCTAssertTrue(available.waitForExistence(timeout: 5))
+        available.tap()
+        let search = app.textFields["wardrobe-search"]
+        scrollTo(search, in: app, towardTop: true)
+        search.tap()
+        search.typeText("Cămașă albă")
+        XCTAssertTrue(app.buttons["garment-Cămașă albă"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["garment-Mocasini negri"].exists)
+        let reset = app.buttons["wardrobe-reset-filters"]
+        scrollTo(reset, in: app)
+        XCTAssertTrue(reset.isHittable)
+        reset.tap()
+        XCTAssertEqual(search.value as? String, "Caută în dulap")
+    }
+
     @MainActor private func openAdjustments(in app: XCUIApplication) {
         let adjust = app.buttons["outfit-adjust"]
         XCTAssertTrue(adjust.waitForExistence(timeout: 10))
