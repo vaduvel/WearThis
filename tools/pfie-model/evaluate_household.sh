@@ -6,6 +6,7 @@ if [[ $# != 5 ]]; then
     exit 64
 fi
 root="$(cd "$(dirname "$0")/../.." && pwd)"
+python3 "$root/tools/pfie-model/prepare_smart_import_qa.py" verify "$1" "$2"
 binary="$(mktemp -t wearthis-household-eval)"
 trap 'rm -f "$binary"' EXIT
 cd "$root"
