@@ -32,6 +32,17 @@ VOCABULARY = {
                 "graphic": "a graphic print", "other": "an abstract pattern"},
 }
 
+# Candidate v3 is separate from the pinned v2 QA artifact. Keep old label IDs
+# for comparison, but distinguish narrower garment types in the candidate.
+EXPERIMENTAL_SUBTYPES = {
+    "blouse": "women's blouse", "camisole": "strappy camisole top",
+    "bodysuit": "bodysuit top", "leggings": "pair of stretchy leggings",
+    "wideLegTrousers": "pair of wide leg trousers", "pleatedSkirt": "pleated skirt",
+    "denimSkirt": "denim skirt", "trenchCoat": "trench coat",
+    "pufferJacket": "quilted puffer jacket", "balletFlats": "pair of ballet flats",
+    "heels": "pair of high heeled pumps", "ankleBoots": "pair of ankle boots",
+}
+
 TEMPLATES = {
     "subtype": ("a photo of a {}", "a fashion product photo of a {}", "a catalog image showing a {}"),
     "category": ("a photo of {}", "a fashion product photo of {}", "a catalog image showing {}"),
@@ -45,14 +56,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--experimental-expanded", action="store_true",
+                        help="Generate evaluation-only prototype v3. Not accepted by the QA packaging lock.")
     args = parser.parse_args()
+    vocabulary = {group: dict(labels) for group, labels in VOCABULARY.items()}
+    if args.experimental_expanded:
+        vocabulary["subtype"].update({"flowySkirt": "flowy unpleated skirt",
+                                      "coat": "heavy non-quilted winter coat",
+                                      "boots": "pair of tall boots"})
+        vocabulary["subtype"].update(EXPERIMENTAL_SUBTYPES)
+        if args.output.exists() or args.output.name == "FashionCLIP-prototypes.json":
+            parser.error("Use a new candidate filename, not the pinned QA prototype filename.")
     directory = get_checkpoint(args.checkpoint)
     torch.set_num_threads(4)
     model = load_model(directory)
     tokenizer = load_tokenizer(directory)
     entries = []
     with torch.inference_mode():
-        for group, labels in VOCABULARY.items():
+        for group, labels in vocabulary.items():
             for label, term in labels.items():
                 prompts = [template.format(term) for template in TEMPLATES[group]]
                 tokens = tokenizer(prompts, padding=True, truncation=True, max_length=model.config.text_config.max_position_embeddings,
@@ -64,7 +85,8 @@ def main():
                 entries.append({"group": group, "label": label, "vector": vector.tolist()})
     args.output.parent.mkdir(parents=True, exist_ok=True)
     result = {"modelVersion": MANIFEST["model_version"], "preprocessing": MANIFEST["preprocessing"]["version"],
-              "version": MANIFEST["prototype_version"], "dimension": DIMENSION, "entries": entries}
+              "version": 3 if args.experimental_expanded else MANIFEST["prototype_version"],
+              "dimension": DIMENSION, "entries": entries}
     args.output.write_text(json.dumps(result, separators=(",", ":"), allow_nan=False) + "\n")
 
 
