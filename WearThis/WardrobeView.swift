@@ -604,6 +604,18 @@ struct GarmentEditor: View {
                                label: "Fotografia piesei")
                 .frame(height: 288)
                 .clipShape(RoundedRectangle(cornerRadius: 24))
+            if photo.cutout != nil {
+                VStack(alignment: .leading, spacing: 8) {
+                    WearEyebrow(text: "Photo Studio")
+                    Picker("Prezentarea fotografiei", selection: $original) {
+                        Text("Decupată").tag(false)
+                        Text("Originală").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("garment-photo-presentation")
+                    .disabled(working)
+                }
+            }
         } else if let url = store.photoURL(for: existing, thumbnail: false) {
             SmartImportPreview(url: url, label: "Fotografia piesei")
                 .frame(height: 288)
@@ -625,9 +637,6 @@ struct GarmentEditor: View {
         if showPhotoActions || working || startAnalysis {
         SmartImportCard {
             if working { ProgressView("Analizăm fotografia…").frame(minHeight: 44) }
-            if photo?.cutout != nil {
-                Toggle("Păstrează fundalul", isOn: $original).frame(minHeight: 44)
-            }
             PhotosPicker(selection: $selection, matching: .images, preferredItemEncoding: .compatible) {
                 Label(existing.photoID == nil ? "Adaugă o poză" : "Schimbă poza", systemImage: "photo.on.rectangle")
                     .frame(minHeight: 44)
