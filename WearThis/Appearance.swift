@@ -258,3 +258,50 @@ struct WearToolRow: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+
+#if DEBUG
+private struct WearEditorialComponentsPreview: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                WearHeader(title: "WearThis.", detail: "O ținută care se simte ca tine.", eyebrow: "Editorial 2027")
+                HStack(spacing: 8) {
+                    WearChipLabel(title: "Smart casual", selected: true)
+                    WearChipLabel(title: "Iarnă", symbol: "slider.horizontal.3")
+                }
+                RoundedRectangle(cornerRadius: 24)
+                    .fill(WearStyle.photo)
+                    .aspectRatio(1.16, contentMode: .fit)
+                    .overlay {
+                        Image(systemName: "hanger")
+                            .font(.system(size: 52, weight: .light))
+                            .foregroundStyle(WearStyle.secondary)
+                    }
+                Button("Creează o ținută") {}.buttonStyle(WearButton())
+                Button("Alte combinații") {}.buttonStyle(WearButton(primary: false))
+                WearToolRow(title: "Redescoperă piese", detail: "Mai multe idei din dulapul tău.", symbol: "hanger")
+            }
+            .padding(WearStyle.gutter)
+        }
+        .background(WearStyle.canvas.ignoresSafeArea())
+        .tint(WearStyle.editorialAccent)
+    }
+}
+
+struct WearEditorialComponents_Previews: PreviewProvider {
+    static var previews: some View {
+        Group {
+            WearEditorialComponentsPreview()
+                .preferredColorScheme(.light)
+                .previewDisplayName("Editorial Light")
+            WearEditorialComponentsPreview()
+                .preferredColorScheme(.dark)
+                .previewDisplayName("Editorial Dark")
+            WearEditorialComponentsPreview()
+                .environment(\.dynamicTypeSize, .accessibility5)
+                .previewDisplayName("Editorial Accessibility")
+        }
+    }
+}
+#endif
