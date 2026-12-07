@@ -150,6 +150,7 @@ enum GarmentImages {
               let rendered = maskSample(foreground),
               let bitmap = rgbaBitmap(rendered, maximumSide: 64),
               let bytes = bitmap.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+        defer { withExtendedLifetime(bitmap) {} }
         let count = bitmap.width * bitmap.height
         var visible = 0
         var opaque = 0
@@ -159,8 +160,8 @@ enum GarmentImages {
             if alpha >= 240 { opaque += 1 }
         }
         guard visible * 100 >= count * 5 else { return false }
-        let nearFullFrame = extent.width >= Double(source.width) * 0.90
-            && extent.height >= Double(source.height) * 0.90
+        let nearFullFrame = extent.width >= CGFloat(source.width) * 0.90
+            && extent.height >= CGFloat(source.height) * 0.90
         return !nearFullFrame || opaque * 100 < count * 97
     }
 
@@ -180,6 +181,7 @@ enum GarmentImages {
                                       bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
         context.interpolationQuality = .high
+        context.clear(CGRect(x: 0, y: 0, width: width, height: height))
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         return context
     }
