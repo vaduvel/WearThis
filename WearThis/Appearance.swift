@@ -1,15 +1,8 @@
 import SwiftUI
+import ImageIO
 
 enum WearStyle {
-    static let canvas = adaptive(day: 0xF9F5ED, night: 0x1B1719)
-    static let surface = adaptive(day: 0xFFFCF6, night: 0x282226)
-    static let photo = adaptive(day: 0xEFE8DE, night: 0x342A30)
-    static let ink = adaptive(day: 0x2C2128, night: 0xF4EBEF)
-    static let secondary = adaptive(day: 0x6E5B63, night: 0xCDB8C2)
-    static let border = adaptive(day: 0xE7DDD7, night: 0x4A3C43)
-    static let accent = adaptive(day: 0x6E324B, night: 0xF0B9D0)
-    static let onAccent = adaptive(day: 0xFFF9F6, night: 0x341828)
-
+    // Editorial 2027: single adaptive palette shared by old and new views.
     static let editorialCanvas = adaptive(day: 0xFAF7F3, night: 0x211B1E)
     static let editorialSurface = adaptive(day: 0xFFFCF9, night: 0x2B2327)
     static let editorialPhoto = adaptive(day: 0xF0E9E1, night: 0x3D3235)
@@ -20,10 +13,34 @@ enum WearStyle {
     static let editorialStrongBorder = adaptive(day: 0x9D7F86, night: 0xA98F95)
     static let editorialPrimary = adaptive(day: 0x432C35, night: 0xE4B7C3)
     static let editorialOnPrimary = adaptive(day: 0xFFF9F5, night: 0x39222D)
-    static let editorialTitle = Font.system(.title2, design: .serif, weight: .regular)
+    static let muted = adaptive(day: 0xEFE5E2, night: 0x3A2D34)
+    static let raised = adaptive(day: 0xFFFFFF, night: 0x352A30)
+    static let rose = adaptive(day: 0xD6A9B2, night: 0xB98091)
+    static let roseSoft = adaptive(day: 0xF2DFE2, night: 0x503640)
+    static let onRoseSoft = adaptive(day: 0x432C35, night: 0xF8E8EC)
+    static let photoAlt = adaptive(day: 0xE9E1D8, night: 0x493B40)
+    static let tertiary = adaptive(day: 0x78676B, night: 0xC3AEB6)
+    static let success = adaptive(day: 0x426354, night: 0xB5D9C1)
+    static let warning = adaptive(day: 0x80531D, night: 0xF2C98C)
+    static let danger = adaptive(day: 0x9B3D4D, night: 0xF2A9B5)
+    static let successSurface = adaptive(day: 0xE3ECE4, night: 0x2D4439)
+    static let warningSurface = adaptive(day: 0xF7EAD5, night: 0x4A3625)
+    static let dangerSurface = adaptive(day: 0xF6E1E3, night: 0x4D2B34)
+    static let focus = adaptive(day: 0x905D70, night: 0xF0B9D0)
+
+    static let canvas = editorialCanvas
+    static let surface = editorialSurface
+    static let photo = editorialPhoto
+    static let ink = editorialInk
+    static let secondary = editorialSecondary
+    static let border = editorialBorder
+    // Keep legacy selected controls paired with their contrasting foreground.
+    static let accent = editorialPrimary
+    static let onAccent = editorialOnPrimary
     static let gutter: CGFloat = 24
-    static let display = Font.system(.largeTitle, design: .serif, weight: .semibold)
-    static let title = Font.system(.title2, design: .serif, weight: .semibold)
+    static let display = Font.system(.largeTitle, design: .serif, weight: .regular)
+    static let title = Font.system(.title2, design: .serif, weight: .regular)
+    static let editorialTitle = title
 
     private static func adaptive(day: UInt32, night: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
@@ -40,9 +57,10 @@ enum WearStyle {
 
 struct WearButton: ButtonStyle {
     var primary = true
-    var editorial = false
+    var editorial = true
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -64,7 +82,9 @@ struct WearButton: ButtonStyle {
                         .strokeBorder(editorial ? WearStyle.editorialStrongBorder : WearStyle.border)
                 }
             }
-            .opacity(isEnabled ? (configuration.isPressed ? 0.72 : 1) : 0.5)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.82 : 1) : 0.5)
+            .scaleEffect(configuration.isPressed && isEnabled && !reduceMotion ? 0.985 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -89,11 +109,16 @@ struct WearActionBar<Content: View>: View {
 struct WearHeader: View {
     let title: String
     var detail: String?
+    var eyebrow: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
+            if let eyebrow {
+                WearEyebrow(text: eyebrow)
+            }
             Text(title)
                 .font(WearStyle.display)
+                .tracking(-0.8)
                 .foregroundStyle(WearStyle.ink)
                 .accessibilityAddTraits(.isHeader)
             if let detail {
@@ -137,26 +162,246 @@ struct WearConfirmation<Content: View>: View {
     }
 }
 
+// Read-only studio presentation. Never crops a garment or rewrites stored photos.
+// Downsample outside the UI actor, bound the decoded cache, and discard stale tasks.
+// CGImage is immutable; only its read-only backing image crosses the actor boundary.
+private struct WearDecodedPhoto: @unchecked Sendable {
+    let image: CGImage
+}
+
+private actor WearPhotoDecoder {
+    static let shared = WearPhotoDecoder()
+
+    func decode(url: URL, maxPixels: Int) -> WearDecodedPhoto? {
+        guard !Task.isCancelled,
+              let source = CGImageSourceCreateWithURL(url as CFURL,
+                [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            kCGImageSourceShouldCacheImmediately: true
+        ] as CFDictionary), !Task.isCancelled else { return nil }
+        return WearDecodedPhoto(image: image)
+    }
+}
+
+@MainActor
+enum WearPhotoCache {
+    private static let images: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 32 * 1024 * 1024
+        cache.countLimit = 100
+        return cache
+    }()
+
+    static func image(for key: String) -> UIImage? { images.object(forKey: key as NSString) }
+    static func insert(_ image: UIImage, key: String, cost: Int) {
+        images.setObject(image, forKey: key as NSString, cost: cost)
+    }
+    static func clear() { images.removeAllObjects() }
+}
+
+struct WearStudioPhoto: View {
+    let url: URL?
+    let placeholder: String
+    var fullSize = false
+    var seamless = false
+    // Only committed immutable photo IDs are cacheable; staged photos are not.
+    var cacheable = false
+
+    @State private var decoded: UIImage?
+    @State private var displayedKey: String?
+    @State private var finished = false
+
+    private var key: String {
+        "\(url?.absoluteString ?? "none")|\(fullSize ? 1280 : 320)"
+    }
+
+    var body: some View {
+        let current = key
+        Color.clear.overlay {
+            GeometryReader { proxy in
+                let inset = min(12, min(proxy.size.width, proxy.size.height) * 0.055)
+                ZStack {
+                    if displayedKey == current, let decoded {
+                        Image(uiImage: decoded)
+                            .resizable()
+                            .scaledToFit()
+                            .padding(inset)
+                    } else if url != nil && (displayedKey != current || !finished) {
+                        ProgressView().tint(WearStyle.editorialAccent)
+                    } else {
+                        Image(systemName: placeholder)
+                            .font(.title2.weight(.light))
+                            .foregroundStyle(WearStyle.secondary)
+                    }
+                }
+                .frame(width: proxy.size.width, height: proxy.size.height)
+            }
+        }
+        .background(seamless ? Color.clear : WearStyle.photo)
+        .clipped()
+        .task(id: current) {
+            decoded = nil
+            displayedKey = current
+            finished = false
+            guard let url else { finished = true; return }
+            if cacheable, let image = WearPhotoCache.image(for: current) {
+                decoded = image
+                finished = true
+                return
+            }
+            let size = fullSize ? 1280 : 320
+            let result = await WearPhotoDecoder.shared.decode(url: url, maxPixels: size)
+            guard !Task.isCancelled, displayedKey == current else { return }
+            if let result {
+                let image = UIImage(cgImage: result.image)
+                decoded = image
+                if cacheable {
+                    WearPhotoCache.insert(image, key: current, cost: result.image.bytesPerRow * result.image.height)
+                }
+            }
+            finished = true
+        }
+    }
+}
+
 struct GarmentPhoto: View {
     let garment: Garment
     var fullSize = false
+    var seamless = false
 
     @Environment(WardrobeStore.self) private var store
 
     var body: some View {
-        Color.clear
-            .overlay {
-                if let url = store.photoURL(for: garment, thumbnail: !fullSize),
-                   let image = UIImage(contentsOfFile: url.path) {
-                    Image(uiImage: image).resizable().scaledToFit()
-                } else {
-                    Image(systemName: garment.category.symbol)
-                        .font(.title2)
-                        .foregroundStyle(WearStyle.secondary)
-                }
-            }
-            .background(WearStyle.photo)
-            .clipped()
+        WearStudioPhoto(url: store.photoURL(for: garment, thumbnail: !fullSize),
+                        placeholder: garment.category.symbol, fullSize: fullSize,
+                        seamless: seamless, cacheable: true)
             .accessibilityHidden(true)
     }
 }
+
+// Shared editorial controls; all interactive labels retain native accessibility.
+struct WearEyebrow: View {
+    let text: String
+    var body: some View {
+        Text(text.uppercased())
+            .font(.caption2.weight(.semibold))
+            .tracking(1.5)
+            .foregroundStyle(WearStyle.editorialAccent)
+    }
+}
+
+struct WearCircleAction: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.medium))
+                .foregroundStyle(WearStyle.editorialAccent)
+                .frame(width: 44, height: 44)
+                .background(WearStyle.surface, in: Circle())
+                .overlay { Circle().strokeBorder(WearStyle.editorialStrongBorder) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+struct WearChipLabel: View {
+    let title: String
+    var symbol: String? = nil
+    var selected = false
+    var body: some View {
+        HStack(spacing: 5) {
+            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(title)
+        }
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(selected ? WearStyle.onAccent : WearStyle.ink)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 44)
+        .background(selected ? WearStyle.accent : WearStyle.surface, in: Capsule())
+        .overlay {
+            if !selected { Capsule().strokeBorder(WearStyle.editorialStrongBorder) }
+        }
+    }
+}
+
+struct WearToolRow: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(WearStyle.onRoseSoft)
+                .frame(width: 48, height: 48)
+                .background(WearStyle.roseSoft, in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(WearStyle.ink)
+                Text(detail).font(.footnote).foregroundStyle(WearStyle.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(WearStyle.secondary)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+
+#if DEBUG
+private struct WearEditorialComponentsPreview: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                WearHeader(title: "WearThis.", detail: "O ținută care se simte ca tine.", eyebrow: "Editorial 2027")
+                HStack(spacing: 8) {
+                    WearChipLabel(title: "Smart casual", selected: true)
+                    WearChipLabel(title: "Iarnă", symbol: "slider.horizontal.3")
+                }
+                RoundedRectangle(cornerRadius: 24)
+                    .fill(WearStyle.photo)
+                    .aspectRatio(1.16, contentMode: .fit)
+                    .overlay {
+                        Image(systemName: "hanger")
+                            .font(.system(size: 52, weight: .light))
+                            .foregroundStyle(WearStyle.secondary)
+                    }
+                Button("Creează o ținută") {}.buttonStyle(WearButton())
+                Button("Alte combinații") {}.buttonStyle(WearButton(primary: false))
+                WearToolRow(title: "Redescoperă piese", detail: "Mai multe idei din dulapul tău.", symbol: "hanger")
+            }
+            .padding(WearStyle.gutter)
+        }
+        .background(WearStyle.canvas.ignoresSafeArea())
+        .tint(WearStyle.editorialAccent)
+    }
+}
+
+struct WearEditorialComponents_Previews: PreviewProvider {
+    static var previews: some View {
+        Group {
+            WearEditorialComponentsPreview()
+                .preferredColorScheme(.light)
+                .previewDisplayName("Editorial Light")
+            WearEditorialComponentsPreview()
+                .preferredColorScheme(.dark)
+                .previewDisplayName("Editorial Dark")
+            WearEditorialComponentsPreview()
+                .environment(\.dynamicTypeSize, .accessibility5)
+                .previewDisplayName("Editorial Accessibility")
+        }
+    }
+}
+#endif

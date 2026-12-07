@@ -12,6 +12,7 @@ struct TodayView: View {
     @State private var choosingAnchor = false
     @State private var choosingWithAI = false
     @State private var showingHistory = false
+    @State private var showingStarterImport = false
     @State private var date = CalendarDay.today
     @State private var message: String?
     @State private var editorID = UUID()
@@ -31,6 +32,14 @@ struct TodayView: View {
         var previewOnly = false
     }
 
+    private var greeting: String {
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<12: "Bună dimineața."
+        case 12..<18: "Bună ziua."
+        default: "Bună seara."
+        }
+    }
+
     private var context: RecommendationContext { .init(day: date, occasion: occasion, conditions: conditions) }
 
     private var calendarLook: PlannedLook? {
@@ -42,10 +51,8 @@ struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 HStack(alignment: .top, spacing: 8) {
-                    WearHeader(title: "Ținuta de azi", detail: date.label.capitalizedFirst)
-                    Button("Istoric", systemImage: "clock") { showingHistory = true }
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minHeight: 44)
+                    WearHeader(title: greeting, detail: "O ținută care se simte ca tine.", eyebrow: date.label.capitalizedFirst)
+                    WearCircleAction(symbol: "clock", label: "Istoric") { showingHistory = true }
                         .accessibilityIdentifier("today-wear-history")
                 }
                 if let calendarLook, !calendarLook.selection.outfit.isComplete(in: store.garments) {
@@ -62,19 +69,6 @@ struct TodayView: View {
                     }
                 }
                 outfitOptions
-                if FashionFeatures.pfieEnabled {
-                    Button {
-                        showingConditions = true
-                    } label: {
-                        Label(context.season?.title ?? "Toate sezoanele", systemImage: "slider.horizontal.3")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.trailing, 4)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityHint("Setează anotimpul, vremea și codul vestimentar")
-                    .accessibilityIdentifier("today-conditions")
-                }
                 if pendingRequest != nil {
                     ProgressView("Căutăm în dulap…")
                 }
@@ -88,7 +82,8 @@ struct TodayView: View {
                                 .foregroundStyle(WearStyle.secondary)
                         }
                         OutfitEditor(selection: editorBinding(for: visibleSelection, id: editorID),
-                                     choosingWithAI: $choosingWithAI, context: context, comparison: $comparison)
+                                     choosingWithAI: $choosingWithAI, context: context, comparison: $comparison,
+                                     editorialBoard: true)
                             .id(editorID)
                             .disabled(pendingRequest != nil)
                     }
@@ -111,6 +106,8 @@ struct TodayView: View {
                 }
             }
             .padding(WearStyle.gutter)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let selection, pendingRequest == nil {
@@ -124,6 +121,9 @@ struct TodayView: View {
             }
         }
         .background(WearStyle.canvas.ignoresSafeArea())
+        .sheet(isPresented: $showingStarterImport, onDismiss: { updateIfNeeded() }) {
+            WardrobeImportView(onFirstOutfit: { updateIfNeeded() })
+        }
         .onAppear { updateIfNeeded() }
         .onChange(of: occasion) { _, _ in changeOccasion() }
         .onChange(of: store.recommendationRevision) { _, _ in
@@ -180,21 +180,45 @@ struct TodayView: View {
         }
         .sheet(isPresented: $showingAlternatives) {
             NavigationStack {
-                List(alternatives) { candidate in
-                    Button {
-                        guard candidate.outfit.isComplete(in: store.garments) else { return }
-                        let kept = selection?.keptIDs ?? []
-                        guard kept.isSubset(of: candidate.outfit.pieces) else { return }
-                        selection = OutfitSelection(outfit: candidate.outfit, keptIDs: kept)
-                        comparison = nil
-                        editorID = UUID()
-                        alternatives = []
-                        showingAlternatives = false
-                    } label: {
-                        FashionLookRow(candidate: candidate, wardrobe: store.garments)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        WearHeader(title: "Alte combinații", detail: "Alege varianta care ți se potrivește.", eyebrow: "The Daily Edit")
+                        ForEach(alternatives) { candidate in
+                            Button {
+                                guard candidate.outfit.isComplete(in: store.garments) else { return }
+                                let kept = selection?.keptIDs ?? []
+                                guard kept.isSubset(of: candidate.outfit.pieces) else { return }
+                                selection = OutfitSelection(outfit: candidate.outfit, keptIDs: kept)
+                                comparison = nil
+                                editorID = UUID()
+                                alternatives = []
+                                showingAlternatives = false
+                            } label: {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    WearOutfitBoard(garments: candidate.outfit.garments(in: store.garments),
+                                                   occasion: candidate.outfit.occasion.title)
+                                    ForEach(candidate.reasons.prefix(2).map(\.title), id: \.self) { reason in
+                                        Text(reason).font(.footnote).foregroundStyle(WearStyle.secondary)
+                                    }
+                                    HStack {
+                                        Text("Alege această ținută")
+                                            .font(.subheadline.weight(.semibold))
+                                        Spacer()
+                                        Image(systemName: "arrow.right")
+                                    }
+                                    .foregroundStyle(WearStyle.editorialAccent)
+                                    .frame(minHeight: 44)
+                                }
+                                .contentShape(Rectangle())
+                                .accessibilityElement(children: .combine)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
+                    .padding(WearStyle.gutter)
+                    .frame(maxWidth: 600)
+                    .frame(maxWidth: .infinity)
                 }
-                .scrollContentBackground(.hidden)
                 .background(WearStyle.canvas)
                 .navigationTitle("Combinații")
                 .navigationBarTitleDisplayMode(.inline)
@@ -207,18 +231,28 @@ struct TodayView: View {
     }
 
     private var outfitOptions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                occasionPicker.fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 0)
-                anchorButton.fixedSize(horizontal: true, vertical: false)
+        VStack(alignment: .leading, spacing: 4) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { occasionPicker; conditionsChip }
+                VStack(alignment: .leading, spacing: 8) { occasionPicker; conditionsChip }
             }
-            VStack(alignment: .leading, spacing: 4) {
-                occasionPicker
-                anchorButton
-            }
+            anchorButton
+                .foregroundStyle(WearStyle.editorialAccent)
         }
         .disabled(choosingWithAI)
+    }
+
+    @ViewBuilder private var conditionsChip: some View {
+        if FashionFeatures.pfieEnabled {
+            Button {
+                showingConditions = true
+            } label: {
+                WearChipLabel(title: context.season?.title ?? "Toate sezoanele", symbol: "slider.horizontal.3")
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Setează anotimpul, vremea și codul vestimentar")
+            .accessibilityIdentifier("today-conditions")
+        }
     }
 
     private func editorBinding(for visibleSelection: OutfitSelection, id: UUID) -> Binding<OutfitSelection> {
@@ -250,17 +284,7 @@ struct TodayView: View {
                 ForEach(Occasion.allCases) { Text($0.title).tag($0) }
             }
         } label: {
-            HStack(spacing: 8) {
-                Text(occasion.title)
-                    .font(.subheadline.weight(.semibold))
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold))
-            }
-            .foregroundStyle(WearStyle.accent)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .background(WearStyle.surface, in: Capsule())
-            .overlay { Capsule().strokeBorder(WearStyle.border) }
+            WearChipLabel(title: occasion.title, symbol: "chevron.down", selected: true)
         }
         .accessibilityLabel("Ocazie, \(occasion.title)")
         .accessibilityIdentifier("today-occasion")
@@ -268,28 +292,86 @@ struct TodayView: View {
 
     private var setupCard: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 8) {
-                ForEach(["tshirt", "hanger", "shoe"], id: \.self) { symbol in
-                    Image(systemName: symbol)
-                        .font(.system(size: 28, weight: .light))
-                        .foregroundStyle(WearStyle.accent)
-                        .frame(maxWidth: .infinity, minHeight: 76)
-                        .background(WearStyle.photo, in: RoundedRectangle(cornerRadius: 12))
-                        .accessibilityHidden(true)
+            if store.storageUnavailable {
+                WearEyebrow(text: "Garderoba ta")
+                Text("Dulapul nu a putut fi deschis.")
+                    .font(WearStyle.title)
+                Text("Verifică accesul la datele salvate înainte să adaugi alte piese.")
+                    .foregroundStyle(WearStyle.secondary)
+                    .accessibilityIdentifier("today-wardrobe-need")
+            } else if !store.canDress {
+                let roles = Set(store.availableGarments.map(\.fashionRole))
+                let hasDress = roles.contains(.onePiece)
+                let hasTop = roles.contains(.top)
+                let hasBottom = roles.contains(.bottom)
+                let hasShoes = roles.contains(.footwear)
+                WearEyebrow(text: "Prima ta ținută")
+                Text("Începe cu piesele pe care le iubești.")
+                    .font(WearStyle.title)
+                    .foregroundStyle(WearStyle.ink)
+                Text("Nu ai nevoie de tot dulapul. Ajung o rochie și pantofi sau un top, pantaloni ori fustă și pantofi.")
+                    .font(.subheadline)
+                    .foregroundStyle(WearStyle.secondary)
+                if hasDress {
+                    starterRole("Rochie", symbol: "hanger", ready: true)
+                } else {
+                    starterRole("Top sau bluză", symbol: "tshirt", ready: hasTop)
+                    starterRole("Pantaloni sau fustă", symbol: "figure.stand", ready: hasBottom)
                 }
-            }
-            Text("Ținute din hainele tale")
-                .font(WearStyle.title)
-                .foregroundStyle(WearStyle.ink)
-            Text(store.wardrobeNeed ?? "Verifică piesele disponibile în Dulap.")
-                .foregroundStyle(WearStyle.secondary)
-                .accessibilityIdentifier("today-wardrobe-need")
-            Button("Mergi la dulap", systemImage: "arrow.right", action: openWardrobe)
+                starterRole("Încălțăminte", symbol: "shoe", ready: hasShoes)
+                Text(store.wardrobeNeed ?? "Verifică piesele disponibile în Dulap.")
+                    .font(.footnote)
+                    .foregroundStyle(WearStyle.secondary)
+                    .accessibilityIdentifier("today-wardrobe-need")
+                Button("Fotografiază primele piese", systemImage: "camera") {
+                    showingStarterImport = true
+                }
                 .buttonStyle(WearButton())
-                .accessibilityIdentifier("today-open-wardrobe")
+                .accessibilityIdentifier("today-starter-import")
+                Button("Mergi la dulap", systemImage: "arrow.right", action: openWardrobe)
+                    .buttonStyle(WearButton(primary: false))
+                    .accessibilityIdentifier("today-open-wardrobe")
+            } else {
+                WearEyebrow(text: "The Daily Edit")
+                Text("Hai să găsim o ținută.")
+                    .font(WearStyle.title)
+                    .foregroundStyle(WearStyle.ink)
+                Text(message ?? "Încearcă altă ocazie sau verifică disponibilitatea hainelor.")
+                    .foregroundStyle(WearStyle.secondary)
+                    .accessibilityIdentifier("today-wardrobe-need")
+                Button("Încearcă din nou", systemImage: "sparkles") {
+                    reset()
+                }
+                .buttonStyle(WearButton())
+                .accessibilityIdentifier("today-retry-outfit")
+                Button("Mergi la dulap", systemImage: "arrow.right", action: openWardrobe)
+                    .buttonStyle(WearButton(primary: false))
+                    .accessibilityIdentifier("today-open-wardrobe")
+            }
         }
         .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 24))
+    }
+
+    private func starterRole(_ title: String, symbol: String, ready: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title3.weight(.light))
+                .foregroundStyle(WearStyle.editorialAccent)
+                .frame(width: 44, height: 44)
+                .background(WearStyle.photo, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(WearStyle.ink)
+            Spacer(minLength: 4)
+            Image(systemName: ready ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(ready ? WearStyle.success : WearStyle.secondary)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(ready ? "Disponibilă" : "De adăugat")
     }
 
     private func updateIfNeeded() {
