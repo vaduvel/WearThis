@@ -147,7 +147,7 @@ struct SmartImportTests {
         var adjusted = draft.garment
         adjusted.setAttribute(.subtype, value: FashionSubtype.chinos.rawValue)
         draft.edit(adjusted, at: date)
-        let initialPhoto = makePhoto(0).original
+        let initialPhoto = try makePhoto(0).original
         try store.save(draft.confirmed(), photo: initialPhoto, evidence: photo.evidence)
         let old = try #require(store.garments.first)
         #expect(store.classificationHistory.events.map(\.attribute) == [.subtype])
