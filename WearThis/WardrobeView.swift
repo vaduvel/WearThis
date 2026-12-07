@@ -11,6 +11,10 @@ struct WardrobeView: View {
     @State private var adding = false
     @State private var category: GarmentCategory?
     @State private var collection: SmartCollection = .all
+    @State private var personalCollections = PersonalCollectionsStore()
+    @State private var personalSelection: UUID?
+    @State private var showingPersonalCollections = false
+    @State private var collectionError: String?
     @State private var wearFilter: GarmentWearFilter = .all
     @State private var seasonFilter: WearSeason?
     @State private var search = ""
@@ -66,15 +70,23 @@ struct WardrobeView: View {
     @FocusState private var searching: Bool
 
     private var searchTerms: [Substring] { search.split(whereSeparator: \.isWhitespace) }
-    private var isFiltering: Bool { category != nil || collection != .all || wearFilter != .all || seasonFilter != nil || !searchTerms.isEmpty }
+    private var selectedPersonalCollection: PersonalGarmentCollection? {
+        personalCollections.collections.first { $0.id == personalSelection }
+    }
+    private var isFiltering: Bool {
+        category != nil || collection != .all || selectedPersonalCollection != nil ||
+        wearFilter != .all || seasonFilter != nil || !searchTerms.isEmpty
+    }
 
     private var displayedGarments: [Garment] {
         let summaries = wearFilter == .all ? [:] : store.wearByGarment
         let today = CalendarDay.today
         let terms = searchTerms
+        let personalIDs = selectedPersonalCollection?.garmentIDs
         let filtered = store.garments.filter { garment in
             (category == nil || garment.category == category)
                 && collection.includes(garment, day: today)
+                && (personalIDs?.contains(garment.id) ?? true)
                 && wearFilter.includes(garment, summary: summaries[garment.id] ?? WearSummary(), today: today)
                 && garment.matchesSearch(terms)
                 && (seasonFilter.map(garment.wearableSeasons.contains) ?? true)
@@ -103,6 +115,11 @@ struct WardrobeView: View {
                         .foregroundStyle(WearStyle.secondary)
                 } else if store.garments.isEmpty {
                     emptyWardrobe
+                    Button { showingPersonalCollections = true } label: {
+                        WearToolRow(title: "Colecțiile mele", detail: "Organizează-ți piesele așa cum îți place.", symbol: "square.stack")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("wardrobe-personal-collections")
                 }
                 if !store.garments.isEmpty, !store.storageUnavailable { wardrobeBrowser }
                 if !store.storageUnavailable, FashionFeatures.pfieEnabled {
@@ -121,6 +138,22 @@ struct WardrobeView: View {
         .background(WearStyle.canvas.ignoresSafeArea())
         .sheet(isPresented: $adding) { WardrobeImportView() }
         .sheet(item: $editedGarment) { GarmentEditor(garment: $0, onBuildOutfit: onBuildOutfit, onReviewPlan: onReviewPlan) }
+        .sheet(isPresented: $showingPersonalCollections) {
+            PersonalCollectionsSheet(collections: personalCollections) { selected in
+                collection = .all
+                personalSelection = selected
+                showingPersonalCollections = false
+            }
+            .environment(store)
+        }
+        .alert("Colecțiile mele", isPresented: Binding(
+            get: { collectionError != nil },
+            set: { if !$0 { collectionError = nil } }
+        )) {
+            Button("OK") { collectionError = nil }
+        } message: {
+            Text(collectionError ?? "")
+        }
         .sheet(isPresented: $showingFashionTools) {
             FashionToolsHome(styleGarment: { garment in
                 showingFashionTools = false
@@ -173,7 +206,9 @@ struct WardrobeView: View {
                     Text("Nicio piesă găsită")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(WearStyle.ink)
-                    Text("Încearcă alt termen sau schimbă filtrele.")
+                    Text(selectedPersonalCollection?.garmentIDs.isEmpty == true
+                         ? "Adaugă piese din Colecțiile mele."
+                         : "Încearcă alt termen sau schimbă filtrele.")
                         .font(.footnote)
                         .foregroundStyle(WearStyle.secondary)
                 }
@@ -291,6 +326,20 @@ struct WardrobeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("garment-\(garment.title)")
+        .contextMenu {
+            if !personalCollections.storageUnavailable {
+                ForEach(personalCollections.collections) { group in
+                    let contains = group.garmentIDs.contains(garment.id)
+                    Button {
+                        do { try personalCollections.toggle(garment.id, in: group.id) }
+                        catch { collectionError = "Modificarea nu a putut fi salvată. Încearcă din nou." }
+                    } label: {
+                        Label(contains ? "Scoate din \(group.name)" : "Adaugă în \(group.name)",
+                              systemImage: contains ? "minus.circle" : "plus.circle")
+                    }
+                }
+            }
+        }
     }
 
     private var searchField: some View {
@@ -339,6 +388,7 @@ struct WardrobeView: View {
             search = ""
             category = nil
             collection = .all
+            personalSelection = nil
             wearFilter = .all
             seasonFilter = nil
             searching = false
@@ -395,17 +445,38 @@ struct WardrobeView: View {
 
     private var collectionMenu: some View {
         let today = CalendarDay.today
+        let wardrobeIDs = Set(store.garments.map(\.id))
         return Menu {
             Section("Colecții inteligente") {
                 ForEach(SmartCollection.allCases) { group in
                     let count = store.garments.filter { group.includes($0, day: today) }.count
                     Button {
                         collection = group
+                        personalSelection = nil
                     } label: {
                         Label("\(group.title) · \(count)", systemImage: group == collection ? "checkmark" : "folder")
                     }
                     .accessibilityIdentifier("wardrobe-collection-\(group.rawValue)")
                 }
+            }
+            Section("Colecțiile mele") {
+                if !personalCollections.storageUnavailable {
+                    ForEach(personalCollections.collections) { group in
+                        Button {
+                            personalSelection = group.id
+                            collection = .all
+                        } label: {
+                            Label("\(group.name) · \(group.garmentIDs.intersection(wardrobeIDs).count)",
+                                  systemImage: group.id == personalSelection ? "checkmark" : (group.isFavorites ? "heart" : "folder"))
+                        }
+                        .accessibilityIdentifier(group.isFavorites ? "wardrobe-collection-favorites" : "wardrobe-collection-personal-\(group.id)")
+                    }
+                }
+                Button("Gestionează colecțiile", systemImage: "slider.horizontal.3") {
+                    searching = false
+                    showingPersonalCollections = true
+                }
+                .accessibilityIdentifier("wardrobe-personal-collections")
             }
             Section("Categorii") {
                 Picker("Categorie", selection: $category) {
@@ -418,7 +489,7 @@ struct WardrobeView: View {
                 }
             }
         } label: {
-            Label(collection == .all ? "Colecții" : collection.title, systemImage: "square.stack")
+            Label(selectedPersonalCollection?.name ?? (collection == .all ? "Colecții" : collection.title), systemImage: "square.stack")
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
                 .foregroundStyle(WearStyle.editorialAccent)
@@ -875,6 +946,273 @@ struct GarmentCamera: UIViewControllerRepresentable {
                 image.draw(in: CGRect(origin: .zero, size: size))
             }
             onFinish(reduced.jpegData(compressionQuality: 0.9))
+        }
+    }
+}
+
+struct PersonalGarmentCollection: Identifiable, Codable, Equatable {
+    static let favoritesID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+
+    let id: UUID
+    var name: String
+    var garmentIDs: Set<UUID>
+
+    var isFavorites: Bool { id == Self.favoritesID }
+
+    static var favorites: Self { .init(id: favoritesID, name: "Favorite", garmentIDs: []) }
+}
+
+/// A versioned, local-only sidecar. It stores identifiers, not garment copies, and never modifies wardrobe.json.
+@MainActor
+@Observable
+final class PersonalCollectionsStore {
+    enum Failure: Error, Equatable { case invalidName, duplicateName, missingCollection, unavailable }
+    private struct Archive: Codable {
+        var version = 1
+        var collections: [PersonalGarmentCollection]
+    }
+
+    private(set) var collections: [PersonalGarmentCollection] = [.favorites]
+    private(set) var storageUnavailable = false
+    private let file: URL
+
+    init(file: URL? = nil) {
+        self.file = file ?? Self.defaultFile()
+        do {
+            let archive = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: self.file))
+            guard archive.version == 1, Set(archive.collections.map(\.id)).count == archive.collections.count else {
+                throw Failure.unavailable
+            }
+            var restored = archive.collections
+            if let index = restored.firstIndex(where: \.isFavorites) {
+                restored[index].name = PersonalGarmentCollection.favorites.name
+            } else {
+                restored.insert(.favorites, at: 0)
+            }
+            collections = restored
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            // An existing wardrobe needs no data migration until the first collection edit.
+        } catch {
+            // Never replace a file whose contents we could not read or understand.
+            storageUnavailable = true
+        }
+    }
+
+    @discardableResult
+    func save(id: UUID? = nil, name: String, garmentIDs: Set<UUID>) throws -> UUID {
+        let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty, cleaned.count <= 40, cleaned.rangeOfCharacter(from: .newlines) == nil else {
+            throw Failure.invalidName
+        }
+        if collections.contains(where: {
+            $0.id != id && $0.name.compare(cleaned, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }) { throw Failure.duplicateName }
+
+        var next = collections
+        if let id {
+            guard let index = next.firstIndex(where: { $0.id == id }) else { throw Failure.missingCollection }
+            if !next[index].isFavorites { next[index].name = cleaned }
+            next[index].garmentIDs = garmentIDs
+            try persist(next)
+            return id
+        }
+        let created = PersonalGarmentCollection(id: UUID(), name: cleaned, garmentIDs: garmentIDs)
+        next.append(created)
+        try persist(next)
+        return created.id
+    }
+
+    func delete(_ id: UUID) throws {
+        guard id != PersonalGarmentCollection.favoritesID, collections.contains(where: { $0.id == id }) else {
+            throw Failure.missingCollection
+        }
+        try persist(collections.filter { $0.id != id })
+    }
+
+    func toggle(_ garment: UUID, in collection: UUID) throws {
+        guard var group = collections.first(where: { $0.id == collection }) else { throw Failure.missingCollection }
+        if group.garmentIDs.remove(garment) == nil { group.garmentIDs.insert(garment) }
+        try save(id: group.id, name: group.name, garmentIDs: group.garmentIDs)
+    }
+
+    private func persist(_ next: [PersonalGarmentCollection]) throws {
+        guard !storageUnavailable else { throw Failure.unavailable }
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(Archive(collections: next)).write(to: file, options: .atomic)
+        collections = next
+    }
+
+    private static func defaultFile() -> URL {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if SmartImportQA.active || arguments.contains("-wearthis-qa-empty") || arguments.contains("-wearthis-qa-seasonal-fixture") {
+            let prefix = "-wearthis-qa-wardrobe="
+            let sessionID = arguments.first { $0.hasPrefix(prefix) }
+                .flatMap { UUID(uuidString: String($0.dropFirst(prefix.count))) } ?? UUID()
+            return URL.temporaryDirectory.appending(path: "wearthis-ui-test-collections-\(sessionID.uuidString).json")
+        }
+        #endif
+        return URL.applicationSupportDirectory.appending(path: "WearThis/personal-collections.json")
+    }
+}
+
+private struct PersonalCollectionsSheet: View {
+    private struct Edit: Identifiable {
+        var id = UUID()
+        var existing: PersonalGarmentCollection?
+        var name = ""
+    }
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(WardrobeStore.self) private var store
+    let collections: PersonalCollectionsStore
+    let onSelect: (UUID) -> Void
+    @State private var edit: Edit?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if collections.storageUnavailable {
+                    Label("Colecțiile salvate nu au putut fi deschise. Fișierul nu a fost modificat.",
+                          systemImage: "exclamationmark.triangle")
+                } else {
+                    Section {
+                        ForEach(collections.collections) { group in
+                            collectionRow(group)
+                        }
+                    } footer: {
+                        Text("O piesă poate face parte din mai multe colecții. Ștergerea unei colecții nu șterge hainele din dulap.")
+                    }
+                    Menu("Colecție nouă", systemImage: "plus") {
+                        Button("Nume personalizat") { edit = Edit() }
+                        ForEach(["Birou", "Vacanță", "Capsulă de sezon", "Evenimente"], id: \.self) { name in
+                            if !collections.collections.contains(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) {
+                                Button(name) { edit = Edit(name: name) }
+                            }
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("personal-collection-new")
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(WearStyle.canvas)
+            .navigationTitle("Colecțiile mele")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Închide") { dismiss() } } }
+            .sheet(item: $edit) { item in
+                PersonalCollectionEditor(collections: collections, existing: item.existing, name: item.name)
+                    .environment(store)
+            }
+        }
+        .tint(WearStyle.editorialAccent)
+    }
+
+    private func collectionRow(_ group: PersonalGarmentCollection) -> some View {
+        let count = store.garments.lazy.filter { group.garmentIDs.contains($0.id) }.count
+        return HStack(spacing: 12) {
+            Button { onSelect(group.id) } label: {
+                Label("\(group.name) · \(count)", systemImage: group.isFavorites ? "heart" : "folder")
+                    .foregroundStyle(WearStyle.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+            Button {
+                edit = Edit(existing: group, name: group.name)
+            } label: {
+                Image(systemName: "pencil")
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Editează \(group.name)")
+        }
+    }
+}
+
+private struct PersonalCollectionEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(WardrobeStore.self) private var store
+    let collections: PersonalCollectionsStore
+    let existing: PersonalGarmentCollection?
+    @State private var name: String
+    @State private var selected: Set<UUID>
+    @State private var search = ""
+    @State private var confirmDelete = false
+    @State private var error: String?
+
+    init(collections: PersonalCollectionsStore, existing: PersonalGarmentCollection?, name: String) {
+        self.collections = collections
+        self.existing = existing
+        _name = State(initialValue: name)
+        _selected = State(initialValue: existing?.garmentIDs ?? [])
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if existing?.isFavorites != true {
+                    Section("Nume") {
+                        TextField("Numele colecției", text: $name)
+                            .accessibilityIdentifier("personal-collection-name")
+                    }
+                }
+                Section("Piese din dulap") {
+                    if store.garments.isEmpty {
+                        Text("Adaugă mai întâi o piesă în dulap.")
+                            .foregroundStyle(WearStyle.secondary)
+                    } else {
+                        TextField("Caută o piesă", text: $search)
+                        ForEach(store.garments.filter { $0.matchesSearch(search.split(whereSeparator: \.isWhitespace)) }) { garment in
+                            Button {
+                                if selected.remove(garment.id) == nil { selected.insert(garment.id) }
+                            } label: {
+                                Label(garment.title, systemImage: selected.contains(garment.id) ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(WearStyle.ink)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected.contains(garment.id) ? .isSelected : [])
+                        }
+                    }
+                }
+                if let existing, !existing.isFavorites {
+                    Button("Șterge colecția", role: .destructive) { confirmDelete = true }
+                        .frame(minHeight: 44)
+                }
+                if let error {
+                    Label(error, systemImage: "exclamationmark.circle").foregroundStyle(WearStyle.editorialAccent)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(WearStyle.canvas)
+            .navigationTitle(existing?.name ?? "Colecție nouă")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Renunță") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Salvează", action: save) }
+            }
+            .confirmationDialog("Ștergi această colecție?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Șterge colecția", role: .destructive) {
+                    guard let existing else { return }
+                    do { try collections.delete(existing.id); dismiss() }
+                    catch { self.error = "Colecția nu a putut fi ștearsă." }
+                }
+            } message: { Text("Piesele din dulap nu vor fi șterse.") }
+        }
+        .tint(WearStyle.editorialAccent)
+    }
+
+    private func save() {
+        do {
+            try collections.save(id: existing?.id, name: name,
+                                 garmentIDs: selected.intersection(Set(store.garments.map(\.id))))
+            dismiss()
+        } catch PersonalCollectionsStore.Failure.invalidName {
+            error = "Alege un nume între 1 și 40 de caractere, pe un singur rând."
+        } catch PersonalCollectionsStore.Failure.duplicateName {
+            error = "Ai deja o colecție cu acest nume."
+        } catch {
+            self.error = "Colecția nu a putut fi salvată. Încearcă din nou."
         }
     }
 }

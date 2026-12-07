@@ -308,3 +308,55 @@ struct WearThisTests {
         FileManager.default.temporaryDirectory.appending(path: "wearthis-test-\(UUID().uuidString)", directoryHint: .isDirectory)
     }
 }
+
+struct PersonalCollectionsTests {
+    @MainActor @Test func collectionsPersistMembershipAcrossReopenAndDeleteDoesNotAffectOtherCollections() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appending(path: "personal-collections.json")
+        let first = UUID()
+        let second = UUID()
+        let favorites = PersonalGarmentCollection.favoritesID
+
+        let store = PersonalCollectionsStore(file: file)
+        #expect(store.collections == [.favorites])
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        let office = try store.save(name: "  Birou  ", garmentIDs: [first, second])
+        let travel = try store.save(name: "Vacanță", garmentIDs: [first])
+        try store.toggle(first, in: favorites)
+        try store.toggle(second, in: office)
+        try store.save(id: office, name: "Evenimente", garmentIDs: [first])
+
+        let restored = PersonalCollectionsStore(file: file)
+        #expect(restored.collections.first { $0.id == office }?.name == "Evenimente")
+        #expect(restored.collections.first { $0.id == office }?.garmentIDs == [first])
+        try restored.delete(office)
+        let final = PersonalCollectionsStore(file: file)
+        #expect(final.collections.map(\.id) == [favorites, travel])
+        #expect(final.collections.allSatisfy { $0.garmentIDs == [first] })
+        #expect(throws: PersonalCollectionsStore.Failure.missingCollection) { try final.delete(favorites) }
+    }
+
+    @MainActor @Test func personalCollectionsRejectDuplicateNamesAndPreserveUnknownArchive() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appending(path: "personal-collections.json")
+        let store = PersonalCollectionsStore(file: file)
+        try store.save(name: "Vacanță", garmentIDs: [])
+        #expect(throws: PersonalCollectionsStore.Failure.duplicateName) {
+            _ = try store.save(name: " vacanta ", garmentIDs: [])
+        }
+        #expect(throws: PersonalCollectionsStore.Failure.invalidName) {
+            _ = try store.save(name: "  ", garmentIDs: [])
+        }
+
+        let unknown = Data(#"{"version":45,"collections":[]}"#.utf8)
+        try unknown.write(to: file)
+        let unsupported = PersonalCollectionsStore(file: file)
+        #expect(unsupported.storageUnavailable)
+        #expect(throws: PersonalCollectionsStore.Failure.unavailable) {
+            _ = try unsupported.save(name: "Nou", garmentIDs: [])
+        }
+        #expect(try Data(contentsOf: file) == unknown)
+    }
+}
