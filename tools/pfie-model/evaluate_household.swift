@@ -54,7 +54,7 @@ struct EvaluateHousehold {
         var abstained = 0
         var unlabeled = 0
         var unlabeledAccepted = 0
-        mutating func record<T: Equatable>(expected: T?, proposed: T?) {
+        mutating func record<T: Equatable>(expected: T?, proposed: T?, contextMatches: Bool = true) {
             guard let expected else {
                 unlabeled += 1
                 if proposed != nil { unlabeledAccepted += 1 }
@@ -63,7 +63,7 @@ struct EvaluateHousehold {
             labeled += 1
             if let proposed {
                 offered += 1
-                if proposed == expected { correct += 1 } else { wrong += 1 }
+                if contextMatches && proposed == expected { correct += 1 } else { wrong += 1 }
             } else { abstained += 1 }
         }
         var coverage: Double? { labeled > 0 ? Double(offered) / Double(labeled) : nil }
@@ -97,11 +97,8 @@ struct EvaluateHousehold {
             // Subtype is an end-to-end result: wrong category cannot be scored
             // as a correct subtype even if the raw label is accidentally equal.
             if sample.subtype != nil {
-                if prediction.category == sample.category {
-                    subtype.record(expected: sample.subtype, proposed: prediction.subtype)
-                } else {
-                    subtype.record(expected: sample.subtype, proposed: nil)
-                }
+                subtype.record(expected: sample.subtype, proposed: prediction.subtype,
+                               contextMatches: prediction.category == sample.category)
             }
             if sample.color != nil { color.record(expected: sample.color, proposed: prediction.color) }
         }
