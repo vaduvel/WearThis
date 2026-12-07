@@ -50,9 +50,18 @@ struct TodayView: View {
         return look
     }
 
+    private var comparisonAlternatives: [OutfitCandidate] {
+        guard let selection else { return [] }
+        return alternatives.filter {
+            $0.outfit.pieces != selection.outfit.pieces
+                && selection.keptIDs.isSubset(of: $0.outfit.pieces)
+                && $0.outfit.isComplete(in: store.garments)
+        }
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top, spacing: 8) {
                     WearHeader(title: greeting, detail: "O ținută care se simte ca tine.", eyebrow: date.label.capitalizedFirst)
                     WearCircleAction(symbol: "clock", label: "Istoric") { showingHistory = true }
@@ -90,14 +99,17 @@ struct TodayView: View {
                             .id(editorID)
                             .disabled(pendingRequest != nil)
                     }
-                    if alternatives.count > 1, pendingRequest == nil {
-                        Button("Vezi \(alternatives.count) combinații", systemImage: "rectangle.stack") { showingAlternatives = true }
+                    if !comparisonAlternatives.isEmpty, pendingRequest == nil {
+                        Button("Compară variantele", systemImage: "rectangle.stack") { showingAlternatives = true }
+                            .font(.subheadline.weight(.medium))
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("today-alternatives")
-                    } else if pendingRequest == nil, let selection, store.savedToday(occasion, on: date) == selection {
-                        Button("Caută alte combinații", systemImage: "rectangle.stack") {
+                    } else if pendingRequest == nil, let selection,
+                              !selection.outfit.pieces.isSubset(of: selection.keptIDs) {
+                        Button("Compară variantele", systemImage: "rectangle.stack") {
                             suggest(SuggestionAction(kept: selection.keptIDs, preserveOnFailure: true, previewOnly: true))
                         }
+                        .font(.subheadline.weight(.medium))
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("today-find-alternatives")
                     }
@@ -108,7 +120,8 @@ struct TodayView: View {
                         .accessibilityIdentifier("today-message")
                 }
             }
-            .padding(WearStyle.gutter)
+            .padding(.horizontal, WearStyle.gutter)
+            .padding(.vertical, 16)
             .frame(maxWidth: 600)
             .frame(maxWidth: .infinity)
         }
@@ -179,6 +192,7 @@ struct TodayView: View {
         .sheet(isPresented: $showingConditions) {
             FashionConditionsSheet(day: date, onApply: { updated in
                 conditions = updated
+                alternatives = []
                 if store.savedToday(occasion, on: date) == nil {
                     suggest(SuggestionAction(kept: selection?.keptIDs ?? []))
                 }
@@ -188,8 +202,12 @@ struct TodayView: View {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
-                        WearHeader(title: "Alte combinații", detail: "Alege varianta care ți se potrivește.", eyebrow: "The Daily Edit")
-                        ForEach(alternatives) { candidate in
+                        WearHeader(title: "Compară variantele", detail: "Ținuta de acum rămâne neschimbată până alegi alta.", eyebrow: "The Daily Edit")
+                        if comparisonAlternatives.isEmpty {
+                            Text("Nu mai sunt alte variante pentru selecția actuală.")
+                                .foregroundStyle(WearStyle.secondary)
+                        }
+                        ForEach(comparisonAlternatives) { candidate in
                             Button {
                                 guard candidate.outfit.isComplete(in: store.garments) else { return }
                                 let kept = selection?.keptIDs ?? []
