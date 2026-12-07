@@ -14,6 +14,28 @@ struct WardrobeView: View {
     @State private var seasonFilter: WearSeason?
     @State private var search = ""
     @State private var alphabetical = false
+    @AppStorage("wearthis.editorial.wardrobe.layout") private var layout: GalleryLayout = .editorial
+
+    private enum GalleryLayout: String, CaseIterable, Identifiable {
+        case editorial, compact, list
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .editorial: "Editorial"
+            case .compact: "Compact"
+            case .list: "Listă"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .editorial: "square.grid.2x2"
+            case .compact: "square.grid.3x3"
+            case .list: "list.bullet"
+            }
+        }
+    }
+
+    private var effectiveLayout: GalleryLayout { typeSize.isAccessibilitySize ? .list : layout }
     @State private var showingFashionTools = false
     @FocusState private var searching: Bool
 
@@ -99,10 +121,11 @@ struct WardrobeView: View {
                     WearEyebrow(text: "\(garments.count) piese")
                     Spacer(minLength: 8)
                     sortMenu
+                    layoutMenu
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     WearEyebrow(text: "\(garments.count) piese")
-                    sortMenu
+                    HStack { sortMenu; layoutMenu }
                 }
             }
             if isFiltering {
@@ -132,19 +155,21 @@ struct WardrobeView: View {
                 .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 16))
                 .accessibilityIdentifier("wardrobe-no-results")
             } else {
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2),
-                    spacing: 12
-                ) {
-                    ForEach(garments) { garment in
-                        Button {
-                            searching = false
-                            editedGarment = garment
-                        } label: {
-                            garmentCard(garment)
+                if effectiveLayout == .list {
+                    LazyVStack(spacing: 0) {
+                        ForEach(garments) { garment in
+                            garmentLink(garment, list: true)
+                            Divider()
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("garment-\(garment.title)")
+                    }
+                } else {
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: effectiveLayout == .compact ? 3 : 2),
+                        spacing: 12
+                    ) {
+                        ForEach(garments) { garment in
+                            garmentLink(garment, list: false)
+                        }
                     }
                 }
             }
@@ -188,6 +213,57 @@ struct WardrobeView: View {
                 .frame(minHeight: 44)
         }
         .accessibilityIdentifier("wardrobe-sort")
+    }
+
+    private var layoutMenu: some View {
+        Menu {
+            ForEach(GalleryLayout.allCases) { mode in
+                Button {
+                    layout = mode
+                } label: {
+                    Label(mode.title, systemImage: mode == layout ? "checkmark" : mode.symbol)
+                }
+                .accessibilityIdentifier("wardrobe-layout-\(mode.rawValue)")
+            }
+        } label: {
+            Image(systemName: effectiveLayout.symbol)
+                .font(.body.weight(.medium))
+                .foregroundStyle(WearStyle.editorialAccent)
+                .frame(width: 44, height: 44)
+                .background(WearStyle.surface, in: Circle())
+                .overlay { Circle().strokeBorder(WearStyle.editorialStrongBorder) }
+        }
+        .disabled(typeSize.isAccessibilitySize)
+        .accessibilityLabel("Mod de afișare")
+        .accessibilityValue(effectiveLayout.title)
+        .accessibilityIdentifier("wardrobe-layout")
+    }
+
+    private func garmentLink(_ garment: Garment, list: Bool) -> some View {
+        Button {
+            searching = false
+            editedGarment = garment
+        } label: {
+            if list {
+                HStack(spacing: 12) {
+                    GarmentPhoto(garment: garment)
+                        .frame(width: 74, height: 84)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    garmentLabels(garment)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .foregroundStyle(WearStyle.secondary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+            } else {
+                garmentCard(garment)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("garment-\(garment.title)")
     }
 
     private var searchField: some View {
@@ -330,33 +406,39 @@ struct WardrobeView: View {
             GarmentPhoto(garment: garment)
                 .aspectRatio(1.05, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
-            VStack(alignment: .leading, spacing: 4) {
-                Text(garment.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(WearStyle.ink)
-                Text(garment.category.title)
-                    .font(.caption)
-                    .foregroundStyle(WearStyle.secondary)
-                if garment.seasons != nil || garment.wearableSeasons != WearSeason.all {
-                    Text(garment.seasonLabel)
-                        .font(.caption)
-                        .foregroundStyle(WearStyle.secondary)
-                }
-                if garment.isSold {
-                    Label("Vândută", systemImage: "tag")
-                        .font(.caption)
-                        .foregroundStyle(WearStyle.secondary)
-                } else if !garment.isAvailable {
-                    Label("Indisponibilă", systemImage: "pause.circle")
-                        .font(.caption)
-                        .foregroundStyle(WearStyle.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 8)
+            garmentLabels(garment)
+                .padding(.vertical, 8)
         }
         .accessibilityElement(children: .combine)
     }
+
+    private func garmentLabels(_ garment: Garment) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(garment.title)
+                .font(effectiveLayout == .compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                .foregroundStyle(WearStyle.ink)
+                .lineLimit(effectiveLayout == .compact ? 2 : nil)
+            Text(garment.category.title)
+                .font(.caption)
+                .foregroundStyle(WearStyle.secondary)
+            if effectiveLayout != .compact, garment.seasons != nil || garment.wearableSeasons != WearSeason.all {
+                Text(garment.seasonLabel)
+                    .font(.caption)
+                    .foregroundStyle(WearStyle.secondary)
+            }
+            if garment.isSold {
+                Label("Vândută", systemImage: "tag")
+                    .font(.caption)
+                    .foregroundStyle(WearStyle.secondary)
+            } else if !garment.isAvailable {
+                Label("Indisponibilă", systemImage: "pause.circle")
+                    .font(.caption)
+                    .foregroundStyle(WearStyle.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
 }
 
 struct GarmentEditor: View {
