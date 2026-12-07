@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum FashionRules {
-    static let version = 5
+    static let version = 6 // Regeneration quality gate precedes novelty ranking.
     static let beamWidth = 40
     static let poolLimit = 20
     static let completeLimit = 120
