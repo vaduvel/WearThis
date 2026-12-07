@@ -7,6 +7,9 @@ struct TodayView: View {
 
     @Environment(WardrobeStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var confirmedOutfitFeedback = 0
+    @State private var selectedAlternativeFeedback = 0
     @State private var occasion: Occasion = .office
     @State private var selection: OutfitSelection?
     @State private var choosingAnchor = false
@@ -114,6 +117,7 @@ struct TodayView: View {
                 WearActionBar {
                     OutfitWearControl(selection: selection, day: date, choosingWithAI: choosingWithAI) {
                         try store.chooseToday(selection, on: date, editedFrom: comparison)
+                        if !reduceMotion { confirmedOutfitFeedback &+= 1 }
                         comparison = nil
                         message = nil
                     }
@@ -121,6 +125,8 @@ struct TodayView: View {
             }
         }
         .background(WearStyle.canvas.ignoresSafeArea())
+        .sensoryFeedback(.success, trigger: confirmedOutfitFeedback)
+        .sensoryFeedback(.selection, trigger: selectedAlternativeFeedback)
         .sheet(isPresented: $showingStarterImport, onDismiss: { updateIfNeeded() }) {
             WardrobeImportView(onFirstOutfit: { updateIfNeeded() })
         }
@@ -189,6 +195,7 @@ struct TodayView: View {
                                 let kept = selection?.keptIDs ?? []
                                 guard kept.isSubset(of: candidate.outfit.pieces) else { return }
                                 selection = OutfitSelection(outfit: candidate.outfit, keptIDs: kept)
+                                if !reduceMotion { selectedAlternativeFeedback &+= 1 }
                                 comparison = nil
                                 editorID = UUID()
                                 alternatives = []

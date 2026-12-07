@@ -7,6 +7,8 @@ struct PlanView: View {
     @Environment(WardrobeStore.self) private var store
     @Environment(OfficeReminders.self) private var reminders
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var planSavedFeedback = 0
     @State private var week = CalendarDay.today.weekStart
     @State private var selected: Set<CalendarDay> = []
     @State private var editing: PlanEdit?
@@ -126,6 +128,7 @@ struct PlanView: View {
             }
         }
         .background(WearStyle.canvas.ignoresSafeArea())
+        .sensoryFeedback(.success, trigger: planSavedFeedback)
         .onDisappear {
             generation?.cancel()
             generation = nil
@@ -552,6 +555,7 @@ struct PlanView: View {
             let saved = count == 1 ? "O ținută salvată în calendar." : "\(count) ținute salvate în calendar."
             let needsRepair = drafts.contains { $0.day >= CalendarDay.today }
             feedback = .saved(saved, needsRepair: needsRepair)
+            if !reduceMotion { planSavedFeedback &+= 1 }
             let announcement = needsRepair ? "\(saved) Ajustează propunerile rămase." : saved
             AccessibilityNotification.Announcement(announcement).post()
             updateReminders(askPermission: true)
