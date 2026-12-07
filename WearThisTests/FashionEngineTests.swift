@@ -25,6 +25,58 @@ func fashionFixture() -> [Garment] {
 
 struct FashionEngineTests {
 
+    @Test func measuredShadesRespectConfirmedPhotoAndManualColorOverrides() {
+        let photo = UUID()
+        let revision = UUID()
+        let color = FashionSwatch(rgb: 0x355D93, fraction: 0.8, color: .blue)
+        let accent = FashionSwatch(rgb: 0xF5EFE9, fraction: 0.2, color: .white)
+        var item = Garment(category: .shirts, color: .blue, photoID: photo,
+                           fashionAttributes: .init(secondaryColors: [.white]))
+        let profile = FashionImageProfile(photoID: photo, fingerprint: "fixture",
+                                         palette: [color, accent], status: .ready)
+        let canonical = FashionColor.labeled(.blue, secondaryColors: [.white])
+        #expect(FashionPiece(item, profile: profile).palette == canonical)
+        let accepted = GarmentAttributeProposal(value: "blue", source: .colorAnalysis,
+                                                photoRevision: revision, modelVersion: nil)
+        let acceptedAccents = GarmentAttributeProposal(value: item.attributeValue(.secondaryColors) ?? "",
+                                                       source: .colorAnalysis, photoRevision: revision, modelVersion: nil)
+        item.attributeProvenance = [
+            .color: .init(source: .userConfirmed, updatedAt: .now, original: accepted),
+            .secondaryColors: .init(source: .userConfirmed, updatedAt: .now, original: acceptedAccents)
+        ]
+        let measured = FashionPiece(item, profile: profile).palette
+        #expect(measured.map(\.rgb) == [color.rgb, accent.rgb])
+        #expect(measured.map(\.fraction) == canonical.map(\.fraction))
+        let stale = FashionImageProfile(photoID: UUID(), fingerprint: "fixture",
+                                       palette: [color, accent], status: .ready)
+        let estimated = FashionImageProfile(photoID: photo, fingerprint: "fixture",
+                                           palette: [color, accent], status: .partial)
+        #expect(FashionPiece(item, profile: stale).palette == canonical)
+        #expect(FashionPiece(item, profile: estimated).palette == canonical)
+        item.attributeProvenance?[.color]?.source = .userEdited
+        #expect(FashionPiece(item, profile: profile).palette == canonical)
+    }
+
+    @Test func expandedStylingPriorsDifferentiateContextsAndKeepUnknownAttributesUnknown() {
+        let context = RecommendationContext(day: fashionDay("2027-03-15"), occasion: .office)
+        let blouse = FashionPiece(Garment(category: .shirts, fashionAttributes: .init(subtype: .blouse)))
+        let trousers = FashionPiece(Garment(category: .trousers, fashionAttributes: .init(subtype: .wideLegTrousers)))
+        let leggings = FashionPiece(Garment(category: .trousers, fashionAttributes: .init(subtype: .leggings)))
+        let heels = FashionPiece(Garment(category: .shoes, fashionAttributes: .init(subtype: .heels)))
+        let puffer = FashionPiece(Garment(category: .outerwear, fashionAttributes: .init(subtype: .pufferJacket)))
+        #expect(FashionCompatibility.pair(blouse, trousers, context: context).complementaryRoles)
+        #expect((FashionCompatibility.pair(trousers, heels, context: context).score ?? 0) >
+                (FashionCompatibility.pair(leggings, heels, context: context).score ?? 1))
+        #expect(blouse.warmth == nil)
+        #expect(trousers.silhouette == nil)
+        #expect(leggings.material == nil)
+        #expect(puffer.role == .outerwear)
+        #expect(puffer.seasons == [.autumn, .winter])
+        #expect(FashionCompatibility.pair(blouse, trousers, context: context) ==
+                FashionCompatibility.pair(trousers, blouse, context: context))
+    }
+
+
     @Test func manualSeasonalReplacementGroupingPreservesOrderAndOverrides() {
         let sandals = Garment(name: "Sandale", category: .shoes, seasons: [.summer])
         let boots = Garment(name: "Ghete", category: .shoes, seasons: [.winter])
