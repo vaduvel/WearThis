@@ -24,6 +24,48 @@ func fashionFixture() -> [Garment] {
 }
 
 struct FashionEngineTests {
+
+    @Test func regenerationQualityGateProtectsGoodAlternativesAndRetainsFallback() {
+        // A very different candidate must not conceal a better, less novel one.
+        let qualities = [0.42, 0.79, 0.56]
+        let normal = FashionRegenerationQualityGate.select(qualities, active: true,
+                                                          minimumQuality: 0.55, quality: { $0 })
+        #expect(normal == [0.79, 0.56])
+        let fallback = FashionRegenerationQualityGate.select(qualities, active: true,
+                                                            minimumQuality: 0.90, quality: { $0 })
+        #expect(fallback == qualities)
+        let unchanged = FashionRegenerationQualityGate.select(qualities, active: false,
+                                                             minimumQuality: 0.55, quality: { $0 })
+        #expect(unchanged == qualities)
+    }
+
+    @Test func regenerationDoesNotSacrificeQualityToChangeMorePieces() throws {
+        let shirt = Garment(name: "Cămașă", category: .shirts, color: .white, style: .formal)
+        let goodShirt = Garment(name: "Cămașă albastră", category: .shirts, color: .navy, style: .formal)
+        let tee = Garment(name: "Tricou", category: .shirts, color: .green, style: .casual)
+        let trousers = Garment(name: "Pantaloni de costum", category: .trousers, color: .navy, style: .formal)
+        let shorts = Garment(name: "Pantaloni scurți", category: .trousers, color: .red, style: .casual)
+        let shoes = Garment(name: "Pantofi eleganți", category: .shoes, color: .black, style: .formal)
+        let wardrobe = [shirt, goodShirt, tee, trousers, shorts, shoes]
+        let context = RecommendationContext(day: fashionDay("2027-07-07"), occasion: .office)
+        let good = FashionScoring.quality([goodShirt, trousers, shoes].map { FashionPiece($0) }, context: context).score
+        let mostChanged = [goodShirt, tee].map { top in
+            FashionScoring.quality([top, shorts, shoes].map { FashionPiece($0) }, context: context).score
+        }.max()!
+        #expect(good > mostChanged)
+        let floor = (good + mostChanged) / 2
+        let previous = Outfit(occasion: .office, garmentIDs: [shirt.id, trousers.id, shoes.id])
+        let request = RecommendationRequest(context: context, requiredIDs: [shoes.id], previous: previous,
+                                            minimumQuality: floor, mode: .regenerate)
+        let result = OutfitRecommender(wardrobe: wardrobe).result(for: request)
+        let candidate = try #require(result.candidates.first)
+        #expect(candidate.quality.score >= floor)
+        #expect(candidate.outfit.pieces.contains(shoes.id))
+        #expect(candidate.outfit.pieces.contains(trousers.id))
+        #expect(candidate.outfit.pieces != previous.pieces)
+        #expect(!candidate.limited)
+    }
+
     @Test func outfitCanvasRefinementUsesRealAttributesAndPreservesConstraints() throws {
         let baseline = Garment(name: "Cămașă", category: .shirts, color: .white,
                                fashionAttributes: .init(warmth: 1, formality: .smartCasual))
