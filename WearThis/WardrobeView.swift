@@ -10,11 +10,37 @@ struct WardrobeView: View {
     @State private var editedGarment: Garment?
     @State private var adding = false
     @State private var category: GarmentCategory?
+    @State private var collection: SmartCollection = .all
     @State private var wearFilter: GarmentWearFilter = .all
     @State private var seasonFilter: WearSeason?
     @State private var search = ""
     @State private var alphabetical = false
     @AppStorage("wearthis.editorial.wardrobe.layout") private var layout: GalleryLayout = .editorial
+
+    // These are derived collections, never duplicated wardrobe records.
+    private enum SmartCollection: String, CaseIterable, Identifiable {
+        case all, seasonal, available, casual, elegant
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .all: "Toate piesele"
+            case .seasonal: "De sezon"
+            case .available: "Disponibile"
+            case .casual: "Casual"
+            case .elegant: "Elegante"
+            }
+        }
+
+        func includes(_ garment: Garment, day: CalendarDay) -> Bool {
+            switch self {
+            case .all: true
+            case .seasonal: garment.isAvailable && garment.wearableSeasons.contains(day.season)
+            case .available: garment.isAvailable
+            case .casual: garment.isAvailable && garment.style == .casual
+            case .elegant: garment.isAvailable && garment.style == .formal
+            }
+        }
+    }
 
     private enum GalleryLayout: String, CaseIterable, Identifiable {
         case editorial, compact, list
@@ -40,7 +66,7 @@ struct WardrobeView: View {
     @FocusState private var searching: Bool
 
     private var searchTerms: [Substring] { search.split(whereSeparator: \.isWhitespace) }
-    private var isFiltering: Bool { category != nil || wearFilter != .all || seasonFilter != nil || !searchTerms.isEmpty }
+    private var isFiltering: Bool { category != nil || collection != .all || wearFilter != .all || seasonFilter != nil || !searchTerms.isEmpty }
 
     private var displayedGarments: [Garment] {
         let summaries = wearFilter == .all ? [:] : store.wearByGarment
@@ -48,6 +74,7 @@ struct WardrobeView: View {
         let terms = searchTerms
         let filtered = store.garments.filter { garment in
             (category == nil || garment.category == category)
+                && collection.includes(garment, day: today)
                 && wearFilter.includes(garment, summary: summaries[garment.id] ?? WearSummary(), today: today)
                 && garment.matchesSearch(terms)
                 && (seasonFilter.map(garment.wearableSeasons.contains) ?? true)
@@ -112,9 +139,9 @@ struct WardrobeView: View {
             searchField
             categoryChips
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { categoryFilter; wearMenu; seasonMenu }
+                HStack(spacing: 12) { collectionMenu; wearMenu; seasonMenu }
                     .fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading, spacing: 0) { categoryFilter; wearMenu; seasonMenu }
+                VStack(alignment: .leading, spacing: 0) { collectionMenu; wearMenu; seasonMenu }
             }
             ViewThatFits(in: .horizontal) {
                 HStack {
@@ -311,6 +338,7 @@ struct WardrobeView: View {
         Button {
             search = ""
             category = nil
+            collection = .all
             wearFilter = .all
             seasonFilter = nil
             searching = false
@@ -365,21 +393,35 @@ struct WardrobeView: View {
         .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 24))
     }
 
-    private var categoryFilter: some View {
-        Menu {
-            Picker("Categorie", selection: $category) {
-                Text("Toate piesele").tag(GarmentCategory?.none)
-                ForEach(GarmentCategory.allCases.filter { option in
-                    store.garments.contains { $0.category == option }
-                }) { category in
-                    Text(category.title).tag(Optional(category))
+    private var collectionMenu: some View {
+        let today = CalendarDay.today
+        return Menu {
+            Section("Colecții inteligente") {
+                ForEach(SmartCollection.allCases) { group in
+                    let count = store.garments.filter { group.includes($0, day: today) }.count
+                    Button {
+                        collection = group
+                    } label: {
+                        Label("\(group.title) · \(count)", systemImage: group == collection ? "checkmark" : "folder")
+                    }
+                    .accessibilityIdentifier("wardrobe-collection-\(group.rawValue)")
+                }
+            }
+            Section("Categorii") {
+                Picker("Categorie", selection: $category) {
+                    Text("Toate piesele").tag(GarmentCategory?.none)
+                    ForEach(GarmentCategory.allCases.filter { option in
+                        store.garments.contains { $0.category == option }
+                    }) { option in
+                        Text(option.title).tag(Optional(option))
+                    }
                 }
             }
         } label: {
-            Label(category?.title ?? "Toate piesele", systemImage: "line.3.horizontal.decrease")
+            Label(collection == .all ? "Colecții" : collection.title, systemImage: "square.stack")
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
-                .foregroundStyle(WearStyle.accent)
+                .foregroundStyle(WearStyle.editorialAccent)
         }
         .accessibilityIdentifier("wardrobe-category-filter")
     }
