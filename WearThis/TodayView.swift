@@ -31,6 +31,14 @@ struct TodayView: View {
         var previewOnly = false
     }
 
+    private var greeting: String {
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<12: "Bună dimineața."
+        case 12..<18: "Bună ziua."
+        default: "Bună seara."
+        }
+    }
+
     private var context: RecommendationContext { .init(day: date, occasion: occasion, conditions: conditions) }
 
     private var calendarLook: PlannedLook? {
@@ -42,10 +50,8 @@ struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 HStack(alignment: .top, spacing: 8) {
-                    WearHeader(title: "Ținuta de azi", detail: date.label.capitalizedFirst)
-                    Button("Istoric", systemImage: "clock") { showingHistory = true }
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minHeight: 44)
+                    WearHeader(title: greeting, detail: "O ținută care se simte ca tine.", eyebrow: date.label.capitalizedFirst)
+                    WearCircleAction(symbol: "clock", label: "Istoric") { showingHistory = true }
                         .accessibilityIdentifier("today-wear-history")
                 }
                 if let calendarLook, !calendarLook.selection.outfit.isComplete(in: store.garments) {
@@ -62,19 +68,6 @@ struct TodayView: View {
                     }
                 }
                 outfitOptions
-                if FashionFeatures.pfieEnabled {
-                    Button {
-                        showingConditions = true
-                    } label: {
-                        Label(context.season?.title ?? "Toate sezoanele", systemImage: "slider.horizontal.3")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.trailing, 4)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityHint("Setează anotimpul, vremea și codul vestimentar")
-                    .accessibilityIdentifier("today-conditions")
-                }
                 if pendingRequest != nil {
                     ProgressView("Căutăm în dulap…")
                 }
@@ -88,7 +81,8 @@ struct TodayView: View {
                                 .foregroundStyle(WearStyle.secondary)
                         }
                         OutfitEditor(selection: editorBinding(for: visibleSelection, id: editorID),
-                                     choosingWithAI: $choosingWithAI, context: context, comparison: $comparison)
+                                     choosingWithAI: $choosingWithAI, context: context, comparison: $comparison,
+                                     editorialBoard: true)
                             .id(editorID)
                             .disabled(pendingRequest != nil)
                     }
@@ -207,18 +201,28 @@ struct TodayView: View {
     }
 
     private var outfitOptions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                occasionPicker.fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 0)
-                anchorButton.fixedSize(horizontal: true, vertical: false)
+        VStack(alignment: .leading, spacing: 4) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { occasionPicker; conditionsChip }
+                VStack(alignment: .leading, spacing: 8) { occasionPicker; conditionsChip }
             }
-            VStack(alignment: .leading, spacing: 4) {
-                occasionPicker
-                anchorButton
-            }
+            anchorButton
+                .foregroundStyle(WearStyle.editorialAccent)
         }
         .disabled(choosingWithAI)
+    }
+
+    @ViewBuilder private var conditionsChip: some View {
+        if FashionFeatures.pfieEnabled {
+            Button {
+                showingConditions = true
+            } label: {
+                WearChipLabel(title: context.season?.title ?? "Toate sezoanele", symbol: "slider.horizontal.3")
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Setează anotimpul, vremea și codul vestimentar")
+            .accessibilityIdentifier("today-conditions")
+        }
     }
 
     private func editorBinding(for visibleSelection: OutfitSelection, id: UUID) -> Binding<OutfitSelection> {
@@ -250,17 +254,7 @@ struct TodayView: View {
                 ForEach(Occasion.allCases) { Text($0.title).tag($0) }
             }
         } label: {
-            HStack(spacing: 8) {
-                Text(occasion.title)
-                    .font(.subheadline.weight(.semibold))
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold))
-            }
-            .foregroundStyle(WearStyle.accent)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .background(WearStyle.surface, in: Capsule())
-            .overlay { Capsule().strokeBorder(WearStyle.border) }
+            WearChipLabel(title: occasion.title, symbol: "chevron.down", selected: true)
         }
         .accessibilityLabel("Ocazie, \(occasion.title)")
         .accessibilityIdentifier("today-occasion")
