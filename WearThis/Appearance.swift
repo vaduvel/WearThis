@@ -164,16 +164,25 @@ struct WearConfirmation<Content: View>: View {
 
 // Read-only studio presentation. Never crops a garment or rewrites stored photos.
 // Downsample outside the UI actor, bound the decoded cache, and discard stale tasks.
-private enum WearPhotoDecoder {
-    nonisolated static func decode(url: URL, maxPixels: Int) -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL,
+// CGImage is immutable; only its read-only backing image crosses the actor boundary.
+private struct WearDecodedPhoto: @unchecked Sendable {
+    let image: CGImage
+}
+
+private actor WearPhotoDecoder {
+    static let shared = WearPhotoDecoder()
+
+    func decode(url: URL, maxPixels: Int) -> WearDecodedPhoto? {
+        guard !Task.isCancelled,
+              let source = CGImageSourceCreateWithURL(url as CFURL,
                 [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixels,
             kCGImageSourceShouldCacheImmediately: true
-        ] as CFDictionary)
+        ] as CFDictionary), !Task.isCancelled else { return nil }
+        return WearDecodedPhoto(image: image)
     }
 }
 
@@ -244,18 +253,13 @@ struct WearStudioPhoto: View {
                 return
             }
             let size = fullSize ? 1280 : 320
-            let worker = Task.detached(priority: .utility) {
-                WearPhotoDecoder.decode(url: url, maxPixels: size)
-            }
-            let result = await withTaskCancellationHandler {
-                await worker.value
-            } onCancel: { worker.cancel() }
+            let result = await WearPhotoDecoder.shared.decode(url: url, maxPixels: size)
             guard !Task.isCancelled, displayedKey == current else { return }
             if let result {
-                let image = UIImage(cgImage: result)
+                let image = UIImage(cgImage: result.image)
                 decoded = image
                 if cacheable {
-                    WearPhotoCache.insert(image, key: current, cost: result.bytesPerRow * result.height)
+                    WearPhotoCache.insert(image, key: current, cost: result.image.bytesPerRow * result.image.height)
                 }
             }
             finished = true
