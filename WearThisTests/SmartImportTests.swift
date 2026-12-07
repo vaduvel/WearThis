@@ -91,7 +91,8 @@ struct SmartImportTests {
         #expect(entry.useOriginal)
         #expect(entry.image?.full == photo.original.full)
         #expect(try Data(contentsOf: photo.original.full) == original)
-        #expect(try Data(contentsOf: #require(photo.cutout?.full)) == cutout)
+        let cutoutURL = try #require(photo.cutout?.full)
+        #expect(try Data(contentsOf: cutoutURL) == cutout)
         batch.setOriginal(false, for: entry.id)
         #expect(batch.entries.first?.image?.full == photo.cutout?.full)
     }
