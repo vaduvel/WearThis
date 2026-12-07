@@ -40,6 +40,14 @@ struct PackingView: View {
 
     var body: some View {
         Form {
+            Section {
+                WearHeader(title: "Bagaj de călătorie", detail: "Mai puține piese. Mai multe ținute.", eyebrow: "Smart Packing")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { tripSummary }
+                    VStack(alignment: .leading, spacing: 12) { tripSummary }
+                }
+            }
+            .listRowBackground(WearStyle.canvas)
             Section("Călătorie") {
                 TextField("Destinație (opțional)", text: $destination)
                     .accessibilityIdentifier("packing-destination")
@@ -79,7 +87,7 @@ struct PackingView: View {
             }
             Section {
                 Button("Pregătește bagajul", systemImage: "sparkles", action: generate)
-                    .frame(minHeight: 44)
+                    .buttonStyle(WearButton())
                     .disabled(work != nil)
                     .accessibilityIdentifier("packing-generate")
                 if work != nil { ProgressView("Combinăm piesele pentru zilele alese…") }
@@ -140,10 +148,36 @@ struct PackingView: View {
         }
     }
 
+    @ViewBuilder private var tripSummary: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(dayCount.formatted()).font(WearStyle.display).foregroundStyle(WearStyle.ink)
+            Text("Zile de călătorie").font(.footnote).foregroundStyle(WearStyle.secondary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(WearStyle.muted, in: RoundedRectangle(cornerRadius: 20))
+        VStack(alignment: .leading, spacing: 4) {
+            Text(maxItems.formatted()).font(WearStyle.display).foregroundStyle(WearStyle.ink)
+            Text("Piese maximum").font(.footnote).foregroundStyle(WearStyle.secondary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(WearStyle.muted, in: RoundedRectangle(cornerRadius: 20))
+    }
+
     @ViewBuilder private func report(_ plan: PackingPlan) -> some View {
         Section(request.destination.map { "Ținute pentru \($0)" } ?? "Ținute pentru călătorie") {
-            Text("\(plan.outfits.count) din \(days.count) zile acoperite")
-                .accessibilityIdentifier("packing-coverage")
+            VStack(alignment: .leading, spacing: 8) {
+                WearEyebrow(text: "Planul tău")
+                Text("\(plan.outfits.count) din \(days.count) zile acoperite")
+                    .font(WearStyle.title)
+                    .accessibilityIdentifier("packing-coverage")
+                ProgressView(value: Double(plan.outfits.count), total: Double(max(1, days.count)))
+                    .tint(WearStyle.editorialAccent)
+                Text("\(plan.checklist.count) piese în bagaj · limită \(maxItems)")
+                    .font(.footnote).foregroundStyle(WearStyle.secondary)
+            }
+            .padding(.vertical, 8)
             ForEach(days) { day in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(day.label.capitalizedFirst).font(.subheadline.weight(.semibold))
@@ -172,7 +206,7 @@ struct PackingView: View {
                     outcome = []
                     reviewing = true
                 }
-                .frame(minHeight: 44)
+                .buttonStyle(WearButton())
                 .accessibilityIdentifier("packing-calendar-review")
             }
         }
