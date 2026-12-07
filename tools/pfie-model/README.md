@@ -54,6 +54,37 @@ tools/pfie-model/evaluate_smart_import.sh \
   > .build/smart-import/evaluation.json
 ```
 
+### Offline experimental ranking and paired input comparison
+
+The evaluator still reports category-first and subtype-derived baselines. It now also reports
+`experimentalHybrid`, a fixed 65% category cosine + 35% highest compatible subtype cosine blend.
+It omits categories without both finite signals, breaks ties by label, uses the existing absolute
+score/margin rule for abstention, and then ranks subtypes in the selected category. This is not a
+calibrated probability, may favor categories with more subtype prototypes, and does not change any
+production ranking or correction flag. The weights and thresholds were not fitted or validated on
+representative household images.
+
+To compare prepared input variants, run the evaluator separately on attributed manifests with the
+same source sample IDs and gold labels. Each manifest can declare `input_variant` as `original`,
+`foreground_isolated`, `center_crop`, or `annotated_crop`. Store the variant's actual image bytes in
+its sibling `images/` directory and update each file's SHA-256. The evaluator does not create,
+infer, or validate the claimed crop/segmentation. Compare only reports with the same
+`labeledCohortSHA256` for paired analysis, and keep the raw `manifestSHA256` for each input.
+Older manifests have `unspecified_legacy` provenance. Keep threshold selection and the final
+holdout separate by garment/session (preferably by wardrobe) outside this baseline tool. Its current
+minimum is 100 known labeled attributed images per manifest and its grouped correction replay
+remains diagnostic. It does not evaluate out-of-domain rejection or collect private household labels.
+
+Lightweight policy-only smoke (no model, Xcode project build, simulator, or GPU required):
+
+```sh
+SMOKE="$(mktemp -t wearthis-hybrid-smoke)"
+xcrun swiftc -swift-version 6 tools/pfie-model/smart_import_hybrid.swift \
+  tools/pfie-model/test_smart_import_hybrid.swift -o "$SMOKE"
+"$SMOKE"
+rm -f "$SMOKE"
+```
+
 ### Reproducible local model-enabled QA copy
 
 The repository standard build remains model-free. The local gate uses Python 3.11+ and the checked-in

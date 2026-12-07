@@ -2,8 +2,22 @@ import Foundation
 
 @main
 struct EvaluateSmartImport {
+    enum InputVariant: String, Codable {
+        case annotatedCrop = "annotated_crop"
+        case original
+        case foregroundIsolated = "foreground_isolated"
+        case centerCrop = "center_crop"
+    }
+
     struct Manifest: Decodable {
         let images: [Fixture]
+        let inputVariant: InputVariant?
+    }
+
+    struct LabeledImage: Encodable {
+        let id: String
+        let category: String
+        let subtypes: [String]
     }
 
     struct Fixture: Decodable {
@@ -61,6 +75,10 @@ struct EvaluateSmartImport {
     struct Report: Encodable {
         let modelRevision: String
         let manifestSHA256: String
+        let inputVariant: String
+        let labeledCohortSHA256: String
+        let experimentalHybridPolicy: String
+        let experimentalHybrid: Result
         let images: Int
         let foldSizes: [Int]
         let trainingEventsPerFold: [Int]
@@ -91,10 +109,15 @@ struct EvaluateSmartImport {
         let bytes = try Data(contentsOf: arguments[2])
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        let fixtures = try decoder.decode(Manifest.self, from: bytes).images
+        let manifest = try decoder.decode(Manifest.self, from: bytes)
+        let fixtures = manifest.images
         let photos = arguments[2].deletingLastPathComponent().appending(path: "images", directoryHint: .isDirectory)
         let provider = FashionCLIPProvider(enabled: true, modelURL: arguments[0], prototypeURL: arguments[1])
-        guard fixtures.count >= 100, Set(fixtures.map(\.sha256)).count == fixtures.count else {
+        let knownCategories = Set(GarmentCategory.importCategories)
+        guard (100...65_536).contains(fixtures.count),
+              Set(fixtures.map(\.sha256)).count == fixtures.count,
+              fixtures.allSatisfy({ !$0.datasetImageId.isEmpty && knownCategories.contains($0.category) }),
+              manifest.inputVariant == nil || Set(fixtures.map(\.datasetImageId)).count == fixtures.count else {
             throw CocoaError(.fileReadCorruptFile)
         }
 
@@ -102,7 +125,11 @@ struct EvaluateSmartImport {
         var examples: [Example] = []
         for (index, fixture) in fixtures.enumerated() {
             let path = photos.appending(path: fixture.filename)
-            guard !fixture.author.isEmpty, fixture.license.absoluteString.hasPrefix("https://creativecommons.org/"),
+            guard path.lastPathComponent == fixture.filename,
+                  !fixture.filename.hasPrefix("."),
+                  try path.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]).isRegularFile == true,
+                  try path.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false,
+                  !fixture.author.isEmpty, fixture.license.absoluteString.hasPrefix("https://creativecommons.org/"),
                   GarmentVisualEvidence.fingerprint(try Data(contentsOf: path)) == fixture.sha256 else {
                 throw CocoaError(.fileReadCorruptFile)
             }
@@ -119,6 +146,7 @@ struct EvaluateSmartImport {
 
         var original = Result()
         var base = Result()
+        var hybrid = Result()
         var corrected = Result()
         var unrelatedBefore = Result()
         var unrelatedAfter = Result()
@@ -146,6 +174,7 @@ struct EvaluateSmartImport {
                 adapted.correctionPredictions = true
                 recordOriginal(example, into: &original)
                 record(example, using: plain, into: &base)
+                recordHybrid(example, into: &hybrid)
                 record(example, using: adapted, into: &corrected)
 
                 let known = example.label.category
@@ -168,6 +197,9 @@ struct EvaluateSmartImport {
         let latencies = examples.map(\.latencyMillis)
         let report = Report(
             modelRevision: FashionCLIPInput.semanticRevision, manifestSHA256: GarmentVisualEvidence.fingerprint(bytes),
+            inputVariant: manifest.inputVariant?.rawValue ?? "unspecified_legacy",
+            labeledCohortSHA256: try cohortHash(fixtures),
+            experimentalHybridPolicy: SmartImportHybrid.policy, experimentalHybrid: hybrid,
             images: examples.count, foldSizes: foldSizes, trainingEventsPerFold: events,
             trainingCategoryEventsPerFold: categoryEvents, trainingSubtypeEventsPerFold: subtypeEvents,
             originalModelUnconstrained: original, categoryAware: base, categoryAwarePlusCorrections: corrected,
@@ -230,6 +262,49 @@ struct EvaluateSmartImport {
         let knownRank = assessment.ranking(.subtype, category: label.category).map(\.label)
         result.subtypeWithKnownCategory.record(expected: expected, ranked: knownRank, offered:
             assessment.metadata(for: label.category, confirmedSubtype: nil)[.subtype]?.value)
+    }
+
+    private static let hybridCompatibility: [String: Set<String>] = Dictionary(
+        uniqueKeysWithValues: GarmentCategory.importCategories.map { category in
+            (category.rawValue, Set(FashionSubtype.importOptions(for: category).map(\.rawValue)))
+        }
+    )
+
+    private static func recordHybrid(_ example: Example, into result: inout Result) {
+        let assessment = example.assessment
+        let categoryScores = assessment.ranking(.category, allowCorrection: false)
+        let subtypeScores = assessment.scores.filter { $0.group == "subtype" }
+        let rank = SmartImportHybrid.rank(
+            categories: categoryScores.map { .init(label: $0.label, similarity: $0.score) },
+            subtypes: subtypeScores.map { .init(label: $0.label, similarity: $0.score) },
+            compatibleSubtypes: hybridCompatibility
+        ).map { SemanticPrototypeScore(group: "category", label: $0.label, score: $0.similarity) }
+        let offered = GarmentPhotoAssessment.decisiveLabel(rank)
+        result.category.record(expected: [example.label.category.rawValue], ranked: rank.map(\.label), offered: offered)
+        let expected = example.label.acceptedSubtypes.map(\.rawValue)
+        let forcedSubtype = rank.first.flatMap { GarmentCategory(rawValue: $0.label) }
+            .map { assessment.ranking(.subtype, category: $0, allowCorrection: false) } ?? []
+        let offeredSubtype = offered.flatMap(GarmentCategory.init(rawValue:)).flatMap {
+            GarmentPhotoAssessment.decisiveLabel(assessment.ranking(.subtype, category: $0, allowCorrection: false))
+        }
+        result.subtype.record(expected: expected, ranked: forcedSubtype.map(\.label), offered: offeredSubtype)
+        let knownSubtype = assessment.ranking(.subtype, category: example.label.category, allowCorrection: false)
+        result.subtypeWithKnownCategory.record(expected: expected, ranked: knownSubtype.map(\.label),
+                                              offered: GarmentPhotoAssessment.decisiveLabel(knownSubtype))
+    }
+
+    private static func cohortHash(_ fixtures: [Fixture]) throws -> String {
+        let labels = fixtures.map {
+            LabeledImage(id: $0.datasetImageId, category: $0.category.rawValue,
+                         subtypes: $0.acceptedSubtypes.map(\.rawValue).sorted())
+        }.sorted { first, second in
+            if first.id != second.id { return first.id < second.id }
+            if first.category != second.category { return first.category < second.category }
+            return first.subtypes.lexicographicallyPrecedes(second.subtypes)
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return GarmentVisualEvidence.fingerprint(try encoder.encode(labels))
     }
 
     private static func recordOriginal(_ example: Example, into result: inout Result) {
