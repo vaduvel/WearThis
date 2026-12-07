@@ -7,6 +7,7 @@ struct WardrobeView: View {
 
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editedGarment: Garment?
     @State private var adding = false
     @State private var category: GarmentCategory?
@@ -281,7 +282,9 @@ struct WardrobeView: View {
         Menu {
             ForEach(GalleryLayout.allCases) { mode in
                 Button {
+                    guard layout != mode else { return }
                     layout = mode
+                    if !reduceMotion { UISelectionFeedbackGenerator().selectionChanged() }
                 } label: {
                     Label(mode.title, systemImage: mode == layout ? "checkmark" : mode.symbol)
                 }
