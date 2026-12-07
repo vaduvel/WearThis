@@ -22,6 +22,10 @@ struct WardrobeImportView: View {
     @State private var savedCount = 0
     @State private var storageMessage: String?
 
+    init(onFirstOutfit: (() -> Void)? = nil) {
+        self.onFirstOutfit = onFirstOutfit
+    }
+
     private var finished: Bool { savedCount > 0 && batch.entries.isEmpty }
     private var columns: [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
