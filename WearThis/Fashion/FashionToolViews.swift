@@ -159,7 +159,8 @@ struct PurchasePreviewView: View {
     @State private var message: String?
 
     var body: some View {
-        Form {
+        let photoPickerTitle = preview == nil ? "Alege o poză" : "Alege altă poză"
+        return Form {
             Section {
                 WearHeader(title: "Înainte să cumperi", detail: "O piesă nouă. Se potrivește garderobei tale?", eyebrow: "Before You Buy")
             }
@@ -184,7 +185,7 @@ struct PurchasePreviewView: View {
                     .background(WearStyle.muted, in: RoundedRectangle(cornerRadius: 24))
                 }
                 PhotosPicker(selection: $picker, matching: .images, preferredItemEncoding: .compatible) {
-                    Label(preview == nil ? "Alege o poză" : "Alege altă poză", systemImage: "photo.on.rectangle")
+                    Label(photoPickerTitle, systemImage: "photo.on.rectangle")
                 }
                     .buttonStyle(WearButton(primary: false))
                     .accessibilityIdentifier("purchase-photo")
