@@ -1,0 +1,602 @@
+{
+  "fp16PackageFiles": [
+    {
+      "bytes": 118087,
+      "path": "Data/com.apple.CoreML/model.mlmodel",
+      "sha256": "4f956aa0340a1ef97b67e2dc926d1603eb323c9f67bc41b626f9d85c8261264e"
+    },
+    {
+      "bytes": 184597568,
+      "path": "Data/com.apple.CoreML/weights/weight.bin",
+      "sha256": "bb462328dbeaf8d162fb62b7ced120548ada28e2e3ee34269d7e0376280e1d6c"
+    },
+    {
+      "bytes": 617,
+      "path": "Manifest.json",
+      "sha256": "d1cee763321fe1b7fa58b71fa36f4fe9961bce50fab2500b534629a3e5f55246"
+    }
+  ],
+  "frozenSourceLockSHA256": "97f777a25184e3ace03d091c7639cade832dcfc3fc68180ecf8796ad9858962e",
+  "generatedReferenceLockSHA256": "14243cf12550ecdfa16fd979971a0a6e1d979cb0ff4d0960681dce067f72192b",
+  "mixedINT8PackageFiles": [
+    {
+      "bytes": 125881,
+      "path": "Data/com.apple.CoreML/model.mlmodel",
+      "sha256": "8c8dc79dbdebd22558abc371226227403914abd69b330a5bd85abd21f86cf208"
+    },
+    {
+      "bytes": 121029632,
+      "path": "Data/com.apple.CoreML/weights/weight.bin",
+      "sha256": "8d70b87f7e75f4a0d186b72b33a68ab17d5fe8e8219b7223e77fd0500eef1ca9"
+    },
+    {
+      "bytes": 617,
+      "path": "Manifest.json",
+      "sha256": "feb67ed9824e6176ec04e51265dfd2204b7b0be0561117fd893f8683afba1244"
+    }
+  ],
+  "prototypeSHA256": "1471fbba213c3d6d073e749b5220de272cdad36b72578f348bc390da99766776",
+  "references": [
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "ea6f955d697261d5354f83952e62ef0de6cc38eb2be37328d0ff7a2728c4dae4",
+      "encodedHeight": 224,
+      "encodedWidth": 224,
+      "id": "mx00",
+      "orientation": 1,
+      "sourceSHA256": "5426644f199ff1a777795c89e19aeede8960c10282e4e5b0912b8d3ae1e7e045",
+      "tensorSHA256": "33958767f3aa8cf8ba0b4c405b0db613fe81abe58615502d4cf3b90e6dc50608"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "00db6ed135ad4bf3931f58352395406db5af2b4791f4ce857ce6ca12554287ea",
+      "encodedHeight": 301,
+      "encodedWidth": 173,
+      "id": "mx01",
+      "orientation": 1,
+      "sourceSHA256": "ccced2b521f88d18e795c1a4db604602663abec38fb7655e65244a2db26b996e",
+      "tensorSHA256": "e84bade061285025e44d54b1a016934c4f53757065294785a6817b9e693e6c6c"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "be014d38fcde0d064b1f5386f375b22fe30393fc37e775228c9588e822768136",
+      "encodedHeight": 227,
+      "encodedWidth": 403,
+      "id": "mx02",
+      "orientation": 1,
+      "sourceSHA256": "1146737f92aa77291526183e11a0de9d8be704217c5f538ff9a51d5b185d6497",
+      "tensorSHA256": "eff7df1e2a61497a6ce3929955343a8c92b2218b38d05e33b4ac1f4360f22c5b"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "1ac3ae80a4dd22a307ed1acd4aa8c5dac244140b08e6dc4c1e965a00ccbe38c6",
+      "encodedHeight": 43,
+      "encodedWidth": 71,
+      "id": "mx03",
+      "orientation": 1,
+      "sourceSHA256": "b9d0d854d2bad9dec141a5e4e1ae675c22c0e767836befc2d07f71977e4379cb",
+      "tensorSHA256": "4b9047906dd3cccb9140a0c3992e7fd9271579a2281a1a8cf8ba5781cd9f1aaf"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "d5223b27c1a16809de7bdaddfca03b7fee192fa5c921ce0b04e553f3d5b4903c",
+      "encodedHeight": 481,
+      "encodedWidth": 639,
+      "id": "mx04",
+      "orientation": 1,
+      "sourceSHA256": "f0fb1f5d01141d3a496950b205108a900ec6e77ce79497f8f8ecdf8ca3626e65",
+      "tensorSHA256": "f171c012705583225353489e37e18bac427b4e4941ad8f3a89df997bff3ce236"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "ce4727a5511094a0079d2fbcc89a9b61244c136837b53a3dd84586ba2bf839d8",
+      "encodedHeight": 719,
+      "encodedWidth": 1281,
+      "id": "mx05",
+      "orientation": 1,
+      "sourceSHA256": "e4de86ab937efe2e3885bc87e0523c18eab8976359129a94519a51e883676c9c",
+      "tensorSHA256": "5ed917aa51768e1fca9a4d0c5fb1a689951e92d08f550a5c64c1775160086b07"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "83c8f3dfe8e4444f86be9a3902ac9d89dd0534b2ce44684e39ca0a5ce49742c8",
+      "encodedHeight": 1291,
+      "encodedWidth": 997,
+      "id": "mx06",
+      "orientation": 1,
+      "sourceSHA256": "f133cb5cd02fb6411670bb21caa5a5250e3578e0969125a8669b84ed8849e54e",
+      "tensorSHA256": "3422193b040f50f8696dd7dee69139f02180ef6fea618a28ac394e1a91fafe37"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "51d145ac8ecea1337b2c4bd9b36a8735aaca0e8deb69880ad31ace0e010a167d",
+      "encodedHeight": 523,
+      "encodedWidth": 17,
+      "id": "mx07",
+      "orientation": 1,
+      "sourceSHA256": "27d4ed4949915b17d685209fd95b66071ea71ea01993687af9635d06b96de5c7",
+      "tensorSHA256": "0834fcc31cfb5cccbbf380352a16773a8c5e00f5d90d1cc2080e18a6a5cb4cb0"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "95cb8d757aa2948674adb7e89ed2156fbf805eb3783a6ed7195fe87f38fcbe84",
+      "encodedHeight": 3,
+      "encodedWidth": 2,
+      "id": "mx08",
+      "orientation": 1,
+      "sourceSHA256": "b76b74ff4ea59a6a84b17d562755f77d3a7af229a54a7b82ab9176d1b608eefa",
+      "tensorSHA256": "b10350a5c3fffc36f1569594d46fd1855c57eb0f011d6e6b9f07ec7b93be1432"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "a70bd4b84e579540e85788b1719fe8833e6406ff050d39f34e2a1551e61ac40e",
+      "encodedHeight": 513,
+      "encodedWidth": 801,
+      "id": "mx09",
+      "orientation": 1,
+      "sourceSHA256": "7caae0622403fd8aefbd0240ab80d6b4636ff11226d380428f6814677291847a",
+      "tensorSHA256": "f8eaf2040c729dcf62bbb82a738f39937088daafc7fa15aa1ab54b0d92a91d7d"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "b7d1f4c55748c459529534df828fffeec0a5109f123e6a7bd8c6b904b3742953",
+      "encodedHeight": 225,
+      "encodedWidth": 223,
+      "id": "mx10",
+      "orientation": 1,
+      "sourceSHA256": "55891bbcbe4058ac8a5008296054b52914bf2c571def86915268fb74903ee3ac",
+      "tensorSHA256": "7bef72d6e7657a9f26316d97a7adeb775267423e42d924ca5dd1914cf2f116de"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "a77c2ce9065f02041a6ce5e8677af67028aff4cb464437e111408f3830cad4d1",
+      "encodedHeight": 223,
+      "encodedWidth": 225,
+      "id": "mx11",
+      "orientation": 1,
+      "sourceSHA256": "5a5c1ef8c7c6f5cbd36d3436f8a688becb36303636832863f5bcdc8ecc1e5cb9",
+      "tensorSHA256": "64a9ddd99a56401a47eee500aaa76854c307aabbb44189cbcda8d3215a5b9e50"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "1d84f78d0200f3c66e18fa1fc6d35b1973b4f78ef0b24e356a01abadfc93a9bf",
+      "encodedHeight": 1367,
+      "encodedWidth": 2049,
+      "id": "mx12",
+      "orientation": 1,
+      "sourceSHA256": "c625277a13ab19a17738d7685e13cc5f015a9681b032d3236930f100c7b64db6",
+      "tensorSHA256": "39025c0525694a084c9952968e6dde198b8d886b280641e6a32e9b99e4edef59"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "9acc8cf88fb26665bfc8d3bd89ace073ceb5fb1742ceb4eb4023207e3a0d982a",
+      "encodedHeight": 127,
+      "encodedWidth": 1025,
+      "id": "mx13",
+      "orientation": 1,
+      "sourceSHA256": "27faa4152df42dd277e313c11e32dcb92eb776024c6dc1f52d63bebbd192f3ff",
+      "tensorSHA256": "393db696be1a6d33f1abb17211d4ca32d645bf2fdee2b8cd60d0e497e14b943e"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "06554b08e2f2bd4728dd37cad69b76ac5ffe2417109c000627e2e887ada32eaf",
+      "encodedHeight": 224,
+      "encodedWidth": 224,
+      "id": "mx14",
+      "orientation": 1,
+      "sourceSHA256": "7bf75379e95d3e19b65a5b3ad2ae7108638ac3cd8ebdb9b3eb4a6e5308bcdcd6",
+      "tensorSHA256": "bd5a4ac203cb1b79b73fb45a3c4bb07037a7cbf6d2cc3a06475a2355db276bc0"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "21973e3f5c9069c43f4f8e10cbebe1b3465bdaf5f9ff73eb188a231bfd9fbd98",
+      "encodedHeight": 301,
+      "encodedWidth": 173,
+      "id": "mx15",
+      "orientation": 1,
+      "sourceSHA256": "af9fda77ba7323a6ed331f796cdfdf85f1e4766d101a7cbb119f533c675a3a0c",
+      "tensorSHA256": "9599f4f822fe4049923362b81c523b7cfcbbbe55a32f978e22ab4019e03b44db"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "d9c79b8f158d5a726fcebac7f23588ed7f5e3d672b904c0d60ddd3c3690c3ab3",
+      "encodedHeight": 227,
+      "encodedWidth": 403,
+      "id": "mx16",
+      "orientation": 1,
+      "sourceSHA256": "d5b6ee9b8c1373c9f2f5e25cc7aaf8b6d4540762023aea613b42c58b8c37d7aa",
+      "tensorSHA256": "c3a088ea5e6ccc3b5f9e7b9c4f98e40e8711cb1f66c3bf559a80c459be37f2ff"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "965ac8ed2e367062af80afc79ed97ba33f3b3a35b679ffb6679e83fff6f03294",
+      "encodedHeight": 43,
+      "encodedWidth": 71,
+      "id": "mx17",
+      "orientation": 1,
+      "sourceSHA256": "0652e1140d69d7350f2ad1b16d697ea5413777aef6e03a9945bd2002976767c7",
+      "tensorSHA256": "25fb129a195bd65625db08bcbe16fa59a9934a96a6a53e23c586087b5291bac6"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "780f30c4a6d240c336c29da61f64952f8b9a9f24d881d4f297151d1d692e83d8",
+      "encodedHeight": 481,
+      "encodedWidth": 639,
+      "id": "mx18",
+      "orientation": 1,
+      "sourceSHA256": "d98b8410023dc53bc0b89199b4e4b4d3a790478396cb8e3e136010ac7918cc8d",
+      "tensorSHA256": "2e6b7b88f797de880b4cad4039ca082eef61cf9ccbef230a0948b47b0e9e94af"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "a3556ad35d6c7921ab0272aeb86ef9c6ef6f5d20491a8cd88aa5a387691943fb",
+      "encodedHeight": 719,
+      "encodedWidth": 1281,
+      "id": "mx19",
+      "orientation": 1,
+      "sourceSHA256": "2ed72d8e443fa0d7813ec396da0d5c874cb7430107f18c0ce387aec3a5adbaee",
+      "tensorSHA256": "4e98e9ba9e759baa0917dc7f8f6277d267f3e4585218579d411afdf62187714b"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "83f34edfc490befb12d4ea4ff1a0d70c837b071bc0334feb999b69daaaa95c6d",
+      "encodedHeight": 1291,
+      "encodedWidth": 997,
+      "id": "mx20",
+      "orientation": 1,
+      "sourceSHA256": "5a5922fe7c3368815fcf5f1ef723e1ff1928a6fc72f2ea5a085a0f5060cfd5b9",
+      "tensorSHA256": "f9d4252be9ca085a22eccd56957dc7ff349f798a36a9ef1b65d0aa7d97695a1f"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "c3c5e635c9a66bbcb0824f148b735aa2cc026f807cbefe15af3c34e0984512e8",
+      "encodedHeight": 523,
+      "encodedWidth": 17,
+      "id": "mx21",
+      "orientation": 1,
+      "sourceSHA256": "422c41fcc73c18b5e5628a9ce70d26801aadc3ff102f4fe96f9e294498bf8d76",
+      "tensorSHA256": "4e00a0a2e55a535e363bba6733af5d830955e921dee29bd49d522f9c72152e55"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "cf6799c9372d5a9bd0ae5db4513c35a4631b22ed316947df1356adcd695a2112",
+      "encodedHeight": 3,
+      "encodedWidth": 2,
+      "id": "mx22",
+      "orientation": 1,
+      "sourceSHA256": "df5440a4641ec322f3aabdbd21390db078d42b202989068e982b44bcdf6463b3",
+      "tensorSHA256": "e5cca317103eaa2f33140b670ae4050f16dabf5c1aa581f6bde3cf43481bf587"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "8dd02dc9c8fd9f1014c2e19f1bd1d50b8fb4009ca4fe953c24275297dbc89183",
+      "encodedHeight": 513,
+      "encodedWidth": 801,
+      "id": "mx23",
+      "orientation": 1,
+      "sourceSHA256": "006b4b31835a0ad9576531d27b504661dfc424802ac818a67b5220d0791da4f1",
+      "tensorSHA256": "3d3dd149d33f8d04818149791e275f74b8067fedcc05fbc045d88c262b5c1976"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "6e3c8596699d098a56f4c3c69cb4214fa43b906213e6ae8a4836c870d1db18a8",
+      "encodedHeight": 225,
+      "encodedWidth": 223,
+      "id": "mx24",
+      "orientation": 1,
+      "sourceSHA256": "eeb5cad1b56dbdda5b65b4ae3f5f287210d67fa6f73b51ac64f4b8485f08dfd2",
+      "tensorSHA256": "30179e485db154e77f04432c7a762c3d8c03b1279a39200780d653ec59505469"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "2d48787e72770560b928ce139083a50146d7eebea27556eaa87eee908083c230",
+      "encodedHeight": 223,
+      "encodedWidth": 225,
+      "id": "mx25",
+      "orientation": 1,
+      "sourceSHA256": "3c5e4c5d404e955babd813fb2f42f85660f8d323ef1e41c0eebd786b9f51df02",
+      "tensorSHA256": "0f1aee40fada440c6d80c5bf698bb97b12137f851ad9f38c50c0b24c36441638"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "351635a8f6082c0957f948c9ef4cf9c8659a302e845a1b181410fe53d0faf3f6",
+      "encodedHeight": 1367,
+      "encodedWidth": 2049,
+      "id": "mx26",
+      "orientation": 1,
+      "sourceSHA256": "a5fbcbf63bd60f8191276606721e4fa76386e7cead5389e695b167f7f9f18dcc",
+      "tensorSHA256": "45b0a23a2137e99fd48fd7f0126f7a725f9407edcc76bef89bbb1ee3f0281029"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "55410d9b276b18d11b8cc585acf7a481c4d63f0937e50e39eaa2e1849055059e",
+      "encodedHeight": 127,
+      "encodedWidth": 1025,
+      "id": "mx27",
+      "orientation": 1,
+      "sourceSHA256": "ba1cf785009314bc54a0ba5e6606affb3191d57cda2070053a56d2ec832d6faa",
+      "tensorSHA256": "5f85cda5dbc6c549174298fe51298c53ca0df095e556192444a0dd896c2fda8d"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "5cb9b757b335d0224754081614a88fb2645b4239754746b9bdd497cc9a4287ad",
+      "encodedHeight": 224,
+      "encodedWidth": 224,
+      "id": "mx28",
+      "orientation": 1,
+      "sourceSHA256": "fddf6f6fa395a9e8077c0578bfc1a23c1ab9cfd901d95f31177189ece9aa05ff",
+      "tensorSHA256": "9b44bf98c0a132ef2130f06143af0981c954ba5e31b72041df299ec7fd70491a"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "900ab3eee82fb76ac9abd95569659e09b49d6d19bd20e7f9b83fed20c67eadb3",
+      "encodedHeight": 301,
+      "encodedWidth": 173,
+      "id": "mx29",
+      "orientation": 1,
+      "sourceSHA256": "89f46b21b6c54d31856982c1426ef911188aa060ffcfa647298b59ac050501b2",
+      "tensorSHA256": "646a5e4c69fbf39481f60ee44e2f4a623c807f92f90091c796b38f8948908649"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "80847ce5c8db36a83e0ce85f6b2d10bc5ef661ddfbbe69f0701546a61e20f3b4",
+      "encodedHeight": 227,
+      "encodedWidth": 403,
+      "id": "mx30",
+      "orientation": 1,
+      "sourceSHA256": "36e333b1efda529bd227d29521774ee01b37aa048a00351f7cfecf844878752f",
+      "tensorSHA256": "3b05189e23665ae2d1ccdfb40f8a4755d71c07e553f50b7f58813fab23839712"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "dd8274ff8cdac6ad4ef30229b1fed1e34cee83196318de61ee27db6e24c2e652",
+      "encodedHeight": 43,
+      "encodedWidth": 71,
+      "id": "mx31",
+      "orientation": 1,
+      "sourceSHA256": "4efb68528972c612da28fba8a627e82fa821c58658877d0e8f34373fef11acd4",
+      "tensorSHA256": "b8d53f1d0e0047a339b01f94c534d804f79c4c2064ba455c3320cae1c4019826"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "046cd2aa4183fea8c6d1e2e0612685dea66bbc8139b4939fa6968102be8f4a42",
+      "encodedHeight": 481,
+      "encodedWidth": 639,
+      "id": "mx32",
+      "orientation": 1,
+      "sourceSHA256": "8e0b86377d2bb7645be83b07953f03f994237fde1c7843fae3e80fb6f86f8554",
+      "tensorSHA256": "3c1bb01ca28b2415d096fe94d78a477648f5d664abf265dd35ca33032855022c"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "5a1bb598d03f10077b8fbe1fb0a27f489a07e4d01aeefc145f9b6c60f8c4aa00",
+      "encodedHeight": 719,
+      "encodedWidth": 1281,
+      "id": "mx33",
+      "orientation": 1,
+      "sourceSHA256": "911f2b0b99425b5da99bc5d9be85c4ff38de06497f2683bc09e04bba144ddc59",
+      "tensorSHA256": "39406879123be6a46881d8e4d2a6d6edfe6118ef9fcf6fbc61edaf3f05cc664f"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "f55b9b479baee88ed51e14410ee1e97941cbca1563d835ad64b9b1b05371317b",
+      "encodedHeight": 1291,
+      "encodedWidth": 997,
+      "id": "mx34",
+      "orientation": 1,
+      "sourceSHA256": "73e82b549c01189d12d8819ee544e6769d9b4ff9b87687725144a70b1514b7d2",
+      "tensorSHA256": "98329edf1bc7fc65a210dc98f61b1c84c82ecc13d61dc1c7be0370db7f1f7d3f"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "310af731d384a5755ca0b2c75cc4dcd7e5440a809aadf700e914fa12abc19da6",
+      "encodedHeight": 523,
+      "encodedWidth": 17,
+      "id": "mx35",
+      "orientation": 1,
+      "sourceSHA256": "4b0633bb2b06e613e3c61de99cbbfc66b80cfc49023aa0ac3db4f74e2fa5ece7",
+      "tensorSHA256": "1fb43ec93bbd1b25f42e9daaa964e433b0df23393f8db552578c8658215f8e26"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "14cb0752f5e7ed755a30253e6bae8b3110aaa8f1d9ff1b6d315024aa0dcc3c44",
+      "encodedHeight": 3,
+      "encodedWidth": 2,
+      "id": "mx36",
+      "orientation": 1,
+      "sourceSHA256": "75c00eeae4db6fb8409a29377e584e090df5586e0f019bc5b735f59cf0e5128b",
+      "tensorSHA256": "52f2e7b4170534c6b9ba65a351edf6f73c3793368b97aaa6b5621b04c77913f1"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "d4779d7423b98bf2db7476671dcc27ec3a0b4db490b142dfa7589445ed8601f3",
+      "encodedHeight": 513,
+      "encodedWidth": 801,
+      "id": "mx37",
+      "orientation": 1,
+      "sourceSHA256": "277632f2f881b4d6b72f0f4f3ce20dd7a3971300be75a10812d0405ef60e02c2",
+      "tensorSHA256": "d1aa764855c4b64dcc32322e5a2f3b6046d67a0cebff2388fd9a349aa4d9a6dc"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "1867af96bc67aea38d55d7ad3d6a168a662bd8d060ca15b96f19a6477aa48b51",
+      "encodedHeight": 225,
+      "encodedWidth": 223,
+      "id": "mx38",
+      "orientation": 1,
+      "sourceSHA256": "573d55ea008e6f1f502ea4b37f06969be3fe499dd5182ddcd7765c74e5ee51e1",
+      "tensorSHA256": "88823f2ace730dc7fcd7384c61085318ec85c3498fb6c1294fc681fbbc8cae03"
+    },
+    {
+      "decodeKind": "png",
+      "embeddingSHA256": "ee164964ab904b300b16b51373b982b17da728e3834782ca4bdd5295c3629164",
+      "encodedHeight": 223,
+      "encodedWidth": 225,
+      "id": "mx39",
+      "orientation": 1,
+      "sourceSHA256": "ab3b82d27243031e218d85419bf4d5dfbd63d4609650b16e758aeecb69417fdb",
+      "tensorSHA256": "899bab15e8bed1ff300082706bf6a6f22ff51b52094faf76ecfc076ad171fd5c"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "dc3d0f518f2e7d03cdda0fc58d6b5c12067362829a49a3dd9e12ff001adf1bff",
+      "encodedHeight": 1367,
+      "encodedWidth": 2049,
+      "id": "mx40",
+      "orientation": 1,
+      "sourceSHA256": "cd842291c8b56285e450a76ffb92e7efc3ae7a978ed780e7b310f42a5956a0e0",
+      "tensorSHA256": "dcd557ddbe43dbc85267ced78a980bb546cc192b365b31043ef5a89ac2328efc"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "4ccc2832b14093aef07904a6f6c5564a4740df01387f7fc1f8b48b731cf4d413",
+      "encodedHeight": 127,
+      "encodedWidth": 1025,
+      "id": "mx41",
+      "orientation": 2,
+      "sourceSHA256": "5e9f60b0cbbbdd5e3f8086f93d54a61a9a715dd3dd55e864792c4dc94cf5891c",
+      "tensorSHA256": "2565ed6c9b7b0b18e5c2a1396aaed48677d5638b44f7d735870d609e2c15e82c"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "a0b39732db3da7ce07aa37e9b9f7fa060d95ef44505c4cb31a35dd0326993322",
+      "encodedHeight": 224,
+      "encodedWidth": 224,
+      "id": "mx42",
+      "orientation": 3,
+      "sourceSHA256": "3437be1deed117bb2b4d8815606a22ccdecb42badfbe6429c5ed80cce4a5f0a4",
+      "tensorSHA256": "757a79538e5952778b39433f736d588df2aa31ac930dd45cc37e868f12fe6335"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "5a53c06fe075b0086f8b7c5c3802b255325db21f978da015ba0fe61791cfcf28",
+      "encodedHeight": 301,
+      "encodedWidth": 173,
+      "id": "mx43",
+      "orientation": 4,
+      "sourceSHA256": "162f3fa3ee29f66d1fdd7c1a3d9f35f250d5a53fa660a058594c84ad735b801c",
+      "tensorSHA256": "31f300dbcfd83af5774680fbc6143ec33cd8133149a8d3211410136a816892f5"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "ad26d65339743162cbfa85ccdd52a29c5e2fb609d9e10affff744aaf18c1ab88",
+      "encodedHeight": 227,
+      "encodedWidth": 403,
+      "id": "mx44",
+      "orientation": 5,
+      "sourceSHA256": "1b9958448f65716fe1c9faf5f0c692033799d56c7ca008dbd29aa8f04e8b3496",
+      "tensorSHA256": "a88b8efa8c534787633f88bcc6f9346c662bf79813f4ffb1e125f63b47438049"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "71521bfa6a0797831291b32d47ad406678133a9b815725dd0e879bb697ce2c5b",
+      "encodedHeight": 43,
+      "encodedWidth": 71,
+      "id": "mx45",
+      "orientation": 6,
+      "sourceSHA256": "7a78d964c67cff264400ac51137388b96c0e84949e8d242c1f5fb7341ce916a6",
+      "tensorSHA256": "a30300c62ed66fa6082c7c8a683ab4c12821f3143dd55497f2c0738d08dbc0bc"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "0f4a14fb5e600df476b84e1d461e0657ff310611ebe36bc7e1f4528e4f23f6dc",
+      "encodedHeight": 481,
+      "encodedWidth": 639,
+      "id": "mx46",
+      "orientation": 7,
+      "sourceSHA256": "1e34b50d8cbacd347ac5199e520a3d335f9b3d089325527ac9b8e78d2b8439e6",
+      "tensorSHA256": "265ed4a5955c974e87272f6b76ffba23e4c30229957c4ed32f9ec25bf46ce261"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "e04eed677fe90f67faedce2e861b07597013035810aef60b826590a81d8780dd",
+      "encodedHeight": 719,
+      "encodedWidth": 1281,
+      "id": "mx47",
+      "orientation": 8,
+      "sourceSHA256": "b54641705d67ac8256c39edc2f897341e67899a74e8abd1a62944f317f9eee7f",
+      "tensorSHA256": "bbc2c23b4e24d83510e2222786af3523965bd00dffca255eba7c80bd15b076ab"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "7ad24ad7a6b3e48e906d0712d140ffd32883a4f649602b4b43906801ae08c135",
+      "encodedHeight": 1291,
+      "encodedWidth": 997,
+      "id": "mx48",
+      "orientation": 1,
+      "sourceSHA256": "68d908e54c20c353ab6719a0180e21f1c38d56e08bb5d677154deb9a3c700a14",
+      "tensorSHA256": "df7db152d4676264b41bd1ae39b86b401eadf6a06b349c214567743d1c1581f7"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "2ff53f315414e815075eb253c07b6b6fee8fcfd505b397c5c9566030ec928659",
+      "encodedHeight": 523,
+      "encodedWidth": 17,
+      "id": "mx49",
+      "orientation": 2,
+      "sourceSHA256": "4ecca74fa0f42ddca4f22192ea30fcfd33b87cfd115d16a7e54ca755525972b9",
+      "tensorSHA256": "ff44e348f73ceba165e813818b5a648c5b1e523586eae9e0ee027392ff1429cf"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "22a4d76605636ca6e43f7273c246b3dfe8b012df8eb1c1f04a4fdbb3e3ba36a1",
+      "encodedHeight": 3,
+      "encodedWidth": 2,
+      "id": "mx50",
+      "orientation": 3,
+      "sourceSHA256": "15c22ab36e03d605aa9f9309b6b96f9894fe587da8883733e9b6601d91b715f0",
+      "tensorSHA256": "3c2951d59e8a3a63ea1698d9b8d19869a3f1c9a5f299b4bf1447e607cb93f554"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "c108fcbd7bed1b93965be8d67567c1599994b900f56fe7baf55288233b522036",
+      "encodedHeight": 513,
+      "encodedWidth": 801,
+      "id": "mx51",
+      "orientation": 4,
+      "sourceSHA256": "71ae19b3f6bc7928cdb3b26663b23f81a21c1bcea1cccb678a0161adb447545f",
+      "tensorSHA256": "74c40dd39c80bb4560be16b8fa6ee6b078f046daa3cabc57075817860d7191d6"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "50142a6ab62ec73b9955d4d58a3ba2c464ae03c507a5bf25e3729c0933337d55",
+      "encodedHeight": 225,
+      "encodedWidth": 223,
+      "id": "mx52",
+      "orientation": 5,
+      "sourceSHA256": "1f46cb55b820792dd7f4da3880a068cb6e3d157f691bd93f3b01be61c9397781",
+      "tensorSHA256": "bf65d021ccb9d9b67d4e58d1da3c409b60a1f51450775795578b70c20562b6b8"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "6ad194a3aab4c0d4dc2d64fbe3978bf0cb02127f1a523ae0704e809f61cd3f86",
+      "encodedHeight": 223,
+      "encodedWidth": 225,
+      "id": "mx53",
+      "orientation": 6,
+      "sourceSHA256": "12e3c8f424b1daddae1f8d13b369b1d2310a05193297abed7980daf9370e6915",
+      "tensorSHA256": "c27c3852b88a0dc52a3a8c1b05ea7419f1f4ab7d98741da3c6b27da5aeb67edc"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "416f7b2f94fa3739cb0aa81eac509c2bfeba2eeb24269b27d7ab42dde530fb8d",
+      "encodedHeight": 1367,
+      "encodedWidth": 2049,
+      "id": "mx54",
+      "orientation": 7,
+      "sourceSHA256": "aa5200d102385ed392a2d3fff1e86c665b56cc2d3d6f3813b610d6c7fe8b8525",
+      "tensorSHA256": "9e8f271c735ba90e091ffd5e71c42346769f16c695ade33ab6ae1a25f57fc94b"
+    },
+    {
+      "decodeKind": "jpg",
+      "embeddingSHA256": "69504554d3b9c8cd7ad99daaf3143b6338f5c149551766ab47d74d225092d567",
+      "encodedHeight": 127,
+      "encodedWidth": 1025,
+      "id": "mx55",
+      "orientation": 8,
+      "sourceSHA256": "b7a31484639ec55b2406e5be045c11612114f6afabf4680ae87d0eeb6fc3eec1",
+      "tensorSHA256": "760d7a8032c4963cd9bde5e6a2f53556da9811575d081eca4416f7d33766389d"
+    }
+  ],
+  "scope": "Phase1 exact ML packages verified byte-for-byte; 56 frozen generated parity references, never garment-quality or calibration labels."
+}

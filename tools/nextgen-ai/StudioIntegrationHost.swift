@@ -54,9 +54,12 @@ private struct StudioFixtureCleanup: View {
     let fixture:String
     @State private var store:WardrobeStore
     @State private var batch=GarmentImportBatch(requiresDuplicateReview:true)
-    @State private var show=false
+    private enum Presentation: String, Identifiable {
+        case draft, saved
+        var id: String { rawValue }
+    }
+    @State private var presentation: Presentation?
     @State private var status=""
-    @State private var savedMode=false
 
     init(fixture:String,id:UUID) {
         self.fixture=fixture
@@ -69,25 +72,24 @@ private struct StudioFixtureCleanup: View {
                 Text("Fixture \(fixture) • active: \(AdaptivePhotoStudio.guidedRefinementEnabled ? "yes" : "no")")
                 Text("Saved garments: \(store.garments.count)")
                 Text(status)
-                if let entry=batch.entries.first, let photo=entry.photo, store.garments.isEmpty {
+                if let entry=batch.entries.first, entry.photo != nil, store.garments.isEmpty {
                     Text("Draft: \(entry.draft.garment.title) / \(entry.draft.garment.color.rawValue)")
-                    Button("Open Photo Studio") { savedMode=false; show=true }
+                    Button("Open Photo Studio") { presentation = .draft }
                     Button("Save draft") {
                         do { status="Saved \(try batch.save(to:store))" }
                         catch { status="Could not save: \(error.localizedDescription)" }
                     }
                     SmartImportPreview(url:entry.image?.full,label:"Draft preview").frame(height:175)
-                    Color.clear.onAppear { _ = photo }
                 }
                 if let saved=store.garments.first {
                     Text("Saved: \(saved.title) / \(saved.color.rawValue)")
-                    Button("Refine saved garment") { savedMode=true; show=true }
+                    Button("Refine saved garment") { presentation = .saved }
                     SmartImportPreview(url:store.photoDisplayURL(for:saved,thumbnail:false),label:"Saved garment").frame(height:175)
                 }
             }
             .navigationTitle("Phase 2 Photo QA")
-            .sheet(isPresented:$show) {
-                if savedMode, let garment=store.garments.first, let resource=store.exactPhotoSource(for:garment) {
+            .sheet(item:$presentation) { item in
+                if item == .saved, let garment=store.garments.first, let resource=store.exactPhotoSource(for:garment) {
                     AdaptivePhotoStudioSheet(source:resource,
                         previousCutout:store.hasPhotoCutout(for:garment) ? store.photoDisplayURL(for:garment,thumbnail:false,showsOriginal:false) : nil,
                         canPair:garment.category == .shoes) { option in

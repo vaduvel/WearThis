@@ -1,0 +1,174 @@
+{
+  "models": {
+    "FashionCLIP.mlmodelc": {
+      "bytes": 88319437,
+      "files": {
+        "analytics/coremldata.bin": {
+          "bytes": 243,
+          "sha256": "26143ae766c3725848fe4248c53c084c110768116262bfcbaa989e3b76dec0f3"
+        },
+        "coremldata.bin": {
+          "bytes": 383,
+          "sha256": "ca0764b5ebcb8bfd00627e1535f8d332c60aa9a48bf35362ddd08037c9345825"
+        },
+        "metadata.json": {
+          "bytes": 2112,
+          "sha256": "414d914b58c03be55536d0775706595f9b42b21a96cc3021ef522c0ea2bbeb41"
+        },
+        "model.mil": {
+          "bytes": 156699,
+          "sha256": "7d81d11ee912142cd238e91e1148bf2d17694d3ff278d43d86e702391e8f2ee7"
+        },
+        "weights/weight.bin": {
+          "bytes": 88160000,
+          "sha256": "625794ca7eddc788096e107d8583a2dcfb452c1a0bb69a3d9cd36060ba58e424"
+        }
+      },
+      "schema": "sha256 compact sorted JSON {relative file:{bytes,sha256}}",
+      "tree_sha256": "2787d26ef7121b5f6df7aaf4974a11bc9781f0bcd845df0f4febd03b34e66f75"
+    },
+    "MarqoFashionSigLIP-FP16.mlmodelc": {
+      "bytes": 184740123,
+      "files": {
+        "analytics/coremldata.bin": {
+          "bytes": 243,
+          "sha256": "a699ba328415f1cd25ccda8bcdec9f97df6e0aa7e93f40c05bee863636684ff8"
+        },
+        "coremldata.bin": {
+          "bytes": 383,
+          "sha256": "6e9b009f97ecb1e4a6f226349038de734b864b4fac527fe2c866bc8f21afcfcf"
+        },
+        "metadata.json": {
+          "bytes": 2075,
+          "sha256": "8197cc5fe4da0ccd15484f82d73a50314cfbfd8c85c189cc68ec6ac88c5d9797"
+        },
+        "model.mil": {
+          "bytes": 139854,
+          "sha256": "0707c8b026149b31fd96838adb0bbb841fadbf6200e9c6d2e3246162a3e777ba"
+        },
+        "weights/weight.bin": {
+          "bytes": 184597568,
+          "sha256": "bb462328dbeaf8d162fb62b7ced120548ada28e2e3ee34269d7e0376280e1d6c"
+        }
+      },
+      "schema": "sha256 compact sorted JSON {relative file:{bytes,sha256}}",
+      "tree_sha256": "e364af0939c3f8c1a22026f17353108ca3fa5edcadb5ac75f92733978fc14073"
+    },
+    "MarqoFashionSigLIP-INT8MixedDiagnostic.mlmodelc": {
+      "bytes": 121185617,
+      "files": {
+        "analytics/coremldata.bin": {
+          "bytes": 243,
+          "sha256": "0e6272c7de647b924dc47d9d1984540433ee1aa4ebac18e29c8960e0af2f8360"
+        },
+        "coremldata.bin": {
+          "bytes": 383,
+          "sha256": "e35ac25a67e9082baac86acb00dd2b262684e1da1f65c929a9e5e0395f05e4f8"
+        },
+        "metadata.json": {
+          "bytes": 2150,
+          "sha256": "297c89a5edc8ddebb409b7d338e25372a15692496b8d52e4d6a1a11ef9530c85"
+        },
+        "model.mil": {
+          "bytes": 153209,
+          "sha256": "32ce86d448491b667af3cc07bcc45388eb1f31b40d567246d659bee8405c889c"
+        },
+        "weights/weight.bin": {
+          "bytes": 121029632,
+          "sha256": "8d70b87f7e75f4a0d186b72b33a68ab17d5fe8e8219b7223e77fd0500eef1ca9"
+        }
+      },
+      "schema": "sha256 compact sorted JSON {relative file:{bytes,sha256}}",
+      "tree_sha256": "4a665d2bd20c82f918dcedf12d38b32592a2c9b222c2c393976815f1ad79dcc4"
+    },
+    "SAM2_1TinyImageEncoderFLOAT16.mlmodelc": {
+      "bytes": 67255504,
+      "files": {
+        "analytics/coremldata.bin": {
+          "bytes": 243,
+          "sha256": "0947285b22956bdc69cefc7a64351d21d7aebe8a08eeacd884c01d7dd547b2d2"
+        },
+        "coremldata.bin": {
+          "bytes": 375,
+          "sha256": "ff128f53cb0a6de4e6b292c9e77b2cf784ee3b264460e50101512fed9182da39"
+        },
+        "metadata.json": {
+          "bytes": 2696,
+          "sha256": "43ef83f977cf36493ffe3af1cc79e1ad430211c3508a7ab934f6b317ef9247af"
+        },
+        "model.mil": {
+          "bytes": 182686,
+          "sha256": "ec0a4d74ecd81818b8f772b840998bebd0fdd55609d0740f4f42f680cc4b3842"
+        },
+        "weights/weight.bin": {
+          "bytes": 67069504,
+          "sha256": "eab96eb8ff35720c79eedc0cac2a4ef32d685f9c994c39736027078528c48a97"
+        }
+      },
+      "schema": "sha256 compact sorted JSON {relative file:{bytes,sha256}}",
+      "tree_sha256": "3be28c597e4dc4500258c02da3aaadd7611f34b0533e25d5a556fbb81c51654a"
+    },
+    "SAM2_1TinyMaskDecoderFLOAT16.mlmodelc": {
+      "bytes": 10323525,
+      "files": {
+        "analytics/coremldata.bin": {
+          "bytes": 243,
+          "sha256": "dc20ea2ccd17c69587069000f7c5b314e3df18562185fb0fea7138d9263b5b3f"
+        },
+        "coremldata.bin": {
+          "bytes": 593,
+          "sha256": "f0f6c5fd9ff9e5c7f093bba962e3c4ffc02d8050bea98282513f48ba2ceb8767"
+        },
+        "metadata.json": {
+          "bytes": 4148,
+          "sha256": "c3c708bc911dc2fbc2614e8fc260c8b7624ec184c1b60efc82986e7cc21fc69d"
+        },
+        "model.mil": {
+          "bytes": 96141,
+          "sha256": "de8c45cb20c0830e5a7c6bb6012f4070bfeefd39360e845383f989045eeb6f2d"
+        },
+        "weights/weight.bin": {
+          "bytes": 10222400,
+          "sha256": "f5a8635981199fa1199007ed6798c61a326288548b74553b3c2ddb932fcdc8de"
+        }
+      },
+      "schema": "sha256 compact sorted JSON {relative file:{bytes,sha256}}",
+      "tree_sha256": "0e9b5aa615290864febfdab0f6d6e322b59b31e0c6938bd73ed0feb04cfa5aee"
+    },
+    "SAM2_1TinyPromptEncoderFLOAT16.mlmodelc": {
+      "bytes": 2128183,
+      "files": {
+        "analytics/coremldata.bin": {
+          "bytes": 243,
+          "sha256": "8f15283658939a7aae42c0472a88a71b1bc542176a0fa583602276eaa54057d7"
+        },
+        "coremldata.bin": {
+          "bytes": 409,
+          "sha256": "86b31ce387321011b330fc1a5c612da90c2552de93cb5bdbfe83c1626f02d539"
+        },
+        "metadata.json": {
+          "bytes": 2705,
+          "sha256": "72d73b302fdcd15be07c9e8c6367d06337b74b9660810ea0e53c7aee06ca75ab"
+        },
+        "model.mil": {
+          "bytes": 23770,
+          "sha256": "0be0ed94aff56a378e2d78209ebe5f1a35a84acb7464db8a9713061c07a52644"
+        },
+        "weights/weight.bin": {
+          "bytes": 2101056,
+          "sha256": "af466cf28ef8838f409c2bfd8cc0049b9efbf9db335d60a57dbfc5160af883f2"
+        }
+      },
+      "schema": "sha256 compact sorted JSON {relative file:{bytes,sha256}}",
+      "tree_sha256": "b8074e4f45dc4c87062ba6336c380ee086083fcc0610ae6aa28d732e392a7865"
+    }
+  },
+  "note": "Development host, fixtures and pre-sign metadata are included in bundle sizes. No iOS install allocation is implied.",
+  "scratch_bundle_logical_bytes_at_manifest_capture": {
+    "fashion": 128539121,
+    "fp16": 360252649,
+    "mixed": 296640375,
+    "sam": 208268879,
+    "ui-revised": 208908899
+  }
+}

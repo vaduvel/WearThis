@@ -81,18 +81,17 @@ enum AdaptivePhotoStudio {
 
     #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
     static var guidedRefinementEnabled: Bool {
-        isResearchLab && ProcessInfo.processInfo.arguments.contains("-wearthis-lab-guided-refinement")
+        enabled && ProcessInfo.processInfo.arguments.contains("-wearthis-lab-guided-refinement")
     }
 
     @MainActor static var pendingGuidedRelease: Task<Void, Never>?
 
-    private static var isResearchLab: Bool { FashionCLIPInput.isLabBuild }
 
     static func guidedSource(_ url: URL) throws -> CGImage {
         try originalImage(url, maxDimension: 1536)
     }
 
-    static func renderGuided(_ mask: WearThisSAM2Tiny.Mask, source: CGImage) throws -> Candidate {
+    static func renderGuided(_ mask: WearThisSAM2Tiny.Mask, source: CGImage, review: [Point] = []) throws -> Candidate {
         try Task.checkCancellation()
         guard source.width == mask.originalWidth, source.height == mask.originalHeight else { throw Failure.noSubject }
         let bytes = try mask.binary()
@@ -107,7 +106,7 @@ enum AdaptivePhotoStudio {
             kCIInputBackgroundImageKey: CIImage(color: .clear).cropped(to: photo.extent),
             kCIInputMaskImageKey: CIImage(cgImage: matte)
         ])
-        return try render(cutout, source: source, instances: 1, method: .guidedResearch)
+        return try render(cutout, source: source, instances: 1, method: .guidedResearch, review: review)
     }
     #endif
 
@@ -371,7 +370,7 @@ struct AdaptivePhotoStudioSheet: View {
                     stage
                     if let candidate {
                         Picker("Fotografie pentru comparație", selection: $showCandidate) {
-                            Text(previousCutout == nil ? "Original" : "Decupaj anterior").tag(false)
+                            Text(previousCutout == nil || guidedEditing ? "Original" : "Decupaj anterior").tag(false)
                             Text("Propunere").tag(true)
                         }
                         .pickerStyle(.segmented)
@@ -515,6 +514,14 @@ struct AdaptivePhotoStudioSheet: View {
             }
             .frame(height: 260)
         }
+    }
+
+    private var guidedEditing: Bool {
+        #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+        guidedActive
+        #else
+        false
+        #endif
     }
 
     private var guidedExperimentAvailable: Bool {

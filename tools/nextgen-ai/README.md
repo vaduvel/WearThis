@@ -30,3 +30,20 @@ Scratch-only host for paired native comparisons. The build uses a different sche
 
 4. Candidate setup: use [Marqo exact conversion and Pillow preprocessing](marqo/README.md), [SAM triplet and smoke](sam/SAM_README.md), and [BiRefNet Lite locked staging](birefnet/stage_birefnet_lite.py) independently. Marqo host tensors are staged as `MarqoTensors/` and verified against their own manifest and original SHA on the phone. The Adaptive priority stage needs `sparse-anchors.json`, with each fixture ID mapped to `{"fg": [[x,y],...], "bg": [[x,y],...]}`. Run one XCT test class or method at a time; each stage restores the prior signed Lab on exit. For BiRefNet, run `BiRefNetLiteBenchTests/testCPUOnlySmoke` before `testCPUOnlyMatrix`; stop for serious thermal state, high footprint or failed single-fixture smoke. Independently confirm the original, QA and Lab wardrobe manifests match before and after the entire run.
 5. Export attachments with the runner. `score-baselines.py`, `collect-candidate-results.py` and `score-sparse-masks.py` accept private XCTest evidence and label manifests. No scripts fetch network inference or put images in a repository. The candidate artifact fetch scripts download only public model artifacts. Requested Core ML compute setting is not operation-level placement; package bytes are not OS installation allocation. Profile energy, sustained thermal, reference parity beyond synthetic inputs, and failure recovery separately before any product proposal.
+
+## Phase 2 physical runner
+
+Follow the same signed-Lab constraints as Phase 1. Build with the three supplied source additions below; the two SAM engine files are already connected to the research-only app target. Do not copy model files into project assets.
+
+```sh
+WEARTHIS_PROBE_ROOT_SOURCE="$PWD/tools/nextgen-ai/StudioIntegrationHost.swift" \
+WEARTHIS_PROBE_EXTRA_CONDITIONS=WEARTHIS_SAM_RESEARCH \
+tools/nextgen-ai/build-ios-probe.sh "$SCRATCH_BUILD" "$TEAM" \
+  "$PWD/tools/nextgen-ai/marqo/MarqoNativePreprocessor.swift" \
+  "$PWD/tools/nextgen-ai/marqo/MarqoPhase2Probe.swift" \
+  "$PWD/tools/nextgen-ai/sam/SAMGuidedPhysicalProbe.swift"
+```
+
+Generate and verify the 56 numerical references as stated in [the Marqo notes](marqo/MARQO_PHASE_2.md); stage their directory as `MarqoPhase2/` alongside the exact prototypes and one experimental Core ML variant. Stage the SAM triplet and private original-space sparse anchors in their own probe, not with all candidates. Use [the exact compiled-artifact manifest](phase2-compiled-manifests.json) to validate files; the logical package size is not the installed OS allocation. Run [the grouped launcher](run-ios-probe-group.sh) with individual class/method names to get fresh XCTest processes, per-case statuses, attachment manifests and guaranteed clean application replacement on ordinary exit. Inspect every result, including expected failed parity gates; a completed launcher alone is not a pass. Use [the Phase 2 collector](collect-phase2-results.py) against authorized scratch evidence to score the labelled development corpus and keep actual calibration/holdout separate.
+
+The signed UI host requires `-wearthis-lab-adaptive-photo`, `-wearthis-lab-guided-refinement`, one approved fixture (`-wearthis-phase2-studio=WT005` or `WT021`), its checked `StudioFixture-WTxxx.jpg`, and a fresh UUID supplied by `-wearthis-phase2-fixture-id=`. Its actual Photo Studio sheet invokes the ordinary draft or saved-image apply method in an isolated wardrobe. Cleanup is opt-in by that exact UUID (`-wearthis-phase2-clean=`); never pass any other namespace. Do not distribute fixture bytes, outputs or the scratch bundle.
