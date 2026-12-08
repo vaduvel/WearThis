@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "origin": "Marqo/marqo-fashionSigLIP",
+  "revision": "c56244cc94f92419e8369fa71efdaf403b124ce8",
+  "files": {
+    "MarqoColor-v1.json": {
+      "bytes": 1690307,
+      "sha256": "54e87cc3764ac391bdcd8c1ceca9823f324c6480edafe7620f5f20328f7815c8"
+    },
+    "MarqoFashionSigLIP-FP16.mlmodelc/analytics/coremldata.bin": {
+      "bytes": 243,
+      "sha256": "a699ba328415f1cd25ccda8bcdec9f97df6e0aa7e93f40c05bee863636684ff8"
+    },
+    "MarqoFashionSigLIP-FP16.mlmodelc/coremldata.bin": {
+      "bytes": 383,
+      "sha256": "6e9b009f97ecb1e4a6f226349038de734b864b4fac527fe2c866bc8f21afcfcf"
+    },
+    "MarqoFashionSigLIP-FP16.mlmodelc/metadata.json": {
+      "bytes": 2075,
+      "sha256": "8197cc5fe4da0ccd15484f82d73a50314cfbfd8c85c189cc68ec6ac88c5d9797"
+    },
+    "MarqoFashionSigLIP-FP16.mlmodelc/model.mil": {
+      "bytes": 139854,
+      "sha256": "0707c8b026149b31fd96838adb0bbb841fadbf6200e9c6d2e3246162a3e777ba"
+    },
+    "MarqoFashionSigLIP-FP16.mlmodelc/weights/weight.bin": {
+      "bytes": 184597568,
+      "sha256": "bb462328dbeaf8d162fb62b7ced120548ada28e2e3ee34269d7e0376280e1d6c"
+    },
+    "MarqoFashionSigLIP-prototypes.json": {
+      "bytes": 1110951,
+      "sha256": "1471fbba213c3d6d073e749b5220de272cdad36b72578f348bc390da99766776"
+    },
+    "WearThisModelNotices/Apache-2.0.txt": {
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "WearThisModelNotices/LICENSE.md": {
+      "bytes": 5622,
+      "sha256": "e10114e6e40f3d0311c401ca25245ac5ef459a43c20f976fd63f03e816f5741f"
+    },
+    "WearThisModelNotices/ModelOrigin.txt": {
+      "bytes": 585,
+      "sha256": "c63d159f721f3b4f20357e23bdc207bdd8ef5705e7a17937ebfd8cc6468a7011"
+    },
+    "WearThisModelNotices/README.ijg": {
+      "bytes": 12799,
+      "sha256": "75815e3bf6484201a3c3d17a1bbf10f2e8e3237f84df10a2357ea896db2a81d6"
+    }
+  }
+}

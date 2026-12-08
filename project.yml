@@ -1,4 +1,9 @@
 name: WearThis
+configs:
+  Debug: debug
+  Release: release
+  BetaDebug: debug
+  Beta: release
 options:
   developmentLanguage: ro
   deploymentTarget:
@@ -24,6 +29,29 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        BetaDebug:
+          PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.beta
+          MARKETING_VERSION: "1.0"
+          CURRENT_PROJECT_VERSION: "1"
+          INFOPLIST_KEY_CFBundleDisplayName: WearThis Beta
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG WEARTHIS_PRIVATE_BETA"
+          SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"
+          LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)"
+          ENABLE_USER_SCRIPT_SANDBOXING: NO
+        Beta:
+          PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.beta
+          MARKETING_VERSION: "1.0"
+          CURRENT_PROJECT_VERSION: "1"
+          INFOPLIST_KEY_CFBundleDisplayName: WearThis Beta
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: WEARTHIS_PRIVATE_BETA
+          SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"
+          LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)"
+          ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postCompileScripts:
+      - name: Stage verified Beta AI assets
+        script: /bin/bash "$SRCROOT/tools/beta/copy-bundle-assets.sh"
+        basedOnDependencyAnalysis: false
   WearThisTests:
     type: bundle.unit-test
     platform: iOS
@@ -56,3 +84,16 @@ schemes:
       targets:
         - WearThisTests
         - WearThisUITests
+  WearThis Private Beta:
+    build:
+      targets:
+        WearThis: all
+    run:
+      config: BetaDebug
+    test:
+      config: BetaDebug
+      targets:
+        - WearThisTests
+        - WearThisUITests
+    archive:
+      config: Beta

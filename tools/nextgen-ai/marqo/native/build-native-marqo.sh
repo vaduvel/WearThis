@@ -1,9 +1,9 @@
 #!/bin/bash
 set -euo pipefail
-out="${1:?usage: build-native-marqo.sh scratch-out [macosx|iphoneos]}"
+out="${1:?usage: build-native-marqo.sh scratch-out [macosx|iphoneos|iphonesimulator]}"
 sdk="${2:-iphoneos}"
 case "$sdk" in
-  macosx|iphoneos) ;;
+  macosx|iphoneos|iphonesimulator) ;;
   *) echo "Unsupported SDK: $sdk" >&2; exit 64 ;;
 esac
 cmake="${CMAKE:-cmake}"
@@ -30,6 +30,9 @@ extra=(-DCMAKE_SYSTEM_PROCESSOR=arm64)
 if [ "$sdk" = iphoneos ]; then
   extra+=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0)
   target=(-target arm64-apple-ios17.0)
+elif [ "$sdk" = iphonesimulator ]; then
+  extra+=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0)
+  target=(-target arm64-apple-ios17.0-simulator)
 else
   target=(-target arm64-apple-macos14.0)
 fi
