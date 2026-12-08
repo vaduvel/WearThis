@@ -3,6 +3,8 @@ import Accelerate
 import CoreML
 import Darwin
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 
 /// Research XCTest host only; stage each E2E/sustained method separately to
@@ -31,6 +33,40 @@ final class NextGenMarqoPhase2Probe: XCTestCase {
     @MainActor func testSustainedFashionV3() async throws { try await full("FashionCLIP-v3", sustainedSeconds:90) }
     @MainActor func testSustainedMarqoFP16() async throws { try await full("FP16", sustainedSeconds:90) }
     @MainActor func testSustainedMarqoMixed() async throws { try await full("INT8MixedDiagnostic", sustainedSeconds:90) }
+
+    @MainActor func testPreparedDisplayP3Colorants() throws {
+        let w=33,h=27
+        let rgba:[UInt8]=(0..<(w*h)).flatMap{i in
+            [UInt8((i*3)%256),UInt8((i*7)%256),UInt8((i*23)%256),UInt8(255)]
+        }
+        let url=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
+        try FileManager.default.createDirectory(at:url,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:url) }
+        func encode(_ name:CFString,_ filename:String) throws -> URL {
+            let space=try XCTUnwrap(CGColorSpace(name:name))
+            let provider=try XCTUnwrap(CGDataProvider(data:Data(rgba) as CFData))
+            let image=try XCTUnwrap(CGImage(width:w,height:h,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:w*4,
+                space:space,bitmapInfo:CGBitmapInfo(rawValue:CGBitmapInfo.byteOrder32Big.rawValue|CGImageAlphaInfo.noneSkipLast.rawValue),
+                provider:provider,decode:nil,shouldInterpolate:false,intent:.defaultIntent))
+            let file=url.appending(path:filename)
+            let dest=try XCTUnwrap(CGImageDestinationCreateWithURL(file as CFURL,UTType.jpeg.identifier as CFString,1,nil))
+            CGImageDestinationAddImage(dest,image,[kCGImageDestinationLossyCompressionQuality:0.85] as CFDictionary)
+            XCTAssertTrue(CGImageDestinationFinalize(dest))
+            return file
+        }
+        let p3=try encode(CGColorSpace.displayP3,"tagged-p3.jpg")
+        let rgb=try encode(CGColorSpace.sRGB,"tagged-srgb.jpg")
+        XCTAssertThrowsError(try MarqoNativePreprocessor.input(at:p3))
+        let actual=try MarqoNativePreprocessor.input(at:p3,layout:.preparedOpaqueJPEG)
+        let expected=try MarqoNativePreprocessor.input(at:rgb)
+        let a=actual.withUnsafeBufferPointer(ofType:Float.self){Array($0)}
+        let e=expected.withUnsafeBufferPointer(ofType:Float.self){Array($0)}
+        let diff=Self.deltas(a,e)
+        XCTAssertEqual(diff.max,0,accuracy:0.000001,
+                       "Prepared Display P3 must retain identical encoded RGB numbers")
+        try attach(["shape":[1,3,224,224],"maxAbs":diff.max,"meanAbs":diff.mean],
+                   name:"marqo-phase2-prepared-p3-layout")
+    }
 
     @MainActor private func parity(_ flavor:String,_ compute: MLComputeUnits) throws {
         let dir = try directory("MarqoPhase2")
@@ -100,6 +136,13 @@ final class NextGenMarqoPhase2Probe: XCTestCase {
         let model:MLModel?
         let provider:FashionCLIPProvider?
         let catalog:Catalog?
+        let check=ProcessInfo.processInfo.thermalState
+        guard check != .serious && check != .critical else {
+            try attach(["flavor":flavor,"rows":[],"thermalAtStart":check.rawValue,"thermalAtEnd":check.rawValue,
+                        "rowsBeforeThermalStop":true,"reason":"Serious at preflight; model not loaded"],
+                       name:"marqo-phase2-\(sustainedSeconds == nil ? "full" : "sustained")-\(flavor)")
+            throw XCTSkip("Device thermal guard at preflight")
+        }
         let loadStart=ContinuousClock.now
         var modelInitializationMs:Double?
         if isBase {
@@ -149,7 +192,7 @@ final class NextGenMarqoPhase2Probe: XCTestCase {
                 vector=obs.vector; ranked=obs.scores
             } else {
                 let pack=try autoreleasepool { () throws -> ([Float],[SemanticPrototypeScore],Double,Double) in
-                    let input=try MarqoNativePreprocessor.input(at:canonicalURL)
+                    let input=try MarqoNativePreprocessor.input(at:canonicalURL,layout:.preparedOpaqueJPEG)
                     let preMs=Self.ms(inferenceStart)
                     let begin=ContinuousClock.now
                     let values=try Self.predict(try XCTUnwrap(model),input)

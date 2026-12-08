@@ -115,6 +115,7 @@ def main(a):
     anchors=json.loads(a.anchors.read_text())
     root=a.scratch
     results={"parity":{},"photo_to_proposal":{},"sustained":{}}
+    full_docs={}
     def add(group,name,prefix):
         d=attachment(root/f"staged-{group}"/name,prefix)
         if d is not None and a.raw_output:
@@ -122,12 +123,26 @@ def main(a):
         return d
     for group,suffix in [("fp16","MarqoFP16"),("mixed","MarqoMixed"),("fashion","FashionV3")]:
         for op,slot in [("testFullImport","photo_to_proposal"),("testSustained","sustained")]:
-            if data:=add(group,op+suffix,"marqo-phase2-"):
+            data=add(group+"-repaired",op+suffix,"marqo-phase2-")
+            if data is None: data=add(group,op+suffix,"marqo-phase2-")
+            if data is not None:
                 results[slot][suffix]=summarize_full(data,labels,slot=="sustained")
+                if slot=="photo_to_proposal" and len(data["rows"])==27:
+                    full_docs[suffix]=data["rows"]
         for compute in ["GPU","CPU"]:
             test={"fp16":"testParityFP16","mixed":"testParityMixed"}.get(group)
             if test and (data:=add(group,test+compute,"marqo-phase2-parity-")):
                 results["parity"][suffix+"/"+compute]=parity(data)
+    if len(full_docs)==3:
+        keys=["originalSHA256","canonicalInputSHA256","proposedPrimaryColor","proposedSecondaryColors","paletteEstimated"]
+        matrices={m:{r["id"]:r for r in rows} for m,rows in full_docs.items()}
+        ids=set(matrices["FashionV3"])
+        assert len(ids)==27 and all(set(rows)==ids for rows in matrices.values())
+        results["same_input_color_equality"]={k:sum(
+            matrices["FashionV3"][i][k]==matrices["MarqoFP16"][i][k]==matrices["MarqoMixed"][i][k]
+            for i in ids) for k in keys}
+    if p3:=add("fp16-repaired","testPreparedDisplayP3Colorants","marqo-phase2-prepared-p3-layout"):
+        results["prepared_p3_layout"]=p3
     if data:=add("sam","testMatchedGuidedWorkload","phase2-matched-guided"):
         results["matched_guided"]=summarize_matched(data,anchors)
     if data:=add("sam","testBoundedSustainedRefinement","phase2-sustained-sam"):

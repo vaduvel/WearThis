@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreML
 import Foundation
 import ImageIO
+import UniformTypeIdentifiers
 
 /// Research-only implementation of the pinned PIL/OpenCLIP RGB squash.
 /// ImageIO decoding can differ from Pillow, notably for JPEG IDCT and profiles.
@@ -14,7 +15,9 @@ enum MarqoNativePreprocessor {
     private static let roundingBias = 1 << (shift - 1)
     private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
 
-    static func input(at url: URL) throws -> MLMultiArray {
+    enum Layout { case strictReference, preparedOpaqueJPEG }
+
+    static func input(at url: URL, layout: Layout = .strictReference) throws -> MLMultiArray {
         let options: CFDictionary = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -25,18 +28,25 @@ enum MarqoNativePreprocessor {
         else { throw Failure.unreadable }
         let orientation = (props[kCGImagePropertyOrientation] as? Int) ?? 1
         guard (1...8).contains(orientation), image.width == w, image.height == h else { throw Failure.unsupportedLayout }
-        // The incumbent prepares an opaque RGB JPEG before this stage. Direct
-        // raw research fixtures must also be opaque RGB rather than silently
-        // giving alpha, CMYK or wide-gamut inputs a non-reference conversion.
-        guard image.bitsPerComponent == 8,
-              image.colorSpace?.model == .rgb,
-              image.alphaInfo == .none || image.alphaInfo == .noneSkipLast || image.alphaInfo == .noneSkipFirst,
-              image.colorSpace?.name != CGColorSpace.displayP3
+        // The prepared JPEG may keep a Display P3 profile. Pillow/OpenCLIP reads
+        // its numeric RGB colorants, not a ColorSync conversion to sRGB. Match
+        // source and render spaces for this explicitly tagged opaque JPEG path.
+        // Leave the frozen strict reference path and its numerical gates intact.
+        guard image.bitsPerComponent == 8, let space=image.colorSpace, space.model == .rgb,
+              image.alphaInfo == .none || image.alphaInfo == .noneSkipLast || image.alphaInfo == .noneSkipFirst
         else { throw Failure.unsupportedLayout }
+        let targetSpace: CGColorSpace
+        if space.name == CGColorSpace.displayP3 {
+            guard layout == .preparedOpaqueJPEG,
+                  (CGImageSourceGetType(source) as String?) == UTType.jpeg.identifier else { throw Failure.unsupportedLayout }
+            targetSpace=space
+        } else {
+            targetSpace=sRGB
+        }
         var rgba = [UInt8](repeating: 0, count: w * h * 4)
         try rgba.withUnsafeMutableBytes { p in
             guard let cg = CGContext(data:p.baseAddress,width:w,height:h,bitsPerComponent:8,bytesPerRow:w*4,
-                                     space:sRGB,bitmapInfo:CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue)
+                                     space:targetSpace,bitmapInfo:CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue)
             else { throw Failure.unreadable }
             cg.setBlendMode(.copy)
             cg.interpolationQuality = .none
