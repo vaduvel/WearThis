@@ -47,3 +47,7 @@ Current private intake has a guided capture protocol and a 14-image preflight ex
 - [ ] Attach actual sanitized screenshots and signed-device test receipts. Log regressions against master registry IDs, rebuild at a new traceable SHA for any fix, and rerun affected journeys. Review sign-off separately for 13 Pro, standard 13, independent labels, and intended-user installation. Keep `PRIVATE_BETA_ACCEPTED` separate from `RELEASE_READY`.
 
 No criterion above is checked merely because it was exercised on an older research branch or in this readiness inspection.
+
+## If the owner plans to free a free-profile slot
+
+Do not uninstall today. Before any destructive step, inventory the actual three local wardrobes without copying or exposing photos unless the owner explicitly approves a backup for the exact app. Deleting an app can delete its on-device wardrobe, originals, edits, plans and history. Reconfirm tomorrow which library holds personal data, then preserve and verify its local backup/checksums and recovery eligibility before any removal. Only one slot is required for the isolated signed Beta; removing the other copies is unnecessary for that test. Do not treat backup existence as validated cross-bundle migration, and do not restore a legacy/QA/Lab container straight into Beta. After placement, exercise the new independent Beta with QA fixtures first and keep the original snapshot available.
