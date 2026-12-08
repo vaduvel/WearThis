@@ -54,6 +54,7 @@
 		C24EB61F16F420789468D2E5 /* FashionTasteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D454227C7B44F25C572C163 /* FashionTasteTests.swift */; };
 		C2F4009E4DF49CBE80020DFD /* FashionRecommendation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D789C7EBEEDB4C1FF7C2E765 /* FashionRecommendation.swift */; };
 		C4E6A5A6480CBA7B52DE6C32 /* OfficeReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B611E9F7E63CEA22CA4856 /* OfficeReminders.swift */; };
+		C569091BCE93EF4C0644C1DD /* MarqoBetaBatchIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB31F8193001EBCF11A3F24A /* MarqoBetaBatchIntegrationTests.swift */; };
 		CA1D9965925F71829CF1364B /* CaptureQualitySignalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A50EB998CD279F05A72AFF3 /* CaptureQualitySignalTests.swift */; };
 		D1EA55A8C790BD9B05231992 /* AdaptivePhotoStudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F674ADA0FB5D706E929011 /* AdaptivePhotoStudio.swift */; };
 		D5904EB41E4F57398E937939 /* CaptureQualitySignal.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB33512698A719ED8B4EB9F7 /* CaptureQualitySignal.swift */; };
@@ -149,6 +150,7 @@
 		E32029CC0FBBF66210309994 /* FashionToolboxTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionToolboxTests.swift; sourceTree = "<group>"; };
 		E4B342CC2C7C9B54BB3D5550 /* FashionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionControls.swift; sourceTree = "<group>"; };
 		E6E9EB51762A43B512153894 /* FashionDrafts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionDrafts.swift; sourceTree = "<group>"; };
+		EB31F8193001EBCF11A3F24A /* MarqoBetaBatchIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarqoBetaBatchIntegrationTests.swift; sourceTree = "<group>"; };
 		F184C2D367C8B77707A1AC73 /* WearThisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WearThisTests.swift; sourceTree = "<group>"; };
 		F83E9EF59CB78ACDBBFA724C /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Appearance.swift; sourceTree = "<group>"; };
 		F955186FE455219999AF476B /* FashionPacking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionPacking.swift; sourceTree = "<group>"; };
@@ -218,6 +220,7 @@
 				9D454227C7B44F25C572C163 /* FashionTasteTests.swift */,
 				E32029CC0FBBF66210309994 /* FashionToolboxTests.swift */,
 				1FB82E7A36747EB6E34D642A /* ImportAndWearHistoryTests.swift */,
+				EB31F8193001EBCF11A3F24A /* MarqoBetaBatchIntegrationTests.swift */,
 				4C326FF469E672FE25D2B02D /* MarqoBetaProviderTests.swift */,
 				19DBEB62F2D90B2E4535806B /* SmartImportTests.swift */,
 				F184C2D367C8B77707A1AC73 /* WearThisTests.swift */,
@@ -405,6 +408,7 @@
 				C24EB61F16F420789468D2E5 /* FashionTasteTests.swift in Sources */,
 				A02A24F6A76859CA1DA25F67 /* FashionToolboxTests.swift in Sources */,
 				05F62348D521AACA3B94B564 /* ImportAndWearHistoryTests.swift in Sources */,
+				C569091BCE93EF4C0644C1DD /* MarqoBetaBatchIntegrationTests.swift in Sources */,
 				35DA69D810B815334B3657C3 /* MarqoBetaProviderTests.swift in Sources */,
 				8C8E6DB7D9E4463549F4BEC8 /* SmartImportTests.swift in Sources */,
 				85A8B178DC9AD86CC3977B8F /* WearThisTests.swift in Sources */,
