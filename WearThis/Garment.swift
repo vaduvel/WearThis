@@ -140,6 +140,7 @@ struct GarmentPhotoArchive: Codable, Equatable, Sendable {
     let showsOriginal: Bool?
     let originalFraming: GarmentPhotoFraming?
     let cutoutFraming: GarmentPhotoFraming?
+    var cutoutRevision: UUID? = nil
 }
 
 struct Garment: Codable, Equatable, Identifiable, Sendable {
@@ -160,6 +161,7 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
     var priorPhotos: [GarmentPhotoArchive]?
     var originalPhotoFraming: GarmentPhotoFraming?
     var cutoutPhotoFraming: GarmentPhotoFraming?
+    var cutoutRevision: UUID?
 
     var isSold: Bool { sold == true }
     var isAvailable: Bool { unavailable != true && !isSold }
@@ -205,6 +207,7 @@ extension Garment {
         priorPhotos = try? values.decodeIfPresent([GarmentPhotoArchive].self, forKey: .priorPhotos)
         originalPhotoFraming = try? values.decodeIfPresent(GarmentPhotoFraming.self, forKey: .originalPhotoFraming)
         cutoutPhotoFraming = try? values.decodeIfPresent(GarmentPhotoFraming.self, forKey: .cutoutPhotoFraming)
+        cutoutRevision = try? values.decodeIfPresent(UUID.self, forKey: .cutoutRevision)
     }
 }
 

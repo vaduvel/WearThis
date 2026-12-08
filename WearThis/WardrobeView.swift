@@ -575,6 +575,7 @@ struct GarmentEditor: View {
     @State private var confirmClose = false
     @State private var showComparison = false
     @State private var showPhotoActions = false
+    @State private var adaptiveStudio = false
     @State private var framingSession: PhotoFramingSession?
     @State private var showDetails = false
     @State private var message: String?
@@ -687,6 +688,17 @@ struct GarmentEditor: View {
                 selection = nil
                 Task { await loadPhoto(.library(selected)) }
             }
+            .sheet(isPresented: $adaptiveStudio) {
+                if let source = store.exactPhotoSource(for: existing) {
+                    AdaptivePhotoStudioSheet(source: source,
+                        previousCutout: store.hasPhotoCutout(for: existing)
+                            ? store.photoDisplayURL(for: existing, thumbnail: false, showsOriginal: false) : nil,
+                        canPair: existing.category == .shoes) { candidate in
+                            try store.applyPhotoRefinement(candidate, to: existing)
+                            dismiss()
+                        }
+                }
+            }
             .sheet(item: $framingSession) { session in
                 PhotoFramingEditor(session: session) { updated in
                     var edited = garment
@@ -772,6 +784,12 @@ struct GarmentEditor: View {
                 .frame(minHeight: 44)
         }
         .accessibilityIdentifier("garment-photo-actions")
+        if AdaptivePhotoStudio.enabled, showPhotoActions, existing.photoID != nil {
+            Button("Îmbunătățește decupajul", systemImage: "viewfinder") { adaptiveStudio = true }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("wardrobe-adaptive-photo")
+                .disabled(working || hasUnsavedChanges)
+        }
         if showPhotoActions || working || startAnalysis {
         SmartImportCard {
             if working { ProgressView("Analizăm fotografia…").frame(minHeight: 44) }

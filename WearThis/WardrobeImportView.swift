@@ -137,7 +137,7 @@ struct WardrobeImportView: View {
                     Text("Fotografiază o piesă")
                         .font(WearStyle.editorialTitle)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Pe umeraș sau pe pat. O singură haină în cadru, cu lumină naturală dacă se poate.")
+                    Text("Încadrează haina întreagă. Folosește un umeraș sau un fundal simplu, contrastant, cu lumină uniformă.")
                         .foregroundStyle(WearStyle.editorialSecondary)
                 }
                 .multilineTextAlignment(.center)
@@ -146,6 +146,8 @@ struct WardrobeImportView: View {
                 HStack(spacing: 10) { photoGuide }
                 VStack(spacing: 10) { photoGuide }
             }
+            Text("Fotografiază o singură haină sau o pereche de încălțăminte. Evită așternuturile cu model și obiectele suprapuse.")
+                .font(.footnote).foregroundStyle(WearStyle.editorialSecondary)
             sourceButtons
         }
         .padding(20)
@@ -161,7 +163,7 @@ struct WardrobeImportView: View {
 
     @ViewBuilder private var photoGuide: some View {
         guideTile("Pe umeraș", symbol: "hanger")
-        guideTile("Pe o suprafață", symbol: "tshirt")
+        guideTile("Pe fundal simplu", symbol: "tshirt")
     }
 
     private func guideTile(_ title: String, symbol: String) -> some View {
@@ -551,6 +553,7 @@ private struct SmartImportEntryReview: View {
     @State private var replacement: PhotosPickerItem?
     @State private var takingPhoto = false
     @State private var showComparison = false
+    @State private var adaptiveStudio = false
 
     var body: some View {
         if let entry = batch.entry(id) {
@@ -597,6 +600,12 @@ private struct SmartImportEntryReview: View {
                         .frame(maxWidth: .infinity, minHeight: 144)
                         .accessibilityIdentifier("import-single-progress")
                 }
+                if AdaptivePhotoStudio.enabled, entry.photo != nil {
+                    Button("Îmbunătățește decupajul", systemImage: "viewfinder") { adaptiveStudio = true }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("import-adaptive-photo")
+                        .disabled(batch.isWorking)
+                }
                 if entry.image != nil {
                     if entry.category == .unknown {
                         Text("Alege categoria ca să poți adăuga piesa.")
@@ -619,6 +628,14 @@ private struct SmartImportEntryReview: View {
                     GarmentAttributeFields(draft: draftBinding(entry))
                 }
                 photoActions(entry)
+            }
+            .sheet(isPresented: $adaptiveStudio) {
+                if let current = batch.entry(id), let photo = current.photo {
+                    AdaptivePhotoStudioSheet(source: photo.originalSourceURL ?? photo.original.full,
+                                             previousCutout: photo.cutout?.full, canPair: current.category == .shoes) {
+                        try batch.applyCutout($0, to: id)
+                    }
+                }
             }
             .onChange(of: replacement) { _, new in
                 guard let new else { return }

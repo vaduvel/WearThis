@@ -428,7 +428,7 @@ final class WardrobeStore: TasteLearning {
     func photoDisplayURL(for garment: Garment, thumbnail: Bool = true, showsOriginal: Bool? = nil) -> URL? {
         guard let id = garment.photoID else { return nil }
         if (showsOriginal ?? garment.photoShowsOriginal) == false {
-            let derived = cutoutURL(id: id, thumbnail: thumbnail)
+            let derived = cutoutURL(id: id, thumbnail: thumbnail, revision: garment.cutoutRevision)
             if FileManager.default.fileExists(atPath: derived.path) { return derived }
         }
         return photoURL(id: id, thumbnail: thumbnail)
@@ -436,7 +436,48 @@ final class WardrobeStore: TasteLearning {
 
     func hasPhotoCutout(for garment: Garment) -> Bool {
         guard let id = garment.photoID, garment.photoShowsOriginal != nil else { return false }
-        return FileManager.default.fileExists(atPath: cutoutURL(id: id, thumbnail: false).path)
+        return FileManager.default.fileExists(atPath: cutoutURL(id: id, thumbnail: false, revision: garment.cutoutRevision).path)
+    }
+
+    func exactPhotoSource(for garment: Garment) -> URL? {
+        guard let id = garment.photoID else { return nil }
+        let source = originalSourceURL(id: id)
+        if FileManager.default.fileExists(atPath: source.path) { return source }
+        return photoURL(for: garment, thumbnail: false)
+    }
+
+    /// New immutable derivative URLs prevent cached views from showing stale cutouts.
+    /// The manifest switches only after both derivatives exist.
+    func applyPhotoRefinement(_ candidate: AdaptivePhotoStudio.Candidate, to garment: Garment) throws {
+        var next = data
+        guard let index = next.garments.firstIndex(where: { $0.id == garment.id && $0.photoID == garment.photoID
+            && $0.cutoutRevision == garment.cutoutRevision }),
+              let photoID = next.garments[index].photoID else { throw CocoaError(.fileReadNoSuchFile) }
+        let revision = UUID()
+        let full = cutoutURL(id: photoID, thumbnail: false, revision: revision)
+        let small = cutoutURL(id: photoID, thumbnail: true, revision: revision)
+        let thumbnail = try GarmentImages.thumbnail(from: candidate.png, preserveAlpha: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        do {
+            try candidate.png.write(to: full, options: .atomic)
+            try thumbnail.write(to: small, options: .atomic)
+            next.garments[index].cutoutRevision = revision
+            next.garments[index].cutoutPhotoFraming = nil
+            next.garments[index].photoShowsOriginal = false
+            // The classifier and manually confirmed fields still refer to the unchanged original.
+            if let original = try? Data(contentsOf: photoURL(id: photoID, thumbnail: false), options: .mappedIfSafe) {
+                next.fashionProfiles[garment.id] = GarmentImages.profile(photoID: photoID, data: original,
+                    palette: candidate.palette, estimated: candidate.palette.isEmpty)
+            }
+            try commit(next)
+        } catch {
+            for file in [small, full] { try? FileManager.default.removeItem(at: file) }
+            throw error
+        }
+        for isSmall in [true, false] {
+            let outdated = cutoutURL(id: photoID, thumbnail: isSmall, revision: garment.cutoutRevision)
+            try? FileManager.default.removeItem(at: outdated)
+        }
     }
 
     func canRestorePriorPhoto(for garment: Garment) -> Bool {
@@ -463,6 +504,7 @@ final class WardrobeStore: TasteLearning {
         updated.garments[index].photoShowsOriginal = restored.showsOriginal
         updated.garments[index].originalPhotoFraming = restored.originalFraming
         updated.garments[index].cutoutPhotoFraming = restored.cutoutFraming
+        updated.garments[index].cutoutRevision = restored.cutoutRevision
         for field in (updated.garments[index].attributeProvenance ?? [:]).keys {
             updated.garments[index].attributeProvenance?[field]?.original = nil
         }
@@ -608,6 +650,7 @@ final class WardrobeStore: TasteLearning {
         }
         if photo != nil {
             if let photoID { try ensureNewPhotoID(photoID) }
+            updatedGarment.cutoutRevision = nil
             updatedGarment.photoShowsOriginal = cutout == nil ? nil : (showsOriginal ?? false)
         } else {
             updatedGarment.photoShowsOriginal = previous?.photoShowsOriginal.map { showsOriginal ?? $0 }
@@ -809,11 +852,12 @@ final class WardrobeStore: TasteLearning {
 
     private func archivedPhoto(_ garment: Garment, id: UUID) -> GarmentPhotoArchive {
         .init(id: id, digest: garment.photoDigest, showsOriginal: garment.photoShowsOriginal,
-              originalFraming: garment.originalPhotoFraming, cutoutFraming: garment.cutoutPhotoFraming)
+              originalFraming: garment.originalPhotoFraming, cutoutFraming: garment.cutoutPhotoFraming, cutoutRevision: garment.cutoutRevision)
     }
 
-    private func cutoutURL(id: UUID, thumbnail: Bool) -> URL {
-        directory.appending(path: "\(id.uuidString)-cutout-v1\(thumbnail ? "-thumb" : "").png")
+    private func cutoutURL(id: UUID, thumbnail: Bool, revision: UUID? = nil) -> URL {
+        let identity = revision.map { "-adaptive-\($0.uuidString)" } ?? ""
+        return directory.appending(path: "\(id.uuidString)-cutout-v1\(identity)\(thumbnail ? "-thumb" : "").png")
     }
 
     private func originalSourceURL(id: UUID) -> URL {
@@ -847,7 +891,10 @@ final class WardrobeStore: TasteLearning {
     }
 
     private func removePhotos(id: UUID) {
-        for url in allPhotoURLs(id: id) { try? FileManager.default.removeItem(at: url) }
+        let variants = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for url in allPhotoURLs(id: id) + variants.filter({ $0.lastPathComponent.hasPrefix("\(id.uuidString)-cutout-v1-adaptive-") && $0.pathExtension == "png" }) {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     private func recurringPlan(for updated: WearThisData, today: CalendarDay) -> [PlannedLook] {

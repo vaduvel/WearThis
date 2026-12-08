@@ -68,10 +68,11 @@ struct StagedGarmentPhoto: Sendable {
     let palette: [FashionSwatch]
     let paletteEstimated: Bool
     let cutoutNeedsReview: Bool
-    let revision = UUID()
+    let revision: UUID
     let digest: String
 
-    init(_ prepared: PreparedGarmentPhoto, in workspace: URL) throws {
+    init(_ prepared: PreparedGarmentPhoto, in workspace: URL, revision: UUID = UUID()) throws {
+        self.revision = revision
         directory = workspace.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         palette = prepared.palette
         paletteEstimated = prepared.paletteEstimated
@@ -219,6 +220,30 @@ final class GarmentImportBatch {
         var garment = entries[index].draft.garment
         garment.seasons = seasons
         entries[index].draft.edit(garment)
+    }
+
+    func applyCutout(_ candidate: AdaptivePhotoStudio.Candidate, to id: UUID) throws {
+        guard AdaptivePhotoStudio.enabled, !isWorking, let index = index(of: id),
+              let prior = entries[index].photo else { throw CocoaError(.fileReadNoSuchFile) }
+        let original = try Data(contentsOf: prior.original.full, options: .mappedIfSafe)
+        let source = try prior.originalSourceURL.map { try Data(contentsOf: $0, options: .mappedIfSafe) }
+        let prepared = PreparedGarmentPhoto(original: original, cutout: candidate.png, palette: candidate.palette,
+                                            paletteEstimated: candidate.palette.isEmpty, sourceBytes: source)
+        let photo = try StagedGarmentPhoto(prepared, in: directory, revision: prior.revision)
+        guard photo.cutout != nil else {
+            try? FileManager.default.removeItem(at: photo.directory)
+            throw CocoaError(.fileWriteUnknown)
+        }
+        // Keep original-image category evidence and preserve every manual/user-confirmed field.
+        if let old = entries[index].draft.assessment {
+            let updated = GarmentPhotoAssessment(evidence: old.evidence, scores: old.scores, palette: photo.palette,
+                paletteEstimated: photo.paletteEstimated, history: old.history,
+                correctionPredictions: old.correctionPredictions, modelFailed: old.modelFailed)
+            entries[index].draft.updateAssessment(updated, apply: true)
+        }
+        entries[index].photo = photo
+        entries[index].useOriginal = false
+        try? FileManager.default.removeItem(at: prior.directory)
     }
 
     func setOriginal(_ original: Bool, for id: UUID) {

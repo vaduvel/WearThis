@@ -17,8 +17,12 @@ struct WearThisApp: App {
         let arguments = ProcessInfo.processInfo.arguments
         if FashionCLIPInput.isLabBuild {
             let variant = "v3-color-\(FashionCLIPInput.labColorPolicy.rawValue)-pair-\(FashionCLIPInput.experimentalPairPreviewEnabled ? "candidate" : "baseline")"
+            let prefix = "-wearthis-adaptive-test-store="
+            let testID = AdaptivePhotoStudio.enabled ? arguments.first { $0.hasPrefix(prefix) }
+                .flatMap { UUID(uuidString: String($0.dropFirst(prefix.count))) } : nil
+            let namespace = testID.map { "adaptive-qa-\($0.uuidString)" } ?? variant
             let directory = URL.applicationSupportDirectory.appending(path: "WearThisLab", directoryHint: .isDirectory)
-                .appending(path: variant, directoryHint: .isDirectory)
+                .appending(path: namespace, directoryHint: .isDirectory)
             return WardrobeStore(directory: directory,
                                  importProvider: FashionCLIPProvider(enabled: true, reclaimModelWhenIdle: true))
         }
