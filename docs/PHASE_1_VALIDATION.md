@@ -1,0 +1,12 @@
+# WearThis product completion, Phase 1
+
+Accepted planning baseline: `85ef292e6f30bf3d95e1631c384b537bd1964705`, with app source from `0c63cb940d693a520521aa4e1705ba482bc04439`. Results below distinguish the standard simulator suite, tested source/component and staged Lab-only test harness. They are not a signed standard release or independent review of model quality. No experiment was enabled and there is no replacement of the existing Vision or FashionCLIP pipeline.
+
+## Evidence added in this cycle
+
+- The carried PR #4 regression exercises the separate Today scroll and sticky-wear regions, opens/stops comparison with locked trousers, uses the stable chosen-alternative identifier, checks no implicit wear record, and reaches Wardrobe using the prior asserted visibility rules. See the [reconciliation inventory](BRANCH_RECONCILIATION_REPORT.md) for all three patch pairs.
+- Data integrity: a populated fixture now exercises ready-batch transactional rollback after a missing second image, checking every existing file byte-for-byte, stable wear and plan data, and idempotent retry. Legacy dated-wear migration now tests the real file-backed store, two loads and the unchanged original and source photo revision.
+- The batch-cap fixture attempts 25 distinct photos, processes at most 24, saves 23 good images, retries the one simulated failed input once, and checks all 24 unique IDs after relaunch. A test of stored failure recovery is not a physical 24-photo throughput measurement.
+- Native refined NEW item: on physical iPhone 13 Pro an isolated, model-free Lab scratch host opened the actual Photo Studio component directly with one approved fixture, applied a Vision candidate, saved via the real batch/store, and reopened after process termination. The fixture's unchanged delivered SHA-256, canonical original, RGBA PNG and thumbnail, and selected derivative were checked. The scratch host is not distributed, does not turn on the Adaptive launch flag, and exposes only isolated test data.
+- Gesture investigation: with pair selection active, a swipe starting on the image moved the image and its one marker upward 360 screenshot pixels. Marker area stayed exactly 708 pixels, no second marker was created and no inference/failure message appeared in this attempt. That does not prove the old post-Undo sequence is impossible. Do not claim a fix from a non-reproduction.
+- The [next-generation AI research registry](NEXT_GENERATION_AI_RESEARCH.md) contains nine research-only candidates; no candidate was acquired or tested.

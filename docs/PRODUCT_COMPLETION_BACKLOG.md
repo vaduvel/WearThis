@@ -9,7 +9,7 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | ID | Priority | Dependencies | Action and acceptance |
 | --- | --- | --- | --- |
 | WT-WARD-01 | P0 | WT-WARD-12 | Import actual photo with no category, confirm one garment and verify photo/attributes after offline relaunch |
-| WT-WARD-02 | P0 | WT-WARD-01, WT-WARD-12 | Run repeated cold/warm 1-, 20- and 24-photo imports; collect latency, peak/waveform, failure rate and main-thread hangs; exercise mixed failure edits, background/resume and selective confirmation with no retry duplicates |
+| WT-WARD-02 | P0 | WT-WARD-01, WT-WARD-12 | Phase 1 passed synthetic 24/25 cap, selective save, one retry and reopen. Still capture physical cold/warm 1-, 20-, 24-photo throughput, background/resume, peak memory and failure handling. |
 | WT-WARD-03 | P0 | WT-WARD-01 | Select one and multiple real photos, cancel with no write and verify delivered bytes and present saved images offline |
 | WT-WARD-04 | P0 | WT-WARD-01, WT-WARD-03 | On physical target exercise allow/deny, capture, cancel and retake; check orientation and retention after relaunch |
 | WT-WARD-05 | P1 | WT-WARD-12 | Find accented/unaccented terms and combine category/season/wear/collection with a populated wardrobe |
@@ -19,7 +19,7 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | WT-WARD-09 | P0 | WT-WARD-12 | Confirm duplicate and distinct outfits across dates, undo one, verify exact counts and unchanged remaining history after relaunch |
 | WT-WARD-10 | P0 | WT-WARD-08, WT-WARD-12 | Recategorize a used piece, retain compatible/manual fields and stable IDs, keep invalid look on date until explicit repair |
 | WT-WARD-11 | P0 | WT-WARD-02, WT-WARD-12 | Exact repeats warn in batch and across wardrobe; keep/discard explicit; document manual handling of near duplicates |
-| WT-WARD-12 | P0 | — | Upgrade old/populated/faulted stores; verify stable relationship IDs and original hashes; prove safe rollback or block downgrade with a verified backup when newer subtype enum values exist |
+| WT-WARD-12 | P0 | — | Phase 1 passed legacy on-disk read/reopen and populated byte-exact rollback. Remaining: standard signed upgrade/downgrade, interruption/backup matrix and safe block for unsupported new enum values. |
 
 ## Smart Import
 
@@ -43,7 +43,7 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | --- | --- | --- | --- |
 | WT-PHOTO-01 | P0 | WT-WARD-03 | Evaluate independently outlined masks for retained background, missing garment and transparency, with abstention and controls |
 | WT-PHOTO-02 | P0 | WT-PHOTO-01 | Verify RGB/alpha on full and thumbnail across thin fabric, hard light and variable background; verify original/MIME fallback |
-| WT-PHOTO-03 | P0 | WT-PHOTO-02 | Compare original and delivered hashes for unedited, edited, camera and legacy cases and test corrupt derivatives |
+| WT-PHOTO-03 | P0 | WT-PHOTO-02 | Phase 1 new refined item retained source SHA, original and derived files after relaunch. Check camera-delivered and legacy rows, corrupt derivation and approved candidate product route before promotion. |
 | WT-PHOTO-04 | P1 | WT-PHOTO-02, WT-PHOTO-03 | Change separate positions, replace, restore, reopen and compare source hashes/masks plus old evidence invalidation |
 | WT-PHOTO-05 | P1 | WT-PHOTO-01, WT-PHOTO-03 | Compare blind masks and runtime support across models, keep compare-only unless independently superior |
 | WT-PHOTO-06 | P1 | WT-PHOTO-01, WT-PHOTO-03 | Keep out of default; confirm memory safety and independently better edges if proposing promotion |
@@ -52,8 +52,8 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | WT-PHOTO-09 | P2 | WT-PHOTO-07 | On supported device with ready assets perform positive/negative edits and undo, compare mask and timing, verify missing-asset fallback offline |
 | WT-PHOTO-10 | P1 | WT-PHOTO-05, WT-PHOTO-06, WT-PHOTO-07, WT-PHOTO-08, WT-PHOTO-09 | Compare frozen policy and controls on independent labels; never replace by availability alone; keep auto disabled without owner gate |
 | WT-PHOTO-11 | P1 | WT-PHOTO-03, WT-PHOTO-04, WT-WARD-12 | Persist across native relaunch, preserve entire identity graph/confirmed fields and bound derivative storage |
-| WT-PHOTO-12 | P1 | WT-PHOTO-11 | Snapshot files, cancel and interrupt; verify originals unchanged and restore/undo leave reachable working state incl. no assets |
-| WT-PHOTO-13 | P1 | WT-PHOTO-08, WT-PHOTO-11 | Prove only explicit new draft suggestions change and untouched manual attributes persist after relaunch |
+| WT-PHOTO-12 | P1 | WT-PHOTO-11 | Phase 1 basic image-origin swipe preserved selection. Retest exact pair-preview → Undo → swipe repeatedly with assistive touch and test other cancellation/undo and asset-loss scenarios; no speculative fix. |
+| WT-PHOTO-13 | P1 | WT-PHOTO-08, WT-PHOTO-11 | Phase 1 verified new refined derivation persisted; retain manual fields and verify independent palette/false-accent behavior before any promotion. |
 | WT-PHOTO-14 | P1 | WT-PHOTO-01 | Verify native copy, cancel/skip, accessibility and garment guidance comprehension in moderated photo sessions |
 | WT-PHOTO-15 | P1 | WT-PHOTO-01, WT-PHOTO-03 | Native mixed controls confirm original-first behavior, texture/clipping rejection, preserved pale edges and safe color abstention before any result is suggested without review |
 
