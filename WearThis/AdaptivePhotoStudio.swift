@@ -17,6 +17,9 @@ enum AdaptivePhotoStudio {
 
     enum Method: String, Sendable {
         case highResolution, selective, pair, iterative, subjectLift
+        #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+        case guidedResearch
+        #endif
 
         var title: String {
             switch self {
@@ -25,6 +28,9 @@ enum AdaptivePhotoStudio {
             case .pair: "Pereche selectată"
             case .iterative: "Zone selectate"
             case .subjectLift: "Subiect VisionKit"
+            #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+            case .guidedResearch: "Decupaj îmbunătățit"
+            #endif
             }
         }
     }
@@ -49,6 +55,14 @@ enum AdaptivePhotoStudio {
         let palette: [FashionSwatch]
         let diagnostics: Diagnostics?
         var reviewAlpha: [Double] = []
+
+        var imageOnly: Bool {
+            #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+            method == .guidedResearch
+            #else
+            false
+            #endif
+        }
     }
 
     enum Failure: LocalizedError {
@@ -64,6 +78,38 @@ enum AdaptivePhotoStudio {
             }
         }
     }
+
+    #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+    static var guidedRefinementEnabled: Bool {
+        isResearchLab && ProcessInfo.processInfo.arguments.contains("-wearthis-lab-guided-refinement")
+    }
+
+    @MainActor static var pendingGuidedRelease: Task<Void, Never>?
+
+    private static var isResearchLab: Bool { FashionCLIPInput.isLabBuild }
+
+    static func guidedSource(_ url: URL) throws -> CGImage {
+        try originalImage(url, maxDimension: 1536)
+    }
+
+    static func renderGuided(_ mask: WearThisSAM2Tiny.Mask, source: CGImage) throws -> Candidate {
+        try Task.checkCancellation()
+        guard source.width == mask.originalWidth, source.height == mask.originalHeight else { throw Failure.noSubject }
+        let bytes = try mask.binary()
+        guard let storage = CGDataProvider(data: Data(bytes) as CFData),
+              let matte = CGImage(width: source.width, height: source.height, bitsPerComponent: 8,
+                  bitsPerPixel: 8, bytesPerRow: source.width, space: CGColorSpaceCreateDeviceGray(),
+                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: storage,
+                  decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        else { throw Failure.noSubject }
+        let photo = CIImage(cgImage: source)
+        let cutout = photo.applyingFilter("CIBlendWithMask", parameters: [
+            kCIInputBackgroundImageKey: CIImage(color: .clear).cropped(to: photo.extent),
+            kCIInputMaskImageKey: CIImage(cgImage: matte)
+        ])
+        return try render(cutout, source: source, instances: 1, method: .guidedResearch)
+    }
+    #endif
 
     static func originalImage(_ url: URL, maxDimension: Int = 2048) throws -> CGImage {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
@@ -309,6 +355,12 @@ struct AdaptivePhotoStudioSheet: View {
     @State private var showLift = false
     @State private var task: Task<Void, Never>?
     @State private var preview: UIImage?
+    #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+    @State private var guidedActive = false
+    @State private var guidedSession: SAMRefinementSession?
+    @State private var guidedImage: CGImage?
+    @State private var guidedRequest: UUID?
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -333,23 +385,37 @@ struct AdaptivePhotoStudioSheet: View {
                     if working { ProgressView("Pregătim decupajul…").accessibilityIdentifier("adaptive-progress") }
                     if let message { Text(message).font(.footnote).accessibilityIdentifier("adaptive-message") }
                     Group {
-                        action("Compară cu Vision", "viewfinder", "adaptive-vision") {
+                        #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+                        if AdaptivePhotoStudio.guidedRefinementEnabled && !guidedActive {
+                            action("Îmbunătățește decupajul", "wand.and.stars", "adaptive-guided-refine") {
+                                reset()
+                                guidedActive = true
+                                setTool(.add)
+                            }
+                        }
+                        #endif
+                        action(guidedExperimentAvailable ? "Compară cu decupajul automat" : "Compară cu Vision", "viewfinder", "adaptive-vision") {
+                            exitGuided()
                             points.removeAll()
                             run(mode: .highResolution, marks: [])
                         }
-                        action("Compară cu Subject Lift", "person.crop.rectangle", "adaptive-lift") {
+                        action(guidedExperimentAvailable ? "Alege subiectul" : "Compară cu Subject Lift", "person.crop.rectangle", "adaptive-lift") {
                             task?.cancel()
+                            exitGuided()
                             points.removeAll()
                             message = nil
                             working = true
                             tool = .original
                             showLift = true
                         }
-                        action("Selectează haina", "scope", "adaptive-select") { setTool(.select) }
+                        action("Selectează haina", "scope", "adaptive-select") {
+                            exitGuided()
+                            setTool(.select)
+                        }
                         if canPair {
                             action("Selectează perechea de încălțăminte", "shoeprints.fill", "adaptive-pair") { setTool(.pair) }
                         }
-                        if #available(iOS 27, *) {
+                        if canShowRefinementPoints {
                             action("Adaugă zonă", "plus.circle", "adaptive-add") { setTool(.add) }
                             action("Elimină zonă", "minus.circle", "adaptive-remove") { setTool(.remove) }
                         }
@@ -367,11 +433,14 @@ struct AdaptivePhotoStudioSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .background(WearStyle.editorialCanvas.ignoresSafeArea())
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Anulează") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Anulează") { reset(); dismiss() }
+                        .accessibilityIdentifier("adaptive-cancel")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Aplică decupajul") {
                         guard let candidate else { return }
-                        do { try apply(candidate); dismiss() }
+                        do { try apply(candidate); reset(); dismiss() }
                         catch { message = error.localizedDescription }
                     }
                     .disabled(candidate == nil || working || !showCandidate)
@@ -380,7 +449,14 @@ struct AdaptivePhotoStudioSheet: View {
             }
         }
         .tint(WearStyle.editorialAccent)
-        .onDisappear { task?.cancel() }
+        .onDisappear { task?.cancel(); exitGuided() }
+        #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            guard guidedActive else { return }
+            reset()
+            message = "Decupajul nu a fost aplicat. Poți încerca din nou sau păstra originalul."
+        }
+        #endif
         .task {
             do {
                 let source = source
@@ -441,6 +517,83 @@ struct AdaptivePhotoStudioSheet: View {
         }
     }
 
+    private var guidedExperimentAvailable: Bool {
+        #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+        AdaptivePhotoStudio.guidedRefinementEnabled
+        #else
+        false
+        #endif
+    }
+
+    private var canShowRefinementPoints: Bool {
+        #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+        if guidedActive { return true }
+        #endif
+        if #available(iOS 27, *) { return true }
+        return false
+    }
+
+    private func exitGuided() {
+        #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+        guidedRequest = nil
+        guidedImage = nil
+        guidedActive = false
+        if let session = guidedSession {
+            guidedSession = nil
+            let previous = AdaptivePhotoStudio.pendingGuidedRelease
+            AdaptivePhotoStudio.pendingGuidedRelease = Task {
+                await previous?.value
+                await session.release()
+            }
+        }
+        #endif
+    }
+
+    #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+    private func runGuided(previous: [Point]) {
+        task?.cancel()
+        let id = UUID()
+        guidedRequest = id
+        working = true
+        showCandidate = false
+        message = nil
+        let session = guidedSession ?? SAMRefinementSession(compiledModels: Bundle.main.resourceURL)
+        guidedSession = session
+        let cached = guidedImage
+        let marks = points.map { WearThisSAM2Tiny.Point(x: $0.x, y: $0.y, positive: $0.include) }
+        let source = source
+        task = Task {
+            do {
+                await AdaptivePhotoStudio.pendingGuidedRelease?.value
+                try Task.checkCancellation()
+                let image: CGImage
+                if let cached { image = cached }
+                else {
+                    image = try await Task.detached(priority: .userInitiated) { try AdaptivePhotoStudio.guidedSource(source) }.value
+                    try Task.checkCancellation()
+                    try await session.prepare(image: image)
+                    guard guidedRequest == id else { return }
+                    guidedImage = image
+                }
+                let generated = try await session.refine(points: marks)
+                try Task.checkCancellation()
+                let worker = Task.detached(priority: .userInitiated) { try AdaptivePhotoStudio.renderGuided(generated.mask, source: image) }
+                let output = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
+                guard guidedRequest == id, !Task.isCancelled else { return }
+                candidate = output
+                working = false
+                showCandidate = true
+            } catch {
+                guard guidedRequest == id, !Task.isCancelled else { return }
+                points = previous
+                working = false
+                showCandidate = candidate != nil
+                message = "Nu am putut îmbunătăți decupajul. Încearcă alt punct sau păstrează originalul."
+            }
+        }
+    }
+    #endif
+
     private func action(_ title: String, _ symbol: String, _ identifier: String, operation: @escaping () -> Void) -> some View {
         Button(action: operation) {
             Label(title, systemImage: symbol)
@@ -451,7 +604,22 @@ struct AdaptivePhotoStudioSheet: View {
     }
 
     private func setTool(_ value: Tool) {
+        #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+        if guidedActive {
+            if tool == .pair, points.count == 1, value == .add || value == .remove {
+                message = "Marchează și a doua piesă sau anulează selecția perechii."
+                return
+            }
+            if value == .pair {
+                points.removeAll()
+                candidate = nil
+            }
+        } else {
+            if value == .select || value == .pair || tool == .select || tool == .pair { points.removeAll() }
+        }
+        #else
         if value == .select || value == .pair || tool == .select || tool == .pair { points.removeAll() }
+        #endif
         tool = value
         showCandidate = false
         message = switch value {
@@ -472,12 +640,28 @@ struct AdaptivePhotoStudioSheet: View {
             points = [point]
             run(mode: .selective, marks: points)
         case .pair:
-            if points.count == 2 { points.removeAll() }
+            if points.count == 2 { points.removeAll(); candidate = nil }
             points.append(point)
-            if points.count == 2 { run(mode: .pair, marks: points) }
+            if points.count == 2 {
+                #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+                if guidedActive {
+                    runGuided(previous: Array(points.dropLast()))
+                    return
+                }
+                #endif
+                run(mode: .pair, marks: points)
+            }
         case .add, .remove:
             guard points.count < 13 else { message = AdaptivePhotoStudio.Failure.tooManyPoints.errorDescription; return }
             guard point.include || !points.isEmpty else { message = "Marchează mai întâi o zonă a hainei."; return }
+            #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+            if guidedActive {
+                let previous = points
+                points.append(point)
+                runGuided(previous: previous)
+                return
+            }
+            #endif
             points.append(point)
             run(mode: .iterative, marks: points)
         }
@@ -485,6 +669,20 @@ struct AdaptivePhotoStudioSheet: View {
 
     private func undo() {
         guard !points.isEmpty else { return }
+        #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
+        if guidedActive {
+            let previous = points
+            points.removeLast()
+            if points.isEmpty || tool == .pair {
+                candidate = nil
+                showCandidate = false
+                message = nil
+            } else {
+                runGuided(previous: previous)
+            }
+            return
+        }
+        #endif
         points.removeLast()
         candidate = nil
         showCandidate = false
@@ -495,6 +693,7 @@ struct AdaptivePhotoStudioSheet: View {
 
     private func reset() {
         task?.cancel()
+        exitGuided()
         showLift = false
         working = false
         tool = .original

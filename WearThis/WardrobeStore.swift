@@ -465,7 +465,8 @@ final class WardrobeStore: TasteLearning {
             next.garments[index].cutoutPhotoFraming = nil
             next.garments[index].photoShowsOriginal = false
             // The classifier and manually confirmed fields still refer to the unchanged original.
-            if let original = try? Data(contentsOf: photoURL(id: photoID, thumbnail: false), options: .mappedIfSafe) {
+            if !candidate.imageOnly,
+               let original = try? Data(contentsOf: photoURL(id: photoID, thumbnail: false), options: .mappedIfSafe) {
                 next.fashionProfiles[garment.id] = GarmentImages.profile(photoID: photoID, data: original,
                     palette: candidate.palette, estimated: candidate.palette.isEmpty)
             }

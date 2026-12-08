@@ -1,3 +1,4 @@
+#if os(macOS) || PFIE_EVALUATION || WEARTHIS_SAM_RESEARCH
 import Foundation
 import CoreGraphics
 import CoreML
@@ -192,3 +193,5 @@ public final class WearThisSAM2Tiny {
                     score: scores[best], scores: scores)
     }
 }
+
+#endif

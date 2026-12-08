@@ -33,6 +33,9 @@ import SwiftUI
 }
 """)
 PY
+if [ -n "${WEARTHIS_PROBE_ROOT_SOURCE:-}" ]; then
+  cp "$WEARTHIS_PROBE_ROOT_SOURCE" WearThis/WearThisApp.swift
+fi
 cat "$root/tools/nextgen-ai/FashionVisionDeviceProbe.swift" >> WearThisTests/SmartImportTests.swift
 # Optional scratch-only additions are compiled, never applied to the standard project.
 if [ "$#" -gt 2 ]; then
@@ -44,6 +47,6 @@ if [ "$#" -gt 2 ]; then
 fi
 xcodebuild -project WearThis.xcodeproj -scheme WearThis -configuration Debug -destination generic/platform=iOS \
   -parallel-testing-enabled NO -jobs 3 -derivedDataPath "$out/derived" \
-  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG WEARTHIS_LAB PFIE_EVALUATION' CURRENT_PROJECT_VERSION=3 \
+  "SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG WEARTHIS_LAB PFIE_EVALUATION ${WEARTHIS_PROBE_EXTRA_CONDITIONS:-}" CURRENT_PROJECT_VERSION=3 \
   "DEVELOPMENT_TEAM=$team" CODE_SIGN_STYLE=Automatic 'CODE_SIGN_IDENTITY=Apple Development' \
   '-only-testing:WearThisTests' build-for-testing > "$out/build.log" 2>&1

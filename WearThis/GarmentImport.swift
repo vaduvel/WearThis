@@ -227,15 +227,17 @@ final class GarmentImportBatch {
               let prior = entries[index].photo else { throw CocoaError(.fileReadNoSuchFile) }
         let original = try Data(contentsOf: prior.original.full, options: .mappedIfSafe)
         let source = try prior.originalSourceURL.map { try Data(contentsOf: $0, options: .mappedIfSafe) }
-        let prepared = PreparedGarmentPhoto(original: original, cutout: candidate.png, palette: candidate.palette,
-                                            paletteEstimated: candidate.palette.isEmpty, sourceBytes: source)
+        let prepared = PreparedGarmentPhoto(original: original, cutout: candidate.png,
+                                            palette: candidate.imageOnly ? prior.palette : candidate.palette,
+                                            paletteEstimated: candidate.imageOnly ? prior.paletteEstimated : candidate.palette.isEmpty,
+                                            sourceBytes: source)
         let photo = try StagedGarmentPhoto(prepared, in: directory, revision: prior.revision)
         guard photo.cutout != nil else {
             try? FileManager.default.removeItem(at: photo.directory)
             throw CocoaError(.fileWriteUnknown)
         }
         // Keep original-image category evidence and preserve every manual/user-confirmed field.
-        if let old = entries[index].draft.assessment {
+        if !candidate.imageOnly, let old = entries[index].draft.assessment {
             let updated = GarmentPhotoAssessment(evidence: old.evidence, scores: old.scores, palette: photo.palette,
                 paletteEstimated: photo.paletteEstimated, history: old.history,
                 correctionPredictions: old.correctionPredictions, modelFailed: old.modelFailed)

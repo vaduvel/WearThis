@@ -62,6 +62,8 @@
 		F2B2E866FE12813A0B0BB3DF /* PlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63CB1DD661B0564F577CDB43 /* PlanView.swift */; };
 		F4132270C3CA02A9A4BDECBD /* FashionEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23D23FF45FB7F15C3AC0470 /* FashionEngineTests.swift */; };
 		FF29A27FCD6E3A5265A95BA7 /* FashionPacking.swift in Sources */ = {isa = PBXBuildFile; fileRef = F955186FE455219999AF476B /* FashionPacking.swift */; };
+		9CD6426A0A4B44F88F31D0AC /* WearThisSAM2Tiny.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CD6426A0A4B44F88F31D0AB /* WearThisSAM2Tiny.swift */; };
+		9CD6426A0A4B44F88F31D0AE /* SAMRefinementSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CD6426A0A4B44F88F31D0AD /* SAMRefinementSession.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -140,6 +142,8 @@
 		F184C2D367C8B77707A1AC73 /* WearThisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WearThisTests.swift; sourceTree = "<group>"; };
 		F83E9EF59CB78ACDBBFA724C /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Appearance.swift; sourceTree = "<group>"; };
 		F955186FE455219999AF476B /* FashionPacking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionPacking.swift; sourceTree = "<group>"; };
+		9CD6426A0A4B44F88F31D0AB /* WearThisSAM2Tiny.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WearThisSAM2Tiny.swift; path = "tools/nextgen-ai/sam/WearThisSAM2Tiny.swift"; sourceTree = SOURCE_ROOT; };
+		9CD6426A0A4B44F88F31D0AD /* SAMRefinementSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SAMRefinementSession.swift; path = "tools/nextgen-ai/sam/SAMRefinementSession.swift"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -222,6 +226,8 @@
 			isa = PBXGroup;
 			children = (
 				97F674ADA0FB5D706E929011 /* AdaptivePhotoStudio.swift */,
+				9CD6426A0A4B44F88F31D0AD /* SAMRefinementSession.swift */,
+				9CD6426A0A4B44F88F31D0AB /* WearThisSAM2Tiny.swift */,
 				F83E9EF59CB78ACDBBFA724C /* Appearance.swift */,
 				3A3750F45A42B9A120774580 /* AppleOutfitChoice.swift */,
 				676C12BFD199121309137BFB /* Assets.xcassets */,
@@ -372,6 +378,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				D1EA55A8C790BD9B05231992 /* AdaptivePhotoStudio.swift in Sources */,
+				9CD6426A0A4B44F88F31D0AE /* SAMRefinementSession.swift in Sources */,
+				9CD6426A0A4B44F88F31D0AC /* WearThisSAM2Tiny.swift in Sources */,
 				2215E0B22BE4E68A262A1857 /* Appearance.swift in Sources */,
 				47E8EA2B9F78C1E7027B871D /* AppleOutfitChoice.swift in Sources */,
 				89C7B18A301DC84B30FC37A6 /* ClassificationSettings.swift in Sources */,
