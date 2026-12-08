@@ -8,7 +8,25 @@ enum FashionCLIPInput {
     static let dimension = 512
     static let preprocessing = "center-bilinear-srgb-v1"
     static let modelVersion = "fashionclip-2.0-7e3ba62"
-    static let prototypeVersion = 2
+    // A Lab build needs both a compile-time flag and its own application
+    // identity. Standard QA and Release cannot enable v3 via arguments.
+    static var isLabBuild: Bool {
+        #if DEBUG && WEARTHIS_LAB
+        Bundle.main.bundleIdentifier == "ro.wearthis.ios.lab"
+        #else
+        false
+        #endif
+    }
+
+    static var experimentalColorEnabled: Bool {
+        isLabBuild && ProcessInfo.processInfo.arguments.contains("-wearthis-lab-color-candidate")
+    }
+
+    static var experimentalPairPreviewEnabled: Bool {
+        isLabBuild && ProcessInfo.processInfo.arguments.contains("-wearthis-lab-paired-mask")
+    }
+
+    static let prototypeVersion = isLabBuild ? 3 : 2
     static let semanticRevision = "\(modelVersion)/\(preprocessing)/\(prototypeVersion)"
     static let artifactLimit = 120_000_000
     private static let mean = [0.48145466, 0.4578275, 0.40821073]
