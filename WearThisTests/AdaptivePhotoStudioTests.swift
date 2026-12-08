@@ -13,7 +13,7 @@ struct AdaptivePhotoStudioTests {
         return UIGraphicsImageRenderer(size: .init(width: 96, height: 128), format: format).image { context in
             if !transparent { UIColor.white.setFill(); context.fill(.init(x: 0, y: 0, width: 96, height: 128)) }
             UIColor.blue.setFill()
-            context.fill(.init(x: 18, y: 20, width: 48, height: 64))
+            context.fill(.init(x: 18, y: 8, width: 48, height: 64))
         }
     }
 
@@ -31,7 +31,9 @@ struct AdaptivePhotoStudioTests {
     @Test func validMaskHasOriginalFrameDiagnosticsAndPalette() throws {
         let original = try #require(image(transparent: false).cgImage)
         let mask = try #require(image(transparent: true).cgImage)
-        let result = try AdaptivePhotoStudio.render(CIImage(cgImage: mask), source: original, instances: 1, method: .selective)
+        let result = try AdaptivePhotoStudio.render(CIImage(cgImage: mask), source: original, instances: 1, method: .selective,
+            review: [.init(x: 0.3, y: 0.1, include: true), .init(x: 0.3, y: 0.75, include: false)])
+        #expect(result.reviewAlpha == [1, 0])
         let diag = try #require(result.diagnostics)
         #expect(abs(diag.coverage - 0.25) < 0.02)
         #expect(diag.borderContact == 0)

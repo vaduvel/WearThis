@@ -220,14 +220,15 @@ enum AdaptivePhotoStudio {
                                partialAlpha: Double(partial) / Double(visible),
                                edgeFraction: Double(contour) / Double(visible), instances: instances, width: width, height: height)
         let sx = CGFloat(width) / CGFloat(w), sy = CGFloat(height) / CGFloat(h)
-        let region = CGRect(x: CGFloat(max(0, minX - 2)) * sx, y: CGFloat(max(0, minY - 2)) * sy,
+        // Bitmap rows are top-down, while CIImage crop rectangles use a lower-left origin.
+        let region = CGRect(x: CGFloat(max(0, minX - 2)) * sx, y: CGFloat(max(0, h - 1 - maxY - 2)) * sy,
                             width: CGFloat(maxX - minX + 5) * sx, height: CGFloat(maxY - minY + 5) * sy)
             .intersection(normalized.extent).integral
         let png = try GarmentImages.transparentCutout(from: normalized.cropped(to: region))
         guard let rendered = UIImage(data: png)?.cgImage else { throw Failure.noSubject }
         let reviewAlpha = review.map { point -> Double in
             let x = min(w - 1, max(0, Int(point.x * CGFloat(w))))
-            let y = min(h - 1, max(0, Int((1 - point.y) * CGFloat(h))))
+            let y = min(h - 1, max(0, Int(point.y * CGFloat(h))))
             let region = (max(0, y - 1)...min(h - 1, y + 1)).flatMap { row in
                 (max(0, x - 1)...min(w - 1, x + 1)).map { col in bytes[(row * w + col) * 4 + 3] }
             }.sorted()
