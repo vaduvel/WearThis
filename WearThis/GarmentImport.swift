@@ -129,6 +129,24 @@ struct GarmentImportContext: Sendable {
     }
 }
 
+/// Serial import backpressure; the injectable clock/state keep tests free of device heat.
+struct ImportThermalBackpressure {
+    let thermalState: @MainActor () -> ProcessInfo.ThermalState
+    let wait: @MainActor () async throws -> Void
+    let maximumWaits: Int
+
+    static let device = Self(thermalState: { ProcessInfo.processInfo.thermalState },
+                             wait: { try await Task.sleep(for: .seconds(2)) }, maximumWaits: 15)
+
+    @MainActor var allowsHeavyWork: Bool {
+        switch thermalState() {
+        case .nominal, .fair: true
+        case .serious, .critical: false
+        @unknown default: false
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class GarmentImportBatch {
@@ -136,13 +154,22 @@ final class GarmentImportBatch {
 
     private(set) var entries: [GarmentImportEntry] = []
     private(set) var isWorking = false
+    private(set) var isCooling = false
+    private var deferredThermalIDs: Set<UUID> = []
+    private let backpressure: ImportThermalBackpressure
+    var canResumeQueuedPhotos: Bool {
+        !isWorking && entries.contains { $0.source != nil && deferredThermalIDs.contains($0.id) }
+    }
     private var operation = UUID()
     private var existingDigests: Set<String> = []
     private let requiresDuplicateReview: Bool
     private let directory = FileManager.default.temporaryDirectory
         .appending(path: "wearthis-import-\(UUID().uuidString)", directoryHint: .isDirectory)
 
-    init(requiresDuplicateReview: Bool = false) { self.requiresDuplicateReview = requiresDuplicateReview }
+    init(requiresDuplicateReview: Bool = false, backpressure: ImportThermalBackpressure = .device) {
+        self.requiresDuplicateReview = requiresDuplicateReview
+        self.backpressure = backpressure
+    }
 
     deinit { try? FileManager.default.removeItem(at: directory) }
 
@@ -175,10 +202,44 @@ final class GarmentImportBatch {
             return GarmentImportEntry(draft: draft, source: source)
         }
         entries += additions
-        for entry in additions {
-            guard isCurrent(current) else { break }
-            await load(entry.id, operation: current, context: context)
+        await process(additions.map(\.id), operation: current, context: context)
+    }
+
+    func resumeQueuedPhotos(context: GarmentImportContext) async {
+        guard canResumeQueuedPhotos else { return }
+        let queued = entries.filter { $0.source != nil && deferredThermalIDs.contains($0.id) }.map(\.id)
+        let current = begin(context)
+        defer { finish(current) }
+        await process(queued, operation: current, context: context)
+    }
+
+    private func process(_ ids: [UUID], operation current: UUID, context: GarmentImportContext) async {
+        for (index, id) in ids.enumerated() {
+            guard isCurrent(current) else { return }
+            if !backpressure.allowsHeavyWork { deferredThermalIDs.formUnion(ids[index...]) }
+            guard await awaitThermalCapacity(current) else { return }
+            deferredThermalIDs.remove(id)
+            await load(id, operation: current, context: context)
         }
+    }
+
+    /// The bounded wait tracks the same operation token, so resumed old tasks cannot
+    /// start work or mark a new batch after interruption or dismissal.
+    private func awaitThermalCapacity(_ current: UUID) async -> Bool {
+        guard isCurrent(current) else { return false }
+        if backpressure.allowsHeavyWork { return true }
+        isCooling = true
+        defer { if operation == current { isCooling = false } }
+        for _ in 0..<max(0, backpressure.maximumWaits) {
+            do { try await backpressure.wait() }
+            catch { return false }
+            guard isCurrent(current) else { return false }
+            if backpressure.allowsHeavyWork {
+                return true
+            }
+        }
+        // Unprocessed sources and completed photos remain intact for explicit resume.
+        return false
     }
 
     func retry(_ id: UUID, replacingWith source: GarmentImportSource? = nil,
@@ -189,8 +250,9 @@ final class GarmentImportBatch {
         let current = begin(context)
         defer { finish(current) }
         if entries[index].source != nil {
-            await load(id, operation: current, context: context)
+            await process([id], operation: current, context: context)
         } else if let photo = entries[index].photo {
+            guard await awaitThermalCapacity(current), let index = self.index(of: id) else { return }
             entries[index].processing = true
             let assessment = await context.assess(photo, cached: entries[index].draft.assessment?.evidence)
             guard isCurrent(current), let index = self.index(of: id) else { return }
@@ -248,6 +310,24 @@ final class GarmentImportBatch {
         try? FileManager.default.removeItem(at: prior.directory)
     }
 
+    func acceptStudioCutout(_ candidate: AdaptivePhotoStudio.Candidate, to id: UUID) throws -> AcceptedMaskColors.Proposal? {
+        try applyCutout(candidate, to: id)
+        guard candidate.imageOnly, let entry = entry(id), let photo = entry.photo else { return nil }
+        return AcceptedMaskColors.evaluate(palette: candidate.palette, current: entry.draft.garment,
+            acceptedToken: UUID(), photoRevision: photo.revision, isExisting: false,
+            pairedFootwear: entry.category == .shoes && candidate.pairedFootwear)
+    }
+
+    func confirmStudioColors(_ proposal: AcceptedMaskColors.Proposal, for id: UUID,
+                             approvePrimary: Bool, approveSecondary: Bool) -> Bool {
+        guard !isWorking, let i = index(of: id), entries[i].photo?.revision == proposal.photoRevision,
+              let resulting = proposal.applying(to: entries[i].draft.garment, acceptedToken: proposal.acceptedToken,
+                                                  approvePrimary: approvePrimary, approveSecondary: approveSecondary)
+        else { return false }
+        entries[i].draft.acceptRefinedColorResult(resulting)
+        return true
+    }
+
     func setOriginal(_ original: Bool, for id: UUID) {
         guard let index = index(of: id) else { return }
         entries[index].useOriginal = original
@@ -262,17 +342,20 @@ final class GarmentImportBatch {
         guard !isWorking, let index = index(of: id), entries[index].photo != nil else { return }
         entries[index].source = nil
         entries[index].failed = false
+        deferredThermalIDs.remove(id)
     }
 
     func remove(_ id: UUID) {
         guard let index = index(of: id) else { return }
         let entry = entries.remove(at: index)
+        deferredThermalIDs.remove(id)
         if let photo = entry.photo { try? FileManager.default.removeItem(at: photo.directory) }
     }
 
     func interrupt() {
         operation = UUID()
         isWorking = false
+        isCooling = false
         markInterrupted()
     }
 
@@ -312,7 +395,9 @@ final class GarmentImportBatch {
     private func finish(_ current: UUID) {
         guard operation == current else { return }
         isWorking = false
+        isCooling = false
         if Task.isCancelled { markInterrupted() }
+        deferredThermalIDs.formIntersection(entries.filter { $0.source != nil }.map(\.id))
     }
 
     private func markInterrupted() {

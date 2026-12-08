@@ -7,7 +7,7 @@ struct WearThisApp: App {
     var body: some Scene {
         WindowGroup {
             if let fixture = arg("-wearthis-phase2-studio="),
-               ["WT005","WT021"].contains(fixture),
+               ["WT005","WT016","WT018","WT021","WT022","WT023"].contains(fixture),
                let id = arg("-wearthis-phase2-fixture-id=").flatMap(UUID.init(uuidString:)) {
                 StudioIntegrationHost(fixture:fixture, id:id)
             } else if let id = arg("-wearthis-phase2-clean=").flatMap(UUID.init(uuidString:)) {
@@ -59,12 +59,17 @@ private struct StudioFixtureCleanup: View {
         var id: String { rawValue }
     }
     @State private var presentation: Presentation?
+    @State private var pendingColors: AcceptedMaskColors.Proposal?
+    @State private var reviewColors: AcceptedMaskColors.Proposal?
+    @State private var acceptedFromSaved = false
     @State private var status=""
 
     init(fixture:String,id:UUID) {
         self.fixture=fixture
         _store = State(initialValue: WardrobeStore(directory:StudioFixtureNamespace.forID(id)))
     }
+
+    private var footwear: Bool { ["WT021","WT022","WT023"].contains(fixture) }
 
     var body: some View {
         NavigationStack {
@@ -88,26 +93,42 @@ private struct StudioFixtureCleanup: View {
                 }
             }
             .navigationTitle("Phase 2 Photo QA")
-            .sheet(item:$presentation) { item in
+            .sheet(item:$presentation, onDismiss: {
+                reviewColors = pendingColors
+                pendingColors = nil
+            }) { item in
                 if item == .saved, let garment=store.garments.first, let resource=store.exactPhotoSource(for:garment) {
                     AdaptivePhotoStudioSheet(source:resource,
                         previousCutout:store.hasPhotoCutout(for:garment) ? store.photoDisplayURL(for:garment,thumbnail:false,showsOriginal:false) : nil,
                         canPair:garment.category == .shoes) { option in
-                        try store.applyPhotoRefinement(option,to:garment)
+                        pendingColors = try store.acceptStudioRefinement(option,to:garment)
+                        acceptedFromSaved = true
                         status="Refined saved garment, original unchanged"
                     }
                 } else if let entry=batch.entries.first, let photo=entry.photo {
                     AdaptivePhotoStudioSheet(source:photo.originalSourceURL ?? photo.original.full,
-                                             previousCutout:photo.cutout?.full,canPair:fixture=="WT021") { option in
-                        try batch.applyCutout(option,to:entry.id)
+                                             previousCutout:photo.cutout?.full,canPair:footwear) { option in
+                        pendingColors = try batch.acceptStudioCutout(option,to:entry.id)
+                        acceptedFromSaved = false
                         status="Applied to draft only"
                     }
+                }
+            }
+            .sheet(item:$reviewColors) { proposal in
+                AcceptedMaskColorsReview(proposal:proposal) { primary, secondary in
+                    guard reviewColors?.id == proposal.id else { return false }
+                    if acceptedFromSaved, let id=store.garments.first?.id {
+                        return try store.confirmStudioColors(proposal,for:id,approvePrimary:primary,approveSecondary:secondary)
+                    }
+                    guard let id=batch.entries.first?.id else { return false }
+                    return batch.confirmStudioColors(proposal,for:id,approvePrimary:primary,approveSecondary:secondary)
                 }
             }
         }
         .task {
             guard store.garments.isEmpty,batch.entries.isEmpty,
-                  let photo=Bundle.main.url(forResource:"StudioFixture-\(fixture)",withExtension:"jpg") else { return }
+                  let photo=Bundle.main.url(forResource:"StudioFixture-\(fixture)",
+                    withExtension:["WT016","WT018"].contains(fixture) ? "webp" : "jpg") else { return }
             await batch.add([GarmentImportSource { try await Task.detached { try GarmentImages.prepare(at:photo) }.value }],
                             context:store.smartImportContext)
             guard let entry=batch.entries.first else { status="No isolated fixture"; return }
@@ -115,7 +136,12 @@ private struct StudioFixtureCleanup: View {
             var item=draft.garment
             item.name="Phase 2 manual garment"
             item.color = .green
-            item.category = fixture=="WT021" ? .shoes : .shirts
+            item.category = footwear ? .shoes : (["WT016","WT018"].contains(fixture) ? .trousers : .shirts)
+            if item.category == .trousers {
+                var metadata = item.fashionAttributes ?? FashionAttributes()
+                metadata.subtype = .jeans
+                item.fashionAttributes = metadata
+            }
             draft.edit(item)
             batch.setDraft(draft,for:entry.id)
         }

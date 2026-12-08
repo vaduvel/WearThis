@@ -1,0 +1,5 @@
+module WTMarqoNative {
+  header "WTMarqoNative.h"
+  link "WTMarqoNative"
+  export *
+}

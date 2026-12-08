@@ -576,6 +576,9 @@ struct GarmentEditor: View {
     @State private var showComparison = false
     @State private var showPhotoActions = false
     @State private var adaptiveStudio = false
+    @State private var pendingStudioColors: AcceptedMaskColors.Proposal?
+    @State private var studioColors: AcceptedMaskColors.Proposal?
+    @State private var studioRefinementSaved = false
     @State private var framingSession: PhotoFramingSession?
     @State private var showDetails = false
     @State private var message: String?
@@ -688,15 +691,28 @@ struct GarmentEditor: View {
                 selection = nil
                 Task { await loadPhoto(.library(selected)) }
             }
-            .sheet(isPresented: $adaptiveStudio) {
+            .sheet(isPresented: $adaptiveStudio, onDismiss: {
+                if let pendingStudioColors {
+                    studioColors = pendingStudioColors
+                    self.pendingStudioColors = nil
+                } else if studioRefinementSaved {
+                    dismiss()
+                }
+            }) {
                 if let source = store.exactPhotoSource(for: existing) {
                     AdaptivePhotoStudioSheet(source: source,
                         previousCutout: store.hasPhotoCutout(for: existing)
                             ? store.photoDisplayURL(for: existing, thumbnail: false, showsOriginal: false) : nil,
                         canPair: existing.category == .shoes) { candidate in
-                            try store.applyPhotoRefinement(candidate, to: existing)
-                            dismiss()
+                            pendingStudioColors = try store.acceptStudioRefinement(candidate, to: existing)
+                            studioRefinementSaved = true
                         }
+                }
+            }
+            .sheet(item: $studioColors, onDismiss: { dismiss() }) { proposal in
+                AcceptedMaskColorsReview(proposal: proposal) { primary, secondary in
+                    guard studioColors?.id == proposal.id else { return false }
+                    return try store.confirmStudioColors(proposal, for: existing.id, approvePrimary: primary, approveSecondary: secondary)
                 }
             }
             .sheet(item: $framingSession) { session in

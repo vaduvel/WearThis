@@ -481,6 +481,27 @@ final class WardrobeStore: TasteLearning {
         }
     }
 
+    func acceptStudioRefinement(_ candidate: AdaptivePhotoStudio.Candidate,
+                                to garment: Garment) throws -> AcceptedMaskColors.Proposal? {
+        try applyPhotoRefinement(candidate, to: garment)
+        guard candidate.imageOnly, let updated = data.garments.first(where: { $0.id == garment.id }),
+              let photoID = updated.photoID else { return nil }
+        return AcceptedMaskColors.evaluate(palette: candidate.palette, current: updated, acceptedToken: UUID(),
+            photoRevision: photoID, isExisting: true, pairedFootwear: updated.category == .shoes && candidate.pairedFootwear)
+    }
+
+    func confirmStudioColors(_ proposal: AcceptedMaskColors.Proposal, for id: UUID,
+                             approvePrimary: Bool, approveSecondary: Bool) throws -> Bool {
+        var next = data
+        guard let i = next.garments.firstIndex(where: { $0.id == id && $0.photoID == proposal.photoRevision }),
+              let resulting = proposal.applying(to: next.garments[i], acceptedToken: proposal.acceptedToken,
+                                                  approvePrimary: approvePrimary, approveSecondary: approveSecondary)
+        else { return false }
+        next.garments[i] = resulting
+        try commit(next)
+        return true
+    }
+
     func canRestorePriorPhoto(for garment: Garment) -> Bool {
         guard let id = garment.priorPhotos?.last?.id else { return false }
         return FileManager.default.fileExists(atPath: photoURL(id: id, thumbnail: false).path)

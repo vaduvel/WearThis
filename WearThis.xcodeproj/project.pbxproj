@@ -64,6 +64,8 @@
 		FF29A27FCD6E3A5265A95BA7 /* FashionPacking.swift in Sources */ = {isa = PBXBuildFile; fileRef = F955186FE455219999AF476B /* FashionPacking.swift */; };
 		9CD6426A0A4B44F88F31D0AC /* WearThisSAM2Tiny.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CD6426A0A4B44F88F31D0AB /* WearThisSAM2Tiny.swift */; };
 		9CD6426A0A4B44F88F31D0AE /* SAMRefinementSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CD6426A0A4B44F88F31D0AD /* SAMRefinementSession.swift */; };
+		B582197ED73A44B9BE5A83D7 /* AcceptedMaskColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81FA6AECC572466F9188F557 /* AcceptedMaskColors.swift */; };
+		B582197ED73A44B9BE5A83DE /* AcceptedMaskColorsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81FAA3ED6A1C466F9188F557 /* AcceptedMaskColorsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -144,6 +146,8 @@
 		F955186FE455219999AF476B /* FashionPacking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionPacking.swift; sourceTree = "<group>"; };
 		9CD6426A0A4B44F88F31D0AB /* WearThisSAM2Tiny.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WearThisSAM2Tiny.swift; path = "tools/nextgen-ai/sam/WearThisSAM2Tiny.swift"; sourceTree = SOURCE_ROOT; };
 		9CD6426A0A4B44F88F31D0AD /* SAMRefinementSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SAMRefinementSession.swift; path = "tools/nextgen-ai/sam/SAMRefinementSession.swift"; sourceTree = SOURCE_ROOT; };
+		81FA6AECC572466F9188F557 /* AcceptedMaskColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AcceptedMaskColors.swift; path = "WearThis/Fashion/AcceptedMaskColors.swift"; sourceTree = SOURCE_ROOT; };
+		81FAA3ED6A1C466F9188F557 /* AcceptedMaskColorsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcceptedMaskColorsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -200,6 +204,7 @@
 			isa = PBXGroup;
 			children = (
 				C5D0C09B87548A58A614977F /* AdaptivePhotoStudioTests.swift */,
+				81FAA3ED6A1C466F9188F557 /* AcceptedMaskColorsTests.swift */,
 				C23D23FF45FB7F15C3AC0470 /* FashionEngineTests.swift */,
 				93A4A0996E3049A8A875A585 /* FashionReplayTests.swift */,
 				CA6083C44454A724DEAA53BE /* FashionRuntimeTests.swift */,
@@ -226,6 +231,7 @@
 			isa = PBXGroup;
 			children = (
 				97F674ADA0FB5D706E929011 /* AdaptivePhotoStudio.swift */,
+				81FA6AECC572466F9188F557 /* AcceptedMaskColors.swift */,
 				9CD6426A0A4B44F88F31D0AD /* SAMRefinementSession.swift */,
 				9CD6426A0A4B44F88F31D0AB /* WearThisSAM2Tiny.swift */,
 				F83E9EF59CB78ACDBBFA724C /* Appearance.swift */,
@@ -362,6 +368,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				417A2144E27C50A841BDFE28 /* AdaptivePhotoStudioTests.swift in Sources */,
+				B582197ED73A44B9BE5A83DE /* AcceptedMaskColorsTests.swift in Sources */,
 				F4132270C3CA02A9A4BDECBD /* FashionEngineTests.swift in Sources */,
 				9451EF0C1CAD4F77F8FC1187 /* FashionReplayTests.swift in Sources */,
 				D6DD7FFCEBB2A9E673950852 /* FashionRuntimeTests.swift in Sources */,
@@ -378,6 +385,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D1EA55A8C790BD9B05231992 /* AdaptivePhotoStudio.swift in Sources */,
+				B582197ED73A44B9BE5A83D7 /* AcceptedMaskColors.swift in Sources */,
 				9CD6426A0A4B44F88F31D0AE /* SAMRefinementSession.swift in Sources */,
 				9CD6426A0A4B44F88F31D0AC /* WearThisSAM2Tiny.swift in Sources */,
 				2215E0B22BE4E68A262A1857 /* Appearance.swift in Sources */,

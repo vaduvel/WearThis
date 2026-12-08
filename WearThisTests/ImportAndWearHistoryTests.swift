@@ -7,6 +7,83 @@ import UIKit
 
 struct ImportAndWearHistoryTests {
     @MainActor
+    @Test func thermalBackpressureWaitsBetweenItemsAndProcessesEachOnce() async throws {
+        var thermal = ProcessInfo.ThermalState.nominal
+        var waits = 0
+        var seen: [Int] = []
+        let photo = try makePhoto(.blue)
+        let batch = GarmentImportBatch(backpressure: .init(thermalState: { thermal }, wait: {
+            waits += 1
+            if waits == 2 { thermal = .fair }
+        }, maximumWaits: 3))
+        await batch.add((1...3).map { n in
+            GarmentImportSource {
+                seen.append(n)
+                #expect(thermal == .nominal || thermal == .fair)
+                if n == 1 { thermal = .serious }
+                return photo
+            }
+        }, category: .shirts)
+        #expect(seen == [1,2,3])
+        #expect(waits == 2)
+        #expect(batch.readyCount == 3)
+        #expect(!batch.isCooling && !batch.isWorking && !batch.canResumeQueuedPhotos)
+    }
+
+    @MainActor
+    @Test func thermalTimeoutPreservesFinishedPhotosAndResumesOnlyRemainingQueue() async throws {
+        var thermal = ProcessInfo.ThermalState.nominal
+        var seen: [Int] = []
+        let photo = try makePhoto(.black)
+        let batch = GarmentImportBatch(backpressure: .init(thermalState: { thermal }, wait: {}, maximumWaits: 1))
+        await batch.add((1...3).map { n in
+            GarmentImportSource {
+                seen.append(n)
+                if n == 1 { thermal = .critical }
+                return photo
+            }
+        }, category: .shirts)
+        let ids = batch.entries.map(\.id)
+        let first = try #require(batch.entries.first?.image?.full)
+        #expect(seen == [1])
+        #expect(batch.readyCount == 1)
+        #expect(batch.canResumeQueuedPhotos)
+        thermal = .fair
+        await batch.resumeQueuedPhotos(context: .init(analyzer: .init(provider: FashionCLIPProvider(enabled: false))))
+        #expect(batch.entries.map(\.id) == ids)
+        #expect(batch.entries.first?.image?.full == first)
+        #expect(try Data(contentsOf: first) == photo.original)
+        #expect(seen == [1,2,3])
+        #expect(batch.readyCount == 3)
+        #expect(!batch.canResumeQueuedPhotos)
+    }
+
+    @MainActor
+    @Test func interruptRejectsStaleThermalWaitAndKeepsSourceForExplicitResume() async throws {
+        var thermal = ProcessInfo.ThermalState.serious
+        var resume: CheckedContinuation<Void, Never>?
+        var prepared = 0
+        let photo = try makePhoto(.green)
+        let batch = GarmentImportBatch(backpressure: .init(thermalState: { thermal }, wait: {
+            await withCheckedContinuation { resume = $0 }
+        }, maximumWaits: 2))
+        let worker = Task {
+            await batch.add([GarmentImportSource { prepared += 1; return photo }], category: .shirts)
+        }
+        while resume == nil { await Task.yield() }
+        #expect(batch.isCooling && batch.isWorking)
+        batch.interrupt()
+        thermal = .nominal
+        resume?.resume()
+        await worker.value
+        #expect(prepared == 0)
+        #expect(!batch.isCooling && batch.canResumeQueuedPhotos)
+        await batch.resumeQueuedPhotos(context: .init(analyzer: .init(provider: FashionCLIPProvider(enabled: false))))
+        #expect(prepared == 1)
+        #expect(batch.readyCount == 1)
+    }
+
+    @MainActor
     @Test func editingTwoPhotosPreservesTheRestOfTheBatch() async throws {
         let photos = try [UIColor.red, .blue, .green, .orange, .purple, .brown].map(makePhoto)
         let batch = GarmentImportBatch()

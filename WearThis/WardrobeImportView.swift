@@ -51,6 +51,7 @@ struct WardrobeImportView: View {
                         } else {
                             batchReview
                         }
+                        thermalBackpressureControls
                     }
                     .padding(WearStyle.gutter)
                 }
@@ -98,6 +99,27 @@ struct WardrobeImportView: View {
         }
         .tint(WearStyle.editorialAccent)
         .interactiveDismissDisabled(!batch.entries.isEmpty)
+    }
+
+    @ViewBuilder private var thermalBackpressureControls: some View {
+        if batch.isCooling {
+            Label("Telefonul e prea cald. Importul se reia când se răcește.", systemImage: "thermometer")
+                .font(.subheadline)
+                .accessibilityIdentifier("import-thermal-wait")
+            Button("Oprește așteptarea") {
+                work?.cancel()
+                batch.interrupt()
+            }
+            .accessibilityIdentifier("import-thermal-cancel")
+        } else if batch.canResumeQueuedPhotos {
+            Text("Pozele rămase sunt aici. Reia importul după ce se răcește telefonul.")
+                .font(.subheadline)
+            Button("Reia importul") {
+                let context = store.smartImportContext
+                work = Task { await batch.resumeQueuedPhotos(context: context) }
+            }
+            .accessibilityIdentifier("import-thermal-resume")
+        }
     }
 
     private var start: some View {
@@ -231,7 +253,7 @@ struct WardrobeImportView: View {
             if batch.isWorking {
                 ProgressView(value: Double(batch.entries.filter { !$0.processing && ($0.photo != nil || $0.failed) }.count),
                              total: Double(max(1, batch.entries.count))) {
-                    Text("Se pregătesc pozele…")
+                    Text(batch.isCooling ? "Așteptăm să se răcească telefonul…" : "Se pregătesc pozele…")
                 }
                 .tint(WearStyle.editorialAccent)
                 .accessibilityIdentifier("import-batch-progress")
@@ -554,6 +576,8 @@ private struct SmartImportEntryReview: View {
     @State private var takingPhoto = false
     @State private var showComparison = false
     @State private var adaptiveStudio = false
+    @State private var pendingStudioColors: AcceptedMaskColors.Proposal?
+    @State private var studioColors: AcceptedMaskColors.Proposal?
 
     var body: some View {
         if let entry = batch.entry(id) {
@@ -629,12 +653,21 @@ private struct SmartImportEntryReview: View {
                 }
                 photoActions(entry)
             }
-            .sheet(isPresented: $adaptiveStudio) {
+            .sheet(isPresented: $adaptiveStudio, onDismiss: {
+                studioColors = pendingStudioColors
+                pendingStudioColors = nil
+            }) {
                 if let current = batch.entry(id), let photo = current.photo {
                     AdaptivePhotoStudioSheet(source: photo.originalSourceURL ?? photo.original.full,
                                              previousCutout: photo.cutout?.full, canPair: current.category == .shoes) {
-                        try batch.applyCutout($0, to: id)
+                        pendingStudioColors = try batch.acceptStudioCutout($0, to: id)
                     }
+                }
+            }
+            .sheet(item: $studioColors) { proposal in
+                AcceptedMaskColorsReview(proposal: proposal) { primary, secondary in
+                    guard studioColors?.id == proposal.id else { return false }
+                    return batch.confirmStudioColors(proposal, for: id, approvePrimary: primary, approveSecondary: secondary)
                 }
             }
             .onChange(of: replacement) { _, new in

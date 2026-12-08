@@ -175,6 +175,13 @@ struct GarmentAttributeDraft: Sendable {
         }
     }
 
+    // The accepted-mask policy already validated identity, provenance and field selection.
+    mutating func acceptRefinedColorResult(_ result: Garment) {
+        garment = result
+        suggestions[.color] = nil
+        suggestions[.secondaryColors] = nil
+    }
+
     mutating func updateAssessment(_ assessment: GarmentPhotoAssessment, apply: Bool, at date: Date = Date()) {
         if let prior = self.assessment, prior.evidence.photoRevision != assessment.evidence.photoRevision {
             replacePhoto()

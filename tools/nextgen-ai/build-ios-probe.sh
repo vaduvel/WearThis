@@ -1,5 +1,5 @@
 #!/bin/bash
-set -euo pipefail
+set -eo pipefail
 umask 077
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 out="${1:?pass an unused private scratch directory}"
@@ -45,8 +45,14 @@ if [ "$#" -gt 2 ]; then
     cat "$probe" >> WearThisTests/SmartImportTests.swift
   done
 fi
+native_settings=()
+if [ -n "${WEARTHIS_PROBE_SWIFT_INCLUDE:-}" ]; then
+  test -n "${WEARTHIS_PROBE_LIBRARY_SEARCH:-}"
+  native_settings+=("SWIFT_INCLUDE_PATHS=$WEARTHIS_PROBE_SWIFT_INCLUDE"
+                    "LIBRARY_SEARCH_PATHS=$WEARTHIS_PROBE_LIBRARY_SEARCH")
+fi
 xcodebuild -project WearThis.xcodeproj -scheme WearThis -configuration Debug -destination generic/platform=iOS \
   -parallel-testing-enabled NO -jobs 3 -derivedDataPath "$out/derived" \
   "SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG WEARTHIS_LAB PFIE_EVALUATION ${WEARTHIS_PROBE_EXTRA_CONDITIONS:-}" CURRENT_PROJECT_VERSION=3 \
   "DEVELOPMENT_TEAM=$team" CODE_SIGN_STYLE=Automatic 'CODE_SIGN_IDENTITY=Apple Development' \
-  '-only-testing:WearThisTests' build-for-testing > "$out/build.log" 2>&1
+  "${native_settings[@]}" '-only-testing:WearThisTests' build-for-testing > "$out/build.log" 2>&1

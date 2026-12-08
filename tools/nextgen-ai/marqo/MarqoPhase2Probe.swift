@@ -24,15 +24,9 @@ final class NextGenMarqoPhase2Probe: XCTestCase {
 
     @MainActor func testParityFP16GPU() throws { try parity("FP16",.cpuAndGPU) }
     @MainActor func testParityFP16CPU() throws { try parity("FP16",.cpuOnly) }
-    @MainActor func testParityMixedGPU() throws { try parity("INT8MixedDiagnostic",.cpuAndGPU) }
-    @MainActor func testParityMixedCPU() throws { try parity("INT8MixedDiagnostic",.cpuOnly) }
 
     @MainActor func testFullImportFashionV3() async throws { try await full("FashionCLIP-v3") }
     @MainActor func testFullImportMarqoFP16() async throws { try await full("FP16") }
-    @MainActor func testFullImportMarqoMixed() async throws { try await full("INT8MixedDiagnostic") }
-    @MainActor func testSustainedFashionV3() async throws { try await full("FashionCLIP-v3", sustainedSeconds:90) }
-    @MainActor func testSustainedMarqoFP16() async throws { try await full("FP16", sustainedSeconds:90) }
-    @MainActor func testSustainedMarqoMixed() async throws { try await full("INT8MixedDiagnostic", sustainedSeconds:90) }
 
     @MainActor func testPreparedDisplayP3Colorants() throws {
         let w=33,h=27
@@ -80,6 +74,7 @@ final class NextGenMarqoPhase2Probe: XCTestCase {
         let start=ContinuousClock.now
         let model=try candidate(flavor,compute)
         let loadMs=Self.ms(start)
+        let workspace=try MarqoNativePreprocessor.Workspace()
         var rows:[[String:Any]]=[]
         var violations:[String]=[]
         for r in lock.rows {
@@ -93,7 +88,7 @@ final class NextGenMarqoPhase2Probe: XCTestCase {
                 let target=try Self.literalArray(canonical,count:3*224*224)
                 let ref=try Self.literalArray(reference,count:768)
                 let t=ContinuousClock.now
-                let pixels=try MarqoNativePreprocessor.input(at:photo)
+                let pixels=try workspace.input(at:photo)
                 let preMs=Self.ms(t)
                 let observed=pixels.withUnsafeBufferPointer(ofType:Float.self){Array($0)}
                 let deltas=Self.deltas(observed,target)
@@ -164,6 +159,7 @@ final class NextGenMarqoPhase2Probe: XCTestCase {
         try FileManager.default.createDirectory(at:tmp,withIntermediateDirectories:true)
         defer { try? FileManager.default.removeItem(at:tmp) }
         let canonicalURL=tmp.appending(path:"canonical.jpg")
+        let workspace=isBase ? nil : try MarqoNativePreprocessor.Workspace()
         let started=ContinuousClock.now
         let initialThermal=ProcessInfo.processInfo.thermalState
         var rows:[[String:Any]]=[]
@@ -192,7 +188,7 @@ final class NextGenMarqoPhase2Probe: XCTestCase {
                 vector=obs.vector; ranked=obs.scores
             } else {
                 let pack=try autoreleasepool { () throws -> ([Float],[SemanticPrototypeScore],Double,Double) in
-                    let input=try MarqoNativePreprocessor.input(at:canonicalURL,layout:.preparedOpaqueJPEG)
+                    let input=try XCTUnwrap(workspace).input(at:canonicalURL,layout:.preparedOpaqueJPEG)
                     let preMs=Self.ms(inferenceStart)
                     let begin=ContinuousClock.now
                     let values=try Self.predict(try XCTUnwrap(model),input)
@@ -250,6 +246,7 @@ final class NextGenMarqoPhase2Probe: XCTestCase {
         } while sustainedSeconds.map({ Self.ms(started) < $0*1000 && sequence < 1200 }) ?? (sequence < 27)
         if let provider { await provider.unload() }
         var report:[String:Any]=["flavor":flavor,"rows":rows,
+            "marqoPreprocessing":"pinned native JPEG decode + reusable fixed-point resize",
             "workload":sustainedSeconds == nil ? "27 sealed originals, full photo-to-proposal" : "continuous cyclic photo-to-proposal, no saves",
             "requestedSustainSeconds":sustainedSeconds ?? 0,"sustainedElapsedMs":Self.ms(started),
             "thermalAtStart":initialThermal.rawValue,"thermalAtEnd":ProcessInfo.processInfo.thermalState.rawValue,

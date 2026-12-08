@@ -23,11 +23,11 @@ enum AdaptivePhotoStudio {
 
         var title: String {
             switch self {
-            case .highResolution: "Vision · detalii"
+            case .highResolution: "Decupaj automat"
             case .selective: "Haina selectată"
             case .pair: "Pereche selectată"
             case .iterative: "Zone selectate"
-            case .subjectLift: "Subiect VisionKit"
+            case .subjectLift: "Subiect selectat"
             #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
             case .guidedResearch: "Decupaj îmbunătățit"
             #endif
@@ -55,10 +55,11 @@ enum AdaptivePhotoStudio {
         let palette: [FashionSwatch]
         let diagnostics: Diagnostics?
         var reviewAlpha: [Double] = []
+        var pairedFootwear = false
 
         var imageOnly: Bool {
             #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
-            method == .guidedResearch
+            method == .guidedResearch || AdaptivePhotoStudio.guidedRefinementEnabled
             #else
             false
             #endif
@@ -144,7 +145,9 @@ enum AdaptivePhotoStudio {
         }
         let buffer = try result.generateMaskedImage(ofInstances: selected, from: handler, croppedToInstancesExtent: false)
         try Task.checkCancellation()
-        return try render(CIImage(cvPixelBuffer: buffer), source: input, instances: result.allInstances.count, method: method, review: review)
+        var resultCandidate = try render(CIImage(cvPixelBuffer: buffer), source: input, instances: result.allInstances.count, method: method, review: review)
+        resultCandidate.pairedFootwear = method == .pair
+        return resultCandidate
     }
 
     /// Region anchors from original-space labels, for accessible selection and diagnostics.
@@ -359,6 +362,7 @@ struct AdaptivePhotoStudioSheet: View {
     @State private var guidedSession: SAMRefinementSession?
     @State private var guidedImage: CGImage?
     @State private var guidedRequest: UUID?
+    @State private var guidedPairSelected = false
     #endif
 
     var body: some View {
@@ -393,12 +397,12 @@ struct AdaptivePhotoStudioSheet: View {
                             }
                         }
                         #endif
-                        action(guidedExperimentAvailable ? "Compară cu decupajul automat" : "Compară cu Vision", "viewfinder", "adaptive-vision") {
+                        action("Compară cu decupajul automat", "viewfinder", "adaptive-vision") {
                             exitGuided()
                             points.removeAll()
                             run(mode: .highResolution, marks: [])
                         }
-                        action(guidedExperimentAvailable ? "Alege subiectul" : "Compară cu Subject Lift", "person.crop.rectangle", "adaptive-lift") {
+                        action("Alege subiectul", "person.crop.rectangle", "adaptive-lift") {
                             task?.cancel()
                             exitGuided()
                             points.removeAll()
@@ -500,11 +504,11 @@ struct AdaptivePhotoStudioSheet: View {
                     }
                 }
                 .frame(width: size.width, height: size.height)
+                .overlay {
+                    AdaptivePhotoTapRegion { point in choose(x: point.x, y: point.y) }
+                        .accessibilityHidden(true)
+                }
                 .contentShape(Rectangle())
-                .gesture(SpatialTapGesture().onEnded { selected in
-                    guard size.width > 0, size.height > 0 else { return }
-                    choose(x: selected.location.x / size.width, y: selected.location.y / size.height)
-                })
                 .accessibilityLabel("Fotografia originală")
                 .accessibilityAction(named: Text("Marchează centrul")) { choose(x: 0.5, y: 0.5) }
                 .accessibilityAction(named: Text("Marchează partea stângă")) { choose(x: 0.3, y: 0.5) }
@@ -524,14 +528,6 @@ struct AdaptivePhotoStudioSheet: View {
         #endif
     }
 
-    private var guidedExperimentAvailable: Bool {
-        #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
-        AdaptivePhotoStudio.guidedRefinementEnabled
-        #else
-        false
-        #endif
-    }
-
     private var canShowRefinementPoints: Bool {
         #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
         if guidedActive { return true }
@@ -545,6 +541,7 @@ struct AdaptivePhotoStudioSheet: View {
         guidedRequest = nil
         guidedImage = nil
         guidedActive = false
+        guidedPairSelected = false
         if let session = guidedSession {
             guidedSession = nil
             let previous = AdaptivePhotoStudio.pendingGuidedRelease
@@ -567,6 +564,7 @@ struct AdaptivePhotoStudioSheet: View {
         let session = guidedSession ?? SAMRefinementSession(compiledModels: Bundle.main.resourceURL)
         guidedSession = session
         let cached = guidedImage
+        let isPair = canPair && (guidedPairSelected || tool == .pair)
         let marks = points.map { WearThisSAM2Tiny.Point(x: $0.x, y: $0.y, positive: $0.include) }
         let source = source
         task = Task {
@@ -585,8 +583,10 @@ struct AdaptivePhotoStudioSheet: View {
                 let generated = try await session.refine(points: marks)
                 try Task.checkCancellation()
                 let worker = Task.detached(priority: .userInitiated) { try AdaptivePhotoStudio.renderGuided(generated.mask, source: image) }
-                let output = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
+                var output = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
                 guard guidedRequest == id, !Task.isCancelled else { return }
+                output.pairedFootwear = isPair
+                guidedPairSelected = isPair
                 candidate = output
                 working = false
                 showCandidate = true
@@ -620,6 +620,7 @@ struct AdaptivePhotoStudioSheet: View {
             if value == .pair {
                 points.removeAll()
                 candidate = nil
+                guidedPairSelected = false
             }
         } else {
             if value == .select || value == .pair || tool == .select || tool == .pair { points.removeAll() }
@@ -681,6 +682,7 @@ struct AdaptivePhotoStudioSheet: View {
             let previous = points
             points.removeLast()
             if points.isEmpty || tool == .pair {
+                guidedPairSelected = false
                 candidate = nil
                 showCandidate = false
                 message = nil
@@ -732,5 +734,131 @@ struct AdaptivePhotoStudioSheet: View {
             case let .failure(error): message = error.localizedDescription
             }
         }
+    }
+}
+
+
+/// UIKit's tap recognizer rejects moved touches while allowing the parent scroll
+/// pan to win independently. Inertial scroll taps that only stop scrolling are ignored.
+struct AdaptivePhotoTapRegion: UIViewRepresentable {
+    let select: (CGPoint) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(select: select) }
+    func makeUIView(context: Context) -> UIView {
+        let surface = UIView()
+        surface.backgroundColor = .clear
+        surface.isAccessibilityElement = false
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
+        tap.cancelsTouchesInView = false
+        tap.delegate = context.coordinator
+        surface.addGestureRecognizer(tap)
+        return surface
+    }
+    func updateUIView(_ uiView: UIView, context: Context) { context.coordinator.select = select }
+
+    static func normalized(_ location: CGPoint, in size: CGSize, scrolling: Bool) -> CGPoint? {
+        guard !scrolling, size.width > 0, size.height > 0,
+              location.x.isFinite, location.y.isFinite,
+              (0...size.width).contains(location.x), (0...size.height).contains(location.y)
+        else { return nil }
+        return CGPoint(x: location.x / size.width, y: location.y / size.height)
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var select: (CGPoint) -> Void
+        init(select: @escaping (CGPoint) -> Void) { self.select = select }
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+        private func scrollIsMoving(from view: UIView) -> Bool {
+            var parent = view.superview
+            while let current = parent {
+                if let scroll = current as? UIScrollView,
+                   scroll.isDragging || scroll.isDecelerating { return true }
+                parent = current.superview
+            }
+            return false
+        }
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard let view = gestureRecognizer.view else { return false }
+            return !scrollIsMoving(from: view)
+        }
+        @objc func tapped(_ tap: UITapGestureRecognizer) {
+            guard tap.state == .ended, let view = tap.view,
+                  let point = AdaptivePhotoTapRegion.normalized(tap.location(in: view), in: view.bounds.size,
+                                                                 scrolling: scrollIsMoving(from: view))
+            else { return }
+            select(point)
+        }
+    }
+}
+
+
+extension AcceptedMaskColors.Proposal: Identifiable {
+    var id: UUID { acceptedToken }
+}
+
+struct AcceptedMaskColorsReview: View {
+    @Environment(\.dismiss) private var dismiss
+    let proposal: AcceptedMaskColors.Proposal
+    let confirm: (Bool, Bool) throws -> Bool
+    @State private var approvePrimary = false
+    @State private var approveSecondary = false
+    @State private var message: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Text("Decupajul a fost aplicat. Culorile piesei rămân neschimbate dacă nu confirmi o sugestie.")
+                    .accessibilityIdentifier("accepted-color-review")
+                if !proposal.measuredCoverage.isEmpty {
+                    Section("Culori măsurate pe piesă") {
+                        Text(proposal.measuredCoverage.map { $0.color.title }.joined(separator: ", "))
+                            .accessibilityIdentifier("accepted-color-measured")
+                    }
+                }
+                Section("Culoare principală") {
+                    switch proposal.primary {
+                    case let .change(from, to):
+                        Toggle(from.title + " → " + to.title, isOn: $approvePrimary)
+                            .accessibilityIdentifier("accepted-color-primary")
+                    case .unchanged: Text("Rămâne neschimbată.")
+                    case let .withheld(reason): Text(reason.explanation)
+                    }
+                }
+                Section("Culori de accent") {
+                    switch proposal.secondary {
+                    case let .change(from, to):
+                        Toggle(titles(from) + " → " + titles(to), isOn: $approveSecondary)
+                            .accessibilityIdentifier("accepted-color-secondary")
+                    case .unchanged: Text("Rămân neschimbate.")
+                    case let .withheld(reason): Text(reason.explanation)
+                    }
+                }
+                if let message { Text(message).accessibilityIdentifier("accepted-color-error") }
+                if proposal.hasSuggestion {
+                    Button("Confirmă culorile selectate") {
+                        do {
+                            if try confirm(approvePrimary, approveSecondary) { dismiss() }
+                            else { message = "Culorile nu au fost modificate. Verifică dacă piesa sau fotografia s-a schimbat." }
+                        } catch { message = "Nu am putut salva culorile. Valorile anterioare au rămas neschimbate." }
+                    }
+                    .disabled(!approvePrimary && !approveSecondary)
+                    .accessibilityIdentifier("accepted-color-confirm")
+                }
+            }
+            .navigationTitle("Culori după decupaj")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Păstrează culorile") { dismiss() }
+                        .accessibilityIdentifier("accepted-color-keep")
+                }
+            }
+        }
+        .tint(WearStyle.editorialAccent)
+    }
+
+    private func titles(_ values: Set<GarmentColor>) -> String {
+        values.isEmpty ? "Fără accente" : values.map(\.title).sorted().joined(separator: ", ")
     }
 }
