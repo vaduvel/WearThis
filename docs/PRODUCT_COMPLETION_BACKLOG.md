@@ -8,10 +8,10 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 
 | ID | Priority | Dependencies | Action and acceptance |
 | --- | --- | --- | --- |
-| WT-WARD-01 | P0 | WT-WARD-12 | Import actual photo with no category, confirm one garment and verify photo/attributes after offline relaunch |
+| WT-WARD-01 | P0 | WT-WARD-12 | Phase 1 standard single correction/save and direct refined fixture persistence passed. Repeat with an approved actual Photos image on the physical candidate. |
 | WT-WARD-02 | P0 | WT-WARD-01, WT-WARD-12 | Phase 1 passed synthetic 24/25 cap, selective save, one retry and reopen. Still capture physical cold/warm 1-, 20-, 24-photo throughput, background/resume, peak memory and failure handling. |
-| WT-WARD-03 | P0 | WT-WARD-01 | Select one and multiple real photos, cancel with no write and verify delivered bytes and present saved images offline |
-| WT-WARD-04 | P0 | WT-WARD-01, WT-WARD-03 | On physical target exercise allow/deny, capture, cancel and retake; check orientation and retention after relaunch |
+| WT-WARD-03 | P0 | WT-WARD-01 | Phase 1 confirmed restricted picker opens. Use approved app-independent photo fixtures for fresh single/batch selection, cancel/no writes and delivered-byte verification. |
+| WT-WARD-04 | P0 | WT-WARD-01, WT-WARD-03 | Phase 1 verified Camera opens with existing permission. On an isolated device or with an approved target, exercise fresh allow/deny, shutter, cancel and retake; verify orientation and persistence. |
 | WT-WARD-05 | P1 | WT-WARD-12 | Find accented/unaccented terms and combine category/season/wear/collection with a populated wardrobe |
 | WT-WARD-06 | P1 | WT-WARD-05 | Switch grid/list with live filters, verify identical item set and deterministic alphabetical/recency order |
 | WT-WARD-07 | P1 | WT-WARD-12 | Favorite/unfavorite, create/rename/delete collections, move memberships and relaunch without affecting unrelated garments |
@@ -63,12 +63,12 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | --- | --- | --- | --- |
 | WT-PFIE-01 | P0 | WT-REL-09 | Run frozen candidate across human protocol and rerun conflicted/missing-role scenarios on final Lab. |
 | WT-PFIE-02 | P0 | WT-PFIE-01; WT-REL-09 | Run ablation by factor and context with independent human ratings; preserve manual fields and no-guess behavior. |
-| WT-PFIE-03 | P0 | WT-PFIE-01; WT-REL-09 | Repeat populated strict/relaxed occasion cases on candidate and validate dress-code constraints. |
+| WT-PFIE-03 | P0 | WT-PFIE-01; WT-REL-09 | Phase 1 three populated occasion UI round-trip passed. Still independently validate hard dress-code and strict eligibility cases. |
 | WT-PFIE-04 | P0 | WT-PFIE-01 | Retest strict footwear exhaustion with v2/v3 and independently labeled scenarios; do not silently relax constraints. |
 | WT-PFIE-05 | P0 | WT-PFIE-01 | Physical run with remaining-only, exhausted, saved Today and strict season cases. |
-| WT-PFIE-06 | P0 | WT-PFIE-05; WT-UX-08 | Exercise multi-item locks, release, invalid lock and assistive lock action on device. |
-| WT-PFIE-07 | P0 | WT-PFIE-03; WT-PFIE-06 | Test populated replacement and empty route, re-enter after changing occasion, assert retained locks and saved look. |
-| WT-PFIE-08 | P1 | WT-PFIE-05; WT-PFIE-06 | Run compare, return, regenerate and cancel on populated physical wardrobe; compare manifest. |
+| WT-PFIE-06 | P0 | WT-PFIE-05; WT-UX-08 | Phase 1 trousers lock survives populated replacement and candidate choice. Exercise multi-item locks, release, invalid lock and assistive action. |
+| WT-PFIE-07 | P0 | WT-PFIE-03; WT-PFIE-06 | Phase 1 passed choosing from a populated replacement list with trousers locked. Remaining explicit-save, cancel/no-write and eligibility persistence matrix. |
+| WT-PFIE-08 | P1 | WT-PFIE-05; WT-PFIE-06 | Phase 1 exact simulator assertion and physical synthetic comparison passed. Still verify real-photo wardrobes, datastore compare/cancel manifest and distinct explicit wear path. |
 | WT-PFIE-09 | P1 | WT-PFIE-05; WT-PFIE-06 | Exercise intent states and undo in Light/Dark using known and unknown metadata; preserve saved look. |
 | WT-PFIE-10 | P0 | WT-PFIE-01; WT-REL-09 | Compare repetition and acceptance under same scenario order, constraints and wardrobes; explain strict scarcity without lowering constraints. |
 | WT-PFIE-11 | P0 | WT-PI-03 | Capture repeat/reverse-date scenarios and manifest round-trip on frozen candidate. |

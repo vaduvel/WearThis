@@ -39,3 +39,7 @@ A alone includes the full import/INT8; B–E measure candidate generation/palett
 6. **P2 optional promotion only after stable candidate.** Explicit owner approval + independently accepted quality and cost/energy evidence. No approval is implied by debug proofs or by having the code in branch history.
 
 Tracked references: [PFIE acceptance](pfie/ACCEPTANCE_MATRIX.md), [PFIE device benchmarks](pfie/DEVICE_BENCHMARKS.md), [PFIE Quality protocol](pfie/QUALITY_EVALUATION.md), [owner actions](pfie/OWNER_ACTIONS_REQUIRED.md), [Smart Import](pfie/SMART_IMPORT_IMPLEMENTATION.md), [Editorial integration](editorial/INTEGRATION_VALIDATION.md), [Lab stability](editorial/LAB_STABILITY_COLOR_QA.md), [Lab v3](editorial/LAB_V3_REAL_PHOTO_QA.md). Exact-run scope comes from locally archived physical and simulator results and the two private Adaptive reports, independently inspected for this audit.
+
+## Phase 1 checkpoint
+
+See [Phase 1 validation](PHASE_1_VALIDATION.md) for standard-suite counts, data-integrity regressions, physical-only Lab evidence and outstanding acceptance gaps. This does not promote any experimental feature or replace the release gates above.
