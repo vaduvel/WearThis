@@ -2,6 +2,8 @@
 
 Audit pin: product source `0c63cb940d693a520521aa4e1705ba482bc04439`; previous physical stability reference `336ed41d78fcbddf9442c116f572ac7fe2f835bb`. Begin at the [audit index](PRODUCT_COMPLETION_AUDIT.md). Earlier specs and evidence remain historical; this registry controls the closure plan. “Last evidence commit” is scoped to the evidence stated in the same row. A dash means no applicable validation commit is established. Where a commit is tied only to inspection, compilation or an automated check, it is not physical validation or a release pass.
 
+See also the [next-generation AI research registry](NEXT_GENERATION_AI_RESEARCH.md). Those entries are research only and add no approved features, model or flag changes.
+
 ### Lifecycle and status contract
 
 Every development cycle must update affected stable feature IDs in **both** this registry and the [completion backlog](PRODUCT_COMPLETION_BACKLOG.md) with the actual requirements, test evidence, configuration and source revision, status, remaining work and acceptance result. Close existing IDs before expanding the product scope; never reassign discontinued IDs. Update the [validation matrix](VALIDATION_COVERAGE_MATRIX.md) and [flag matrix](FEATURE_FLAG_MATRIX.md) when evidence, build configuration or enabled paths change. Archive or supersede older evidence explicitly rather than quietly replacing it.
