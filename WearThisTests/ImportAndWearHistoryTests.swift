@@ -75,6 +75,39 @@ struct ImportAndWearHistoryTests {
     }
 
     @MainActor
+    @Test func boundedBatchPreservesReadyItemsAndAllowsRetryAfterCapacityFailure() async throws {
+        let directory = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let batch = GarmentImportBatch(requiresDuplicateReview: true)
+        let distinct = try (0...GarmentImportBatch.maximumPhotos).map {
+            try makePhoto(UIColor(hue: CGFloat($0) / 30, saturation: 0.96, brightness: 0.86, alpha: 1))
+        }
+        var attempts: [Int] = []
+        let sources = distinct.enumerated().map { index, photo in
+            GarmentImportSource {
+                attempts.append(index)
+                if index == 11, attempts.filter({ $0 == index }).count == 1 { throw URLError(.notConnectedToInternet) }
+                return photo
+            }
+        }
+        await batch.add(sources, category: .shirts)
+        #expect(batch.entries.count == GarmentImportBatch.maximumPhotos)
+        #expect(attempts == Array(0..<GarmentImportBatch.maximumPhotos))
+        let failed = try #require(batch.entries.first(where: { $0.failed }))
+        #expect(batch.readyCount == 23)
+        #expect(try batch.save(to: store) == 23)
+        #expect(batch.entries.map(\.id) == [failed.id])
+        await batch.retry(failed.id, context: store.smartImportContext)
+        #expect(batch.readyCount == 1)
+        #expect(try batch.save(to: store) == 1)
+        let reopened = WardrobeStore(directory: directory)
+        #expect(reopened.garments.count == 24)
+        #expect(Set(reopened.garments.map(\.id)).count == 24)
+        #expect(attempts.last == 11 && attempts.count == 25)
+    }
+
+    @MainActor
     @Test func failedFileWriteRollsBackTheWholeReadyBatch() throws {
         let folder = temporaryFolder()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -91,6 +124,41 @@ struct ImportAndWearHistoryTests {
         #expect((try FileManager.default.contentsOfDirectory(atPath: wardrobe.path)).isEmpty)
         #expect(try store.importGarments([incoming]) == 1)
         #expect(WardrobeStore(directory: wardrobe).garments.map(\.category) == [.sweaters])
+    }
+
+    @MainActor
+    @Test func populatedStoreRollbackLeavesEveryExistingFileByteIdentical() throws {
+        let scratch = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let directory = scratch.appending(path: "wardrobe")
+        let store = WardrobeStore(directory: directory)
+        let prior = Garment(name: "Pinned garment", category: .shirts, color: .white)
+        let priorPhoto = try makePhoto(.white).original
+        let priorSource = try studioCutout()
+        try store.save(prior, photo: priorPhoto, cutout: priorSource, originalSource: priorSource)
+        try store.save(Garment(category: .trousers), photo: nil)
+        try store.save(Garment(category: .shoes), photo: nil)
+        let outfit = Outfit(occasion: .office, garmentIDs: store.garments.map(\.id))
+        try store.chooseToday(OutfitSelection(outfit: outfit))
+        func snapshot() throws -> [String: Data] {
+            let paths = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            return try Dictionary(uniqueKeysWithValues: paths.map { ($0.lastPathComponent, try Data(contentsOf: $0)) })
+        }
+        let before = try snapshot()
+        let input = scratch.appending(path: "new.jpg")
+        try makePhoto(.orange).original.write(to: input)
+        let ready = GarmentFileImport(id: UUID(), category: .shoes, photoURL: input)
+        let missing = GarmentFileImport(id: UUID(), category: .skirts, photoURL: scratch.appending(path: "lost.jpg"))
+
+        #expect(throws: (any Error).self) { try store.importGarments([ready, missing]) }
+        #expect(try snapshot() == before)
+        let reopened = WardrobeStore(directory: directory)
+        #expect(reopened.garments == store.garments)
+        #expect(reopened.wearHistory == store.wearHistory)
+        #expect(reopened.plan == store.plan)
+        #expect(try reopened.importGarments([ready]) == 1)
+        #expect(try reopened.importGarments([ready]) == 0)
+        #expect(WardrobeStore(directory: directory).garments.count == 4)
     }
 
     @MainActor
@@ -301,6 +369,47 @@ struct ImportAndWearHistoryTests {
         #expect(decoded.wearHistory == [WearRecord(day: day, outfit: outfit)])
         #expect(decoded.recent.count == 1)
         #expect(decoded.garments == [garment])
+    }
+
+    @MainActor
+    @Test func legacyUpgradePersistsCanonicalPhotoAndDatedWearExactlyOnce() throws {
+        let directory = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let current = WardrobeStore(directory: directory)
+        let shirt = Garment(name: "Legacy shirt", category: .shirts, color: .white)
+        let trousers = Garment(category: .trousers)
+        let shoes = Garment(category: .shoes)
+        let photo = try makePhoto(.yellow).original
+        let delivered = try studioCutout()
+        try current.save(shirt, photo: photo, cutout: delivered, originalSource: delivered)
+        try current.save(trousers, photo: nil)
+        try current.save(shoes, photo: nil)
+        let dated = CalendarDay.today
+        let chosen = Outfit(occasion: .office, garmentIDs: [shirt.id, trousers.id, shoes.id])
+        try current.chooseToday(OutfitSelection(outfit: chosen))
+        let manifest = directory.appending(path: "wardrobe.json")
+        let bytes = try Data(contentsOf: manifest)
+        var legacy = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        legacy.removeValue(forKey: "wearHistory")
+        let original = try #require(current.garments.first { $0.id == shirt.id })
+        let photoID = try #require(original.photoID)
+        let canonicalURL = try #require(current.photoURL(for: original, thumbnail: false))
+        let sourceURL = directory.appending(path: "\(photoID.uuidString)-source-v1")
+        try JSONSerialization.data(withJSONObject: legacy).write(to: manifest, options: .atomic)
+
+        let migrated = WardrobeStore(directory: directory)
+        let preserved = try #require(migrated.garments.first { $0.id == shirt.id })
+        #expect(preserved == original)
+        #expect(migrated.wearSummary(for: chosen).count == 1)
+        #expect(migrated.wearByGarment[shirt.id]?.lastWorn == dated)
+        #expect(try Data(contentsOf: canonicalURL) == photo)
+        #expect(try Data(contentsOf: sourceURL) == delivered)
+        try migrated.save(preserved, photo: nil)
+
+        let reopened = WardrobeStore(directory: directory)
+        #expect(reopened.garments.first { $0.id == shirt.id }?.photoID == photoID)
+        #expect(reopened.wearSummary(for: chosen).count == 1)
+        #expect(try Data(contentsOf: sourceURL) == delivered)
     }
 
     @MainActor
