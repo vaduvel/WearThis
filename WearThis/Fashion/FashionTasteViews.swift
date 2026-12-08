@@ -113,7 +113,8 @@ struct OutfitFeedback: View {
         } label: {
             Label(vote.title, systemImage: selected ? symbol + ".fill" : symbol)
                 .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
+                // Margin above the accessibility minimum also survives fractional layout frames.
+                .frame(minHeight: 46)
                 .contentShape(Rectangle())
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
