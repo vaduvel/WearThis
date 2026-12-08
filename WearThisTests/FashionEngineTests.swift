@@ -25,6 +25,30 @@ func fashionFixture() -> [Garment] {
 
 struct FashionEngineTests {
 
+    @Test func experimentalColorPolicyPreservesMutedColorsWithoutChangingBaseline() {
+        let mutedBlue = FashionLab(rgb: 0x60767F)
+        let warmBeige = FashionLab(rgb: 0x978D80)
+        let softWhite = FashionLab(rgb: 0xD4D0C6)
+        let darkLeather = FashionLab(rgb: 0x1E1A16)
+        let gray = FashionLab(rgb: 0x777777)
+        #expect(FashionColor.baselineLabel(mutedBlue) == .gray)
+        #expect(FashionColor.baselineLabel(warmBeige) == .gray)
+        #expect(FashionColor.candidateLabel(mutedBlue) == .blue)
+        #expect(FashionColor.candidateLabel(warmBeige) == .beige)
+        #expect(FashionColor.candidateLabel(softWhite) == .white)
+        #expect(FashionColor.candidateLabel(darkLeather) == .black)
+        #expect(FashionColor.candidateLabel(gray) == .gray)
+        #expect(FashionColor.candidateLabel(FashionLab(rgb: 0xB93639)) == .red)
+        #expect(FashionColor.label(gray) == .gray)
+        if !FashionCLIPInput.isLabBuild {
+            #expect(FashionCLIPInput.prototypeVersion == 2)
+            #expect(!FashionCLIPInput.experimentalColorEnabled)
+            #expect(!FashionCLIPInput.experimentalPairPreviewEnabled)
+            #expect(FashionColor.label(mutedBlue) == .gray)
+        }
+    }
+
+
     @Test func measuredShadesRespectConfirmedPhotoAndManualColorOverrides() {
         let photo = UUID()
         let revision = UUID()
