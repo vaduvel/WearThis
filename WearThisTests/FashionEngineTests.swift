@@ -42,12 +42,75 @@ struct FashionEngineTests {
         #expect(FashionColor.label(gray) == .gray)
         if !FashionCLIPInput.isLabBuild {
             #expect(FashionCLIPInput.prototypeVersion == 2)
-            #expect(!FashionCLIPInput.experimentalColorEnabled)
+            #expect(FashionCLIPInput.labColorPolicy == .baseline)
             #expect(!FashionCLIPInput.experimentalPairPreviewEnabled)
             #expect(FashionColor.label(mutedBlue) == .gray)
         }
     }
 
+
+
+    @Test func separatedPrimaryKeepsMeasurableAccentsAndIgnoresMinorityShadows() {
+        let palette = [
+            FashionSwatch(rgb: 0x60767F, fraction: 0.60, color: .gray),
+            FashionSwatch(rgb: 0x677280, fraction: 0.14, color: .gray),
+            FashionSwatch(rgb: 0xD64240, fraction: 0.20, color: .red),
+            FashionSwatch(rgb: 0x1A1A1A, fraction: 0.06, color: .black)
+        ]
+        let baseline = FashionColor.photoColors(from: palette, estimated: false, policy: .baseline)
+        let separated = FashionColor.photoColors(from: palette, estimated: false, policy: .separated)
+
+        #expect(baseline?.primary == .gray)
+        #expect(separated?.primary == .blue)
+        #expect(baseline?.secondary == [.red])
+        #expect(separated?.secondary == [.red])
+        #expect(FashionColor.photoColors(from: palette, estimated: true, policy: .separated)?.primary == .gray)
+        #expect(FashionColor.photoColors(from: palette, estimated: true, policy: .separated)?.secondary == [])
+        #expect(FashionColor.photoColors(from: [], estimated: false, policy: .separated) == nil)
+    }
+
+    @Test func separatedPrimaryDistinguishesWarmGrayBeigeWhiteAndBlack() {
+        let warmGray = [
+            FashionSwatch(rgb: 0x887E72, fraction: 0.52, color: .gray),
+            FashionSwatch(rgb: 0x817B71, fraction: 0.32, color: .gray),
+            FashionSwatch(rgb: 0x45433C, fraction: 0.16, color: .gray)
+        ]
+        let beige = [
+            FashionSwatch(rgb: 0x978D80, fraction: 0.58, color: .gray),
+            FashionSwatch(rgb: 0x847765, fraction: 0.42, color: .gray)
+        ]
+        let warmWhite = [
+            FashionSwatch(rgb: 0xD4D0C6, fraction: 0.42, color: .gray),
+            FashionSwatch(rgb: 0xC9C6BE, fraction: 0.40, color: .gray),
+            FashionSwatch(rgb: 0xA29A8E, fraction: 0.18, color: .gray)
+        ]
+        let black = [
+            FashionSwatch(rgb: 0x242424, fraction: 0.58, color: .gray),
+            FashionSwatch(rgb: 0x1A1A1A, fraction: 0.30, color: .black),
+            FashionSwatch(rgb: 0x565656, fraction: 0.12, color: .gray)
+        ]
+        let examples: [([FashionSwatch], GarmentColor)] = [
+            (warmGray, .gray), (beige, .beige), (warmWhite, .white), (black, .black)
+        ]
+        for (samples, expected) in examples {
+            #expect(FashionColor.photoColors(from: samples, estimated: false, policy: .separated)?.primary == expected)
+        }
+        let baselineBlack = FashionColor.photoColors(from: black, estimated: false, policy: .baseline)
+        let separatedBlack = FashionColor.photoColors(from: black, estimated: false, policy: .separated)
+        #expect(baselineBlack?.secondary == [.black])
+        #expect(separatedBlack?.secondary == [])
+    }
+
+    @Test func separatedPrimaryRequiresCoherentForegroundArea() {
+        let conflicting = [
+            FashionSwatch(rgb: 0x60767F, fraction: 0.50, color: .gray),
+            FashionSwatch(rgb: 0xC5AF9E, fraction: 0.37, color: .gray),
+            FashionSwatch(rgb: 0xD64240, fraction: 0.13, color: .red)
+        ]
+        let result = FashionColor.photoColors(from: conflicting, estimated: false, policy: .separated)
+        #expect(result?.primary == .gray)
+        #expect(result?.secondary == [.red])
+    }
 
     @Test func measuredShadesRespectConfirmedPhotoAndManualColorOverrides() {
         let photo = UUID()

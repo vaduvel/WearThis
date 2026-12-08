@@ -11,6 +11,7 @@ struct TodayView: View {
     @State private var confirmedOutfitFeedback = 0
     @State private var selectedAlternativeFeedback = 0
     @State private var occasion: Occasion = .office
+    @State private var choosingOccasion = false
     @State private var selection: OutfitSelection?
     @State private var choosingAnchor = false
     @State private var choosingWithAI = false
@@ -128,6 +129,18 @@ struct TodayView: View {
                         }
                     }
             }
+        }
+        .sheet(isPresented: $choosingOccasion) {
+            NavigationStack {
+                WearSingleSelection(title: "Ocazie", choices: Occasion.allCases.map { ($0, $0.title) },
+                                    selected: $occasion, proposed: [])
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Închide") { choosingOccasion = false }
+                        }
+                    }
+            }
+            .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $showingConditions) {
             FashionConditionsSheet(day: date, onApply: { updated in
@@ -330,13 +343,12 @@ struct TodayView: View {
     }
 
     private var occasionPicker: some View {
-        Menu {
-            Picker("Ocazie", selection: $occasion) {
-                ForEach(Occasion.allCases) { Text($0.title).tag($0) }
-            }
+        Button {
+            choosingOccasion = true
         } label: {
             WearChipLabel(title: occasion.title, symbol: "chevron.down", selected: true)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Ocazie, \(occasion.title)")
         .accessibilityIdentifier("today-occasion")
     }

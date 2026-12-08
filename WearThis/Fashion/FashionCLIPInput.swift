@@ -18,8 +18,20 @@ enum FashionCLIPInput {
         #endif
     }
 
+    enum LabColorPolicy: String {
+        case baseline, candidate, separated
+    }
+
+    static let labColorPolicy: LabColorPolicy = {
+        guard isLabBuild else { return .baseline }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-wearthis-lab-color-separated") { return .separated }
+        if arguments.contains("-wearthis-lab-color-candidate") { return .candidate }
+        return .baseline
+    }()
+
     static var experimentalColorEnabled: Bool {
-        isLabBuild && ProcessInfo.processInfo.arguments.contains("-wearthis-lab-color-candidate")
+        labColorPolicy == .candidate
     }
 
     static var experimentalPairPreviewEnabled: Bool {

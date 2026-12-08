@@ -32,14 +32,10 @@ struct GarmentPhotoAssessment: Sendable {
             guard let value else { return }
             result[field] = proposal(value, source: source)
         }
-        let coverage = FashionColor.labelCoverage(palette)
-        if let lead = coverage.first, lead.color != .other {
-            add(.color, lead.color.rawValue, .colorAnalysis)
+        if let colors = FashionColor.photoColors(from: palette, estimated: paletteEstimated) {
+            add(.color, colors.primary.rawValue, .colorAnalysis)
             if !paletteEstimated {
-                let accents = Set(coverage.dropFirst().filter {
-                    $0.fraction >= 0.12 && $0.color != .other
-                }.prefix(3).map(\.color))
-                add(.secondaryColors, Garment.encode(accents), .colorAnalysis)
+                add(.secondaryColors, Garment.encode(colors.secondary), .colorAnalysis)
             }
         }
         let hints = FashionSemanticPolicy.hints(from: scores, category: category ?? .unknown)

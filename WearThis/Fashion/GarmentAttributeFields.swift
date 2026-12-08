@@ -150,11 +150,13 @@ struct GarmentAttributeFields: View {
         let selected = selection.wrappedValue
         let label = choices.first(where: { $0.0 == selected })?.1 ?? "Alege"
         let swatches = (selected as? GarmentColor).map { $0 == .other ? [] : [$0] } ?? []
-        let row = SmartAttributeRow(title: field.title, value: label, colors: swatches, icon: "chevron.up.chevron.down")
+        let opensList = typeSize.isAccessibilitySize || field == .category || field == .subtype
+        let row = SmartAttributeRow(title: field.title, value: label, colors: swatches,
+                                    icon: opensList ? "chevron.right" : "chevron.up.chevron.down")
         return Group {
-            if typeSize.isAccessibilitySize {
+            if opensList {
                 NavigationLink {
-                    GarmentSingleSelection(title: field.title, choices: choices, selected: selection, proposed: proposed)
+                    WearSingleSelection(title: field.title, choices: choices, selected: selection, proposed: proposed)
                 } label: {
                     row
                 }
@@ -290,7 +292,7 @@ private struct SmartAttributeRow: View {
     }
 }
 
-private struct GarmentSingleSelection<Value: Hashable>: View {
+struct WearSingleSelection<Value: Hashable>: View {
     let title: String
     let choices: [(Value, String)]
     @Binding var selected: Value

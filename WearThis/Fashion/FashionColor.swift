@@ -79,6 +79,53 @@ enum FashionColor {
         }
     }
 
+    static func photoColors(from palette: [FashionSwatch], estimated: Bool,
+                            policy: FashionCLIPInput.LabColorPolicy = FashionCLIPInput.labColorPolicy)
+        -> (primary: GarmentColor, secondary: Set<GarmentColor>)? {
+        let coverage = labelCoverage(palette)
+        guard let lead = coverage.first, lead.color != .other else { return nil }
+        guard !estimated else { return (lead.color, []) }
+
+        let primary = policy == .separated && lead.color == .gray && lead.fraction >= 0.55
+            ? dominantNeutral(from: palette) : lead.color
+        // Measured accents retain their original labels and coverage. If an
+        // accent matches the new primary, remove the duplicate.
+        let accents = coverage.dropFirst().filter {
+            $0.fraction >= 0.12 && $0.color != .other && $0.color != primary
+        }
+        return (primary, Set(accents.prefix(3).map(\.color)))
+    }
+
+    /// Relabel only a gray-majority foreground and only with positive,
+    /// area-weighted evidence. The neutral range can contain highlights and
+    /// shadows from the same material. A single minority swatch cannot
+    /// choose the primary, and weak warm casts remain gray.
+    private static func dominantNeutral(from palette: [FashionSwatch]) -> GarmentColor {
+        var total = 0.0
+        var nearBlack = 0.0
+        var nearWhite = 0.0
+        var coolBlue = 0.0
+        var warmBeige = 0.0
+        var aboveMidtone = 0.0
+        for swatch in palette where swatch.fraction.isFinite && swatch.fraction > 0 {
+            let lab = swatch.lab
+            let mass = swatch.fraction
+            total += mass
+            if lab.lightness < 0.28 && lab.chroma < 0.030 { nearBlack += mass }
+            if lab.lightness >= 0.75 && lab.chroma < 0.022 { nearWhite += mass }
+            if lab.b <= -0.013 && abs(lab.a) <= -1.5 * lab.b { coolBlue += mass }
+            if lab.chroma >= 0.022 && lab.b >= 0.019 && lab.a >= 0 && lab.a <= lab.b {
+                warmBeige += mass
+            }
+            if lab.lightness >= 0.50 { aboveMidtone += mass }
+        }
+        if nearBlack >= total * 0.67 { return .black }
+        if nearWhite >= total * 0.65 { return .white }
+        if coolBlue >= total * 0.55 { return .blue }
+        if warmBeige >= total * 0.60 && aboveMidtone >= total * 0.50 { return .beige }
+        return .gray
+    }
+
     static func label(_ color: FashionLab) -> GarmentColor {
         if FashionCLIPInput.experimentalColorEnabled {
             return candidateLabel(color)

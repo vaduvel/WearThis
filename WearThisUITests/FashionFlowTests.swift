@@ -221,11 +221,20 @@ final class FashionFlowTests: XCTestCase {
             scrollTo(menu, in: app, towardTop: true)
             XCTAssertTrue(menu.isHittable)
             menu.tap()
-            app.buttons[option].tap()
+            let picker = app.navigationBars["Ocazie"]
+            XCTAssertTrue(picker.waitForExistence(timeout: 5))
+            let choice = app.buttons[option]
+            XCTAssertTrue(choice.waitForExistence(timeout: 5))
+            if !choice.isHittable { scrollTo(choice, in: app) }
+            XCTAssertTrue(choice.isHittable)
+            choice.tap()
+            XCTAssertTrue(picker.waitForNonExistence(timeout: 5), "Occasion picker remained open after \(option)")
 
             let selectedMenu = app.buttons.matching(identifier: "today-occasion")
                 .matching(NSPredicate(format: "label CONTAINS %@", option)).firstMatch
-            XCTAssertTrue(selectedMenu.waitForExistence(timeout: 10))
+            XCTAssertTrue(selectedMenu.waitForExistence(timeout: 10), "Today did not display the selected occasion \(option)")
+            let outfitBoard = element("editorial-outfit-board", in: app)
+            XCTAssertTrue(outfitBoard.waitForExistence(timeout: 10), "Today did not render an outfit for \(option)")
             openAdjustments(in: app)
             scrollTo(shoes, in: app)
             XCTAssertTrue(shoes.isHittable)

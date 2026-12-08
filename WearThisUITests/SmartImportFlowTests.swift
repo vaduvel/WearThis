@@ -96,18 +96,31 @@ final class SmartImportFlowTests: XCTestCase {
     private enum Field: String {
         case category = "import-item-category"
         case subtype = "garment-subtype"
+
+        var title: String {
+            switch self {
+            case .category: "Categorie"
+            case .subtype: "Tipul piesei"
+            }
+        }
     }
 
     @MainActor private func choose(_ field: Field, _ value: String, in app: XCUIApplication) {
         let control = app.buttons[field.rawValue]
+        XCTAssertTrue(control.waitForExistence(timeout: 5), "Missing \(field.title) after the previous selection")
         reveal(control, in: app, above: app.buttons["import-confirm"])
         XCTAssertTrue(control.isHittable)
         XCTAssertGreaterThanOrEqual(control.frame.height, 44)
         control.tap()
+        let picker = app.navigationBars[field.title]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
         let choice = app.buttons[value]
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
         if !choice.isHittable { reveal(choice, in: app) }
+        XCTAssertTrue(choice.isHittable)
         choice.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5), "The picker did not close after selecting \(value)")
+        XCTAssertTrue(waitForValue(value, of: control), "\(field.title) did not change to \(value)")
     }
 
     @MainActor private func launch(style: String, extra: [String] = []) -> XCUIApplication {
@@ -127,12 +140,18 @@ final class SmartImportFlowTests: XCTestCase {
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication, above footer: XCUIElement? = nil) {
         for _ in 0..<8 {
+            guard element.exists else { return }
             let belowFooter = footer?.exists == true && element.frame.maxY >= (footer?.frame.minY ?? 0) - 7
             if element.isHittable && !belowFooter { return }
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.44))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
         }
+    }
+
+    @MainActor private func waitForValue(_ value: String, of element: XCUIElement) -> Bool {
+        let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND value == %@", value), object: element)
+        return XCTWaiter.wait(for: [updated], timeout: 5) == .completed
     }
 
     @MainActor private func waitUntilEnabled(_ element: XCUIElement) {

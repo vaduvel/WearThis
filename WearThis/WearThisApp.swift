@@ -16,7 +16,7 @@ struct WearThisApp: App {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if FashionCLIPInput.isLabBuild {
-            let variant = "v3-color-\(FashionCLIPInput.experimentalColorEnabled ? "candidate" : "baseline")-pair-\(FashionCLIPInput.experimentalPairPreviewEnabled ? "candidate" : "baseline")"
+            let variant = "v3-color-\(FashionCLIPInput.labColorPolicy.rawValue)-pair-\(FashionCLIPInput.experimentalPairPreviewEnabled ? "candidate" : "baseline")"
             let directory = URL.applicationSupportDirectory.appending(path: "WearThisLab", directoryHint: .isDirectory)
                 .appending(path: variant, directoryHint: .isDirectory)
             return WardrobeStore(directory: directory,
