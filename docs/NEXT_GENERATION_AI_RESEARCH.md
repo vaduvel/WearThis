@@ -1,6 +1,6 @@
 # WearThis next-generation AI research registry
 
-Scope: Phase 1 research only. These are candidates, not licensed distribution decisions, approved product features, release gates, or a recommendation to replace Vision or FashionCLIP. No candidate weights were downloaded during Product Completion Phase 1. The separately authorized Next Generation AI Lab measured NG-AI-01, NG-AI-03 and NG-AI-04; see [native development results](NEXT_GENERATION_AI_BENCHMARK_PHASE_1.md). Treat artifact availability, code/weight/data rights, framework compatibility, and physical-device performance as distinct decisions.
+Scope: Phase 1 research only. These are candidates, not licensed distribution decisions, approved product features, release gates, or a recommendation to replace Vision or FashionCLIP. No candidate weights were downloaded during Product Completion Phase 1. The separately authorized Next Generation AI Lab measured NG-AI-01, NG-AI-03 and NG-AI-04; see [Phase 1 native results](NEXT_GENERATION_AI_BENCHMARK_PHASE_1.md) and [Phase 2 parity and manual Studio evidence](NEXT_GENERATION_AI_BENCHMARK_PHASE_2.md). Treat artifact availability, code/weight/data rights, framework compatibility, and physical-device performance as distinct decisions.
 
 ## Benchmark contract before any future pilot
 
@@ -17,6 +17,8 @@ See [feature registry](MASTER_FEATURE_REGISTRY.md) and [flag promotion constrain
 Source and availability checked 2026-12-08. Status: research only; the Lab evidence update below applies only to NG-AI-03. Platform support, artifact rights and a successful workload on a physical device are separate gates.
 
 ### NG-AI-03 · Apple Core ML SAM 2.1 Tiny (promptable masks)
+
+- **Phase 2:** isolated, lazy manual correction added inside the existing Adaptive Studio; no candidate loaded at ordinary app launch and no automatic Vision change. Signed marks and explicit footwear selection, image-only Apply, latest-only publication, cancellation and release are covered in the [Phase 2 report](NEXT_GENERATION_AI_BENCHMARK_PHASE_2.md). No independent mask-quality or energy gate passed.
 
 - **Lab update:** all three official pinned packages ran together with CPU+GPU requested on the physical iPhone 13 Pro; 27 images completed encode and three prompt passes. Only seven rows used reviewed assisted points. PROMISING for manual correction; 41/41 foreground anchors kept and 1/40 background retained in seven assisted development cases. No unattended, dense-mask, thermal or energy acceptance. [Exact Lab evidence](NEXT_GENERATION_AI_BENCHMARK_PHASE_1.md).
 
@@ -42,6 +44,8 @@ The original source review below is from 2026-12-08. Where stated, the separate 
 
 ### NG-AI-01 · Marqo-FashionSigLIP
 
+- **Phase 2:** frozen FP16 and mixed-INT8, native Swift canonical transform, 56 independent numerical reference inputs (generated structure/orientation stress cases, not labels), and same-prepared-original photo-to-proposal tests. Keep all Marqo proposals fail-closed without calibration; no real household calibration/holdout was available. See [Phase 2 decisions](NEXT_GENERATION_AI_BENCHMARK_PHASE_2.md).
+
 - **Lab update:** pinned official image/text reference and 67 compatible prototypes; both Core ML exports completed 27 native development inputs. Raw category 27/27 and raw subtype 22/22 for both, but the FP16 native synthetic parity gate failed under the all-compute request and INT8-weight-only had a substantially greater conversion regression. One separate synthetic clears the same reference gate on CPU and CPU+GPU. No calibrated abstention, visible-attribute acceptance or promotion. [Exact Lab evidence](NEXT_GENERATION_AI_BENCHMARK_PHASE_1.md).
 - **Availability and license:** Marqo publishes [FashionSigLIP weights and model card](https://huggingface.co/Marqo/marqo-fashionSigLIP), tagged Apache-2.0, with [OpenCLIP configuration](https://huggingface.co/Marqo/marqo-fashionSigLIP/blob/main/open_clip_config.json) for a 224-pixel ViT-B/16 SigLIP setup. The training approach uses fashion descriptions and structured metadata; publisher retrieval results are not independent WearThis results. Archive the precise model revision and notices plus provenance for any evaluation images; the model license does not license source photographs.
 - **Device and dependencies:** PyTorch/OpenCLIP or compatible Transformers runtime for the reference. A pinned, locally converted Core ML image tower plus precomputed prompt prototypes is a plausible iPhone 13 Pro experiment; bilingual live text/image retrieval also requires the exact tokenizer and text tower. No publisher iPhone package, export parity, ANE placement or device budget was verified here. Preserve resize, preprocessing, similarity/scaling and normalization, then measure float/quantized numerical and rank parity.
@@ -53,6 +57,8 @@ The original source review below is from 2026-12-08. Where stated, the separate 
 - **Independent gate:** Same consented, source/item-disjoint set and prompts as FashionSigLIP and FashionCLIP. Include Romanian category/attribute wording, low-resource rare fields, originals vs accepted cutouts, thresholded abstention/error, calibration and timing. Neither dense feature capability nor upstream zero-shot gains establishes an outfit-ranking advantage.
 
 ### NG-AI-04 · BiRefNet Lite Core ML
+
+- **Phase 2:** adapter retained unchanged. BiRefNet was not added to import, fallback, Photo Studio controls or automatic segmentation.
 
 - **Lab update:** pinned released third-party conversion, SDK-checked adapter, CPU-only host parity and physical WT005 smoke plus 27-image guarded matrix. Additional mask quality on the development subset did not justify the roughly two-second phone path and clean-control background regression. PERFORMANCE_REGRESSION for an automatic fallback. [Exact Lab evidence](NEXT_GENERATION_AI_BENCHMARK_PHASE_1.md).
 - **Availability and license:** The [upstream BiRefNet project](https://github.com/ZhengPeng7/BiRefNet) and [author Lite weights](https://huggingface.co/ZhengPeng7/BiRefNet_lite) are MIT. The separate [miracle2k conversion and validation project](https://github.com/miracle2k/birefnet-lite-coreml) and [metaclass artifacts](https://huggingface.co/metaclass/birefnet-lite-coreml) are third-party, not Apple or the upstream authors. The converter publishes MIT and upstream/prior-art notices; inspect the exact artifact and carry these notices. As independent provenance corroboration, the [Cay card](https://huggingface.co/getcay/birefnet-lite-coreml) names its mirrored variant and source revision 519543b900332b0fd834ab7a40a17099b2d2e7cb; its Mac workflow does not validate our iPhone.

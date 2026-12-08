@@ -56,6 +56,7 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | WT-PHOTO-13 | P1 | WT-PHOTO-08, WT-PHOTO-11 | Phase 1 verified new refined derivation persisted; retain manual fields and verify independent palette/false-accent behavior before any promotion. |
 | WT-PHOTO-14 | P1 | WT-PHOTO-01 | Verify native copy, cancel/skip, accessibility and garment guidance comprehension in moderated photo sessions |
 | WT-PHOTO-15 | P1 | WT-PHOTO-01, WT-PHOTO-03 | Native mixed controls confirm original-first behavior, texture/clipping rejection, preserved pale edges and safe color abstention before any result is suggested without review |
+| WT-PHOTO-16 | P2 | WT-PHOTO-03, WT-PHOTO-08, WT-PHOTO-12 | Research lane only; keep disabled by default. Require disjoint dense-mask holdout, blinded assisted workflow and resource closure. See [Phase 2](NEXT_GENERATION_AI_BENCHMARK_PHASE_2.md). |
 
 ### PFIE
 

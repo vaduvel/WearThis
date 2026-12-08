@@ -43,3 +43,7 @@ Tracked references: [PFIE acceptance](pfie/ACCEPTANCE_MATRIX.md), [PFIE device b
 ## Phase 1 checkpoint
 
 See [Phase 1 validation](PHASE_1_VALIDATION.md) for standard-suite counts, data-integrity regressions, physical-only Lab evidence and outstanding acceptance gaps. This does not promote any experimental feature or replace the release gates above.
+
+## Next Generation AI Lab Phase 2
+
+[Phase 2 research evidence](NEXT_GENERATION_AI_BENCHMARK_PHASE_2.md) covers numerical parity and isolated manual Studio only. Raw recognition, sparse development anchors and short device stress trials do not replace the physical release and independent household evidence above.

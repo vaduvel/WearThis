@@ -123,8 +123,11 @@ def main(a):
         return d
     for group,suffix in [("fp16","MarqoFP16"),("mixed","MarqoMixed"),("fashion","FashionV3")]:
         for op,slot in [("testFullImport","photo_to_proposal"),("testSustained","sustained")]:
-            data=add(group+"-repaired",op+suffix,"marqo-phase2-")
-            if data is None: data=add(group,op+suffix,"marqo-phase2-")
+            data=add(group+"-cooled",op+suffix,"marqo-phase2-") if slot=="sustained" else None
+            if data is None:
+                data=add(group+"-repaired",op+suffix,"marqo-phase2-")
+            if data is None:
+                data=add(group,op+suffix,"marqo-phase2-")
             if data is not None:
                 results[slot][suffix]=summarize_full(data,labels,slot=="sustained")
                 if slot=="photo_to_proposal" and len(data["rows"])==27:
