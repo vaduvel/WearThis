@@ -1,0 +1,32 @@
+{
+  "schema": "wearthis-marqo-color-v2-candidate",
+  "runtimeBundled": false,
+  "thresholds": null,
+  "referenceSHA256": "54e87cc3764ac391bdcd8c1ceca9823f324c6480edafe7620f5f20328f7815c8",
+  "sourceRevision": "c56244cc94f92419e8369fa71efdaf403b124ce8",
+  "assetSHA256": {
+    "open_clip_config.json": "bf024fad1091ed3280e48f8ff2dcdf68785abaa56dad02588c0feed1a6529c42",
+    "open_clip_model.safetensors": "88908200434959fa3154ef79d408aac33341e8797fe5ca8ca6f0463aab32e6b3",
+    "tokenizer/special_tokens_map.json": "3a60d3bb0808e7e629845031c2d720d33c2aceee1a6c535255de15d45b9f1ac7",
+    "tokenizer/tokenizer.json": "83051c8005acc696637fe0c62c711ecee4b59083b4cf07ff9ad5f637eb2a3d2a",
+    "tokenizer/tokenizer_config.json": "8571e0cf70f7ae095c5c544ab94b7967e94c79262202d61604da10cbe426cecb"
+  },
+  "outputBytes": 1858991,
+  "outputSHA256": "2e29e1eae2476c59a6607e4359e96dad6305bb35f589ffe0c0bac3b791a4a610",
+  "preservedEntries": 100,
+  "yellowEntries": 10,
+  "yellowTerms": [
+    "yellow",
+    "true yellow"
+  ],
+  "dimension": 768,
+  "blackAnchorMinimumCosine": 0.9999999999999996,
+  "dependencies": {
+    "python": "3.11.14",
+    "arch": "arm64",
+    "torch": "2.7.0",
+    "open_clip": "2.32.0",
+    "transformers": "4.51.3",
+    "safetensors": "0.5.3"
+  }
+}

@@ -9,7 +9,7 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | ID | Priority | Dependencies | Action and acceptance |
 | --- | --- | --- | --- |
 | WT-WARD-01 | P0 | WT-WARD-12 | Phase 1 standard single correction/save and direct refined fixture persistence passed. Repeat with an approved actual Photos image on the physical candidate. |
-| WT-WARD-02 | P0 | WT-WARD-01, WT-WARD-12 | Phase 1 passed synthetic 24/25 cap, selective save, one retry and reopen. Still capture physical cold/warm 1-, 20-, 24-photo throughput, background/resume, peak memory and failure handling. |
+| WT-WARD-02 | P0 | WT-WARD-01, WT-WARD-12 | Phase 1 passed synthetic 24/25 cap, selective save, one retry and reopen. Physically verify cold/warm 1-, 10-, 20-, 24-photo throughput, mixed failures, background/resume, peak memory and thermal/cancellation. |
 | WT-WARD-03 | P0 | WT-WARD-01 | Phase 1 confirmed restricted picker opens. Use approved app-independent photo fixtures for fresh single/batch selection, cancel/no writes and delivered-byte verification. |
 | WT-WARD-04 | P0 | WT-WARD-01, WT-WARD-03 | Phase 1 verified Camera opens with existing permission. On an isolated device or with an approved target, exercise fresh allow/deny, shutter, cancel and retake; verify orientation and persistence. |
 | WT-WARD-05 | P1 | WT-WARD-12 | Find accented/unaccented terms and combine category/season/wear/collection with a populated wardrobe |
@@ -120,18 +120,35 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 
 | ID | Priority | Dependencies | Action and acceptance |
 | --- | --- | --- | --- |
-| WT-REL-01 | P0 | WT-REL-02 | Validate candidate artifact checksums and runtime fallback; seal release exclusion until approval. |
-| WT-REL-02 | P0 | — | Keep weights out of production until upstream/notice and owner approval; avoid circular gate by approving rights before model packaging. |
+| WT-REL-01 | P0 | WT-REL-02 | Verify exact Marqo FP16 + Semantic Color artifact/prototype hashes and signed actual offline device invocation; exercise corrupt/missing/incompatible fallback without a hidden model download. Keep stock Original/QA/Lab configurations unchanged. |
+| WT-REL-02 | P0 | — | Pin Apache-2.0-tagged Marqo artifact/notice and dependencies; document local use vs recipient redistribution. Do not send unapproved weights or private photos to Git or external distribution. |
 | WT-REL-03 | P0 | — | Run full local RC matrix and perform artifact comparisons; no hosted CI spend without owner authorization. |
 | WT-REL-04 | P0 | WT-REL-03; WT-REL-07 | Check release signing/deployment profiles and exact addresses privately; no production overwrite. |
 | WT-REL-05 | P0 | WT-REL-03 | Audit default and optional network behavior, permissions, model license and app privacy declarations on frozen release. |
 | WT-REL-06 | P0 | WT-REL-04 | Obtain safe additional physical devices and validate feature/fallback matrix. Do not equate simulator with hardware. |
 | WT-REL-07 | P0 | — | Freeze snapshots and exercise older supported migrations, damage/recovery and no unrelated writes on authorized isolated store. Test downgrade with additive subtype cases first; block unsafe restore/reopen rather than claiming backward readability. |
 | WT-REL-08 | P0 | WT-REL-03; WT-REL-06 | Run repeatable physical benchmarks and compare slow-path gates to release budgets; archive full conditions. |
-| WT-REL-09 | P0 | — | Ask owner for consented local wardrobe study and independent reviewers; archive protocol labels/decisions privately without fixtures in Git. |
-| WT-REL-10 | P0 | WT-REL-02; WT-REL-03; WT-REL-04; WT-REL-05; WT-REL-06; WT-REL-07; WT-REL-08; WT-REL-09 | Prepare an offline distribution checklist and validation; no upload or shipping until approved. |
+| WT-REL-09 | P0 | — | Freeze proposals, diagnostics, acceptance and data partitions before use; obtain lawful new independent guided-photo labels and the distinct five-wardrobe PFIE human review. Keep photos and reviewer artifacts private. |
+| WT-REL-10 | P0 | WT-REL-02; WT-REL-03; WT-REL-04; WT-REL-05; WT-REL-06; WT-REL-07; WT-REL-08; WT-REL-09 | Prepare signing/archive evidence, reproducible artifact receipts, exact commit and tested offline instructions for Dot/recipient; no unauthorized provisioning, upload or overwrite. |
 | WT-REL-11 | P2 | WT-REL-05 | Retain historical decision in registry, do not implement sync/server or purchase APIs this cycle. |
 
-## AI Engine Finalization
+## Guided Smart Capture
 
-See [Finalization evidence](AI_ENGINE_FINALIZATION.md). Existing experimental flags stay off by default; no promotion. Marqo stays research-only, mixed INT8 was not optimized further, and BiRefNet remains the existing benchmark adapter.
+| ID | Priority | Dependencies | Action and acceptance |
+| --- | --- | --- | --- |
+| WT-CAP-01 | P0 | WT-WARD-01; WT-UX-07 | Check optional localized guidance with whole-garment, hanger/clip, matte contrasting background, diffuse light, no obstruction and one accessory / explicit footwear pair. Preserve one-tap native entry. |
+| WT-CAP-02 | P0 | WT-WARD-03; WT-WARD-04; WT-CAP-01 | Verify actionable before-save framing using one valid whole garment and clipped/poorly framed cases; preserve a reviewable manual route when the system is uncertain. |
+| WT-CAP-03 | P0 | WT-CAP-02; WT-PHOTO-01 | Validate original-space blur/lighting/contrast/framing hints on real captured good and intentionally poor inputs; verify no false certification or mandatory retake. |
+| WT-CAP-04 | P0 | WT-WARD-04; WT-WARD-12; WT-PHOTO-04 | Real shutter/cancel/retake and Photos replacement: no duplicate saves, preserve bytes and manual edit, take one explicit confirmation and offline relaunch. |
+| WT-CAP-05 | P1 | WT-UX-08; WT-CAP-01; WT-CAP-04 | Test optional guidance, shutter/permission/continue and warning focus on physical VoiceOver, Reduce Motion, extreme Dynamic Type, Light and Dark. |
+
+## Private Beta release order
+
+1. **P0 Freeze this scope.** Reconcile ancestry without changing main or legacy stores; use selected Marqo FP16 original + Semantic Color and preserve offline fallback. Validate exact artifacts and upstream redistribution notices under WT-REL-01/02; do not restart encoder/LoRA research or touch unrelated flags.
+2. **P0 Verify the isolated signed target.** Resolve exact bundle, device provisioning/signature and installation path; compare protected stores before and after. On real iPhone 13 Pro, prove actual Marqo pipeline invoked offline; corrupt/missing artifacts → manual import; do not call historical Lab the Beta. Test standard iPhone 13 separately before certifying minimum hardware.
+3. **P0 Close guided capture/Smart Import/Studio end to end.** Prioritize native Camera and Photos, yellow taxonomy round-trip (WT-IMP-04/05), conservative subtype alternatives, byte-preserving refinement, 1/10/20/24 real inputs with mixed failure and no retry duplicates, offline restart, sustained peak/thermal budget. Keep experiments unavailable without measured safe acceptance.
+4. **P0 Cross-module integrated QA and integrity.** Walk Today → lock/replace/compare → wear/undo/history, feedback/preferences, Wardrobe collections/availability/sold, Style This Item, purchase/optimizer/packing, multiple-date Calendar/notifications/reschedule/repair and restart. Simulate interrupted saves/corruption/migration; no silently overwritten data.
+5. **P0 Report honest independent quality and acceptance.** Freeze candidate, rights-cleared 100–200 distinct guided photos where feasible with labels and calibrated split; report accuracy and coverage honestly. Verify PFIE human ratings per WT-REL-09. Request explicit owner acceptance if engineering quality targets are missed; never waive crashes, data loss or broken core paths.
+6. **P1 Visual and accessibility release pass; P2 optional work held.** No VoiceOver/Reduce Motion certification by screenshot, and no commercial readiness implication from private acceptance. Keep WeatherKit, Vinted connectivity, cloud synchronization, optional outfit enrichment and guided SAM research off. Provide authorized install/update path and independent Dot QA handoff; do not upload publicly or merge main.
+
+Historical finalized-device research: [d3b146e](AI_ENGINE_FINALIZATION.md). Numerical parity, targeted Studio checks and simulator thermal tests inform sequencing; they are not final Beta coverage.

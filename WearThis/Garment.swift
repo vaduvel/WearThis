@@ -68,7 +68,7 @@ enum GarmentCategory: String, CaseIterable, Codable, Identifiable, Sendable {
 }
 
 enum GarmentColor: String, CaseIterable, Codable, Identifiable, Sendable {
-    case black, white, gray, beige, navy, brown, blue, green, red, pink, other
+    case black, white, gray, beige, navy, brown, blue, green, red, pink, yellow, other
 
     var id: String { rawValue }
 
@@ -84,6 +84,7 @@ enum GarmentColor: String, CaseIterable, Codable, Identifiable, Sendable {
         case .green: "Verde"
         case .red: "Roșu"
         case .pink: "Roz"
+        case .yellow: "Galben"
         case .other: "Altă culoare"
         }
     }
@@ -296,6 +297,7 @@ enum GarmentDisplayName {
         case .blue: forms = ("albastru", "albastră", "albaștri", "albastre")
         case .green: forms = ("verde", "verde", "verzi", "verzi")
         case .red: forms = ("roșu", "roșie", "roșii", "roșii")
+        case .yellow: forms = ("galben", "galbenă", "galbeni", "galbene")
         default: return color.title.lowercased()
         }
         switch agreement {

@@ -1,6 +1,6 @@
 # Private Beta: offline model packaging
 Only the dedicated **WearThis Private Beta** scheme and `Beta` / `BetaDebug` configurations package local AI, with bundle ID `ro.wearthis.ios.beta`. The app uses a new local data namespace; do not copy Original, QA or Lab stores into it. Existing schemes keep their prior behavior. The minimum OS is the project's existing iOS 26.0; the hardware target is standard iPhone 13 running a supported OS, not iOS 17.
- 
+
 - Marqo FashionSigLIP original revision `c56244cc94f92419e8369fa71efdaf403b124ce8`; source checkpoint SHA-256 `88908200434959fa3154ef79d408aac33341e8797fe5ca8ca6f0463aab32e6b3`; compiled weight SHA-256 `bb462328dbeaf8d162fb62b7ced120548ada28e2e3ee34269d7e0376280e1d6c`.
 - Core ML image input `pixel_values`, float32 RGB NCHW 1×3×224×224; original normalized embeddings; pinned canonical JPEG path and model-specific prototypes. The frozen research parity result (56/56) is not native evidence for a new build.
 - The artifact tree including exact byte counts and SHA-256 is `tools/beta/model-lock.json`. Development builds are offline after staging. No photo, model, model download URL at runtime, optimizer checkpoint or application binary is tracked in Git.

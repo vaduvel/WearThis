@@ -127,6 +127,13 @@ enum FashionColor {
     }
 
     static func label(_ color: FashionLab) -> GarmentColor {
+        // Only positive yellow evidence takes the new path. Muted warm
+        // swatches, shadows and neighboring orange/green still follow the
+        // existing palette policy. Keep the legacy labelers replayable.
+        if color.lightness >= 0.70, color.chroma >= 0.10,
+           let hue = color.hue, (82..<112).contains(hue) {
+            return .yellow
+        }
         if FashionCLIPInput.experimentalColorEnabled {
             return candidateLabel(color)
         }
@@ -193,6 +200,7 @@ enum FashionColor {
         case .green: rgb = 0x4B8058
         case .red: rgb = 0xB93639
         case .pink: rgb = 0xCE779B
+        case .yellow: rgb = 0xE0B82D
         case .other: return []
         }
         return [FashionSwatch(rgb: rgb, fraction: 1, color: color)]

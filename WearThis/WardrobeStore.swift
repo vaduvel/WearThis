@@ -60,14 +60,24 @@ final class WardrobeStore: TasteLearning {
     @ObservationIgnored private var photoAnalysisRequested = false
     @ObservationIgnored private let semanticProvider: FashionCLIPProvider
     @ObservationIgnored private let importProvider: FashionCLIPProvider
+    @ObservationIgnored private let betaProvider: MarqoBetaProvider?
     @ObservationIgnored private let recommendationCache = RecommendationCache()
 
     init(directory: URL = URL.applicationSupportDirectory.appending(path: "WearThis", directoryHint: .isDirectory),
-         semanticProvider: FashionCLIPProvider = FashionCLIPProvider(), importProvider: FashionCLIPProvider? = nil) {
+         semanticProvider: FashionCLIPProvider = FashionCLIPProvider(), importProvider: FashionCLIPProvider? = nil,
+         betaProvider: MarqoBetaProvider? = nil) {
         self.directory = directory
-        self.semanticProvider = semanticProvider
-        self.importProvider = importProvider ?? (FashionFeatures.fashionCLIPEnabled
-                                                ? semanticProvider : FashionCLIPProvider(enabled: true, reclaimModelWhenIdle: true))
+        self.betaProvider = betaProvider
+        // Beta recognition is import/review only. Do not initialize a second
+        // image encoder or reuse legacy undo/correction evidence.
+        if betaProvider != nil {
+            self.semanticProvider = FashionCLIPProvider(enabled: false)
+            self.importProvider = FashionCLIPProvider(enabled: false)
+        } else {
+            self.semanticProvider = semanticProvider
+            self.importProvider = importProvider ?? (FashionFeatures.fashionCLIPEnabled
+                                                     ? semanticProvider : FashionCLIPProvider(enabled: true, reclaimModelWhenIdle: true))
+        }
         manifest = directory.appending(path: "wardrobe.json")
         tasteArchive = directory.appending(path: "taste-checkpoints.plist")
         do {
@@ -539,7 +549,7 @@ final class WardrobeStore: TasteLearning {
 
     var smartImportContext: GarmentImportContext {
         let digests = Set(data.garments.compactMap { $0.photoDigest ?? data.fashionProfiles[$0.id]?.fingerprint })
-        return .init(analyzer: .init(provider: importProvider), history: data.classification, existingDigests: digests)
+        return .init(analyzer: .init(provider: importProvider, betaProvider: betaProvider), history: data.classification, existingDigests: digests)
     }
 
     var classificationHistory: GarmentCorrectionHistory { data.classification }
@@ -578,7 +588,10 @@ final class WardrobeStore: TasteLearning {
             updated.garments[index].attributeProvenance = records
         }
         if updated != data { try commit(updated) }
-        Task { await importProvider.unload() }
+        Task {
+            await importProvider.unload()
+            await betaProvider?.unload()
+        }
     }
 
     func cachedAssessment(for garment: Garment) async -> GarmentPhotoAssessment? {
@@ -798,6 +811,7 @@ final class WardrobeStore: TasteLearning {
         Task {
             await semanticProvider.unload()
             await importProvider.unload()
+            await betaProvider?.unload()
         }
     }
 
@@ -805,6 +819,7 @@ final class WardrobeStore: TasteLearning {
         Task {
             await semanticProvider.unload()
             await importProvider.unload()
+            await betaProvider?.unload()
             await recommendationCache.clear()
         }
     }

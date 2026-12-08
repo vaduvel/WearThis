@@ -49,6 +49,14 @@ struct WearThisApp: App {
             return store
         }
         #endif
+        #if WEARTHIS_PRIVATE_BETA
+        if Bundle.main.bundleIdentifier == "ro.wearthis.ios.beta" {
+            let store = URL.applicationSupportDirectory.appending(path: "WearThisPrivateBeta", directoryHint: .isDirectory)
+            return WardrobeStore(directory: store,
+                                 importProvider: FashionCLIPProvider(enabled: false),
+                                 betaProvider: MarqoBetaProvider(expectedBundleIdentifier: "ro.wearthis.ios.beta"))
+        }
+        #endif
         return WardrobeStore()
     }
 

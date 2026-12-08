@@ -1,0 +1,7 @@
+# WearThis 1.0: consolidation checkpoint
+
+The Beta branch `codex/wearthis-1-0-private-beta` starts at `d3b146e292e722f6b44885e5180b82ebef184e56`. Remote refs were fetched before choosing the base. Adaptive `0c63cb9`, Product Phase 1 `6019097`, AI Phase 2 `9888971`, Editorial integration `afc108f`, and the applicable published stacks are ancestors. The three contextual UX patches in divergent PR #4 are patch-equivalent to carried commits, not a second port. See [branch reconciliation](BRANCH_RECONCILIATION_REPORT.md). No open branch or PR was merged wholesale.
+
+The new remote Main tip `7e575032a527b25aa1a4fa7d74718ab4f8bb1725` has two additional docs-only commits on its side of the ancestry, adding then removing a deferred PFIE v2 Vinted specification. Their combined tree diff from the merge base is empty. The integration remains deferred. Neither Main nor existing worktrees were changed; the separate PFIE checkout still has its original seven dirty paths. No test assets from user wardrobe, development capture corpus, API keys, model payloads, archives or application packages are tracked here.
+
+Goal for this cycle: develop and test an isolated 1.0 candidate, then freeze exact assets for independent owner-guided calibration and validation. This is not a commercial release. Historical test results are not acceptance evidence for the new bundle, and no removal of an existing device app is authorized.

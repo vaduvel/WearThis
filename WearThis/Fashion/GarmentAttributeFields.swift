@@ -386,6 +386,7 @@ private extension GarmentColor {
         case .green: .green
         case .red: .red
         case .pink: .pink
+        case .yellow: Color(red: 224.0 / 255, green: 184.0 / 255, blue: 45.0 / 255)
         case .other: .clear
         }
     }

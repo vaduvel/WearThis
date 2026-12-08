@@ -25,6 +25,48 @@ func fashionFixture() -> [Garment] {
 
 struct FashionEngineTests {
 
+    @Test func yellowTaxonomyDecodesEveryLegacyColorAndRoundTripsPrimaryAndAccents() throws {
+        let legacy = ["black", "white", "gray", "beige", "navy", "brown", "blue", "green", "red", "pink", "other"]
+        let original = try JSONEncoder().encode(legacy)
+        let decoded = try JSONDecoder().decode([GarmentColor].self, from: original)
+        #expect(decoded.map(\.rawValue) == legacy)
+        #expect(Set(GarmentColor.allCases.map(\.rawValue)) == Set(legacy + ["yellow"]))
+        let garment = Garment(category: .shirts, color: .yellow,
+                              fashionAttributes: .init(secondaryColors: [.blue]))
+        let accent = Garment(category: .skirts, color: .navy,
+                             fashionAttributes: .init(secondaryColors: [.yellow]))
+        let restored = try JSONDecoder().decode([Garment].self, from: JSONEncoder().encode([garment, accent]))
+        #expect(restored == [garment, accent])
+        #expect(GarmentColor.yellow.title == "Galben")
+        #expect(!GarmentColor.yellow.isNeutral)
+        #expect(GarmentDisplayName.make(category: .shirts, subtype: .tee, color: .yellow) == "Tricou galben")
+        #expect(GarmentDisplayName.make(category: .shirts, subtype: .blouse, color: .yellow) == "Bluză galbenă")
+        #expect(GarmentDisplayName.make(category: .trousers, subtype: .jeans, color: .yellow) == "Blugi galbeni")
+        #expect(GarmentDisplayName.make(category: .shoes, subtype: .sandals, color: .yellow) == "Sandale galbene")
+    }
+
+    @Test func measuredYellowIsNarrowAndCanBeARealAccentWithoutChangingNeutralTreatment() {
+        let yellow = FashionSwatch(rgb: 0xE0B82D, fraction: 0.22)
+        let secondShade = FashionSwatch(rgb: 0xFFE44E, fraction: 0.10)
+        let navy = FashionSwatch(rgb: 0x243650, fraction: 0.68)
+        #expect(yellow.color == .yellow && secondShade.color == .yellow)
+        let coverage = FashionColor.labelCoverage([navy, yellow, secondShade])
+        #expect(coverage.map(\.color) == [.navy, .yellow])
+        #expect(FashionColor.photoColors(from: [navy, yellow, secondShade], estimated: false)?.secondary == [.yellow])
+        #expect(FashionColor.photoColors(from: [navy, yellow, secondShade], estimated: true)?.secondary == [])
+        #expect(FashionColor.photoColors(from: [yellow], estimated: true)?.primary == .yellow)
+        #expect(FashionColor.label(FashionLab(rgb: 0xCFB898)) == .beige)
+        #expect(FashionColor.label(FashionLab(rgb: 0x705038)) == .brown)
+        #expect(FashionColor.label(FashionLab(rgb: 0x777777)) == .gray)
+        #expect(FashionColor.label(FashionLab(rgb: 0x788A2D)) == .green)
+        #expect(FashionColor.label(FashionLab(rgb: 0xF9A41A)) != .yellow)
+        #expect(FashionColor.baselineLabel(yellow.lab) == .beige)
+        #expect(FashionColor.labeled(.yellow).first?.color == .yellow)
+        #expect(FashionColor.labeled(.blue, secondaryColors: [.yellow, .other]).map(\.color) == [.blue, .yellow])
+        let harmony = FashionColor.outfitHarmony(FashionColor.labeled(.yellow), FashionColor.labeled(.navy), accent: false)
+        #expect(harmony.map { $0.isFinite && (0...1).contains($0) } == true)
+    }
+
     @Test func experimentalColorPolicyPreservesMutedColorsWithoutChangingBaseline() {
         let mutedBlue = FashionLab(rgb: 0x60767F)
         let warmBeige = FashionLab(rgb: 0x978D80)

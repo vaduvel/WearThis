@@ -1,0 +1,357 @@
+import Accelerate
+import CryptoKit
+import Foundation
+
+#if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+import CoreML
+#endif
+
+/// Deliberately separate from accepted garment proposals and the FashionCLIP
+/// evidence store. These uncalibrated ranks are ephemeral alternatives only.
+struct MarqoBetaObservation: Sendable {
+    let modelRevision: String
+    let recognitionScores: [SemanticPrototypeScore]
+    let semanticColorScores: [SemanticPrototypeScore]
+}
+
+actor MarqoBetaProvider {
+    static let betaBundleIdentifier = "ro.wearthis.ios.beta"
+    static let modelRevision = "marqo-fashionSigLIP-c56244c/fp16-cpu-gpu/canonical-r1"
+    private static let upstreamModel = "marqo-fashionSigLIP-c56244c"
+    private static let preprocessing = "marqo-squash-bicubic-normalized-r1"
+    private static let dimension = 768
+
+    private struct Entry: Decodable, Sendable {
+        let group: String
+        let label: String
+        let vector: [Float]
+    }
+
+    private struct Catalog: Decodable {
+        let modelVersion: String
+        let preprocessing: String
+        let dimension: Int
+        let entries: [Entry]
+    }
+
+    private struct Assets: Sendable {
+        let model: URL
+        let recognition: URL
+        let colors: URL
+    }
+
+    private let assets: Assets?
+    #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+    private var model: MLModel?
+    private var workspace: MarqoBetaNativePreprocessor.Workspace?
+    private var recognition: [Entry] = []
+    private var colors: [Entry] = []
+    private var modelVerified = false
+    private var releaseTask: Task<Void, Never>?
+    private var useGeneration: UInt64 = 0
+    #endif
+
+    /// A named Beta target and its own sandbox are both required. Neither a
+    /// command-line argument nor a test fixture enables this in another app.
+    init(bundle: Bundle = .main, expectedBundleIdentifier: String = MarqoBetaProvider.betaBundleIdentifier) {
+        #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+        if expectedBundleIdentifier == Self.betaBundleIdentifier,
+           Bundle.main.bundleIdentifier == Self.betaBundleIdentifier,
+           bundle.bundleIdentifier == Self.betaBundleIdentifier,
+           let model = bundle.url(forResource: "MarqoFashionSigLIP-FP16", withExtension: "mlmodelc"),
+           let recognition = bundle.url(forResource: "MarqoFashionSigLIP-prototypes", withExtension: "json"),
+           let colors = bundle.url(forResource: "MarqoColor-v1", withExtension: "json") {
+            assets = .init(model: model, recognition: recognition, colors: colors)
+        } else {
+            assets = nil
+        }
+        #else
+        assets = nil
+        #endif
+    }
+
+    var isConfigured: Bool { assets != nil }
+
+    /// Calls are actor-serialized; the native decoder/workspace is never
+    /// shared concurrently. Cancellation does not interrupt the synchronous
+    /// Core ML call, but its result is discarded and resources are released.
+    func observe(at url: URL) -> MarqoBetaObservation? {
+        #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+        guard let assets, url.isFileURL, !Task.isCancelled,
+              ProcessInfo.processInfo.thermalState != .serious,
+              ProcessInfo.processInfo.thermalState != .critical else {
+            unload()
+            return nil
+        }
+        releaseTask?.cancel()
+        releaseTask = nil
+        useGeneration &+= 1
+        let generation = useGeneration
+        defer {
+            if Task.isCancelled || ProcessInfo.processInfo.thermalState == .serious
+                || ProcessInfo.processInfo.thermalState == .critical {
+                unload()
+            } else {
+                scheduleRelease(generation: generation)
+            }
+        }
+        return autoreleasepool {
+            guard loadCatalogs(assets), let model = loadModel(assets.model), !Task.isCancelled else { return nil }
+            if workspace == nil { workspace = try? MarqoBetaNativePreprocessor.Workspace() }
+            guard let workspace,
+                  let pixels = try? workspace.input(at: url, layout: .preparedOpaqueJPEG),
+                  !Task.isCancelled,
+                  let inputs = try? MLDictionaryFeatureProvider(dictionary: ["pixel_values": MLFeatureValue(multiArray: pixels)]),
+                  let output = try? model.prediction(from: inputs),
+                  let result = output.featureValue(for: "embedding")?.multiArrayValue,
+                  result.count == Self.dimension,
+                  !Task.isCancelled,
+                  ProcessInfo.processInfo.thermalState != .serious,
+                  ProcessInfo.processInfo.thermalState != .critical else { return nil }
+            let values = (0..<Self.dimension).map { result[$0].floatValue }
+            guard values.allSatisfy(\.isFinite) else { return nil }
+            let norm = sqrt(vDSP.dot(values, values))
+            // The verified graph already normalizes. Fail closed if its output
+            // drifts; normalize residual FLOAT16 error for cosine presentation.
+            guard norm.isFinite, abs(norm - 1) < 0.02 else { return nil }
+            let unit = values.map { $0 / norm }
+            return MarqoBetaObservation(modelRevision: Self.modelRevision,
+                                        recognitionScores: Self.score(unit, recognition),
+                                        semanticColorScores: Self.score(unit, colors))
+        }
+        #else
+        return nil
+        #endif
+    }
+
+    func unload() {
+        #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+        releaseTask?.cancel()
+        releaseTask = nil
+        useGeneration &+= 1
+        workspace = nil
+        model = nil
+        recognition.removeAll()
+        colors.removeAll()
+        #endif
+    }
+
+    #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+    private func scheduleRelease(generation: UInt64) {
+        guard model != nil || workspace != nil else { return }
+        releaseTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(20)) } catch { return }
+            await self?.releaseIfCurrent(generation)
+        }
+    }
+
+    private func releaseIfCurrent(_ generation: UInt64) {
+        guard useGeneration == generation else { return }
+        unload()
+    }
+
+    private static func score(_ unit: [Float], _ bank: [Entry]) -> [SemanticPrototypeScore] {
+        bank.map { .init(group: $0.group, label: $0.label, score: Double(vDSP.dot(unit, $0.vector))) }
+    }
+
+    private func loadCatalogs(_ assets: Assets) -> Bool {
+        if !recognition.isEmpty && !colors.isEmpty { return true }
+        guard let recogn = Self.catalog(assets.recognition, count: 67,
+                                       digest: "1471fbba213c3d6d073e749b5220de272cdad36b72578f348bc390da99766776"),
+              let semantic = Self.catalog(assets.colors, count: 100,
+                                          digest: "54e87cc3764ac391bdcd8c1ceca9823f324c6480edafe7620f5f20328f7815c8") else { return false }
+        let recognized = recogn.entries.filter { ["category", "subtype"].contains($0.group) }
+        let color = semantic.entries.filter { $0.group == "garment" }
+        let paint = Set(["black", "white", "gray", "beige", "navy", "brown", "blue", "green", "red", "pink"])
+        guard !recognized.isEmpty, color.count == paint.count, Set(color.map(\.label)) == paint else { return false }
+        recognition = recognized
+        colors = color.map { .init(group: "color", label: $0.label, vector: $0.vector) }
+        return true
+    }
+
+    private static func catalog(_ url: URL, count: Int, digest: String) -> Catalog? {
+        guard let details = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),
+              details.isRegularFile == true, details.isSymbolicLink == false,
+              let size = details.fileSize, (1...3_000_000).contains(size),
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe), data.count == size,
+              hex(SHA256.hash(data: data)) == digest,
+              let value = try? JSONDecoder().decode(Catalog.self, from: data),
+              value.modelVersion == upstreamModel, value.preprocessing == preprocessing,
+              value.dimension == dimension, value.entries.count == count,
+              Set(value.entries.map { "\($0.group)/\($0.label)" }).count == count,
+              value.entries.allSatisfy({ entry in
+                  entry.vector.count == dimension && entry.vector.allSatisfy(\.isFinite)
+                     && abs(vDSP.dot(entry.vector, entry.vector) - 1) < 0.01
+              }) else { return nil }
+        return value
+    }
+
+    private func loadModel(_ url: URL) -> MLModel? {
+        if let model { return model }
+        // A signed bundle is immutable to this app. Verify exact pinned files
+        // once per process; only model/decoder memory expires during idle.
+        if !modelVerified {
+            guard Self.verifyModel(url) else { return nil }
+            modelVerified = true
+        }
+        let configuration = MLModelConfiguration()
+        configuration.computeUnits = .cpuAndGPU
+        guard let loaded = try? MLModel(contentsOf: url, configuration: configuration),
+              let input = loaded.modelDescription.inputDescriptionsByName["pixel_values"]?.multiArrayConstraint,
+              let output = loaded.modelDescription.outputDescriptionsByName["embedding"]?.multiArrayConstraint,
+              input.shape.map(\.intValue) == [1, 3, 224, 224], input.dataType == .float32,
+              output.shape.map(\.intValue) == [1, Self.dimension], output.dataType == .float32 else { return nil }
+        model = loaded
+        return loaded
+    }
+
+    private static func verifyModel(_ url: URL) -> Bool {
+        // Phase 2 physical exact compiled tree; do not silently substitute a
+        // mixed/LoRA/general encoder, resource manifest or platform variant.
+        let lock: [String: (Int, String)] = [
+            "analytics/coremldata.bin": (243, "a699ba328415f1cd25ccda8bcdec9f97df6e0aa7e93f40c05bee863636684ff8"),
+            "coremldata.bin": (383, "6e9b009f97ecb1e4a6f226349038de734b864b4fac527fe2c866bc8f21afcfcf"),
+            "metadata.json": (2075, "8197cc5fe4da0ccd15484f82d73a50314cfbfd8c85c189cc68ec6ac88c5d9797"),
+            "model.mil": (139854, "0707c8b026149b31fd96838adb0bbb841fadbf6200e9c6d2e3246162a3e777ba"),
+            "weights/weight.bin": (184597568, "bb462328dbeaf8d162fb62b7ced120548ada28e2e3ee34269d7e0376280e1d6c"),
+        ]
+        let keys: [URLResourceKey] = [.isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey, .fileSizeKey]
+        guard let root = try? url.resourceValues(forKeys: Set(keys)), root.isDirectory == true,
+              root.isSymbolicLink == false,
+              let children = FileManager.default.enumerator(at: url, includingPropertiesForKeys: keys)
+        else { return false }
+        let prefix = url.standardizedFileURL.path + "/"
+        var seen = Set<String>()
+        for case let file as URL in children {
+            let path = file.standardizedFileURL.path
+            guard !Task.isCancelled, path.hasPrefix(prefix),
+                  let attrs = try? file.resourceValues(forKeys: Set(keys)), attrs.isSymbolicLink == false else { return false }
+            let name = String(path.dropFirst(prefix.count))
+            if attrs.isDirectory == true {
+                guard name == "analytics" || name == "weights" else { return false }
+                continue
+            }
+            guard let expected = lock[name], seen.insert(name).inserted,
+                  attrs.isRegularFile == true, attrs.fileSize == expected.0,
+                  fileHash(file, count: expected.0) == expected.1 else { return false }
+        }
+        return seen.count == lock.count
+    }
+
+    private static func fileHash(_ url: URL, count: Int) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        var state = SHA256()
+        var bytes = 0
+        do {
+            while let data = try handle.read(upToCount: 1 << 20), !data.isEmpty {
+                bytes += data.count
+                guard !Task.isCancelled, bytes <= count else { return nil }
+                state.update(data: data)
+            }
+        } catch { return nil }
+        return bytes == count ? hex(state.finalize()) : nil
+    }
+
+    private static func hex<D: Digest>(_ bytes: D) -> String {
+        bytes.map { String(format: "%02x", $0) }.joined()
+    }
+    #endif
+}
+#if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+import CoreGraphics
+import CoreML
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+import WTMarqoNative
+
+/// Research-only Marqo preprocessing for opaque RGB JPEG/PNG. The host helper
+/// is selected explicitly; no binaries or decoder are linked into standard Lab.
+enum MarqoBetaNativePreprocessor {
+    enum Failure: Error { case unreadable, unsupportedLayout, unsafeExtent, nativeStatus(Int32) }
+    enum Layout { case strictReference, preparedOpaqueJPEG }
+    static let side = 224
+    private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+
+    /// Bounded work buffers for one non-concurrent owner. Decoder and reusable
+    /// integer-resample pools are released by dropping the owner.
+    final class Workspace {
+        private let storage:OpaquePointer
+
+        init() throws {
+            guard let p=wt_marqo_create() else { throw Failure.unreadable }
+            self.storage=p
+        }
+
+        deinit { wt_marqo_destroy(storage) }
+
+        func input(at url:URL,layout:Layout = .strictReference)throws -> MLMultiArray {
+            let bytes=try Data(contentsOf:url,options:.mappedIfSafe)
+            guard (2...64_000_000).contains(bytes.count) else { throw Failure.unsafeExtent }
+            let options:CFDictionary=[kCGImageSourceShouldCache:false] as CFDictionary
+            guard let source=CGImageSourceCreateWithData(bytes as CFData,options),
+                  let props=CGImageSourceCopyPropertiesAtIndex(source,0,nil) as? [CFString:Any],
+                  let w=props[kCGImagePropertyPixelWidth] as? Int,
+                  let h=props[kCGImagePropertyPixelHeight] as? Int,
+                  w>0,h>0,w<=16384,h<=16384,w*h<=32_000_000
+            else { throw Failure.unreadable }
+            let orientation=(props[kCGImagePropertyOrientation] as? Int) ?? 1
+            guard (1...8).contains(orientation) else { throw Failure.unsupportedLayout }
+            let type=CGImageSourceGetType(source) as String?
+            let side=MarqoBetaNativePreprocessor.side
+            let tensor=try MLMultiArray(shape:[1,3,NSNumber(value:side),NSNumber(value:side)],dataType:.float32)
+            let status:Int32
+            if type == UTType.jpeg.identifier {
+                // JPEG case takes libjpeg-turbo's numeric RGB directly, never
+                // ColorSync. In particular P3 canonical JPEG colorants match
+                // the OpenCLIP/PIL operations which do not apply the ICC tag.
+                let profile=props[kCGImagePropertyProfileName] as? String
+                guard layout == .preparedOpaqueJPEG || profile?.localizedCaseInsensitiveContains("display p3") != true else {
+                    throw Failure.unsupportedLayout
+                }
+                status=tensor.withUnsafeMutableBufferPointer(ofType:Float.self){ out,strides in
+                    guard strides[1]==side*side,strides[2]==side,strides[3]==1 else { return -1 }
+                    return bytes.withUnsafeBytes { input in
+                        wt_marqo_jpeg(storage,input.bindMemory(to:UInt8.self).baseAddress,bytes.count,
+                                      Int32(w),Int32(h),Int32(orientation),out.baseAddress,out.count)
+                    }
+                }
+            } else {
+                // Preserve the frozen non-JPEG path. It purposely does not
+                // claim alpha, CMYK, HDR, grayscale or wide-gamut PNG parity.
+                guard type == UTType.png.identifier,
+                      let image=CGImageSourceCreateImageAtIndex(source,0,options),
+                      image.width==w,image.height==h,image.bitsPerComponent==8,
+                      let space=image.colorSpace,space.model == .rgb,space.name != CGColorSpace.displayP3,
+                      image.alphaInfo == .none || image.alphaInfo == .noneSkipFirst || image.alphaInfo == .noneSkipLast
+                else { throw Failure.unsupportedLayout }
+                var rgba=[UInt8](repeating:0,count:w*h*4)
+                try rgba.withUnsafeMutableBytes { p in
+                    guard let ctx=CGContext(data:p.baseAddress,width:w,height:h,bitsPerComponent:8,bytesPerRow:w*4,
+                              space:MarqoBetaNativePreprocessor.sRGB,
+                              bitmapInfo:CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue)
+                    else { throw Failure.unreadable }
+                    ctx.setBlendMode(.copy)
+                    ctx.interpolationQuality = .none
+                    ctx.draw(image,in:CGRect(x:0,y:0,width:w,height:h))
+                }
+                status=tensor.withUnsafeMutableBufferPointer(ofType:Float.self){ out,strides in
+                    guard strides[1]==side*side,strides[2]==side,strides[3]==1 else { return -1 }
+                    return rgba.withUnsafeBufferPointer { input in
+                        wt_marqo_rgba(storage,input.baseAddress,input.count,
+                                      Int32(w),Int32(h),Int32(orientation),out.baseAddress,out.count)
+                    }
+                }
+            }
+            guard status == 0 else { throw Failure.nativeStatus(status) }
+            return tensor
+        }
+    }
+
+    /// Explicit one-shot API; use a scoped Workspace for a sequence.
+    static func input(at url:URL,layout:Layout = .strictReference)throws -> MLMultiArray {
+        try Workspace().input(at:url,layout:layout)
+    }
+}
+#endif

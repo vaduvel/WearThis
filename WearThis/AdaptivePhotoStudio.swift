@@ -6,7 +6,10 @@ import VisionKit
 
 enum AdaptivePhotoStudio {
     static var enabled: Bool {
-        FashionCLIPInput.isLabBuild && ProcessInfo.processInfo.arguments.contains("-wearthis-lab-adaptive-photo")
+        #if WEARTHIS_PRIVATE_BETA
+        if Bundle.main.bundleIdentifier == "ro.wearthis.ios.beta" { return true }
+        #endif
+        return FashionCLIPInput.isLabBuild && ProcessInfo.processInfo.arguments.contains("-wearthis-lab-adaptive-photo")
     }
 
     struct Point: Equatable, Sendable {
@@ -529,6 +532,9 @@ struct AdaptivePhotoStudioSheet: View {
     }
 
     private var canShowRefinementPoints: Bool {
+        #if WEARTHIS_PRIVATE_BETA
+        if Bundle.main.bundleIdentifier == "ro.wearthis.ios.beta" { return false }
+        #endif
         #if DEBUG && WEARTHIS_LAB && WEARTHIS_SAM_RESEARCH
         if guidedActive { return true }
         #endif

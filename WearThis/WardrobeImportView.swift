@@ -155,22 +155,12 @@ struct WardrobeImportView: View {
                     .font(.system(size: 38, weight: .light))
                     .foregroundStyle(WearStyle.editorialAccent)
                     .accessibilityHidden(true)
-                VStack(spacing: 6) {
-                    Text("Fotografiază o piesă")
-                        .font(WearStyle.editorialTitle)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Încadrează haina întreagă. Folosește un umeraș sau un fundal simplu, contrastant, cu lumină uniformă.")
-                        .foregroundStyle(WearStyle.editorialSecondary)
-                }
-                .multilineTextAlignment(.center)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { photoGuide }
-                VStack(spacing: 10) { photoGuide }
-            }
-            Text("Fotografiază o singură haină sau o pereche de încălțăminte. Evită așternuturile cu model și obiectele suprapuse.")
-                .font(.footnote).foregroundStyle(WearStyle.editorialSecondary)
+            Text("Fotografiază o piesă")
+                .font(WearStyle.editorialTitle)
+                .accessibilityAddTraits(.isHeader)
             sourceButtons
+            GuidedCaptureTips()
         }
         .padding(20)
         .frame(maxWidth: .infinity)
@@ -183,26 +173,6 @@ struct WardrobeImportView: View {
         }
     }
 
-    @ViewBuilder private var photoGuide: some View {
-        guideTile("Pe umeraș", symbol: "hanger")
-        guideTile("Pe fundal simplu", symbol: "tshirt")
-    }
-
-    private func guideTile(_ title: String, symbol: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.title2.weight(.light))
-                .foregroundStyle(WearStyle.editorialAccent)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.footnote.weight(.medium))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(WearStyle.ink)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity)
-        .background(WearStyle.photo, in: RoundedRectangle(cornerRadius: 16))
-    }
 
     private var categoryPicker: some View {
         ImportChipLayout() {
@@ -566,6 +536,40 @@ private struct SmartImportEntrySheet: View {
     }
 }
 
+/// Guidance is optional; the native camera and Photos picker work independently.
+private struct GuidedCaptureTips: View {
+    @State private var expanded = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 10) {
+                tip("O singură haină, întreagă. Lasă puțin spațiu în jurul ei.", symbol: "viewfinder")
+                tip("Folosește un umeraș; pentru pantaloni sau fuste, unul cu cleme.", symbol: "hanger")
+                tip("Alege un fundal neutru care contrastează cu haina și lumină uniformă, fără umbre dure.", symbol: "sun.max")
+                tip("Pune ambii pantofi din aceeași pereche în cadru, unul lângă altul.", symbol: "shoeprints.fill")
+            }
+            .padding(.top, 8)
+            .accessibilityIdentifier("import-capture-tips-content")
+        } label: {
+            Text("Sfaturi pentru o poză mai clară")
+                .frame(minHeight: 44, alignment: .leading)
+        }
+        .font(.subheadline)
+        .foregroundStyle(WearStyle.editorialSecondary)
+        .accessibilityIdentifier("import-capture-tips")
+    }
+
+    private func tip(_ text: String, symbol: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: symbol)
+                .foregroundStyle(WearStyle.editorialAccent)
+                .accessibilityHidden(true)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 private struct SmartImportEntryReview: View {
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -579,6 +583,8 @@ private struct SmartImportEntryReview: View {
     @State private var pendingStudioColors: AcceptedMaskColors.Proposal?
     @State private var studioColors: AcceptedMaskColors.Proposal?
 
+    @State private var captureQuality: CaptureQualitySignal?
+
     var body: some View {
         if let entry = batch.entry(id) {
             VStack(alignment: .leading, spacing: 16) {
@@ -589,6 +595,12 @@ private struct SmartImportEntryReview: View {
                         .frame(height: typeSize.isAccessibilitySize ? 184 : 288)
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                         .accessibilityIdentifier("import-garment-photo")
+                    if let captureQuality {
+                        Label(captureQuality.advice, systemImage: "info.circle")
+                            .font(.footnote)
+                            .foregroundStyle(WearStyle.editorialSecondary)
+                            .accessibilityIdentifier("import-photo-quality-advice")
+                    }
                     if entry.photo?.cutout != nil {
                         VStack(alignment: .leading, spacing: 8) {
                             WearEyebrow(text: "Photo Studio")
@@ -603,7 +615,7 @@ private struct SmartImportEntryReview: View {
                             .accessibilityIdentifier("import-photo-presentation")
                             .disabled(batch.isWorking)
                             Text(entry.photo?.cutoutNeedsReview == true
-                                 ? "Decupare de probă. Verifică marginile și detaliile înainte să o alegi. Originalul rămâne disponibil."
+                                 ? "Decupare de probă. Verifică dacă vezi haina întreagă, fără bucăți de fundal. Poți păstra originalul."
                                  : "Alege cum apare piesa în dulap. Fotografia originală rămâne disponibilă.")
                                 .font(.footnote)
                                 .foregroundStyle(WearStyle.secondary)
@@ -613,7 +625,7 @@ private struct SmartImportEntryReview: View {
                             Label("Am păstrat fotografia originală", systemImage: "photo")
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(WearStyle.ink)
-                            Text("Decuparea automată nu a fost disponibilă. Poți adăuga piesa așa sau alege o poză cu o singură haină pe un fundal simplu.")
+                            Text("Poți salva piesa cu poza originală. Pentru a încerca din nou, pune haina întreagă pe un fundal simplu, contrastant, fără alte obiecte.")
                                 .font(.footnote)
                                 .foregroundStyle(WearStyle.secondary)
                         }
@@ -650,8 +662,16 @@ private struct SmartImportEntryReview: View {
                     }
                     Text("Detaliile piesei").font(WearStyle.editorialTitle).accessibilityAddTraits(.isHeader)
                     GarmentAttributeFields(draft: draftBinding(entry))
+                    betaAlternatives(entry)
                 }
                 photoActions(entry)
+            }
+            .task(id: entry.photo?.originalSourceURL ?? entry.photo?.original.full) {
+                captureQuality = nil
+                guard let url = entry.photo?.originalSourceURL ?? entry.photo?.original.full else { return }
+                let signal = await Task.detached(priority: .utility) { CaptureQualitySignal.inspect(url) }.value
+                guard !Task.isCancelled else { return }
+                captureQuality = signal
             }
             .sheet(isPresented: $adaptiveStudio, onDismiss: {
                 studioColors = pendingStudioColors
@@ -683,6 +703,53 @@ private struct SmartImportEntryReview: View {
                 .ignoresSafeArea()
             }
         }
+    }
+
+    @ViewBuilder private func betaAlternatives(_ entry: GarmentImportEntry) -> some View {
+        if let assessment = entry.draft.assessment {
+            let garment = entry.draft.garment
+            let categories = assessment.betaCategoryAlternatives.filter {
+                $0 != .unknown && $0 != garment.category
+            }
+            let subtypes = assessment.betaSubtypeAlternatives(for: garment.category).filter {
+                $0.rawValue != garment.attributeValue(.subtype)
+            }
+            let colors = assessment.betaRawColorAlternatives.filter {
+                $0.rawValue != garment.attributeValue(.color)
+            }
+            if !categories.isEmpty || !subtypes.isEmpty || !colors.isEmpty {
+                SmartImportCard {
+                    DisclosureGroup("Alte opțiuni pentru această fotografie") {
+                        Text("Sunt doar sugestii. Alege o opțiune sau păstrează detaliile introduse de tine.")
+                            .font(.footnote)
+                            .foregroundStyle(WearStyle.editorialSecondary)
+                        ForEach(categories, id: \.self) { value in
+                            alternative("Alege categoria: \(value.title)", field: .category, value: value.rawValue)
+                        }
+                        ForEach(subtypes, id: \.self) { value in
+                            alternative("Alege tipul: \(value.definition.title)", field: .subtype, value: value.rawValue)
+                        }
+                        ForEach(colors, id: \.self) { value in
+                            alternative("Alege culoarea principală: \(value.title)", field: .color, value: value.rawValue)
+                        }
+                    }
+                    .accessibilityIdentifier("import-beta-alternatives")
+                    .disabled(batch.isWorking)
+                }
+            }
+        }
+    }
+
+    private func alternative(_ title: String, field: GarmentAttribute, value: String) -> some View {
+        Button(title) {
+            guard !batch.isWorking, var draft = batch.entry(id)?.draft else { return }
+            var garment = draft.garment
+            garment.setAttribute(field, value: value)
+            draft.edit(garment)
+            batch.setDraft(draft, for: id)
+        }
+        .frame(minHeight: 44, alignment: .leading)
+        .accessibilityIdentifier("import-beta-\(field.rawValue)-\(value)")
     }
 
     private func draftBinding(_ entry: GarmentImportEntry) -> Binding<GarmentAttributeDraft> {
