@@ -80,6 +80,13 @@ enum FashionColor {
     }
 
     static func label(_ color: FashionLab) -> GarmentColor {
+        if FashionCLIPInput.experimentalColorEnabled {
+            return candidateLabel(color)
+        }
+        return baselineLabel(color)
+    }
+
+    static func baselineLabel(_ color: FashionLab) -> GarmentColor {
         guard let hue = color.hue else {
             if color.lightness < 0.22 { return .black }
             if color.lightness > 0.88 { return .white }
@@ -97,6 +104,33 @@ enum FashionColor {
         default:
             return color.lightness > 0.63 ? .pink : .other
         }
+    }
+
+    /// Exploratory photo-label policy. Lower chroma bands preserve muted denim
+    /// and beige that the baseline maps to gray. The lightness boundaries
+    /// account for ordinary garment shadows. Not an illuminant correction:
+    /// warm lighting and low-contrast backgrounds can still cause errors.
+    /// Keep this isolated until a separate holdout evaluation supports it.
+    static func candidateLabel(_ color: FashionLab) -> GarmentColor {
+        let l = color.lightness
+        let c = color.chroma
+        guard l.isFinite, c.isFinite else { return .other }
+        if l < 0.28 && c < 0.035 { return .black }
+        if l >= 0.79 && c < 0.022 { return .white }
+        if c < 0.018 { return .gray }
+        if c >= 0.045 { return baselineLabel(color) }
+        let degrees = atan2(color.b, color.a) * 180 / .pi
+        let hue = degrees >= 0 ? degrees : degrees + 360
+        // Do not infer highly specific shades from barely chromatic samples.
+        if (35..<100).contains(hue) {
+            if l >= 0.76 && c < 0.022 { return .white }
+            return l >= 0.58 ? .beige : .brown
+        }
+        if (200..<290).contains(hue) {
+            return l < 0.33 ? .navy : .blue
+        }
+        if c >= 0.030 && (105..<185).contains(hue) { return .green }
+        return .gray
     }
 
     static func labeled(_ color: GarmentColor) -> [FashionSwatch] {
