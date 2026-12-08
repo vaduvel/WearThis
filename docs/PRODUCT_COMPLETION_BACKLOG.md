@@ -76,7 +76,7 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | WT-PFIE-12 | P1 | WT-PFIE-01; WT-REL-09 | Audit reason provenance with unknown metadata, empty results and low quality across five real wardrobes. |
 | WT-PFIE-13 | P2 | WT-PFIE-01; WT-REL-06; WT-REL-09 | Test supported phone and unavailable locale/settings plus app cancellation; compare blind rerank arm before promoting. |
 | WT-PFIE-14 | P2 | WT-PFIE-01; WT-REL-01; WT-REL-02; WT-REL-08; WT-REL-09 | Do not turn on production scoring; evaluate isolated human-rated candidate arm after provenance and resource gates. |
-| WT-PFIE-15 | P2 | WT-PFIE-04; WT-REL-05 | Keep disabled; request owner scope only if forecast becomes a release requirement. |
+| WT-PFIE-15 | P2 | WT-REL-05 | Owner deliberately excluded WeatherKit for Beta. Preserve manual conditions; any future forecast integration requires separate consent, entitlement/provisioning and location-denied/offline evidence. |
 
 ### Personal intelligence
 
@@ -145,7 +145,7 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 ## Private Beta release order
 
 1. **P0 Freeze this scope.** Reconcile ancestry without changing main or legacy stores; use selected Marqo FP16 original + Semantic Color and preserve offline fallback. Validate exact artifacts and upstream redistribution notices under WT-REL-01/02; do not restart encoder/LoRA research or touch unrelated flags.
-2. **P0 Verify the isolated signed target.** Resolve exact bundle, device provisioning/signature and installation path; compare protected stores before and after. On real iPhone 13 Pro, prove actual Marqo pipeline invoked offline; corrupt/missing artifacts → manual import; do not call historical Lab the Beta. Test standard iPhone 13 separately before certifying minimum hardware.
+2. **P0 Verify the isolated signed target.** Development-signed isolated bundle exists; iPhone 13 Pro denied its install at the three development-app cap and protected inventory stayed identical. Use a separately authorized eligible provisioning team with available capacity or another approved device; never remove a protected app. Compare protected stores before and after a successful install. On real iPhone 13 Pro, prove actual Marqo pipeline invoked offline; corrupt/missing artifacts → manual import; do not call historical Lab the Beta. Test standard iPhone 13 separately before certifying minimum hardware.
 3. **P0 Close guided capture/Smart Import/Studio end to end.** Prioritize native Camera and Photos, yellow taxonomy round-trip (WT-IMP-04/05), conservative subtype alternatives, byte-preserving refinement, 1/10/20/24 real inputs with mixed failure and no retry duplicates, offline restart, sustained peak/thermal budget. Keep experiments unavailable without measured safe acceptance.
 4. **P0 Cross-module integrated QA and integrity.** Walk Today → lock/replace/compare → wear/undo/history, feedback/preferences, Wardrobe collections/availability/sold, Style This Item, purchase/optimizer/packing, multiple-date Calendar/notifications/reschedule/repair and restart. Simulate interrupted saves/corruption/migration; no silently overwritten data.
 5. **P0 Report honest independent quality and acceptance.** Freeze candidate, rights-cleared 100–200 distinct guided photos where feasible with labels and calibrated split; report accuracy and coverage honestly. Verify PFIE human ratings per WT-REL-09. Request explicit owner acceptance if engineering quality targets are missed; never waive crashes, data loss or broken core paths.
