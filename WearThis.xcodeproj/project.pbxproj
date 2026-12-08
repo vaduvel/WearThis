@@ -550,8 +550,10 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = ro.wearthis.ios.tests;
 				SDKROOT = iphoneos;
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WearThis.app/WearThis";
 			};
@@ -816,8 +818,10 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = ro.wearthis.ios.tests;
 				SDKROOT = iphoneos;
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WearThis.app/WearThis";
 			};

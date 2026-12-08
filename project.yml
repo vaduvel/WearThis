@@ -62,6 +62,13 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.tests
         GENERATE_INFOPLIST_FILE: YES
+      configs:
+        BetaDebug:
+          SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"
+          LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)"
+        Beta:
+          SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"
+          LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)"
   WearThisUITests:
     type: bundle.ui-testing
     platform: iOS
