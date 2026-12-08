@@ -73,7 +73,18 @@ enum GarmentImages {
             return PreparedGarmentPhoto(original: original, cutout: cutout, palette: estimate,
                                         paletteEstimated: !estimate.isEmpty, sourceBytes: sourceBytes)
         }
-        // Never reinterpret a multi-instance scene as a single garment. For a
+        // Lab-only review of a two-instance mask. Footwear is frequently a
+        // pair; two masks can also mean unrelated objects, so do not claim
+        // that this is a valid garment or propose colors from the union.
+        // The existing staging logic opens on the original, not this preview.
+        if FashionCLIPInput.experimentalPairPreviewEnabled, let selected,
+           selected.count == 2, usableMask(selected.image, source: image),
+           let cutout = try? transparentCutout(from: selected.image) {
+            return PreparedGarmentPhoto(original: original, cutout: cutout, palette: [],
+                                        paletteEstimated: true, sourceBytes: sourceBytes,
+                                        cutoutNeedsReview: true)
+        }
+        // Never automatically reinterpret a multi-instance scene as a single garment. For a
         // failed/suspicious mask, only a very simple, high-contrast backdrop can
         // produce an optional preview. Do not silently select the preview.
         if (selected?.count ?? 0) <= 1, let fallback = flatBackgroundCutout(from: image),

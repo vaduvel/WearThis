@@ -15,6 +15,13 @@ struct WearThisApp: App {
     private static func makeStore() -> WardrobeStore {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
+        if FashionCLIPInput.isLabBuild {
+            let variant = "v3-color-\(FashionCLIPInput.experimentalColorEnabled ? "candidate" : "baseline")-pair-\(FashionCLIPInput.experimentalPairPreviewEnabled ? "candidate" : "baseline")"
+            let directory = URL.applicationSupportDirectory.appending(path: "WearThisLab", directoryHint: .isDirectory)
+                .appending(path: variant, directoryHint: .isDirectory)
+            return WardrobeStore(directory: directory,
+                                 importProvider: FashionCLIPProvider(enabled: true, reclaimModelWhenIdle: true))
+        }
         if arguments.contains("-wearthis-qa-empty") || arguments.contains("-wearthis-qa-seasonal-fixture") || SmartImportQA.active {
             let prefix = "-wearthis-qa-wardrobe="
             let sessionID = arguments.first { $0.hasPrefix(prefix) }

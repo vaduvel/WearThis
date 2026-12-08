@@ -144,7 +144,8 @@ actor FashionCLIPProvider {
         #if PFIE_EVALUATION
         self.expectedPrototypeVersion = expectedPrototypeVersion
         #else
-        // The shipping/QA runtime always rejects experimental prototype versions.
+        // The normal shipping/QA runtime always rejects v3. Only the
+        // explicitly compiled, separately identified Lab app accepts it.
         self.expectedPrototypeVersion = FashionCLIPInput.prototypeVersion
         #endif
     }
