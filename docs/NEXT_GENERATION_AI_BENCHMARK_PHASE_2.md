@@ -1,6 +1,4 @@
-# WearThis Next Generation AI Lab — Phase 2: interim physical report
-
-**Complete on core requested measurements.** This readout includes all 27-image matrices, numerical gates, native Studio flows and the SAM sustained run. The idle-cooled Marqo stress retries and the final post-staging wardrobe verification are still pending. The two isolated UI fixtures were already removed and the prior signed Lab was restored after the last group.
+# WearThis Next Generation AI Lab — Phase 2
 
 **Keep FashionCLIP v3, automatic Apple Vision and the existing separated-color policy.** Marqo remains fail-closed and SAM is manual, separately opted-in Lab research. BiRefNet remains the Phase 1 benchmark adapter only. No promotion or change to Product Completion/main.
 
@@ -47,9 +45,17 @@ Warm native preprocessing p50/p95: FP16 528.43/554.73 ms; mixed 538.41/561.02 ms
 
 The delivered input SHA, prepared JPEG SHA, primary/secondary proposal values and palette-estimate indicators matched across all three runs for **27/27** fixtures. All three independently reproduced the separated-color policy's **15/20 correct primary** and **17/22 exact secondary sets**, with 2/5 wrong and 3/1 abstained respectively. Marqo produced no color classifier result, did not enable a product color flag and cannot change the measured-color policy. Once a user explicitly applies a guided segmentation to a photo, that cutout action does not reclassify the colors.
 
-### Bounded recognition stress, as observed so far
+### Bounded sustained recognition trials
 
-The repaired v3 stress run started fair, reached serious at 58.95 s / 292 rows, and stopped as designed (warm p50/p95 181.02/228.93 ms; 58.27 MiB maximum sampled physical footprint). The subsequent FP16 and mixed preflight checks saw serious and skipped model load. One idle-cooled retry per candidate is pending; those skips are genuine observed bounds, not completed 90-second runs. No unsafe retrial or phone settings changes are performed.
+The first sequential stress group reached serious: the initial candidate stress runs either failed the unsupported-layout boundary or were stopped/skipped by the thermal guard. The repaired runner checks thermal state **before loading any model**, and early preflights for FP16 and mixed both skipped on a hot phone. One idle-cooled retry was allowed per candidate. We did not change battery/network/charging settings to force an outcome. These trials have different initial thermal states and are not an energy-efficiency ranking.
+
+| Arm | Observed time | Rows | Thermal start → end | Warm whole path p50/p95 | Max sampled physical footprint | Lifetime process RSS | Result |
+|---|---:|---:|---|---:|---:|---:|---|
+| FashionCLIP v3, repaired standard-logic trial | 58.95 s | 292 | fair → serious | 181.02 / 228.93 ms | 58.27 MiB | 1402.33 MiB | stopped at serious (guard) |
+| Marqo FP16, sole cooled retry | 89.15 s | 148 | nominal → serious | 691.65 / 782.13 ms | 88.33 MiB | 972.30 MiB | stopped at serious (guard) |
+| Marqo mixed, sole cooled retry | 72.87 s | 90 | nominal → serious | 892.52 / 987.29 ms | 84.08 MiB | 650.97 MiB | stopped at serious (guard) |
+
+No 90-second duration is imputed to a stopped or skipped run. Reaching serious is a measured operational limitation. RSS and periodically sampled physical footprint represent different accounting, not two estimates of the same memory.
 
 ## SAM 2.1 Tiny: real Adaptive Photo Studio integration
 
@@ -84,3 +90,7 @@ Logical compiled bytes observed in the scratch bundles: FashionCLIP INT8 **88,31
 No rights-cleared, independently annotated collection exists for this task. The [intake protocol and tool](../tools/nextgen-ai/evaluation/PROTOCOL.md) specify provisional consented household strata (ordinary hangers, textured backgrounds, footwear pairs, translucent cloth), garment/session/household separation, blinded review and dense masks; proposal targets 40 calibration + 60 holdout pending owner approval and access. Keep the 27 development hashes on a denylist. The [calibration tool and synthetic contracts](../tools/nextgen-ai/marqo/calibrate_marqo_acceptance.py) separate ranking, acceptance, and class-wise abstention; calibration fails closed if suitable adjudicated data or requested precision/coverage is absent. Freeze only after a real approved calibration run, then evaluate once on the sequestered holdout. No thresholds were learned, frozen or promoted here.
 
 BiRefNet is retained. Do not attach it to the automatic import or fallback path. Model footprint uses logical artifact sizes (not iOS installation allocation); memory metrics are process peak RSS and sampled physical footprint. Repetition measures a bounded short thermal trial, not system energy, powered-down-device cold latency, long use or a guarantee for other hardware. iPhone 17 Pro was not physically available. No Photoshop-style detail, translucency fidelity or safe release recommendation is inferred from sample points alone.
+
+## Protected storage, publication and handback
+
+Only the authorized development Lab was temporarily restaged. The exact prior signed clean Adaptive Lab build 3 was restored after the last device test; Original build 8 and QA build 20271211 were neither launched nor replaced. Both research UI fixture namespaces were removed. The three before/after SHA-256 file and directory manifests for existing wardrobes matched: Original 13 files, QA 61, Lab 11, **85/85 total**. The private evidence includes those aggregate hashes, raw measurements, exit statuses and native screenshots; no original photo, weight, app bundle, device ID or existing wardrobe data is included. This research branch publishes source, reproducibility scripts, manifests and this report to the authorized private repository only. No PR, merge or promotion changed main, Product Completion or the Phase 1 research branch.
