@@ -25,8 +25,8 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 
 | ID | Priority | Dependencies | Action and acceptance |
 | --- | --- | --- | --- |
-| WT-IMP-01 | P0 | WT-WARD-01 | Freeze candidate and meet agreed precision/coverage thresholds on independently labeled photos without speculative categories |
-| WT-IMP-02 | P0 | WT-IMP-01 | Establish independent per-category confusion/abstention results and verify category changes invalidate incompatible subtype |
+| WT-IMP-01 | P0 | WT-WARD-01 | Freeze candidate and meet agreed precision/coverage thresholds on independently labeled photos without speculative categories Use 40 independently labeled calibration and 60 fresh holdout before a promotion decision. |
+| WT-IMP-02 | P0 | WT-IMP-01 | Establish independent per-category confusion/abstention results and verify category changes invalidate incompatible subtype Same disjoint evidence as category; freeze scope-level abstention and disclose coverage. |
 | WT-IMP-03 | P0 | — | Verify readable Romanian names for known/unknown attributes and preserve custom names through corrections and new images |
 | WT-IMP-04 | P0 | WT-PHOTO-01 | Freeze and label positives and hard neutrals; report confusion, mask-conditioned outcomes, coverage and regressions before promotion |
 | WT-IMP-05 | P0 | WT-IMP-04 | Use a balanced independent positive/empty set, report exact-set plus TP/FP/FN and keep known false accents visible |
@@ -34,7 +34,7 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | WT-IMP-07 | P1 | WT-IMP-06 | On native devices populate every field, change subtype without overwriting manual values and verify unknowns remain unknown |
 | WT-IMP-08 | P0 | WT-IMP-02 | Test human season labels and outfit viability across all 20 contexts without silently admitting inappropriate pieces |
 | WT-IMP-09 | P0 | — | Edit multiple fields, request reanalysis, accept only one, verify others and provenance unchanged across relaunch |
-| WT-IMP-10 | P0 | WT-IMP-09 | Native batch confirm only ready entries, retain failed/duplicate rows, retry and confirm without copies |
+| WT-IMP-10 | P0 | WT-IMP-09 | Native batch confirm only ready entries, retain failed/duplicate rows, retry and confirm without copies Thermal pause, cancel and retry implemented; keep interrupted native/batch admission QA open. |
 | WT-IMP-11 | P1 | WT-IMP-01, WT-IMP-02, WT-IMP-09 | Observe chronology and privacy with local real corrections, verify undo/reset isolation and freeze-off unless holdout shows measurable value |
 
 ## Photo Studio
@@ -48,15 +48,15 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | WT-PHOTO-05 | P1 | WT-PHOTO-01, WT-PHOTO-03 | Compare blind masks and runtime support across models, keep compare-only unless independently superior |
 | WT-PHOTO-06 | P1 | WT-PHOTO-01, WT-PHOTO-03 | Keep out of default; confirm memory safety and independently better edges if proposing promotion |
 | WT-PHOTO-07 | P1 | WT-PHOTO-01, WT-PHOTO-03 | Verify selected subject, no unselected objects and conservative fallback for invalid taps |
-| WT-PHOTO-08 | P1 | WT-PHOTO-07 | Explicit acceptance/rejection; evaluate nearby objects and unpaired shoes; require reliable color before any autopopulate |
+| WT-PHOTO-08 | P1 | WT-PHOTO-07 | Explicit acceptance/rejection; evaluate nearby objects and unpaired shoes; require reliable color before any autopopulate Verify withheld accents against independent masks; preserve explicit review. |
 | WT-PHOTO-09 | P2 | WT-PHOTO-07 | On supported device with ready assets perform positive/negative edits and undo, compare mask and timing, verify missing-asset fallback offline |
 | WT-PHOTO-10 | P1 | WT-PHOTO-05, WT-PHOTO-06, WT-PHOTO-07, WT-PHOTO-08, WT-PHOTO-09 | Compare frozen policy and controls on independent labels; never replace by availability alone; keep auto disabled without owner gate |
 | WT-PHOTO-11 | P1 | WT-PHOTO-03, WT-PHOTO-04, WT-WARD-12 | Persist across native relaunch, preserve entire identity graph/confirmed fields and bound derivative storage |
-| WT-PHOTO-12 | P1 | WT-PHOTO-11 | Phase 1 basic image-origin swipe preserved selection. Retest exact pair-preview → Undo → swipe repeatedly with assistive touch and test other cancellation/undo and asset-loss scenarios; no speculative fix. |
-| WT-PHOTO-13 | P1 | WT-PHOTO-08, WT-PHOTO-11 | Phase 1 verified new refined derivation persisted; retain manual fields and verify independent palette/false-accent behavior before any promotion. |
+| WT-PHOTO-12 | P1 | WT-PHOTO-11 | Phase 1 basic image-origin swipe preserved selection. Retest exact pair-preview → Undo → swipe repeatedly with assistive touch and test other cancellation/undo and asset-loss scenarios; no speculative fix. Complete assistive retest and archive exact scroll-versus-mark cases. |
+| WT-PHOTO-13 | P1 | WT-PHOTO-08, WT-PHOTO-11 | Phase 1 verified new refined derivation persisted; retain manual fields and verify independent palette/false-accent behavior before any promotion. Require independent palettes with challenging denim and negative footwear accents. |
 | WT-PHOTO-14 | P1 | WT-PHOTO-01 | Verify native copy, cancel/skip, accessibility and garment guidance comprehension in moderated photo sessions |
 | WT-PHOTO-15 | P1 | WT-PHOTO-01, WT-PHOTO-03 | Native mixed controls confirm original-first behavior, texture/clipping rejection, preserved pale edges and safe color abstention before any result is suggested without review |
-| WT-PHOTO-16 | P2 | WT-PHOTO-03, WT-PHOTO-08, WT-PHOTO-12 | Research lane only; keep disabled by default. Require disjoint dense-mask holdout, blinded assisted workflow and resource closure. See [Phase 2](NEXT_GENERATION_AI_BENCHMARK_PHASE_2.md). |
+| WT-PHOTO-16 | P2 | WT-PHOTO-03, WT-PHOTO-08, WT-PHOTO-12 | Research lane only; keep disabled by default. Require disjoint dense-mask holdout, blinded assisted workflow and resource closure. See [Phase 2](NEXT_GENERATION_AI_BENCHMARK_PHASE_2.md). Keep only as optional guided research; no default path or release clearance. |
 
 ### PFIE
 
@@ -131,3 +131,7 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | WT-REL-09 | P0 | — | Ask owner for consented local wardrobe study and independent reviewers; archive protocol labels/decisions privately without fixtures in Git. |
 | WT-REL-10 | P0 | WT-REL-02; WT-REL-03; WT-REL-04; WT-REL-05; WT-REL-06; WT-REL-07; WT-REL-08; WT-REL-09 | Prepare an offline distribution checklist and validation; no upload or shipping until approved. |
 | WT-REL-11 | P2 | WT-REL-05 | Retain historical decision in registry, do not implement sync/server or purchase APIs this cycle. |
+
+## AI Engine Finalization
+
+See [Finalization evidence](AI_ENGINE_FINALIZATION.md). Existing experimental flags stay off by default; no promotion. Marqo stays research-only, mixed INT8 was not optimized further, and BiRefNet remains the existing benchmark adapter.

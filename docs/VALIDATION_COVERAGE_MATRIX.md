@@ -47,3 +47,7 @@ See [Phase 1 validation](PHASE_1_VALIDATION.md) for standard-suite counts, data-
 ## Next Generation AI Lab Phase 2
 
 [Phase 2 research evidence](NEXT_GENERATION_AI_BENCHMARK_PHASE_2.md) covers numerical parity and isolated manual Studio only. Raw recognition, sparse development anchors and short device stress trials do not replace the physical release and independent household evidence above.
+
+## AI Engine Finalization
+
+See [Finalization evidence](AI_ENGINE_FINALIZATION.md). Existing experimental flags stay off by default; no promotion. Marqo stays research-only, mixed INT8 was not optimized further, and BiRefNet remains the existing benchmark adapter.

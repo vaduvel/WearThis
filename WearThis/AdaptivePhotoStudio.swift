@@ -564,7 +564,7 @@ struct AdaptivePhotoStudioSheet: View {
         let session = guidedSession ?? SAMRefinementSession(compiledModels: Bundle.main.resourceURL)
         guidedSession = session
         let cached = guidedImage
-        let isPair = canPair && (guidedPairSelected || tool == .pair)
+        let isPair = canPair && points.filter(\.include).count >= 2 && (guidedPairSelected || tool == .pair)
         let marks = points.map { WearThisSAM2Tiny.Point(x: $0.x, y: $0.y, positive: $0.include) }
         let source = source
         task = Task {

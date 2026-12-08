@@ -46,3 +46,7 @@ Source: [FashionCLIPInput](../WearThis/Fashion/FashionCLIPInput.swift), [Adaptiv
 | `WEARTHIS_HOSTED_CI=true` | GitHub repository variable gate for manually dispatched private hosted validation; source gives the condition, not proof variable is currently set. `WEARTHIS_SIMULATOR` is a selected job-only destination, not app flag. | No hosted spending or dispatch assumption. Local suites and physical tests are separate from CI readiness. |
 
 Source: [project](../project.yml), [QA staging wrapper](../tools/pfie-model/stage_smart_import.sh), [Lab staging script](../tools/pfie-model/stage_lab_v3.py), [model lock](../tools/pfie-model/smart_import_qa_lock.json), [workflow](../.github/workflows/pfie-ios.yml), [fixture implementation](../WearThis/SmartImportQA.swift).
+
+## AI Engine Finalization
+
+See [Finalization evidence](AI_ENGINE_FINALIZATION.md). Existing experimental flags stay off by default; no promotion. Marqo stays research-only, mixed INT8 was not optimized further, and BiRefNet remains the existing benchmark adapter.

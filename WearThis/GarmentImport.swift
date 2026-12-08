@@ -156,6 +156,7 @@ final class GarmentImportBatch {
     private(set) var isWorking = false
     private(set) var isCooling = false
     private var deferredThermalIDs: Set<UUID> = []
+    private var acceptedStudioColorTokens: [UUID: UUID] = [:]
     private let backpressure: ImportThermalBackpressure
     var canResumeQueuedPhotos: Bool {
         !isWorking && entries.contains { $0.source != nil && deferredThermalIDs.contains($0.id) }
@@ -312,18 +313,22 @@ final class GarmentImportBatch {
 
     func acceptStudioCutout(_ candidate: AdaptivePhotoStudio.Candidate, to id: UUID) throws -> AcceptedMaskColors.Proposal? {
         try applyCutout(candidate, to: id)
+        acceptedStudioColorTokens[id] = nil
         guard candidate.imageOnly, let entry = entry(id), let photo = entry.photo else { return nil }
+        let token = UUID()
+        acceptedStudioColorTokens[id] = token
         return AcceptedMaskColors.evaluate(palette: candidate.palette, current: entry.draft.garment,
-            acceptedToken: UUID(), photoRevision: photo.revision, isExisting: false,
+            acceptedToken: token, photoRevision: photo.revision, isExisting: false,
             pairedFootwear: entry.category == .shoes && candidate.pairedFootwear)
     }
 
     func confirmStudioColors(_ proposal: AcceptedMaskColors.Proposal, for id: UUID,
                              approvePrimary: Bool, approveSecondary: Bool) -> Bool {
         guard !isWorking, let i = index(of: id), entries[i].photo?.revision == proposal.photoRevision,
-              let resulting = proposal.applying(to: entries[i].draft.garment, acceptedToken: proposal.acceptedToken,
+              let resulting = proposal.applying(to: entries[i].draft.garment, acceptedToken: acceptedStudioColorTokens[id],
                                                   approvePrimary: approvePrimary, approveSecondary: approveSecondary)
         else { return false }
+        acceptedStudioColorTokens[id] = nil
         entries[i].draft.acceptRefinedColorResult(resulting)
         return true
     }
@@ -349,6 +354,7 @@ final class GarmentImportBatch {
         guard let index = index(of: id) else { return }
         let entry = entries.remove(at: index)
         deferredThermalIDs.remove(id)
+        acceptedStudioColorTokens[id] = nil
         if let photo = entry.photo { try? FileManager.default.removeItem(at: photo.directory) }
     }
 
