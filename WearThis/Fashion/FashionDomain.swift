@@ -538,23 +538,70 @@ enum PFIETaxonomyBridge {
         return CanonicalGarmentTaxonomy.shared?.validatedAttribute(id: key, evidence: e, for: typeID)
     }
 
+    private enum FamilyRole: Sendable {
+        case ordinary(FashionRole)
+        case excluded
+        case unresolved
+    }
+
+    /// Cache dispositions from the bundled catalog; family evidence does not
+    /// imply a type, nor does it grant any optional/secondary role.
+    private static let familyRoles: [String: FamilyRole] = {
+        guard let registry = CanonicalGarmentTaxonomy.shared else { return [:] }
+        return Dictionary(uniqueKeysWithValues: registry.families.map { family in
+            let members = registry.types(inFamily: family.id)
+            guard !members.isEmpty else { return (family.id, .unresolved) }
+            let decisions: [FamilyRole] = members.map { type in
+                let roles = registry.roles(for: type.id).map(\.rawValue)
+                if type.restricted || roles.contains("restricted") || roles.contains("reference_only") { return .excluded }
+                guard let primary = roles.compactMap({ ordinary[$0] }).first else { return .unresolved }
+                return .ordinary(primary)
+            }
+            if decisions.allSatisfy({ if case .excluded = $0 { return true }; return false }) {
+                return (family.id, .excluded)
+            }
+            if case let .ordinary(first) = decisions[0],
+               decisions.allSatisfy({ if case let .ordinary(role) = $0 { return role == first }; return false }) {
+                return (family.id, .ordinary(first))
+            }
+            return (family.id, .unresolved)
+        })
+    }()
+
+    static func verifiedFamilyID(_ item: Garment) -> String? {
+        guard let stored = item.ontology, stored.familyID != nil || stored.typeID != nil,
+              let resolved = item.resolvedOntology,
+              resolved.familySource == .userConfirmed || resolved.familySource == .measured else { return nil }
+        return resolved.familyID
+    }
+
+    private static func familyRole(_ item: Garment) -> FamilyRole {
+        guard let id = verifiedFamilyID(item) else { return .unresolved }
+        return familyRoles[id] ?? .unresolved
+    }
+
     static func excludedFromOrdinaryOutfits(_ item: Garment) -> Bool {
-        // A stored specialist/reference identity protects against accidental exposure;
-        // it does not depend on source quality or a guessed old category.
-        roleIDs(item).contains(where: { $0 == "restricted" || $0 == "reference_only" })
+        guard let ontology = item.ontology, ontology.typeID != nil || ontology.familyID != nil else { return false }
+        // An explicitly stored specialist/reference type remains excluded
+        // regardless of provenance. For family-only data every member must
+        // be excluded, and the family itself must be verified.
+        if ontology.typeID != nil,
+           roleIDs(item).contains(where: { $0 == "restricted" || $0 == "reference_only" }) { return true }
+        if case .excluded = familyRole(item) { return true }
+        return false
     }
 
     static func primary(_ item: Garment, legacy: FashionRole) -> FashionRole {
-        guard item.ontology?.typeID != nil else { return legacy }
+        guard let ontology = item.ontology, ontology.typeID != nil || ontology.familyID != nil else { return legacy }
         if excludedFromOrdinaryOutfits(item) { return .unknown }
-        // Never reinterpret migrated or suggested legacy identities. A newer
-        // explicitly confirmed identity can supply the primary role when old
-        // metadata has no valid explicit subtype.
-        guard item.fashionAttributes?.subtype == nil,
-              let source = item.ontology?.typeSource,
-              source == .userConfirmed || source == .measured
-        else { return legacy }
-        return roleIDs(item).compactMap { ordinary[$0] }.first ?? legacy
+        // Neither projected identities nor absent/unknown family evidence
+        // replace an explicitly saved legacy subtype.
+        guard item.fashionAttributes?.subtype == nil else { return legacy }
+        if ontology.typeID != nil, let source = item.resolvedOntology?.typeSource,
+           source == .userConfirmed || source == .measured,
+           let primary = roleIDs(item).compactMap({ ordinary[$0] }).first { return primary }
+        if case let .ordinary(primary) = familyRole(item) { return primary }
+        return legacy
     }
 
     static func layerInput(_ piece: FashionPiece) -> PFIETaxonomyLayerPlanner.Item {

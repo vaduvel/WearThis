@@ -97,4 +97,53 @@ struct PFIETaxonomyLayerPlannerTests {
         #expect(evidence() == .known(.boolean(true)))
     }
 
+    @Test func verifiedFamilyOnlyChangesRealOutfitRoleWithoutInventingSubtype() throws {
+        _ = try #require(CanonicalGarmentTaxonomy.shared)
+        var tailoring = Garment(name: "Piece A", category: .outerwear, color: .navy)
+        tailoring.ontology = .init(familyID: "tailoring", familySource: .userConfirmed)
+        var coat = Garment(name: "Piece B", category: .outerwear, color: .black)
+        coat.ontology = .init(familyID: "coats", familySource: .measured)
+        let shirt = Garment(name: "Cămașă", category: .shirts, color: .white)
+        let pants = Garment(name: "Pantaloni", category: .trousers, color: .gray)
+        let shoes = Garment(name: "Pantofi", category: .shoes, color: .black)
+        #expect(FashionPiece(tailoring).role == .midLayer)
+        #expect(FashionPiece(coat).role == .outerwear)
+        #expect(FashionPiece(tailoring).subtype == nil)
+        #expect(ExpertFeatureAdapter.baselinePiece(FashionPiece(tailoring))["canonicalFamily"] as? String == "tailoring")
+        #expect(ExpertFeatureAdapter.baselinePiece(FashionPiece(tailoring))["canonicalType"] == nil)
+
+        func bothLayersWork(with tailoring: Garment) -> Bool {
+            let engine = OutfitRecommender(wardrobe: [shirt, pants, shoes, tailoring, coat])
+            let request = RecommendationRequest(context: .init(day: .today), requiredIDs: [tailoring.id, coat.id])
+            return engine.result(for: request).candidates.contains { candidate in
+                Set(candidate.outfit.garmentIDs) == [shirt.id, pants.id, shoes.id, tailoring.id, coat.id]
+            }
+        }
+        #expect(bothLayersWork(with: tailoring))
+        tailoring.ontology?.familySource = .modelSuggested
+        #expect(FashionPiece(tailoring).role == .outerwear)
+        #expect(ExpertFeatureAdapter.baselinePiece(FashionPiece(tailoring))["canonicalFamily"] == nil)
+        #expect(!bothLayersWork(with: tailoring))
+        tailoring.ontology?.familySource = .userConfirmed
+        tailoring.fashionAttributes = .init(subtype: .coat)
+        #expect(FashionPiece(tailoring).role == .outerwear)
+    }
+
+    @Test func heterogeneousAndSpecialistFamiliesDoNotInventOrdinaryRoles() throws {
+        _ = try #require(CanonicalGarmentTaxonomy.shared)
+        var genericFootwear = Garment(name: "Piece C", category: .shoes, color: .black)
+        genericFootwear.ontology = .init(familyID: "footwear", familySource: .userConfirmed)
+        #expect(PFIETaxonomyBridge.primary(genericFootwear, legacy: .unknown) == .unknown)
+        #expect(genericFootwear.fashionRole == .footwear)
+
+        var coordinatedSet = Garment(name: "Piece D", category: .dress, color: .beige)
+        coordinatedSet.ontology = .init(familyID: "sets", familySource: .userConfirmed)
+        #expect(coordinatedSet.fashionRole == .unknown)
+
+        var stale = Garment(name: "Piece E", category: .trousers, color: .gray)
+        stale.ontology = .init(familyID: "tailoring", familySource: .userConfirmed)
+        #expect(stale.fashionRole == .bottom)
+        #expect(PFIETaxonomyBridge.verifiedFamilyID(stale) == nil)
+    }
+
 }

@@ -40,3 +40,9 @@ A paired replay checks identical archived inputs with the actual Swift sources a
 | Garment-disjoint CC0 holdout, 40 garments | Ordinary / expert shadow | 17 each | 14 each | 0 / 0 | 0 / 0 |
 
 All three expected negative controls stayed negative. The expert shadow's measured score delta was zero throughout. Preserved critic counts match the baseline above. Inputs lack confirmed V2 construction and therefore measure backward compatibility, not the aesthetic benefit of contextual layering. No historical outcomes were tuned or changed.
+
+## First-class family input
+
+A verified family can now fill a real PFIE slot when all of its canonical types share the same ordinary primary role, even if there is no exact type or old explicit subtype. The bundled mapping is the authority: for example, tailoring supplies a structured mid-layer and coats supply outerwear. A garment with only a family does not acquire a synthetic subtype, secondary placement, warmth, or fit evidence. Existing explicit legacy subtypes keep their role; ambiguous, unverified, or invalid family evidence does not replace legacy behavior. A verified family whose members are all restricted or reference-only (e.g. coordinated sets) does not fill an ordinary slot. The expert report records separate `canonicalFamily` and `canonicalType` evidence; no new family-specific weights are enabled.
+
+The focused locked-item test places both a family-only tailoring item and a coat in a five-piece outfit; downgrading the tailoring family to a suggestion does not override the legacy role, so the two locks conflict. This covers actual outfit generation, not merely display or scoring inputs. Mixed footwear and specialist, category-mismatch, and legacy precedence cases separately exercise the guardrails.

@@ -213,11 +213,13 @@ enum ExpertFeatureAdapter {
 
         // Separate canonical identity and strictly verified enrichment from old
         // recipe subtype keys. No need to conflate construction with fit/fiber.
-        if let ontology = piece.garment.ontology, let source = ontology.typeSource,
+        let garment = piece.garment
+        if let id = PFIETaxonomyBridge.verifiedFamilyID(garment) { result["canonicalFamily"] = id }
+        if garment.ontology?.typeID != nil,
+           let ontology = garment.resolvedOntology, let source = ontology.typeSource,
            source == .userConfirmed || source == .measured, let id = ontology.typeID {
             result["canonicalType"] = id
         }
-        let garment = piece.garment
         func verifiedChoice(_ key: String, matching valid: Set<String>) -> String? {
             guard case let .choice(value)? = PFIETaxonomyBridge.fact(key, on: garment)?.value,
                   valid.contains(value) else { return nil }
