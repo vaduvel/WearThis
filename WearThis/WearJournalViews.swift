@@ -130,7 +130,7 @@ struct WearJournalEditor: View {
                     if let raw { accept(raw) }
                     else { failureText = "Fotografia nu poate fi deschisă." }
                 } catch {
-                    if !Task.isCancelled, picker == selected { error = "Fotografia nu poate fi deschisă." }
+                    if !Task.isCancelled, picker == selected { self.failureText = "Fotografia nu poate fi deschisă." }
                 }
             }
             .confirmationDialog("Ștergi această amintire?", isPresented: $deleteConfirmation) {
