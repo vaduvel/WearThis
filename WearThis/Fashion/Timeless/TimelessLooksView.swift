@@ -90,6 +90,7 @@ struct TimelessLooksView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(local("Ținutele tale semnătură", "Your Signature Looks"))
                 .font(WearStyle.title).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("signature-looks")
             NavigationLink {
                 SignaturePersonalView()
             } label: {
@@ -140,7 +141,6 @@ struct TimelessLooksView: View {
             }
         }
         .foregroundStyle(WearStyle.ink)
-        .accessibilityIdentifier("signature-looks")
     }
 }
 

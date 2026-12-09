@@ -602,9 +602,9 @@ final class FashionFlowTests: XCTestCase {
         let complete = launch("-wearthis-qa-seasonal-fixture", extra: ["-wearthis-qa-wardrobe=\(UUID().uuidString)"])
         complete.tabBars.buttons["Stilul meu"].tap()
         complete.buttons["fashion-timeless"].tap()
-        let signature = complete.buttons["signature-generate-link"]
-        XCTAssertTrue(signature.waitForExistence(timeout: 8))
+        let signature = element("signature-generate-link", in: complete)
         scrollTo(signature, in: complete)
+        XCTAssertTrue(signature.isHittable)
         signature.tap()
         let generate = complete.buttons["signature-generate"]
         scrollTo(generate, in: complete)
