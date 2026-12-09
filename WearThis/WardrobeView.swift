@@ -676,6 +676,7 @@ struct GarmentEditor: View {
     @State private var studioRefinementSaved = false
     @State private var framingSession: PhotoFramingSession?
     @State private var showDetails = false
+    @State private var showLabelReview = false
     @State private var message: String?
     @State private var outfitBlocker: String?
     @State private var analysisMessage: String?
@@ -750,6 +751,7 @@ struct GarmentEditor: View {
                 } else {
                     detailSummary
                 }
+                garmentLabelSection
                 calendarReview
                 actions
                 history
@@ -854,6 +856,13 @@ struct GarmentEditor: View {
                 draft.edit(edited)
             }
         }
+        .sheet(isPresented: $showLabelReview) {
+            GarmentLabelReview(previous: garment.labelEvidence) { confirmed in
+                var edited = garment
+                edited.labelEvidence = confirmed
+                draft.edit(edited)
+            }
+        }
         .fullScreenCover(isPresented: $camera) {
             GarmentCamera { captured in
                 camera = false
@@ -867,6 +876,26 @@ struct GarmentEditor: View {
         WearChipLabel(title: garment.availabilityTitle(english: editorLocale.language.languageCode?.identifier == "en"),
                       symbol: garment.isAvailable ? "checkmark" : nil, selected: garment.isAvailable)
         WearChipLabel(title: garment.seasonLabel)
+    }
+
+    private var garmentLabelSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(garment.labelEvidence == nil ? "Citește eticheta" : "Vezi sau editează eticheta",
+                   systemImage: "tag") { showLabelReview = true }
+                .buttonStyle(WearButton())
+                .disabled(working || store.storageUnavailable)
+                .accessibilityIdentifier("garment-label-open")
+            if let evidence = garment.labelEvidence {
+                if let brand = evidence.brand { Text(brand).font(.subheadline.weight(.semibold)) }
+                if let size = evidence.size { Text("Mărime: \(size)").font(.subheadline) }
+                if !evidence.careInstructions.isEmpty {
+                    Text("Îngrijire · de pe etichetă").font(.subheadline.weight(.semibold))
+                    ForEach(Array(evidence.careInstructions.enumerated()), id: \.offset) { _, value in
+                        Text(value).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
     }
 
     private var detailSummary: some View {

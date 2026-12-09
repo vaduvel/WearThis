@@ -56,6 +56,22 @@ struct SmartGarmentLabelTests {
         #expect(read.fibers == [.init(id: "linen", percent: 100)])
     }
 
+    @Test func optionalGarmentMetadataDoesNotChangeAvailabilityOrLegacyDecode() throws {
+        var garment = Garment(name: "Probe", category: .shirts, color: .white)
+        let legacy = try JSONEncoder().encode(garment)
+        let decoded = try JSONDecoder().decode(Garment.self, from: legacy)
+        #expect(decoded.labelEvidence == nil)
+        #expect(decoded.isAvailable)
+        garment.labelEvidence = GarmentLabelParser.parse(lines: ["Hand wash"]).confirmed()
+        #expect(garment.isAvailable)
+        #expect(garment.labelEvidence?.careInstructions == ["Hand wash"])
+        var draft = GarmentAttributeDraft(garment: decoded, existing: true)
+        draft.edit(garment)
+        #expect(draft.confirmed().labelEvidence == garment.labelEvidence)
+        #expect(draft.confirmed().isAvailable)
+        #expect(decoded.labelEvidence == nil)
+    }
+
     @Test func nativeScanReadsGeneratedQRWithoutOpeningIt() async throws {
         let filter = try #require(CIFilter(name: "CIQRCodeGenerator"))
         filter.setValue(Data("REF-WEAR-842".utf8), forKey: "inputMessage")

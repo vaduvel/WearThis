@@ -201,6 +201,9 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
     /// Optional versioned evidence. The legacy archive is never rewritten just to migrate it.
     var ontology: GarmentOntologyMetadata?
 
+    /// Optional locally reviewed garment-label evidence, never inferred visually.
+    var labelEvidence: GarmentLabelEvidence?
+
     var resolvedOntology: GarmentOntologyMetadata? { CanonicalGarmentTaxonomy.shared?.resolved(self) }
 
     /// Explicit draft edits only. Migration/read projection never calls these.
