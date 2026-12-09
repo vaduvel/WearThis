@@ -33,7 +33,7 @@ def vote(value):
         value = value.get("preferred", value.get("preference", value.get("value")))
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return value if value in (0, .5, 1) else None
-    return VOTES.get(key(value))
+    return VOTES.get(key(value)) if isinstance(value, str) else None
 
 
 def rows(path):
@@ -81,6 +81,7 @@ TYPES = {
     "flowy_skirt": "skirt", "running_sneakers": "running_shoes", "button_up_shirt": "button_down_shirt",
     "t_shirt": "tee", "striped_t_shirt": "tee", "longsleeve": "tee", "flared_trousers": "trousers",
     "straight_trousers": "trousers", "tapered_trousers": "trousers", "pants": "trousers", "shirt": "casual_shirt",
+    "casual_dress": "day_dress", "wide_leg_jeans": "jeans", "midi_skirt": "skirt",
 }
 COLORS = {**{k: "beige" for k in ("cream", "ivory", "camel", "taupe", "nude", "sand")},
           **{k: "gray" for k in ("grey", "charcoal", "gri", "gri_inchis")},
@@ -376,7 +377,7 @@ def main():
             raise ValueError(f"Historical benchmark leakage: {field}")
     emit(opt.out / "corpus.jsonl", fit)
     emit(opt.out / "historical_test.jsonl", held)
-    emit(opt.out / "diagnostic_metadata.jsonl", [r for r in data if r["modality"]=="metadata_only"])
+    emit(opt.out / "diagnostic_metadata.jsonl", [r for r in data if r["modality"]=="metadata_only" and r["split"]=="diagnostic"])
     emit(opt.out / "diagnostic_visual.jsonl", [r for r in data if r["split"]=="diagnostic" and r["modality"]!="metadata_only"])
     if opt.library3:
         emit(opt.out / "suitability_unpaired_W03.jsonl", rows(opt.library3 / "outfit_context_labels.jsonl"))

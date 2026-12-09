@@ -38,7 +38,7 @@ def import_library(root, cache_paths=()):
         # Source identities and raw attributes are retained in audit only.
         x = asset(ident, features, group, origin={"source_manifest": g})
         x["provenance"]["attribute_migration"] = receipt
-        if g.get("image_origin", "").startswith("synthetic") or g.get("origin") == "synthetic_ai_teacher":
+        if str(g.get("image_origin") or "").startswith("synthetic") or g.get("origin") == "synthetic_ai_teacher":
             x["provenance_kind"] = "declared_synthetic"
         elif not g.get("image_path"):
             x.pop("provenance_kind", None)
@@ -55,8 +55,10 @@ def import_library(root, cache_paths=()):
             # The cache contract is documented; old generic caches are NOT silently accepted.
             if not g.get("image_path") or v.get("source_photo_sha256") != x.get("photo_sha256"):
                 raise ValueError(f"Cache source identity mismatch: {ident}")
-            if not v.get("encoder_revision") or not v.get("preprocessing_revision"):
-                raise ValueError(f"Cache revision missing: {ident}")
+            if (v.get("encoder_revision") != SCHEMA["marqo"]["revision"]
+                    or v.get("preprocessing_revision") != SCHEMA["marqo"]["preproc_contract"]
+                    or v.get("coreml_weight_sha256") != SCHEMA["marqo"]["coreml_weight_sha256"]):
+                raise ValueError(f"Cache model or preprocessing revision mismatch: {ident}")
             inp = safe_path(root, v["encoder_input_path"])
             if digest(inp) != v.get("sha256"):
                 raise ValueError(f"Encoder input hash mismatch: {ident}")
@@ -87,7 +89,7 @@ def import_library(root, cache_paths=()):
         known = sum("embedding" in i for i in a + b)
         modality = "metadata_only" if not known else ("synthetic_garment_composite" if known == len(a+b) else "partial_visual")
         same = {i["id"] for i in a} == {i["id"] for i in b}
-        if same and known:
+        if same and known == len(a+b):
             modality = "hypothetical_styling_state"
         labels = {k: vote(v) for k, v in (r.get("dimension_labels") or {}).items() if k in DIMS}
         origin = r.get("label_origin")

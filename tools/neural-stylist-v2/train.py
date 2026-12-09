@@ -377,6 +377,9 @@ def main():
     fit_ids = {i["id"] for r in records for i in chain(r["a"], r["b"])}
     if pre_ids & fit_ids:
         parser.error("Pretraining garment identities overlap the main corpus")
+    from corpus_review import review_training
+    pretrain, pre_receipt = review_training(pretrain, schema, encode)
+    records, fit_receipt = review_training(records, schema, encode)
     pre_batches, _ = build_batches(pretrain, schema, encode)
     if pretrain and "train" not in pre_batches:
         parser.error("No supervised pretraining rows")
@@ -399,7 +402,8 @@ def main():
         "fully_visual_rows": {k: sum(r["visual_complete"] for r in v) for k, v in details.items()},
         "selection": "validation overall BCE, full train size only; no assessments consulted" if validation else "no checkpoint selected; last epoch diagnostic only",
         "learning_size_note": "Nested train-row prefixes with fixed partitions; correlated rows do not constitute independent new data.",
-        "hyperparameters": {k: v for k, v in vars(args).items() if k not in ("dataset", "schema", "out")},
+        "hyperparameters": {k: v for k, v in vars(args).items() if k not in ("dataset", "pretrain_dataset", "schema", "out")},
+        "corpus_review": {"main": fit_receipt, "pretraining": pre_receipt},
         "pretraining": [],
         "pretraining_input_sha256": {str(f): hashlib.sha256(f.read_bytes()).hexdigest() for f in args.pretrain_dataset},
         "runs": [],

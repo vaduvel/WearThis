@@ -14,7 +14,7 @@ def key(value):
 ALIASES = {
     "neckline": {"crew_neck": "crew", "round_neck": "crew", "round": "crew"},
     "collar": {"notched_lapel": "notch", "peak_lapel": "peak"},
-    "leg_cut": {"wide": "wide_leg", "flared": "flare", "slim": "skinny"},
+    "leg_cut": {"wide": "wide_leg", "flared": "flare"},
     "waist_rise": {"high_rise": "high", "high_waisted": "high", "mid_rise": "mid", "low_rise": "low"},
     "primary_shade": {"dusty_rose": "dusty_pink", "bordeaux": "burgundy",
                       "visiniu": "burgundy", "roz_pudrat": "dusty_pink",
@@ -152,6 +152,10 @@ def normalize_attrs(source, fields, types, colors, overrides=None):
     if typ in {"flared_trousers", "straight_trousers", "tapered_trousers", "wide_leg_trousers"}:
         cut = {"flared": "flare", "wide": "wide_leg"}.get(typ.split("_")[0], typ.split("_")[0])
         offer("leg_cut", cut, "subtype", inferred=True)
+    if typ == "wide_leg_jeans":
+        offer("leg_cut", "wide_leg", "subtype", inferred=True)
+    if typ == "midi_skirt":
+        offer("length", "midi", "subtype", inferred=True)
     if typ in {"turtleneck", "v_neck_sweater"}:
         offer("neckline", "turtleneck" if typ == "turtleneck" else "v_neck", "subtype", inferred=True)
     for name, value in (overrides or {}).items():
@@ -165,6 +169,8 @@ def normalize_attrs(source, fields, types, colors, overrides=None):
 def normalize_context(raw, fields):
     raw = raw if isinstance(raw, dict) else {"occasion": raw}
     raw = dict(raw)
+    if raw.get("dress_code") == "relaxed":
+        raw["dress_code"] = "casual"  # coarse alias, original retained in audit
     if raw.get("aesthetic_intent") is None:
         raw["aesthetic_intent"] = raw.get("style_intent")
     prefs = raw.get("preferences", raw.get("personal_preferences"))
