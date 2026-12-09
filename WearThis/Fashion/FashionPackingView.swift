@@ -183,6 +183,12 @@ struct PackingView: View {
                     Text(day.label.capitalizedFirst).font(.subheadline.weight(.semibold))
                     if let candidate = plan.outfits[day] {
                         FashionLookRow(candidate: candidate, wardrobe: store.garments)
+                        DisclosureGroup("Vezi ținuta") {
+                            WearOutfitBoard(garments: candidate.outfit.garments(in: store.garments),
+                                            occasion: candidate.outfit.occasion.title, layering: candidate.outfit.layering)
+                        }
+                        .accessibilityIdentifier("packing-outfit-board")
+
                     } else if let gap = plan.gaps[day] {
                         Text(gap.title).font(.footnote).foregroundStyle(WearStyle.secondary)
                     }

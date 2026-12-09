@@ -89,7 +89,7 @@ private struct FavoriteOutfitDetail: View {
                 Text("Ajustările se aplică unei copii. Originalul rămâne salvat.")
                     .font(.subheadline)
                 originalWarnings
-                OutfitEditor(selection: $selection, choosingWithAI: $choosingWithAI, allowsFavorite: false)
+                OutfitEditor(selection: $selection, choosingWithAI: $choosingWithAI, editorialBoard: true, allowsFavorite: false)
                 if selection.outfit != favorite.outfit || !selection.keptIDs.isEmpty {
                     Button("Revino la original") { selection = OutfitSelection(outfit: favorite.outfit) }
                         .buttonStyle(WearButton(primary: false))

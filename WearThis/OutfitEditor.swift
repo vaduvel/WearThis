@@ -45,7 +45,7 @@ struct OutfitEditor: View {
         VStack(alignment: .leading, spacing: 16) {
             if editorialBoard {
                 WearOutfitBoard(garments: currentGarments, occasion: selection.outfit.occasion.title,
-                                keptIDs: selection.keptIDs, onTap: { garment in
+                                keptIDs: selection.keptIDs, layering: selection.outfit.layering, onTap: { garment in
                     if selection.keptIDs.contains(garment.id) {
                         lockedAction = garment
                     } else {
@@ -936,51 +936,21 @@ struct WearOutfitBoard: View {
     let garments: [Garment]
     let occasion: String
     var keptIDs: Set<UUID> = []
+    var layering: [StyleLayering.Placement]? = nil
     var onTap: ((Garment) -> Void)? = nil
     var onToggleLock: ((Garment) -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var columns: Int { typeSize.isAccessibilitySize ? 1 : 2 }
 
-    private var left: [Garment] {
-        let editorial = garments.filter {
-            $0.category.outfitCategory == .layer || $0.category.outfitCategory == .dress
-                || $0.category == .accessory || $0.category.outfitCategory == .shoes
-        }
-        // Keep a balanced board when a category is absent or every piece belongs to one column.
-        if editorial.isEmpty || editorial.count == garments.count || editorial.count > 3 {
-            return Array(garments.prefix((garments.count + 1) / 2))
-        }
-        return editorial.sorted { boardPriority($0) < boardPriority($1) }
+    private var composition: WearOutfitComposition {
+        WearOutfitComposition(garments: garments, placements: layering)
     }
 
-    private var right: [Garment] {
-        let leftIDs = Set(left.map(\.id))
-        return garments.filter { !leftIDs.contains($0.id) }
-            .sorted { boardPriority($0) < boardPriority($1) }
-    }
+    private var left: [Garment] { composition.left }
+    private var right: [Garment] { composition.right }
 
-    private func boardPriority(_ garment: Garment) -> Int {
-        switch garment.category.outfitCategory {
-        case .layer, .dress: 0
-        case .top: 1
-        case .bottom: 2
-        case .accessory: 3
-        case .shoes: 4
-        default: 5
-        }
-    }
-
-    private func visualWeight(_ garment: Garment) -> CGFloat {
-        switch garment.fashionRole {
-        case .outerwear, .onePiece: 1.65
-        case .bottom: 1.4
-        case .top, .midLayer: 1.1
-        case .footwear: 0.8
-        case .accessory: 0.65
-        default: 1
-        }
-    }
+    private func visualWeight(_ garment: Garment) -> CGFloat { CGFloat(composition.weight(garment)) }
 
     private func boardColumn(_ pieces: [Garment], height: CGFloat) -> some View {
         let gap: CGFloat = 6
@@ -1054,7 +1024,7 @@ struct WearOutfitBoard: View {
             }
             if typeSize.isAccessibilitySize || garments.count > 5 || right.isEmpty {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
-                    ForEach(garments) { garment in
+                    ForEach(composition.ordered) { garment in
                         boardPiece(garment)
                             .aspectRatio(1.04, contentMode: .fit)
                     }

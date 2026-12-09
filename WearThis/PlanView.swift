@@ -718,7 +718,7 @@ private struct PlannedLookEditor: View {
         .frame(minHeight: 44)
         .accessibilityIdentifier("plan-look-conditions")
         if complete {
-            OutfitEditor(selection: $selection, choosingWithAI: $choosingWithAI, avoiding: avoiding, context: context, comparison: $comparison)
+            OutfitEditor(selection: $selection, choosingWithAI: $choosingWithAI, avoiding: avoiding, context: context, comparison: $comparison, editorialBoard: true)
         } else {
             repairActions
         }

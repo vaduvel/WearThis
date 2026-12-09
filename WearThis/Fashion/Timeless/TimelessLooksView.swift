@@ -302,7 +302,8 @@ private struct TimelessSavedLookView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 WearHeader(title: local("Ținuta ta", "Your look"), detail: nil, eyebrow: "Timeless")
-                SignatureLookImages(outfit: look.outfit)
+                WearOutfitBoard(garments: look.outfit.garments(in: store.garments),
+                                occasion: look.outfit.occasion.title, layering: look.outfit.layering)
                 if let retained, retained.pinned {
                     Button(local("Anulează fixarea", "Unpin"), systemImage: "pin.slash") { unpin(retained.id) }
                         .frame(minHeight: 44)
@@ -331,7 +332,7 @@ private struct TimelessSavedLookView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         OutfitEditor(selection: Binding(get: { self.editable ?? editable }, set: { self.editable = $0 }),
-                                     choosingWithAI: $editingAI, context: current)
+                                     choosingWithAI: $editingAI, context: current, editorialBoard: true)
                         // A manual edit does not mutate the original Signature archive.
                         OutfitWearControl(selection: editable, day: current.day,
                                           choosingWithAI: editingAI || validatedWear != editable.outfit) {

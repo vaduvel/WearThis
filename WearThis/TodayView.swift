@@ -203,7 +203,7 @@ struct TodayView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 12) {
                                     WearOutfitBoard(garments: candidate.outfit.garments(in: store.garments),
-                                                   occasion: candidate.outfit.occasion.title)
+                                                   occasion: candidate.outfit.occasion.title, layering: candidate.outfit.layering)
                                     ForEach(candidate.reasons.prefix(2).map(\.title), id: \.self) { reason in
                                         Text(reason).font(.footnote).foregroundStyle(WearStyle.secondary)
                                     }
@@ -230,7 +230,7 @@ struct TodayView: View {
                                 } label: {
                                     VStack(alignment: .leading, spacing: 12) {
                                         WearOutfitBoard(garments: proposal.outfit.garments(in: store.garments),
-                                                       occasion: proposal.outfit.occasion.title)
+                                                       occasion: proposal.outfit.occasion.title, layering: proposal.outfit.layering)
                                         Text(guidedSourceLabel(proposal.source)).font(.subheadline.weight(.semibold))
                                         Text(proposal.explanation).font(.footnote).foregroundStyle(WearStyle.secondary)
                                         Label("Alege această ținută", systemImage: "arrow.right")
