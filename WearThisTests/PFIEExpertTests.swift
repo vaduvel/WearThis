@@ -188,4 +188,54 @@ struct PFIEExpertTests {
         #expect(filtered.expertShadow?.outfits.first?.verifiedEvidence?["belt_available"] == .unknown)
     }
 
+    @Test func explicitGuidedRecipesDoNotAlterCurrentOutfitOrOrdinaryRanking() async throws {
+        let shirt = Self.wardrobe[0]
+        var alternativeShirt = shirt
+        alternativeShirt.id = UUID()
+        let trousers = Self.wardrobe[1]
+        let shoes = Self.wardrobe[2]
+        let current = OutfitSelection(outfit: .init(occasion: .office, garmentIDs: [shirt.id, trousers.id, shoes.id]),
+                                      keptIDs: [trousers.id, shoes.id])
+        let wardrobe = [shirt, alternativeShirt, trousers, shoes]
+        let engine = OutfitRecommender(wardrobe: wardrobe, expertMode: .off)
+        var request = RecommendationRequest(context: Self.context, requiredIDs: current.keptIDs, minimumQuality: 0.1)
+        let before = engine.result(for: request)
+        let proposals = await engine.guidedAlternatives(for: current, request: request)
+        let recipe = try #require(proposals.first { proposal in
+            if case .recipe = proposal.source { return true }
+            return false
+        })
+        #expect(recipe.outfit.pieces == [alternativeShirt.id, trousers.id, shoes.id])
+        #expect(recipe.outfit.isComplete(in: wardrobe))
+        #expect(proposals.count <= 3)
+        #expect(engine.result(for: request) == before)
+        #expect(current.outfit.pieces.contains(shirt.id))
+
+        request.shown.insert(recipe.outfit.pieces)
+        #expect(await engine.guidedAlternatives(for: current, request: request).isEmpty)
+        request.shown = []
+        request.excludedIDs.insert(alternativeShirt.id)
+        #expect(await engine.guidedAlternatives(for: current, request: request).isEmpty)
+        request.excludedIDs = []
+        request.poolIDs = current.outfit.pieces
+        #expect(await engine.guidedAlternatives(for: current, request: request).isEmpty)
+    }
+
+    @Test func recipeVocabularyUsesVerifiedExactTypesButNotFamilyOrSuggestedIdentity() {
+        var shirt = Garment(name: "Piece A", category: .shirts, color: .white)
+        shirt.ontology = .init(typeID: "dress_shirt", typeSource: .userConfirmed)
+        #expect(ExpertFeatureAdapter.baselinePiece(FashionPiece(shirt))["subtype"] == nil)
+        #expect(ExpertFeatureAdapter.recipePiece(FashionPiece(shirt))["subtype"] as? String == "dressShirt")
+        shirt.ontology?.typeSource = .modelSuggested
+        #expect(ExpertFeatureAdapter.recipePiece(FashionPiece(shirt))["subtype"] == nil)
+        shirt.ontology = .init(familyID: "shirts", familySource: .userConfirmed)
+        #expect(ExpertFeatureAdapter.recipePiece(FashionPiece(shirt))["subtype"] == nil)
+
+        var dress = Garment(name: "Piece B", category: .dress, color: .black)
+        dress.ontology = .init(typeID: "wrap_dress", typeSource: .userConfirmed)
+        #expect(ExpertFeatureAdapter.recipePiece(FashionPiece(dress))["verifiedConcepts"] as? [String] == ["wrap_dress"])
+        dress.ontology?.typeSource = .modelSuggested
+        #expect(ExpertFeatureAdapter.recipePiece(FashionPiece(dress))["verifiedConcepts"] == nil)
+    }
+
 }

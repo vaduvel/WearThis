@@ -247,6 +247,33 @@ enum ExpertFeatureAdapter {
         return result
     }
 
+    /// Exact vocabulary overlap checked against the bundled v2 selectors.
+    /// No visual guess, family-only guess, name substring or contextual role
+    /// override is allowed to supply a research recipe concept.
+    private static let directlySharedRecipeConcepts: Set<String> = [
+        "peasant_blouse", "sweatshirt", "suit_jacket", "denim_jacket", "biker_jacket",
+        "cargo_trousers", "joggers", "track_pants", "pencil_skirt", "a_line_skirt",
+        "shirt_dress", "wrap_dress", "slip_dress", "sheath_dress", "cocktail_dress", "evening_gown",
+        "running_shoes", "training_shoes", "derby_shoes", "pumps", "espadrilles", "chelsea_boots",
+        "clutch", "backpack", "cap", "beanie", "gloves", "tie", "bow_tie"
+    ]
+
+    static func recipePiece(_ piece: FashionPiece) -> [String: Any] {
+        var row = baselinePiece(piece)
+        let garment = piece.garment
+        guard garment.ontology?.typeID != nil, let ontology = garment.resolvedOntology,
+              ontology.typeSource?.isVerified == true, let id = ontology.typeID,
+              let type = CanonicalGarmentTaxonomy.shared?.type(id: id), !type.restricted,
+              !PFIETaxonomyBridge.excludedFromOrdinaryOutfits(garment) else { return row }
+        if let legacy = confirmedSubtype(piece), let mapped = type.legacySubtype, legacy != mapped { return row }
+        if garment.fashionAttributes?.subtype == nil, let mapped = type.legacySubtype,
+           mapped.definition.role == piece.role, FashionSubtype.options(for: garment.category).contains(mapped) {
+            row["subtype"] = mapped.rawValue
+        }
+        if directlySharedRecipeConcepts.contains(id) { row["verifiedConcepts"] = [id] }
+        return row
+    }
+
     static func evidence(_ pieces: [FashionPiece], request: RecommendationRequest,
                          mode: PFIEExpertMode = .criticRefinerShadow) -> ExpertEvidence {
         var f = ExpertEvidence()

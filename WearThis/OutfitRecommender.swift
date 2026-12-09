@@ -50,6 +50,19 @@ struct OutfitRecommender: OutfitRecommending {
         return result
     }
 
+    func guidedAlternatives(for current: OutfitSelection, request: RecommendationRequest) async -> [GuidedFashionAlternative] {
+        guard FashionFeatures.pfieEnabled, FashionFeatures.guidedFashionAlternativesEnabled, !Task.isCancelled else { return [] }
+        let worker = Task.detached(priority: .userInitiated) {
+            guard let pack = self.expertPack ?? ExpertKnowledgePack.bundled else { return [GuidedFashionAlternative]() }
+            return PFIEExpertExperiment(pack: pack).guidedAlternatives(current: current, wardrobe: self.pieces,
+                                                                      taste: self.taste, request: request)
+        }
+        return await withTaskCancellationHandler {
+            let result = await worker.value
+            return Task.isCancelled ? [] : result
+        } onCancel: { worker.cancel() }
+    }
+
     func suggestions(
         for occasion: Occasion,
         context: RecommendationContext? = nil,

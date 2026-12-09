@@ -23,6 +23,16 @@ struct TodayView: View {
     @State private var conditions = FashionConditions()
     @State private var showingConditions = false
     @State private var showingAlternatives = false
+    @State private var guidedTask: Task<Void, Never>?
+    @State private var guidedPreview: GuidedPreview?
+
+    private struct GuidedPreview {
+        let selection: OutfitSelection
+        let context: RecommendationContext
+        let revision: UInt64
+        let alternatives: [GuidedFashionAlternative]
+    }
+
     @State private var alternatives: [OutfitCandidate] = []
     @State private var pendingRequest: Task<Void, Never>?
     @State private var comparison: Outfit?
@@ -151,26 +161,35 @@ struct TodayView: View {
                 }
             }, conditions: conditions)
         }
-        .sheet(isPresented: $showingAlternatives) {
+        .sheet(isPresented: $showingAlternatives, onDismiss: clearGuidedPreview) {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         WearHeader(title: "Compară variantele", detail: "Ținuta de acum rămâne neschimbată până alegi alta.", eyebrow: "The Daily Edit")
+                        if FashionFeatures.pfieEnabled, FashionFeatures.guidedFashionAlternativesEnabled, selection != nil {
+                            Button("Caută alternative stilizate", systemImage: "sparkle.magnifyingglass") { loadGuidedPreview() }
+                                .frame(minHeight: 44)
+                                .disabled(guidedTask != nil)
+                                .accessibilityIdentifier("today-guided-load")
+                            if guidedTask != nil {
+                                ProgressView("Căutăm formule în dulap…")
+                            }
+                            if let preview = currentGuidedPreview {
+                                Text(preview.alternatives.isEmpty
+                                     ? "Nu am găsit o alternativă stilizată pentru selecția actuală."
+                                     : "Alternative stilizate din dulapul tău")
+                                    .font(.footnote)
+                                    .foregroundStyle(WearStyle.secondary)
+                                    .accessibilityIdentifier("today-guided-result")
+                            }
+                        }
                         if comparisonAlternatives.isEmpty {
                             Text("Nu mai sunt alte variante pentru selecția actuală.")
                                 .foregroundStyle(WearStyle.secondary)
                         }
                         ForEach(comparisonAlternatives) { candidate in
                             Button {
-                                guard candidate.outfit.isComplete(in: store.garments) else { return }
-                                let kept = selection?.keptIDs ?? []
-                                guard kept.isSubset(of: candidate.outfit.pieces) else { return }
-                                selection = OutfitSelection(outfit: candidate.outfit, keptIDs: kept)
-                                if !reduceMotion { selectedAlternativeFeedback &+= 1 }
-                                comparison = nil
-                                editorID = UUID()
-                                alternatives = []
-                                showingAlternatives = false
+                                selectComparisonOutfit(candidate.outfit)
                             } label: {
                                 VStack(alignment: .leading, spacing: 12) {
                                     WearOutfitBoard(garments: candidate.outfit.garments(in: store.garments),
@@ -193,6 +212,28 @@ struct TodayView: View {
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("today-choose-alternative")
                         }
+                        if let preview = currentGuidedPreview {
+                            ForEach(preview.alternatives) { proposal in
+                                Button {
+                                    guard currentGuidedPreview?.alternatives.contains(proposal) == true else { return }
+                                    selectComparisonOutfit(proposal.outfit)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        WearOutfitBoard(garments: proposal.outfit.garments(in: store.garments),
+                                                       occasion: proposal.outfit.occasion.title)
+                                        Text(guidedSourceLabel(proposal.source)).font(.subheadline.weight(.semibold))
+                                        Text(proposal.explanation).font(.footnote).foregroundStyle(WearStyle.secondary)
+                                        Label("Alege această ținută", systemImage: "arrow.right")
+                                            .foregroundStyle(WearStyle.editorialAccent)
+                                            .frame(minHeight: 44)
+                                    }
+                                    .contentShape(Rectangle())
+                                    .accessibilityElement(children: .combine)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("today-choose-guided-alternative")
+                            }
+                        }
                     }
                     .padding(WearStyle.gutter)
                     .frame(maxWidth: 600)
@@ -207,6 +248,56 @@ struct TodayView: View {
         .onChange(of: selection?.keptIDs) { _, kept in
             if let kept, alternatives.contains(where: { !kept.isSubset(of: $0.outfit.pieces) }) { alternatives = [] }
         }
+    }
+
+    private var currentGuidedPreview: GuidedPreview? {
+        guard let guidedPreview, guidedPreview.revision == store.recommendationRevision,
+              guidedPreview.selection == selection, guidedPreview.context == context else { return nil }
+        return guidedPreview
+    }
+
+    private func clearGuidedPreview() {
+        guidedTask?.cancel()
+        guidedTask = nil
+        guidedPreview = nil
+    }
+
+    private func loadGuidedPreview() {
+        guard let original = selection else { return }
+        clearGuidedPreview()
+        let recommender = store.recommender
+        let conditions = context
+        let shown = Set(comparisonAlternatives.map { $0.outfit.pieces })
+        let request = RecommendationRequest(context: conditions, requiredIDs: original.keptIDs,
+                                            avoiding: store.recent, shown: shown, limit: 3, mode: .styleItem)
+        guidedTask = Task {
+            let proposals = await recommender.guidedAlternatives(for: original, request: request)
+            guard !Task.isCancelled else { return }
+            guidedTask = nil
+            guard showingAlternatives, selection == original, conditions == context,
+                  recommender.revision == store.recommendationRevision else { return }
+            guidedPreview = .init(selection: original, context: conditions, revision: recommender.revision,
+                                  alternatives: proposals)
+        }
+    }
+
+    private func guidedSourceLabel(_ source: GuidedFashionAlternative.Source) -> String {
+        switch source {
+        case .recipe(_, let title): title.map { "Formulă · \($0)" } ?? "Formulă de ținută"
+        case .refinement: "Ajustare pentru condițiile alese"
+        }
+    }
+
+    private func selectComparisonOutfit(_ outfit: Outfit) {
+        guard outfit.isComplete(in: store.garments) else { return }
+        let kept = selection?.keptIDs ?? []
+        guard kept.isSubset(of: outfit.pieces) else { return }
+        selection = OutfitSelection(outfit: outfit, keptIDs: kept)
+        if !reduceMotion { selectedAlternativeFeedback &+= 1 }
+        comparison = nil
+        editorID = UUID()
+        alternatives = []
+        showingAlternatives = false
     }
 
     private var todayScroll: some View {

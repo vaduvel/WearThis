@@ -20,6 +20,18 @@ struct ExpertCounterfactual: Equatable, Sendable {
     let explanation: String
 }
 
+/// Explicit user preview only; never used to order the ordinary PFIE list.
+struct GuidedFashionAlternative: Identifiable, Equatable, Sendable {
+    enum Source: Equatable, Sendable {
+        case recipe(id: String, title: String?)
+        case refinement([String])
+    }
+    let outfit: Outfit
+    let source: Source
+    let explanation: String
+    var id: String { outfit.fashionSignature }
+}
+
 struct ExpertOutfitShadow: Equatable, Sendable {
     let outfitID: String
     var baselinePrior: Double?
@@ -33,11 +45,22 @@ struct ExpertOutfitShadow: Equatable, Sendable {
     var constructionObservations: [UUID: ExpertEvidence] = [:]
 }
 
+struct ExpertRefinerTrace: Codable, Equatable, Sendable {
+    var attempted = 0
+    var invalid = 0
+    var duplicate = 0
+    var introducedFinding = 0
+    var belowQuality = 0
+    var insufficientGain = 0
+    var acceptedBeforeResultCap = 0
+}
+
 struct PFIEExpertShadow: Equatable, Sendable {
     let mode: PFIEExpertMode
     let outfits: [ExpertOutfitShadow]
     let recipeCandidates: [ExpertRecipeCandidate]
     let counterfactuals: [ExpertCounterfactual]
+    var refinerTrace: ExpertRefinerTrace?
     var appliedScoreDelta: Double { 0 }
 }
 
@@ -48,6 +71,7 @@ struct PFIEExpertExperiment {
     private struct LegacyRecipePack: Decodable { let recipes: [LegacyRecipe] }
     private struct LegacyRecipe: Decodable {
         let id: String
+        var title_ro: String?
         let occasions, seasons, dress_codes: [String]
         let required: [String: [String]]
         let optional: [String: [String]]
@@ -83,7 +107,7 @@ struct PFIEExpertExperiment {
         }
         let observations = dresses.map { base -> ExpertOutfitShadow in
             let (candidate, items) = base
-            let rows = items.map(ExpertFeatureAdapter.baselinePiece)
+            let rows = items.map(mode == .verifiedOntologyShadow ? ExpertFeatureAdapter.recipePiece : ExpertFeatureAdapter.baselinePiece)
             let baseline = try? FashionKnowledgeEngine.score(
                 pieces: rows, context: context, rulesData: pack.baselineRules, recipesData: pack.recipes
             )
@@ -115,15 +139,72 @@ struct PFIEExpertExperiment {
             }
             return out
         }
-        let recipes = recipeCandidates(available, context: context, request: request, taste: taste, validate: valid)
-        let edits = mode.runsCritic
-            ? dresses.first.map { counterfactuals(from: $0.1, available: available, taste: taste, request: request, mode: mode, validate: valid) } ?? []
-            : []
-        let shadow = PFIEExpertShadow(mode: mode, outfits: observations, recipeCandidates: recipes, counterfactuals: edits)
+        let recipes = recipeCandidates(available, context: context, request: request, taste: taste,
+                                       verifiedOntology: mode == .verifiedOntologyShadow, validate: valid)
+        let refinement = mode.runsCritic
+            ? dresses.first.map { counterfactuals(from: $0.1, available: available, taste: taste, request: request, mode: mode, validate: valid) }
+            : nil
+        let edits = refinement?.edits ?? []
+        let shadow = PFIEExpertShadow(mode: mode, outfits: observations, recipeCandidates: recipes,
+                                      counterfactuals: edits, refinerTrace: refinement?.trace)
         let findings = observations.flatMap(\.diagnostics).filter { $0.state == .hit }.count
         // No IDs, photos or wardrobe details leave the recommendation result or enter system logs.
         Self.log.debug("Shadow mode \(mode.rawValue, privacy: .public): outfits=\(observations.count) recipes=\(recipes.count) findings=\(findings) verified-edits=\(edits.count) applied-delta=0")
         return shadow
+    }
+
+    func guidedAlternatives(current: OutfitSelection, wardrobe: [FashionPiece], taste: TasteSnapshot,
+                            request: RecommendationRequest) -> [GuidedFashionAlternative] {
+        guard !Task.isCancelled, request.limit > 0 else { return [] }
+        var preview = request
+        preview.requiredIDs.formUnion(current.keptIDs)
+        preview.previous = current.outfit
+        let available = wardrobe.filter {
+            $0.garment.isAvailable && !preview.excludedIDs.contains($0.id)
+                && (preview.poolIDs?.contains($0.id) ?? true) && FashionEligibility.allows($0, in: preview.context)
+                && $0.role != .unknown
+        }.sorted { $0.id.uuidString < $1.id.uuidString }
+        let byID = Dictionary(available.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let original = current.outfit.garmentIDs.compactMap { byID[$0] }
+        let occasion = preview.context.occasion ?? current.outfit.occasion
+        guard occasion == current.outfit.occasion, original.count == current.outfit.garmentIDs.count,
+              preview.requiredIDs.isSubset(of: current.outfit.pieces), FashionTemplate.isComplete(original) else { return [] }
+
+        func valid(_ candidate: [FashionPiece]) -> Bool {
+            let ids = Set(candidate.map(\.id))
+            return FashionTemplate.isComplete(candidate) && preview.requiredIDs.isSubset(of: ids)
+                && ids.allSatisfy { byID[$0] != nil } && current.outfit.pieces != ids
+                && !preview.shown.contains(ids) && !preview.excludedOutfits.contains(ids)
+        }
+
+        // Curated fills a separate list. At least the default PFIE quality
+        // floor and near-baseline performance are required for recipe options.
+        let baseline = evaluate(original, context: preview.context, taste: taste).quality.score
+        preview.minimumQuality = max(preview.minimumQuality, FashionRules.qualityFloor, baseline - 0.01)
+        let names = (try? JSONDecoder().decode(LegacyRecipePack.self, from: pack.recipes).recipes) ?? []
+        let titleByID = Dictionary(names.compactMap { row in row.title_ro.map { (row.id, $0) } },
+                                   uniquingKeysWith: { first, _ in first })
+        var seen = Set<Set<UUID>>()
+        var results = [GuidedFashionAlternative]()
+        let limit = min(3, preview.limit)
+        func add(_ ids: [UUID], source: GuidedFashionAlternative.Source, explanation: String) {
+            guard results.count < limit, !Task.isCancelled else { return }
+            let candidate = ids.compactMap { byID[$0] }
+            guard ids.count == candidate.count, valid(candidate), seen.insert(Set(ids)).inserted else { return }
+            results.append(.init(outfit: .init(occasion: occasion, garmentIDs: ids), source: source, explanation: explanation))
+        }
+        let edits = counterfactuals(from: original, available: available, taste: taste,
+                                    request: preview, mode: .verifiedOntologyShadow, validate: valid)
+        for edit in edits.edits where !edit.resolvedDiagnostics.isEmpty {
+            add(edit.ids, source: .refinement(edit.resolvedDiagnostics), explanation: edit.explanation)
+        }
+        let recipes = recipeCandidates(available, context: ExpertContextFact.context(preview.context),
+                                      request: preview, taste: taste, verifiedOntology: true, validate: valid)
+        for recipe in recipes {
+            add(recipe.ids, source: .recipe(id: recipe.recipeID, title: titleByID[recipe.recipeID]),
+                explanation: "O formulă pentru ocazia aleasă, alcătuită numai din piese disponibile în dulap.")
+        }
+        return results
     }
 
     private func evaluate(_ pieces: [FashionPiece], context: RecommendationContext, taste: TasteSnapshot)
@@ -138,10 +219,14 @@ struct PFIEExpertExperiment {
     }
 
     private func recipeCandidates(_ available: [FashionPiece], context: [String: Any], request: RecommendationRequest,
-                                  taste: TasteSnapshot, validate: ([FashionPiece]) -> Bool) -> [ExpertRecipeCandidate] {
+                                  taste: TasteSnapshot, verifiedOntology: Bool, validate: ([FashionPiece]) -> Bool) -> [ExpertRecipeCandidate] {
         let byID = Dictionary(available.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         let locked = available.filter { request.requiredIDs.contains($0.id) }
-        let mapped = available.map(ExpertFeatureAdapter.baselinePiece)
+        let mapped = available.map(verifiedOntology ? ExpertFeatureAdapter.recipePiece : ExpertFeatureAdapter.baselinePiece)
+        let legacyByID = Dictionary(mapped.compactMap { row -> (String, String)? in
+            guard let id = row["id"] as? String, let subtype = row["subtype"] as? String else { return nil }
+            return (id, subtype)
+        }, uniquingKeysWith: { first, _ in first })
         let advanced = (try? FashionKnowledgeEngine.researchRecipeSeeds(
             pieces: mapped, context: context, recipesData: pack.recipes, selectorsData: pack.selectors
         )) ?? []
@@ -154,7 +239,7 @@ struct PFIEExpertExperiment {
                 for (required, spec) in [(true, recipe.required), (false, recipe.optional)] {
                     for (key, values) in spec.sorted(by: { $0.key < $1.key }) {
                         let eligible = available.filter {
-                            $0.role.rawValue == key && (ExpertFeatureAdapter.confirmedSubtype($0).map { values.contains($0.rawValue) } ?? false)
+                            $0.role.rawValue == key && (legacyByID[$0.id.uuidString].map(values.contains) ?? false)
                         }
                         slots.append(.init(role: key, candidateIDs: eligible.map { $0.id.uuidString }, required: required))
                     }
@@ -212,29 +297,41 @@ struct PFIEExpertExperiment {
     }
 
     private func counterfactuals(from original: [FashionPiece], available: [FashionPiece], taste: TasteSnapshot,
-                                 request: RecommendationRequest, mode: PFIEExpertMode, validate: ([FashionPiece]) -> Bool) -> [ExpertCounterfactual] {
+                                 request: RecommendationRequest, mode: PFIEExpertMode, validate: ([FashionPiece]) -> Bool)
+        -> (edits: [ExpertCounterfactual], trace: ExpertRefinerTrace) {
         let baseline = evaluate(original, context: request.context, taste: taste)
         let baselineDiagnostics = diagnostics(original, request: request, mode: mode).filter { $0.state == .hit }
         let originalIDs = Set(original.map(\.id))
         let eligibleNew = available.filter { !originalIDs.contains($0.id) }
         var candidates: [(ExpertCounterfactual, Double)] = []
         var seen = Set<Set<UUID>>()
-        var attempts = 0
+        var trace = ExpertRefinerTrace()
         func consider(_ items: [FashionPiece], _ edit: ExpertEdit) {
-            guard attempts < 50, !Task.isCancelled else { return }
-            attempts += 1
-            guard validate(items), seen.insert(Set(items.map(\.id))).inserted else { return }
+            guard trace.attempted < 50, !Task.isCancelled else { return }
+            trace.attempted += 1
+            guard validate(items) else { trace.invalid += 1; return }
+            guard seen.insert(Set(items.map(\.id))).inserted else { trace.duplicate += 1; return }
             let ordered = FashionTemplate.sorted(items)
             let assessed = evaluate(ordered, context: request.context, taste: taste)
             let revised = diagnostics(ordered, request: request, mode: mode)
             let old = Set(baselineDiagnostics.map(\.id))
-            guard revised.allSatisfy({ $0.state != .hit || old.contains($0.id) }),
-                  assessed.quality.score >= request.minimumQuality,
-                  assessed.quality.score >= baseline.quality.score - 0.01 else { return }
+            guard revised.allSatisfy({ $0.state != .hit || old.contains($0.id) }) else {
+                trace.introducedFinding += 1
+                return
+            }
+            guard assessed.quality.score >= request.minimumQuality,
+                  assessed.quality.score >= baseline.quality.score - 0.01 else {
+                trace.belowQuality += 1
+                return
+            }
             // An unknown/conflicting post-edit diagnosis is not a resolved finding.
             let fixed = revised.filter { $0.state == .noHit && old.contains($0.id) }.map(\.id)
             let gain = assessed.personalRank - baseline.personalRank
-            guard gain >= 0.02 || (!fixed.isEmpty && gain >= 0) else { return }
+            guard gain >= 0.02 || (!fixed.isEmpty && gain >= 0) else {
+                trace.insufficientGain += 1
+                return
+            }
+            trace.acceptedBeforeResultCap += 1
             var explanation = "Combinația păstrează piesele blocate și se potrivește mai bine cu condițiile alese."
             if fixed.contains("C06") { explanation = "Adaugă protecție pentru ploaie, folosind o piesă marcată ca potrivită pentru ploaie." }
             else if (assessed.quality.occasion ?? 0) > (baseline.quality.occasion ?? 0) + 0.025 { explanation = "Combinația respectă mai bine nivelul de formalitate ales." }
@@ -247,8 +344,20 @@ struct PFIEExpertExperiment {
         let layers: Set<FashionRole> = [.midLayer, .outerwear]
         let occupied = Set(original.map(\.role))
         for layer in eligibleNew.filter({ layers.contains($0.role) && !occupied.contains($0.role) }).prefix(12) {
-            let rainEvidence = request.context.conditions.rain && layer.role == .outerwear && layer.garment.fashionAttributes?.rainSuitable == true
-            let coldEvidence = (request.context.effectiveTemperature ?? 99) <= 15 && (layer.garment.fashionAttributes?.warmth ?? 0) > 0
+            var rain = layer.garment.fashionAttributes?.rainSuitable
+            var warmth = layer.garment.fashionAttributes?.warmth
+            if mode == .verifiedOntologyShadow {
+                if case let .level(level)? = PFIETaxonomyBridge.fact("rain_protection", on: layer.garment)?.value,
+                   level == 0 || level == 3 {
+                    let verified = level == 3
+                    if let saved = rain, saved != verified { rain = nil } else { rain = verified }
+                }
+                if case let .level(level)? = PFIETaxonomyBridge.fact("warmth", on: layer.garment)?.value {
+                    if let saved = warmth, saved != level { warmth = nil } else { warmth = level }
+                }
+            }
+            let rainEvidence = request.context.conditions.rain && layer.role == .outerwear && rain == true
+            let coldEvidence = (request.context.effectiveTemperature ?? 99) <= 15 && (warmth ?? 0) > 0
             if rainEvidence || coldEvidence { consider(original + [layer], .addLayer(layer.id)) }
         }
         for item in original where !request.requiredIDs.contains(item.id) {
@@ -258,9 +367,10 @@ struct PFIEExpertExperiment {
                 consider(remaining + [replacement], .replace(old: item.id, new: replacement.id))
             }
         }
-        return candidates.sorted {
+        let accepted = candidates.sorted {
             if $0.1 != $1.1 { return $0.1 > $1.1 }
             return $0.0.ids.map(\.uuidString).joined() < $1.0.ids.map(\.uuidString).joined()
         }.prefix(4).map { $0.0 }
+        return (Array(accepted), trace)
     }
 }

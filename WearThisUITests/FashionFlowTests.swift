@@ -2,6 +2,25 @@ import XCTest
 
 final class FashionFlowTests: XCTestCase {
 
+    @MainActor func testExplicitGuidedPreviewRunsWithoutSelectingOrWearing() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        let board = element("editorial-outfit-board", in: app)
+        XCTAssertTrue(board.waitForExistence(timeout: 12))
+        let compare = app.buttons.matching(NSPredicate(format: "identifier IN %@",
+            ["today-alternatives", "today-find-alternatives"])).firstMatch
+        XCTAssertTrue(compare.waitForExistence(timeout: 7))
+        revealTodayAction(compare, in: app)
+        compare.tap()
+        let preview = app.buttons["today-guided-load"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["today-guided-result"].exists)
+        preview.tap()
+        XCTAssertTrue(app.staticTexts["today-guided-result"].waitForExistence(timeout: 10))
+        app.buttons["Închide"].tap()
+        XCTAssertTrue(board.waitForExistence(timeout: 7))
+        XCTAssertTrue(app.buttons["wear-today"].exists)
+    }
+
     @MainActor func testPFIEExpertShadowPreservesTodayOutfitAndAlternativeFlow() {
         let app = launch("-wearthis-qa-seasonal-fixture", extra: ["-wearthis-pfie2-refiner-shadow"])
         XCTAssertTrue(element("editorial-outfit-board", in: app).waitForExistence(timeout: 12))
