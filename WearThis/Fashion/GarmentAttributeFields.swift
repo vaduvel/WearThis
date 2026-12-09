@@ -117,7 +117,7 @@ struct GarmentAttributeFields: View {
     @ViewBuilder private var ontologyTypePicker: some View {
         if let taxonomy = CanonicalGarmentTaxonomy.shared, garment.category != .unknown {
             let family = garment.resolvedOntology?.familyID
-            let options = taxonomy.types(for: garment.category).filter { family == nil || $0.familyID == family }
+            let options = family.map(taxonomy.types(inFamily:)) ?? taxonomy.types(for: garment.category)
             if !options.isEmpty {
                 let rankedSubtypes = Set(draft.subtypeAlternatives)
                 let localIDs = options.filter { $0.legacySubtype.map { rankedSubtypes.contains($0) } ?? false }.map(\.id)
@@ -133,7 +133,10 @@ struct GarmentAttributeFields: View {
                     ) { choice in
                         change { item in
                             guard (item.ontology?.version ?? 2) == 2,
-                                  choice.map({ taxonomy.isCompatible($0, category: item.category) }) != false else { return }
+                                  choice.map({ selected in
+                                      family.map { selected.familyID == $0 }
+                                          ?? taxonomy.isCompatible(selected, category: item.category)
+                                  }) != false else { return }
                             if let choice {
                                 _ = item.setCanonicalType(choice.id, registry: taxonomy)
                             } else if var details = item.ontology {
