@@ -131,6 +131,7 @@ struct RecommendationResult: Equatable, Sendable {
     var operations = 0
     var configVersion = FashionRules.version
     var inputFingerprint: String?
+    var expertShadow: PFIEExpertShadow?
 }
 
 protocol OutfitRecommending: Sendable {

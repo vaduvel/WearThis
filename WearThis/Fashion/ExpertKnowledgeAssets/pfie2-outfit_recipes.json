@@ -1,0 +1,7456 @@
+{
+  "schema_version": 1,
+  "status": "experimental",
+  "matching": "required_roles_and_subtypes_exact; optional_roles_do_not_add_score; context_match_required_if_known; recipes_are_candidate_seeds_not_validation",
+  "recipes": [
+    {
+      "id": "OFF-01",
+      "title_ro": "Tailoring clasic",
+      "occasions": [
+        "office"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "smartCasual",
+        "businessFormal"
+      ],
+      "required": {
+        "top": [
+          "dressShirt",
+          "blouse"
+        ],
+        "bottom": [
+          "tailoredTrousers"
+        ],
+        "footwear": [
+          "loafers",
+          "formalShoes",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "blazer"
+        ],
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ],
+        "accessory": [
+          "bag",
+          "belt"
+        ]
+      },
+      "style_intent": "classic",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S09",
+        "S11"
+      ],
+      "tip_ro": "Sacoul este opțional în funcție de temperatură și cod.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "OFF-02",
+      "title_ro": "Pantaloni largi și top definit",
+      "occasions": [
+        "office"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "blouse",
+          "dressShirt",
+          "sweater",
+          "bodysuit"
+        ],
+        "bottom": [
+          "wideLegTrousers"
+        ],
+        "footwear": [
+          "loafers",
+          "balletFlats",
+          "heels"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "blazer",
+          "cardigan"
+        ],
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ]
+      },
+      "style_intent": "smartCasual",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S03",
+        "S08"
+      ],
+      "tip_ro": "Verifică proporțiile, nu presupune automat că topul este ajustat.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "OFF-03",
+      "title_ro": "Fustă structurată",
+      "occasions": [
+        "office"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "smartCasual",
+        "businessFormal"
+      ],
+      "required": {
+        "top": [
+          "dressShirt",
+          "blouse"
+        ],
+        "bottom": [
+          "straightSkirt"
+        ],
+        "footwear": [
+          "loafers",
+          "formalShoes",
+          "heels",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "blazer"
+        ],
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ]
+      },
+      "style_intent": "classic",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S09",
+        "S19"
+      ],
+      "tip_ro": "Păstrează un top simplu și un tiv potrivit ocaziei.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "OFF-04",
+      "title_ro": "Rochie de birou",
+      "occasions": [
+        "office"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "smartCasual",
+        "businessFormal"
+      ],
+      "required": {
+        "onePiece": [
+          "tailoredDress"
+        ],
+        "footwear": [
+          "loafers",
+          "heels",
+          "formalShoes",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "blazer",
+          "cardigan"
+        ],
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ]
+      },
+      "style_intent": "classic",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S09",
+        "S11"
+      ],
+      "tip_ro": "Un strat poate fi adăugat doar când ajută.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "OFF-05",
+      "title_ro": "Tricot fin și pantaloni",
+      "occasions": [
+        "office"
+      ],
+      "seasons": [
+        "autumn",
+        "winter",
+        "spring"
+      ],
+      "dress_codes": [
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "sweater"
+        ],
+        "bottom": [
+          "tailoredTrousers",
+          "wideLegTrousers"
+        ],
+        "footwear": [
+          "loafers",
+          "ankleBoots",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ],
+        "accessory": [
+          "bag",
+          "scarf"
+        ]
+      },
+      "style_intent": "minimal",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S13",
+        "S18"
+      ],
+      "tip_ro": "Păstrează contrastul texturilor.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "OFF-06",
+      "title_ro": "Birou relaxat cu denim",
+      "occasions": [
+        "office"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "dressShirt",
+          "blouse",
+          "tee"
+        ],
+        "bottom": [
+          "jeans"
+        ],
+        "footwear": [
+          "loafers",
+          "balletFlats",
+          "sneakers"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "blazer"
+        ],
+        "outerwear": [
+          "trenchCoat",
+          "coat"
+        ]
+      },
+      "style_intent": "smartCasual",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S07",
+        "S09"
+      ],
+      "tip_ro": "Numai dacă biroul permite denim; profilul pantofilor contează.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "OFF-07",
+      "title_ro": "Tricot și fustă plisată",
+      "occasions": [
+        "office"
+      ],
+      "seasons": [
+        "autumn",
+        "winter",
+        "spring"
+      ],
+      "dress_codes": [
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "sweater",
+          "blouse"
+        ],
+        "bottom": [
+          "pleatedSkirt"
+        ],
+        "footwear": [
+          "loafers",
+          "ankleBoots",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ]
+      },
+      "style_intent": "classic",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S13",
+        "S19"
+      ],
+      "tip_ro": "Verifică volumul topului și al fustei.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "OFF-08",
+      "title_ro": "Cămașă cu chinos",
+      "occasions": [
+        "office"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "dressShirt",
+          "polo",
+          "blouse"
+        ],
+        "bottom": [
+          "chinos"
+        ],
+        "footwear": [
+          "loafers",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "cardigan",
+          "blazer"
+        ],
+        "outerwear": [
+          "trenchCoat",
+          "coat"
+        ]
+      },
+      "style_intent": "smartCasual",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S09",
+        "S11"
+      ],
+      "tip_ro": "Un look flexibil de birou relaxat.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "OFF-09",
+      "title_ro": "Costum cu pantofi sport discreți",
+      "occasions": [
+        "office",
+        "goingOut"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "tee",
+          "dressShirt",
+          "blouse"
+        ],
+        "bottom": [
+          "tailoredTrousers",
+          "wideLegTrousers"
+        ],
+        "footwear": [
+          "sneakers"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "blazer"
+        ],
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ]
+      },
+      "style_intent": "smartCasual",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S07",
+        "S08"
+      ],
+      "tip_ro": "Necesită confirmarea unui profil discret și permisiunea dress code-ului.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "DAY-01",
+      "title_ro": "Denim și tricou",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "tee"
+        ],
+        "bottom": [
+          "jeans"
+        ],
+        "footwear": [
+          "sneakers",
+          "loafers",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "cardigan",
+          "blazer"
+        ],
+        "outerwear": [
+          "lightJacket",
+          "coat"
+        ]
+      },
+      "style_intent": "minimal",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S10"
+      ],
+      "tip_ro": "O bază simplă pentru un accent ales.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "DAY-02",
+      "title_ro": "Pulover și denim",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "autumn",
+        "winter",
+        "spring"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "sweater"
+        ],
+        "bottom": [
+          "jeans"
+        ],
+        "footwear": [
+          "sneakers",
+          "ankleBoots",
+          "boots",
+          "loafers"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "coat",
+          "lightJacket",
+          "pufferJacket"
+        ]
+      },
+      "style_intent": "relaxed",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S10",
+        "S13"
+      ],
+      "tip_ro": "Ajustează straturile la temperatura reală.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "DAY-03",
+      "title_ro": "Top și fustă fluidă",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "tee",
+          "bodysuit",
+          "blouse",
+          "camisole"
+        ],
+        "bottom": [
+          "flowySkirt",
+          "pleatedSkirt"
+        ],
+        "footwear": [
+          "balletFlats",
+          "sandals",
+          "loafers"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "cardigan"
+        ],
+        "outerwear": [
+          "lightJacket",
+          "trenchCoat"
+        ]
+      },
+      "style_intent": "romantic",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S03",
+        "S19"
+      ],
+      "tip_ro": "Lasă fusta să aducă mișcare.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "DAY-04",
+      "title_ro": "Cămașă relaxată și pantaloni",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "dressShirt",
+          "blouse"
+        ],
+        "bottom": [
+          "chinos",
+          "wideLegTrousers"
+        ],
+        "footwear": [
+          "loafers",
+          "balletFlats",
+          "sneakers"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "lightJacket",
+          "trenchCoat"
+        ]
+      },
+      "style_intent": "relaxed",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S03",
+        "S08"
+      ],
+      "tip_ro": "Verifică echilibrul volumelor.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "DAY-05",
+      "title_ro": "Rochie simplă de zi",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "onePiece": [
+          "casualDress"
+        ],
+        "footwear": [
+          "sandals",
+          "sneakers",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "cardigan"
+        ],
+        "outerwear": [
+          "lightJacket",
+          "trenchCoat"
+        ]
+      },
+      "style_intent": "minimal",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S10",
+        "S15"
+      ],
+      "tip_ro": "Pantofii pot schimba direcția ținutei.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "DAY-06",
+      "title_ro": "Salopetă urbană",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "onePiece": [
+          "jumpsuit"
+        ],
+        "footwear": [
+          "sneakers",
+          "loafers",
+          "sandals"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "lightJacket",
+          "trenchCoat"
+        ],
+        "accessory": [
+          "belt",
+          "bag"
+        ]
+      },
+      "style_intent": "smartCasual",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S10"
+      ],
+      "tip_ro": "Salopeta rămâne piesa dominantă.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "DAY-07",
+      "title_ro": "Fustă denim și top simplu",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn"
+      ],
+      "dress_codes": [
+        "casual"
+      ],
+      "required": {
+        "top": [
+          "tee",
+          "blouse"
+        ],
+        "bottom": [
+          "denimSkirt"
+        ],
+        "footwear": [
+          "sneakers",
+          "balletFlats",
+          "ankleBoots"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "cardigan"
+        ],
+        "outerwear": [
+          "lightJacket"
+        ]
+      },
+      "style_intent": "relaxed",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S10",
+        "S15"
+      ],
+      "tip_ro": "Adaptează pantofii la temperatură.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "DAY-08",
+      "title_ro": "Cardigan ca strat accent",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut",
+        "office"
+      ],
+      "seasons": [
+        "spring",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "tee",
+          "camisole",
+          "blouse"
+        ],
+        "bottom": [
+          "jeans",
+          "wideLegTrousers",
+          "chinos"
+        ],
+        "footwear": [
+          "loafers",
+          "balletFlats",
+          "sneakers"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "cardigan"
+        ],
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ]
+      },
+      "style_intent": "classic",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S01",
+        "S10"
+      ],
+      "tip_ro": "Cardiganul poate deveni accent; evită să impui încă un strat.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "SUM-01",
+      "title_ro": "Vară cu pantaloni scurți",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "summer"
+      ],
+      "dress_codes": [
+        "casual"
+      ],
+      "required": {
+        "top": [
+          "tee",
+          "dressShirt",
+          "camisole"
+        ],
+        "bottom": [
+          "shorts"
+        ],
+        "footwear": [
+          "sandals",
+          "sneakers"
+        ]
+      },
+      "optional": {
+        "accessory": [
+          "bag",
+          "hat"
+        ]
+      },
+      "style_intent": "relaxed",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S12"
+      ],
+      "tip_ro": "Preferă materiale ușoare confirmate.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "SUM-02",
+      "title_ro": "Pantaloni largi de vară",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "camisole",
+          "tee",
+          "blouse"
+        ],
+        "bottom": [
+          "wideLegTrousers"
+        ],
+        "footwear": [
+          "sandals",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "accessory": [
+          "bag",
+          "hat"
+        ]
+      },
+      "style_intent": "minimal",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S03",
+        "S12"
+      ],
+      "tip_ro": "Verifică materialul și confortul la căldură.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "SUM-03",
+      "title_ro": "Rochie și sandale",
+      "occasions": [
+        "vacation",
+        "errands"
+      ],
+      "seasons": [
+        "summer"
+      ],
+      "dress_codes": [
+        "casual"
+      ],
+      "required": {
+        "onePiece": [
+          "casualDress"
+        ],
+        "footwear": [
+          "sandals"
+        ]
+      },
+      "optional": {
+        "accessory": [
+          "bag",
+          "hat"
+        ]
+      },
+      "style_intent": "relaxed",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S10",
+        "S12"
+      ],
+      "tip_ro": "Pentru mers mult verifică confortul real.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "SUM-04",
+      "title_ro": "Polo și pantaloni scurți",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "summer"
+      ],
+      "dress_codes": [
+        "casual"
+      ],
+      "required": {
+        "top": [
+          "polo"
+        ],
+        "bottom": [
+          "shorts"
+        ],
+        "footwear": [
+          "sneakers",
+          "sandals",
+          "loafers"
+        ]
+      },
+      "optional": {
+        "accessory": [
+          "bag",
+          "hat"
+        ]
+      },
+      "style_intent": "sporty",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S10"
+      ],
+      "tip_ro": "O formulă relaxată, nu echipament sport tehnic.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "EV-01",
+      "title_ro": "Rochie de seară",
+      "occasions": [
+        "goingOut",
+        "event"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "event",
+        "smartCasual"
+      ],
+      "required": {
+        "onePiece": [
+          "eveningDress"
+        ],
+        "footwear": [
+          "heels",
+          "formalShoes",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "coat"
+        ],
+        "accessory": [
+          "jewelry",
+          "bag"
+        ]
+      },
+      "style_intent": "evening",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S01",
+        "S10"
+      ],
+      "tip_ro": "Alege accesorii în funcție de cât de decorată este rochia.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "EV-02",
+      "title_ro": "Pantaloni eleganți și bluză",
+      "occasions": [
+        "goingOut",
+        "event"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "event",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "blouse",
+          "dressShirt",
+          "camisole"
+        ],
+        "bottom": [
+          "tailoredTrousers",
+          "wideLegTrousers"
+        ],
+        "footwear": [
+          "heels",
+          "formalShoes",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "blazer"
+        ],
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ],
+        "accessory": [
+          "jewelry",
+          "bag"
+        ]
+      },
+      "style_intent": "evening",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S09",
+        "S10"
+      ],
+      "tip_ro": "O alternativă la rochie, cu o direcție elegantă.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "EV-03",
+      "title_ro": "Fustă fluidă de seară",
+      "occasions": [
+        "goingOut",
+        "event"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "event",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "blouse",
+          "camisole",
+          "bodysuit"
+        ],
+        "bottom": [
+          "flowySkirt",
+          "pleatedSkirt"
+        ],
+        "footwear": [
+          "heels",
+          "balletFlats",
+          "formalShoes"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ],
+        "accessory": [
+          "jewelry",
+          "bag"
+        ]
+      },
+      "style_intent": "romantic",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S03",
+        "S10"
+      ],
+      "tip_ro": "Texturile și imprimeurile decid cât de mult accent este necesar.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "EV-04",
+      "title_ro": "Rochie structurată după birou",
+      "occasions": [
+        "goingOut",
+        "event"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "event",
+        "smartCasual"
+      ],
+      "required": {
+        "onePiece": [
+          "tailoredDress"
+        ],
+        "footwear": [
+          "heels",
+          "formalShoes",
+          "balletFlats"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ],
+        "accessory": [
+          "jewelry",
+          "bag"
+        ]
+      },
+      "style_intent": "classic",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S11",
+        "S10"
+      ],
+      "tip_ro": "Nu este necesar să schimbi toate piesele pentru o ieșire.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "COLD-01",
+      "title_ro": "Tricot și palton",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut",
+        "office"
+      ],
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "sweater"
+        ],
+        "bottom": [
+          "jeans",
+          "tailoredTrousers",
+          "wideLegTrousers"
+        ],
+        "footwear": [
+          "boots",
+          "ankleBoots"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "coat",
+          "pufferJacket"
+        ],
+        "accessory": [
+          "scarf",
+          "hat"
+        ]
+      },
+      "style_intent": "classic",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S06",
+        "S13"
+      ],
+      "tip_ro": "Confirmă stratul exterior în funcție de temperatură.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "COLD-02",
+      "title_ro": "Cămașă, sacou, palton",
+      "occasions": [
+        "office"
+      ],
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "smartCasual",
+        "businessFormal"
+      ],
+      "required": {
+        "top": [
+          "dressShirt",
+          "blouse"
+        ],
+        "bottom": [
+          "tailoredTrousers",
+          "chinos"
+        ],
+        "footwear": [
+          "ankleBoots",
+          "boots",
+          "loafers"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "blazer"
+        ],
+        "outerwear": [
+          "coat"
+        ],
+        "accessory": [
+          "scarf"
+        ]
+      },
+      "style_intent": "classic",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S13",
+        "S14"
+      ],
+      "tip_ro": "Paltonul trebuie să permită volum suficient peste sacou.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "COLD-03",
+      "title_ro": "Straturi relaxate",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "casual"
+      ],
+      "required": {
+        "top": [
+          "hoodie",
+          "sweater"
+        ],
+        "bottom": [
+          "jeans",
+          "leggings"
+        ],
+        "footwear": [
+          "sneakers",
+          "boots",
+          "ankleBoots"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "pufferJacket",
+          "coat"
+        ],
+        "accessory": [
+          "hat",
+          "scarf"
+        ]
+      },
+      "style_intent": "streetwear",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S06",
+        "S20"
+      ],
+      "tip_ro": "Straturile sunt utile doar dacă se potrivesc temperaturii.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "SPORT-01",
+      "title_ro": "Sporty casual",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "casual",
+        "sport"
+      ],
+      "required": {
+        "top": [
+          "tee",
+          "hoodie"
+        ],
+        "bottom": [
+          "leggings",
+          "shorts"
+        ],
+        "footwear": [
+          "sneakers"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "lightJacket",
+          "rainShell",
+          "pufferJacket"
+        ]
+      },
+      "style_intent": "sporty",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S06",
+        "S10"
+      ],
+      "tip_ro": "Nu promite adecvare pentru un sport specific.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "TRIP-01",
+      "title_ro": "Bază de călătorie",
+      "occasions": [
+        "vacation",
+        "errands"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "tee",
+          "sweater",
+          "polo"
+        ],
+        "bottom": [
+          "jeans",
+          "chinos"
+        ],
+        "footwear": [
+          "sneakers",
+          "loafers"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "cardigan"
+        ],
+        "outerwear": [
+          "lightJacket",
+          "coat",
+          "trenchCoat"
+        ],
+        "accessory": [
+          "bag"
+        ]
+      },
+      "style_intent": "relaxed",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S06",
+        "S10"
+      ],
+      "tip_ro": "Alege piese reutilizabile și confortabile.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "RAIN-01",
+      "title_ro": "Zi cu ploaie",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut",
+        "office"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "tee",
+          "sweater",
+          "dressShirt"
+        ],
+        "bottom": [
+          "jeans",
+          "chinos",
+          "tailoredTrousers"
+        ],
+        "footwear": [
+          "boots",
+          "ankleBoots",
+          "sneakers"
+        ]
+      },
+      "optional": {
+        "outerwear": [
+          "rainShell",
+          "trenchCoat"
+        ],
+        "accessory": [
+          "bag"
+        ]
+      },
+      "style_intent": "relaxed",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S06"
+      ],
+      "tip_ro": "Verifică explicit rainSuitable; tipul piesei nu garantează impermeabilitatea.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "ST-01",
+      "title_ro": "Statement cu pantaloni largi",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut",
+        "office"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "blouse",
+          "sweater",
+          "tee"
+        ],
+        "bottom": [
+          "wideLegTrousers"
+        ],
+        "footwear": [
+          "loafers",
+          "balletFlats",
+          "sneakers"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "cardigan",
+          "blazer"
+        ],
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ]
+      },
+      "style_intent": "smartCasual",
+      "palette_strategy": "neutral_accent",
+      "source_ids": [
+        "S01",
+        "S03"
+      ],
+      "tip_ro": "Punctul focal trebuie să fie confirmat, nu dedus doar din culoare.",
+      "status": "original_styling_prior"
+    },
+    {
+      "id": "ST-02",
+      "title_ro": "Monocrom texturat",
+      "occasions": [
+        "errands",
+        "vacation",
+        "goingOut",
+        "office"
+      ],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "dress_codes": [
+        "casual",
+        "smartCasual"
+      ],
+      "required": {
+        "top": [
+          "sweater",
+          "blouse",
+          "tee"
+        ],
+        "bottom": [
+          "tailoredTrousers",
+          "wideLegTrousers",
+          "jeans"
+        ],
+        "footwear": [
+          "loafers",
+          "balletFlats",
+          "ankleBoots",
+          "sneakers"
+        ]
+      },
+      "optional": {
+        "midLayer": [
+          "blazer",
+          "cardigan"
+        ],
+        "outerwear": [
+          "coat",
+          "trenchCoat"
+        ]
+      },
+      "style_intent": "tonal",
+      "palette_strategy": "tonal",
+      "source_ids": [
+        "S04",
+        "S18"
+      ],
+      "tip_ro": "Aceeași familie de culori cu texturi diferite; nu cere identitate exactă.",
+      "status": "original_styling_prior"
+    }
+  ],
+  "research_recipes": [
+    {
+      "id": "RF-classic_01",
+      "style": "classic",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "office",
+        "smart_casual"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "button_down",
+            "blouse"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "tailored_trousers",
+            "straight_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "oxfords",
+            "dress_flats"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "blazer",
+            "cardigan"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "structured_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "One accent in bag or scarf",
+      "footwear_options": [
+        "loafers",
+        "oxfords",
+        "dress_flats"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Office policy controls denim and footwear.",
+      "source_ids": [
+        "R-DRESS",
+        "R-CAPSULE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-classic_02",
+      "style": "classic",
+      "seasons": [
+        "winter"
+      ],
+      "occasions": [
+        "office",
+        "smart_casual"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "turtleneck",
+            "fine_knit"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "tailored_trousers",
+            "wool_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "ankle_boots",
+            "loafers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "wool_coat",
+            "insulated_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "structured_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Texture or coat as focus",
+      "footwear_options": [
+        "ankle_boots",
+        "loafers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Add verified insulation only for exposure.",
+      "source_ids": [
+        "R-DRESS",
+        "R-CAPSULE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-classic_03",
+      "style": "classic",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "office",
+        "smart_casual"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "defined_waist",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "lightweight_blouse",
+            "button_down"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "tailored_trousers",
+            "pencil_skirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "dress_flats"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "lightweight_blazer"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "structured_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "One understated accent",
+      "footwear_options": [
+        "loafers",
+        "dress_flats"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Check workplace coverage and air conditioning.",
+      "source_ids": [
+        "R-DRESS",
+        "R-CAPSULE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-classic_04",
+      "style": "classic",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "casual",
+        "brunch"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "analogous",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "striped_top",
+            "button_down"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "straight_jeans",
+            "chinos"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "trench_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "crossbody_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Stripe is focal motif",
+      "footwear_options": [
+        "loafers",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Rain protection not inferred from trench.",
+      "source_ids": [
+        "R-DRESS",
+        "R-CAPSULE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-classic_05",
+      "style": "classic",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "business_formal",
+        "interview"
+      ],
+      "formality_band": [
+        3,
+        4
+      ],
+      "silhouette_strategy": "tailored",
+      "color_strategy": "matching_set",
+      "required_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "suit_jacket"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "suit_trousers",
+            "suit_skirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "dress_shirt",
+            "blouse"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "oxfords",
+            "dress_flats",
+            "pumps"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "structured_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "tie",
+            "belt"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Subtle accessory only",
+      "footwear_options": [
+        "oxfords",
+        "dress_flats",
+        "pumps"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Validate matching set and explicit dress code. Confirm set identifier for matching suit; dress-code mapping must distinguish dressy separates.",
+      "source_ids": [
+        "R-DRESS",
+        "R-CAPSULE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-classic_06",
+      "style": "classic",
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn"
+      ],
+      "occasions": [
+        "office",
+        "dinner"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "defined_waist",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "sheath_dress",
+            "shirt_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "dress_flats",
+            "pumps"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "blazer",
+            "cardigan"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "structured_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Defined waist or simple jewelry",
+      "footwear_options": [
+        "loafers",
+        "dress_flats",
+        "pumps"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Check actual fit and hem.",
+      "source_ids": [
+        "R-DRESS",
+        "R-CAPSULE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-minimal_01",
+      "style": "minimalist",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "casual",
+        "brunch"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "tank",
+            "plain_tee"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "wide_leg_trousers",
+            "straight_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "flat_sandals",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "tote_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Silhouette is focus",
+      "footwear_options": [
+        "flat_sandals",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Prefer known heat-suitable fabric.",
+      "source_ids": [
+        "R-MINIMAL",
+        "R-WINTER"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-minimal_02",
+      "style": "minimalist",
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "occasions": [
+        "office",
+        "smart_casual"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "fine_knit",
+            "turtleneck"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "wide_leg_trousers",
+            "tailored_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "ankle_boots",
+            "loafers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "long_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "structured_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Texture and long line",
+      "footwear_options": [
+        "ankle_boots",
+        "loafers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Verify coat accommodates knit.",
+      "source_ids": [
+        "R-MINIMAL",
+        "R-WINTER"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-minimal_03",
+      "style": "minimalist",
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "occasions": [
+        "dinner",
+        "smart_casual"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "column",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "column_dress",
+            "slip_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "flat_sandals",
+            "kitten_heels",
+            "dress_flats"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "lightweight_blazer"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Drape rather than ornament",
+      "footwear_options": [
+        "flat_sandals",
+        "kitten_heels",
+        "dress_flats"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Check coverage and venue.",
+      "source_ids": [
+        "R-MINIMAL",
+        "R-WINTER"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-minimal_04",
+      "style": "minimalist",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "casual",
+        "travel"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "plain_tee",
+            "plain_knit"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "straight_jeans",
+            "straight_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "clean_sneakers",
+            "loafers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "overshirt",
+            "trench_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "tote_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Single color or bag accent",
+      "footwear_options": [
+        "clean_sneakers",
+        "loafers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Travel shoes need known comfort.",
+      "source_ids": [
+        "R-MINIMAL",
+        "R-WINTER"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-minimal_05",
+      "style": "minimalist",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "office",
+        "smart_casual"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "tailored",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "fine_knit",
+            "plain_tee"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "tailored_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "blazer"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "structured_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Tailoring as focus",
+      "footwear_options": [
+        "loafers",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Sneakers only in permissive context.",
+      "source_ids": [
+        "R-MINIMAL",
+        "R-WINTER"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-minimal_06",
+      "style": "minimalist",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "casual",
+        "resort"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "linen_shirt",
+            "lightweight_shirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "linen_trousers",
+            "wide_leg_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "flat_sandals"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "tote_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "sun_hat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Material continuity",
+      "footwear_options": [
+        "flat_sandals"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Fiber composition must be verified.",
+      "source_ids": [
+        "R-MINIMAL",
+        "R-WINTER"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-romantic_01",
+      "style": "romantic",
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "occasions": [
+        "brunch",
+        "date"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "defined_waist",
+      "color_strategy": "analogous",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "blouse",
+            "fitted_knit"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "floral_skirt",
+            "a_line_skirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "ballet_flats",
+            "flat_sandals"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "cardigan"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Skirt motif",
+      "footwear_options": [
+        "ballet_flats",
+        "flat_sandals"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "No forced pink palette.",
+      "source_ids": [
+        "R-STYLES",
+        "S03"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-romantic_02",
+      "style": "romantic",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "date",
+        "garden_party"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "flowing",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "floral_dress",
+            "wrap_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "dress_sandals",
+            "ballet_flats"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "jewelry"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Print or drape",
+      "footwear_options": [
+        "dress_sandals",
+        "ballet_flats"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Grass surface may require stable shoe.",
+      "source_ids": [
+        "R-STYLES",
+        "S03"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-romantic_03",
+      "style": "romantic",
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "occasions": [
+        "date",
+        "dinner"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "fine_knit",
+            "lace_blouse"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "satin_skirt",
+            "pleated_skirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "ankle_boots",
+            "dress_flats"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "long_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Lustre contrast",
+      "footwear_options": [
+        "ankle_boots",
+        "dress_flats"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Add thermal layers as needed.",
+      "source_ids": [
+        "R-STYLES",
+        "S03"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-romantic_04",
+      "style": "romantic",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "casual",
+        "brunch"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "ruffle_blouse",
+            "embroidered_blouse"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "straight_jeans",
+            "tailored_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "ballet_flats",
+            "loafers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "cardigan"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "crossbody_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Embroidery focus",
+      "footwear_options": [
+        "ballet_flats",
+        "loafers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Avoid obscuring detail if visible focus requested.",
+      "source_ids": [
+        "R-STYLES",
+        "S03"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-romantic_05",
+      "style": "romantic",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "semi_formal",
+        "date"
+      ],
+      "formality_band": [
+        3,
+        4
+      ],
+      "silhouette_strategy": "flowing",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "dressy_blouse",
+            "satin_blouse"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "midi_skirt",
+            "palazzo_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "dress_flats",
+            "kitten_heels"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "clutch"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "jewelry"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "One lustrous focal piece",
+      "footwear_options": [
+        "dress_flats",
+        "kitten_heels"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Check explicit dress code.",
+      "source_ids": [
+        "R-STYLES",
+        "S03"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-romantic_06",
+      "style": "romantic",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "casual",
+        "brunch"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "analogous",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "tiered_dress",
+            "smock_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "flat_sandals",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "All-over volume is intended",
+      "footwear_options": [
+        "flat_sandals",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Do not enforce waist definition.",
+      "source_ids": [
+        "R-STYLES",
+        "S03"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-preppy_01",
+      "style": "preppy",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "casual",
+        "smart_casual"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "button_down",
+            "polo"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "chinos",
+            "pleated_skirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "boat_shoes"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "cardigan",
+            "sweater_vest"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "tote_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Collar or knit motif",
+      "footwear_options": [
+        "loafers",
+        "boat_shoes"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Check layer fit.",
+      "source_ids": [
+        "R-STYLES",
+        "R-MRSMART"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-preppy_02",
+      "style": "preppy",
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "occasions": [
+        "office",
+        "smart_casual"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "tailored",
+      "color_strategy": "analogous",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "button_down"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "sweater_vest",
+            "fine_knit"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "tailored_trousers",
+            "pleated_skirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "oxfords"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "wool_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "socks"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "One geometric motif",
+      "footwear_options": [
+        "loafers",
+        "oxfords"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Socks and insulation depend on context.",
+      "source_ids": [
+        "R-STYLES",
+        "R-MRSMART"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-preppy_03",
+      "style": "preppy",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "casual",
+        "resort"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "polo",
+            "striped_top"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "chino_shorts",
+            "pleated_shorts"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "boat_shoes",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "tote_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Sport-club stripe",
+      "footwear_options": [
+        "boat_shoes",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Not for strict office.",
+      "source_ids": [
+        "R-STYLES",
+        "R-MRSMART"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-preppy_04",
+      "style": "preppy",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "office",
+        "brunch"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "defined_waist",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "blouse",
+            "button_down"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "pleated_skirt",
+            "straight_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "blazer"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "dress_flats"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "structured_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Tailored or plaid detail",
+      "footwear_options": [
+        "loafers",
+        "dress_flats"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Matching set optional unless requested.",
+      "source_ids": [
+        "R-STYLES",
+        "R-MRSMART"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-street_01",
+      "style": "streetwear",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "casual"
+      ],
+      "formality_band": [
+        0,
+        1
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "oversized_tee",
+            "hoodie"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "baggy_jeans",
+            "cargo_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "chunky_sneakers",
+            "skate_shoes"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "bomber",
+            "overshirt"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "crossbody_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Graphic or sneaker focus",
+      "footwear_options": [
+        "chunky_sneakers",
+        "skate_shoes"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Oversize is not an error.",
+      "source_ids": [
+        "R-MRSTREET",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-street_02",
+      "style": "streetwear",
+      "seasons": [
+        "winter"
+      ],
+      "occasions": [
+        "casual",
+        "travel"
+      ],
+      "formality_band": [
+        0,
+        1
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "hoodie",
+            "sweatshirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "baggy_jeans",
+            "cargo_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "sneakers",
+            "lace_up_boots"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "puffer",
+            "insulated_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "beanie"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Volume or graphic",
+      "footwear_options": [
+        "sneakers",
+        "lace_up_boots"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Weather suitability needs known specs.",
+      "source_ids": [
+        "R-MRSTREET",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-street_03",
+      "style": "streetwear",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "casual"
+      ],
+      "formality_band": [
+        0,
+        1
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "graphic_tee",
+            "oversized_tee"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "denim_shorts",
+            "cargo_shorts"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "sneakers",
+            "skate_shoes"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "cap"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "crossbody_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Graphic tee or shoes",
+      "footwear_options": [
+        "sneakers",
+        "skate_shoes"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "No automatic brand/logo requirement.",
+      "source_ids": [
+        "R-MRSTREET",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-street_04",
+      "style": "smart_street",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "smart_casual",
+        "casual"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "plain_tee",
+            "hoodie"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "tailored_trousers",
+            "straight_jeans"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "blazer"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "crossbody_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Tailoring versus casual",
+      "footwear_options": [
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Permissive dress code only; blazer fit over hood.",
+      "source_ids": [
+        "R-MRSTREET",
+        "R-WRONG"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-street_05",
+      "style": "smart_street",
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "occasions": [
+        "casual",
+        "dinner"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "flowing",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "slip_dress",
+            "shirt_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "chunky_sneakers",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "denim_jacket",
+            "bomber"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Intentional shoe contrast",
+      "footwear_options": [
+        "chunky_sneakers",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Not for strict formal.",
+      "source_ids": [
+        "R-MRSTREET",
+        "R-WRONG"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-sport_01",
+      "style": "sporty",
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "occasions": [
+        "casual",
+        "errands"
+      ],
+      "formality_band": [
+        0,
+        1
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "athletic_tee",
+            "tank"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "leggings",
+            "track_pants"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "running_shoes",
+            "trainers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "lightweight_jacket"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "backpack"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "One sporty accent",
+      "footwear_options": [
+        "running_shoes",
+        "trainers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Distinguish exercise from athleisure.",
+      "source_ids": [
+        "S10",
+        "R-MRSTREET"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-sport_02",
+      "style": "sporty",
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "occasions": [
+        "casual",
+        "travel"
+      ],
+      "formality_band": [
+        0,
+        1
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "sweatshirt",
+            "hoodie"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "joggers",
+            "track_pants"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "trainers",
+            "sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "puffer"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "backpack"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Matching or related colors",
+      "footwear_options": [
+        "trainers",
+        "sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Check comfort and weather.",
+      "source_ids": [
+        "S10",
+        "R-MRSTREET"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-sport_03",
+      "style": "sporty",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "gym",
+        "active_outdoor"
+      ],
+      "formality_band": [
+        0,
+        0
+      ],
+      "silhouette_strategy": "functional",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "athletic_tee",
+            "sports_tank"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "training_shorts",
+            "leggings"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "training_shoes",
+            "running_shoes"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "cap"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Function first",
+      "footwear_options": [
+        "training_shoes",
+        "running_shoes"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Shoes must suit activity; no safety claim from appearance.",
+      "source_ids": [
+        "S10",
+        "R-MRSTREET"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-sport_04",
+      "style": "sporty",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "casual",
+        "brunch"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "polo",
+            "sweatshirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "straight_trousers",
+            "track_pants"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "blazer"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "tote_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Sporty-polished mix",
+      "footwear_options": [
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Optional blazer only if it adds intended contrast.",
+      "source_ids": [
+        "S10",
+        "R-MRSTREET"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-utility_01",
+      "style": "utility",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "casual",
+        "travel"
+      ],
+      "formality_band": [
+        0,
+        1
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "analogous",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "plain_tee",
+            "henley"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "cargo_trousers",
+            "straight_jeans"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "lace_up_boots",
+            "sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "field_jacket",
+            "overshirt"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "backpack"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Utility pocket detail",
+      "footwear_options": [
+        "lace_up_boots",
+        "sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "No assumed technical protection.",
+      "source_ids": [
+        "R-MRSTREET",
+        "S06"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-utility_02",
+      "style": "utility",
+      "seasons": [
+        "winter"
+      ],
+      "occasions": [
+        "casual",
+        "active_outdoor"
+      ],
+      "formality_band": [
+        0,
+        1
+      ],
+      "silhouette_strategy": "functional",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "base_layer"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "fleece",
+            "insulating_knit"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "outdoor_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "outdoor_boots"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "weather_shell",
+            "insulated_jacket"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "beanie",
+            "gloves"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Function and comfort",
+      "footwear_options": [
+        "outdoor_boots"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Confirmed thermal/traction specs needed; not hiking safety certification.",
+      "source_ids": [
+        "R-MRSTREET",
+        "S06"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-utility_03",
+      "style": "utility",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "casual",
+        "travel"
+      ],
+      "formality_band": [
+        0,
+        1
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "lightweight_shirt",
+            "plain_tee"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "cargo_shorts",
+            "cargo_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "walking_shoes",
+            "sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "crossbody_bag",
+            "backpack"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "cap"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Pocket/texture detail",
+      "footwear_options": [
+        "walking_shoes",
+        "sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Known ventilation and walking comfort.",
+      "source_ids": [
+        "R-MRSTREET",
+        "S06"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-utility_04",
+      "style": "utility",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "casual",
+        "errands"
+      ],
+      "formality_band": [
+        0,
+        1
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "utility_jumpsuit",
+            "shirt_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "lace_up_boots",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "field_jacket"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "crossbody_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Workwear construction",
+      "footwear_options": [
+        "lace_up_boots",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Avoid redundant outerwear.",
+      "source_ids": [
+        "R-MRSTREET",
+        "S06"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-boho_01",
+      "style": "bohemian",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "casual",
+        "resort"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "flowing",
+      "color_strategy": "analogous",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "embroidered_blouse",
+            "loose_blouse"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "maxi_skirt",
+            "wide_leg_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "flat_sandals"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "woven_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "jewelry"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Embroidery or textile focus",
+      "footwear_options": [
+        "flat_sandals"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "No universal requirement for earth tones.",
+      "source_ids": [
+        "R-STYLES"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-boho_02",
+      "style": "bohemian",
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "occasions": [
+        "festival",
+        "casual"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "flowing",
+      "color_strategy": "multicolor",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "printed_maxi_dress",
+            "tiered_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "flat_sandals",
+            "ankle_boots"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "denim_jacket"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "crossbody_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Large print",
+      "footwear_options": [
+        "flat_sandals",
+        "ankle_boots"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Terrain and weather override.",
+      "source_ids": [
+        "R-STYLES"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-boho_03",
+      "style": "bohemian",
+      "seasons": [
+        "autumn"
+      ],
+      "occasions": [
+        "casual",
+        "brunch"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "analogous",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "peasant_blouse",
+            "knit_top"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "flare_jeans",
+            "maxi_skirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "ankle_boots"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "suede_jacket",
+            "cardigan"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "crossbody_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Texture or pattern",
+      "footwear_options": [
+        "ankle_boots"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Do not infer suede waterproofness.",
+      "source_ids": [
+        "R-STYLES"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-boho_04",
+      "style": "bohemian",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "resort",
+        "brunch"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "loose_shirt",
+            "linen_shirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "palazzo_trousers",
+            "flowing_skirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "flat_sandals"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "woven_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "sun_hat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Texture and flow",
+      "footwear_options": [
+        "flat_sandals"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Check heat and coverage.",
+      "source_ids": [
+        "R-STYLES"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-edge_01",
+      "style": "edgy",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "casual",
+        "date"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "plain_tee",
+            "graphic_tee"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "straight_jeans",
+            "leather_look_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "lace_up_boots",
+            "chunky_boots"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "biker_jacket"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Hardware or jacket",
+      "footwear_options": [
+        "lace_up_boots",
+        "chunky_boots"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Leather-look is not material certainty.",
+      "source_ids": [
+        "R-WRONG",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-edge_02",
+      "style": "edgy",
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "occasions": [
+        "casual",
+        "dinner"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "fine_knit",
+            "turtleneck"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "leather_look_skirt",
+            "straight_jeans"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "chunky_boots",
+            "ankle_boots"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "long_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "jewelry"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Surface contrast",
+      "footwear_options": [
+        "chunky_boots",
+        "ankle_boots"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Thermal layer if needed.",
+      "source_ids": [
+        "R-WRONG",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-edge_03",
+      "style": "edgy",
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "occasions": [
+        "date",
+        "casual"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "flowing",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "slip_dress",
+            "floral_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "lace_up_boots",
+            "chunky_boots"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "biker_jacket"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Hard-soft contrast",
+      "footwear_options": [
+        "lace_up_boots",
+        "chunky_boots"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Not automatically appropriate for formal event.",
+      "source_ids": [
+        "R-WRONG",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-edge_04",
+      "style": "grunge",
+      "seasons": [
+        "autumn"
+      ],
+      "occasions": [
+        "casual"
+      ],
+      "formality_band": [
+        0,
+        1
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "multicolor",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "graphic_tee",
+            "plain_tee"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "baggy_jeans",
+            "straight_jeans"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "lace_up_boots",
+            "skate_shoes"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "flannel_shirt",
+            "overshirt"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "beanie"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Plaid or graphic",
+      "footwear_options": [
+        "lace_up_boots",
+        "skate_shoes"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Intentional casual finish allowed.",
+      "source_ids": [
+        "R-STYLES",
+        "R-MRSTREET"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-resort_01",
+      "style": "resort",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "resort",
+        "casual"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "linen_shirt",
+            "lightweight_shirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "linen_shorts",
+            "linen_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "flat_sandals",
+            "espadrilles"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "woven_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "sun_hat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Light tactile surface",
+      "footwear_options": [
+        "flat_sandals",
+        "espadrilles"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Beach-to-dinner dress code varies.",
+      "source_ids": [
+        "R-CAPSULE",
+        "R-DRESS"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-resort_02",
+      "style": "resort",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "resort",
+        "dinner"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "flowing",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "linen_dress",
+            "maxi_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "dress_sandals",
+            "espadrilles"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "jewelry"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Flowing silhouette",
+      "footwear_options": [
+        "dress_sandals",
+        "espadrilles"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Footwear depends on terrain and code.",
+      "source_ids": [
+        "R-CAPSULE",
+        "R-DRESS"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-resort_03",
+      "style": "resort",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "beach"
+      ],
+      "formality_band": [
+        0,
+        1
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "analogous",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "cover_up",
+            "shirt_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "flat_sandals",
+            "flip_flops"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "tote_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "sun_hat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Print or texture",
+      "footwear_options": [
+        "flat_sandals",
+        "flip_flops"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Swimwear separate role if swimming; no UV protection claim.",
+      "source_ids": [
+        "R-CAPSULE",
+        "R-DRESS"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-resort_04",
+      "style": "resort",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "smart_casual",
+        "dinner"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "tailored",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "linen_shirt",
+            "polo"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "linen_trousers",
+            "chinos"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "espadrilles"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "lightweight_blazer"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Texture over shine",
+      "footwear_options": [
+        "loafers",
+        "espadrilles"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Local dress code and climate control.",
+      "source_ids": [
+        "R-CAPSULE",
+        "R-DRESS"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-scandi_01",
+      "style": "scandi",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "casual",
+        "office"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "boxy_shirt",
+            "fine_knit"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "wide_leg_trousers",
+            "straight_jeans"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "clean_sneakers",
+            "loafers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "trench_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "tote_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Shape with one playful accent",
+      "footwear_options": [
+        "clean_sneakers",
+        "loafers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Office sneakers only if allowed.",
+      "source_ids": [
+        "R-MINIMAL",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-scandi_02",
+      "style": "scandi",
+      "seasons": [
+        "winter"
+      ],
+      "occasions": [
+        "casual",
+        "office"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "chunky_knit"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "straight_trousers",
+            "wide_leg_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "ankle_boots",
+            "chunky_boots"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "long_coat",
+            "puffer"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "scarf"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Knitted texture",
+      "footwear_options": [
+        "ankle_boots",
+        "chunky_boots"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Check layering clearance.",
+      "source_ids": [
+        "R-MINIMAL",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-scandi_03",
+      "style": "scandi",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "casual",
+        "brunch"
+      ],
+      "formality_band": [
+        1,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "complementary",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "boxy_shirt",
+            "plain_tee"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "straight_trousers",
+            "midi_skirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "flat_sandals",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "tote_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Color contrast",
+      "footwear_options": [
+        "flat_sandals",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Complementary optional direction, not regional rule.",
+      "source_ids": [
+        "R-MINIMAL",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-max_01",
+      "style": "maximalist",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "casual",
+        "creative_event"
+      ],
+      "formality_band": [
+        1,
+        3
+      ],
+      "silhouette_strategy": "balanced_print",
+      "color_strategy": "multicolor",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "printed_blouse",
+            "patterned_shirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "printed_skirt",
+            "patterned_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "dress_flats",
+            "sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "jewelry"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Shared hue or contrast in scale",
+      "footwear_options": [
+        "dress_flats",
+        "sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Intentional multi-focus permitted; print detail must be known.",
+      "source_ids": [
+        "R-PRINT",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-max_02",
+      "style": "maximalist",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "creative_event",
+        "date"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "complementary",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "statement_top"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "wide_leg_trousers",
+            "midi_skirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "statement_shoes",
+            "dress_flats"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "statement_jacket"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Color-blocking",
+      "footwear_options": [
+        "statement_shoes",
+        "dress_flats"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "No automatic penalty for multiple statement pieces.",
+      "source_ids": [
+        "R-PRINT",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-max_03",
+      "style": "maximalist",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "party",
+        "creative_event"
+      ],
+      "formality_band": [
+        2,
+        4
+      ],
+      "silhouette_strategy": "flowing",
+      "color_strategy": "multicolor",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "statement_dress",
+            "printed_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "dress_sandals",
+            "statement_shoes"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "clutch"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "jewelry"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Pattern and ornament",
+      "footwear_options": [
+        "dress_sandals",
+        "statement_shoes"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Explicit event dress code still applies.",
+      "source_ids": [
+        "R-PRINT",
+        "R-RUNWAY"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-formal_01",
+      "style": "evening",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "semi_formal",
+        "party"
+      ],
+      "formality_band": [
+        3,
+        4
+      ],
+      "silhouette_strategy": "defined_waist",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "cocktail_dress",
+            "wrap_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "pumps",
+            "dress_flats",
+            "dress_sandals"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "clutch"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "jewelry"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "dress_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Dress or accessory focus",
+      "footwear_options": [
+        "pumps",
+        "dress_flats",
+        "dress_sandals"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Host requirements override.",
+      "source_ids": [
+        "R-DRESS",
+        "R-BLACKTIE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-formal_02",
+      "style": "evening",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "semi_formal",
+        "dinner"
+      ],
+      "formality_band": [
+        3,
+        4
+      ],
+      "silhouette_strategy": "tailored",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "satin_blouse",
+            "dress_shirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "tailored_trousers",
+            "palazzo_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "dress_flats",
+            "oxfords",
+            "pumps"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "blazer"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "clutch"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Lustre or tailoring",
+      "footwear_options": [
+        "dress_flats",
+        "oxfords",
+        "pumps"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Check actual formality.",
+      "source_ids": [
+        "R-DRESS",
+        "R-BLACKTIE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-formal_03",
+      "style": "evening",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "black_tie"
+      ],
+      "formality_band": [
+        4,
+        5
+      ],
+      "silhouette_strategy": "column",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "evening_gown"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "dress_sandals",
+            "dress_flats",
+            "pumps"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "clutch"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "jewelry"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "dress_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Gown as focal piece",
+      "footwear_options": [
+        "dress_sandals",
+        "dress_flats",
+        "pumps"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Venue and cultural dress code controls acceptable alternatives.",
+      "source_ids": [
+        "R-DRESS",
+        "R-BLACKTIE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-formal_04",
+      "style": "evening",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "black_tie"
+      ],
+      "formality_band": [
+        4,
+        5
+      ],
+      "silhouette_strategy": "tailored",
+      "color_strategy": "matching_set",
+      "required_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "tuxedo_jacket"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "tuxedo_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "formal_shirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "patent_dress_shoes"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "bow_tie"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "dress_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Formal matched foundation",
+      "footwear_options": [
+        "patent_dress_shoes"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Verify all required elements and invitation; no forced gender.",
+      "source_ids": [
+        "R-DRESS",
+        "R-BLACKTIE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-formal_05",
+      "style": "evening",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "party",
+        "semi_formal"
+      ],
+      "formality_band": [
+        3,
+        4
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "dressy_jumpsuit"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "dress_flats",
+            "kitten_heels"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "clutch"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "dress_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Clean silhouette",
+      "footwear_options": [
+        "dress_flats",
+        "kitten_heels"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Not assumed acceptable for strict black tie.",
+      "source_ids": [
+        "R-DRESS",
+        "R-BLACKTIE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-formal_06",
+      "style": "evening",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "wedding_guest",
+        "semi_formal"
+      ],
+      "formality_band": [
+        3,
+        4
+      ],
+      "silhouette_strategy": "flowing",
+      "color_strategy": "analogous",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "midi_dress",
+            "occasion_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "dress_flats",
+            "dress_sandals"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "clutch"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "dress_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Dress or accessory",
+      "footwear_options": [
+        "dress_flats",
+        "dress_sandals"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Check host instructions, cultural restrictions and terrain.",
+      "source_ids": [
+        "R-DRESS",
+        "R-BLACKTIE"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-weather_01",
+      "style": "practical",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "travel",
+        "casual"
+      ],
+      "formality_band": [
+        0,
+        2
+      ],
+      "silhouette_strategy": "functional",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "plain_tee",
+            "button_down"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "straight_trousers",
+            "straight_jeans"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "walking_shoes"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "weather_shell"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "cardigan"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "backpack"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Protection first",
+      "footwear_options": [
+        "walking_shoes"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Only verified rain protection counts.",
+      "source_ids": [
+        "S06",
+        "R-UNIQLO"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-weather_02",
+      "style": "practical",
+      "seasons": [
+        "winter"
+      ],
+      "occasions": [
+        "office",
+        "travel"
+      ],
+      "formality_band": [
+        1,
+        3
+      ],
+      "silhouette_strategy": "functional",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "fine_knit",
+            "button_down"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "wool_trousers",
+            "tailored_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "ankle_boots",
+            "walking_shoes"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "insulated_coat"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "cardigan"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "scarf",
+            "gloves"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Removable warmth",
+      "footwear_options": [
+        "ankle_boots",
+        "walking_shoes"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Indoor outfit must remain usable without outer layer.",
+      "source_ids": [
+        "S06",
+        "R-UNIQLO"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-weather_03",
+      "style": "practical",
+      "seasons": [
+        "summer"
+      ],
+      "occasions": [
+        "travel",
+        "casual"
+      ],
+      "formality_band": [
+        0,
+        2
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "lightweight_shirt",
+            "plain_tee"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "lightweight_trousers",
+            "shorts"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "walking_shoes",
+            "flat_sandals"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "sun_hat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "backpack"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Ventilation first",
+      "footwear_options": [
+        "walking_shoes",
+        "flat_sandals"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Check actual material and shoe comfort.",
+      "source_ids": [
+        "S06",
+        "R-UNIQLO"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-weather_04",
+      "style": "practical",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "travel"
+      ],
+      "formality_band": [
+        0,
+        2
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "plain_tee",
+            "fine_knit"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "straight_trousers",
+            "joggers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "walking_shoes",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "cardigan",
+            "overshirt"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "backpack"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Removable layer",
+      "footwear_options": [
+        "walking_shoes",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Long travel mobility and indoor temperatures.",
+      "source_ids": [
+        "S06",
+        "R-UNIQLO"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-statement_01",
+      "style": "eclectic",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "casual",
+        "creative_event"
+      ],
+      "formality_band": [
+        1,
+        3
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "plain_tee",
+            "plain_knit"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "straight_trousers",
+            "straight_jeans"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "statement_jacket"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Outerwear is hero",
+      "footwear_options": [
+        "loafers",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "If outerwear removed, core should remain coherent.",
+      "source_ids": [
+        "S01",
+        "R-WRONG"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-statement_02",
+      "style": "eclectic",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "casual",
+        "date"
+      ],
+      "formality_band": [
+        1,
+        3
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "plain_tee",
+            "fine_knit"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "statement_skirt",
+            "printed_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "dress_flats"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "cardigan"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Bottom is hero",
+      "footwear_options": [
+        "loafers",
+        "dress_flats"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Keep visible print clear if chosen focus.",
+      "source_ids": [
+        "S01",
+        "R-WRONG"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-statement_03",
+      "style": "eclectic",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "casual",
+        "smart_casual"
+      ],
+      "formality_band": [
+        1,
+        3
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "button_down",
+            "plain_tee"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "tailored_trousers",
+            "straight_jeans"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "statement_shoes"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "small_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Shoes are hero",
+      "footwear_options": [
+        "statement_shoes"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Confirm comfort and code.",
+      "source_ids": [
+        "S01",
+        "R-WRONG"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-statement_04",
+      "style": "eclectic",
+      "seasons": [
+        "all"
+      ],
+      "occasions": [
+        "casual",
+        "dinner"
+      ],
+      "formality_band": [
+        1,
+        3
+      ],
+      "silhouette_strategy": "column",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "plain_dress",
+            "column_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "dress_flats",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "statement_bag"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "jewelry"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Bag is hero",
+      "footwear_options": [
+        "dress_flats",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Avoid duplicate focus if restraint requested.",
+      "source_ids": [
+        "S01",
+        "R-WRONG"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-modest_01",
+      "style": "coverage_focused",
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "occasions": [
+        "casual",
+        "office"
+      ],
+      "formality_band": [
+        1,
+        3
+      ],
+      "silhouette_strategy": "relaxed_volume",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "longline_shirt",
+            "loose_blouse"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "wide_leg_trousers",
+            "maxi_skirt"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "flat_sandals"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "scarf"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "tote_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Coverage and clean edges",
+      "footwear_options": [
+        "loafers",
+        "flat_sandals"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Respect explicit coverage; no body or religious inference.",
+      "source_ids": [
+        "S03",
+        "S01"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-modest_02",
+      "style": "coverage_focused",
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "occasions": [
+        "office",
+        "casual"
+      ],
+      "formality_band": [
+        1,
+        3
+      ],
+      "silhouette_strategy": "column",
+      "color_strategy": "analogous",
+      "required_roles": [
+        {
+          "role": "onepiece",
+          "accepted_concepts": [
+            "long_sleeve_maxi_dress",
+            "shirt_dress"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "ankle_boots",
+            "loafers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "long_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "accessory",
+          "accepted_concepts": [
+            "scarf"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Continuous line",
+      "footwear_options": [
+        "ankle_boots",
+        "loafers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Actual neckline, opacity and coverage need confirmation.",
+      "source_ids": [
+        "S03",
+        "S01"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-work_01",
+      "style": "relaxed_tailoring",
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "occasions": [
+        "office",
+        "smart_casual"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "plain_tee",
+            "polo"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "tailored_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "clean_sneakers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "unstructured_blazer"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "structured_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Polished anchor",
+      "footwear_options": [
+        "loafers",
+        "clean_sneakers"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Explicit dress policy overrides sneakers.",
+      "source_ids": [
+        "R-MRSMART",
+        "R-MRSUIT"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-work_02",
+      "style": "relaxed_tailoring",
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "occasions": [
+        "office",
+        "smart_casual"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "balanced",
+      "color_strategy": "tonal",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "fine_knit",
+            "turtleneck"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "chinos",
+            "tailored_trousers"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "chelsea_boots"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "blazer"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        },
+        {
+          "role": "outer",
+          "accepted_concepts": [
+            "wool_coat"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Soft structure",
+      "footwear_options": [
+        "loafers",
+        "chelsea_boots"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "Verify double layer fit.",
+      "source_ids": [
+        "R-MRSMART",
+        "R-MRSUIT"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    },
+    {
+      "id": "RF-work_03",
+      "style": "relaxed_tailoring",
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "occasions": [
+        "smart_casual",
+        "dinner"
+      ],
+      "formality_band": [
+        2,
+        3
+      ],
+      "silhouette_strategy": "tailored",
+      "color_strategy": "neutral_accent",
+      "required_roles": [
+        {
+          "role": "top",
+          "accepted_concepts": [
+            "button_down",
+            "plain_tee"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "bottom",
+          "accepted_concepts": [
+            "dark_jeans",
+            "straight_jeans"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "mid",
+          "accepted_concepts": [
+            "unstructured_blazer"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "role": "footwear",
+          "accepted_concepts": [
+            "loafers",
+            "derby_shoes"
+          ],
+          "min_count": 1,
+          "max_count": 1
+        }
+      ],
+      "optional_roles": [
+        {
+          "role": "bag",
+          "accepted_concepts": [
+            "structured_bag"
+          ],
+          "min_count": 0,
+          "max_count": 1
+        }
+      ],
+      "layer_order": [
+        "base",
+        "top_or_onepiece",
+        "mid",
+        "outer"
+      ],
+      "statement_strategy": "Tailoring with denim",
+      "footwear_options": [
+        "loafers",
+        "derby_shoes"
+      ],
+      "substitution_policy": "Same role and context; use accepted concepts first, then ontology-compatible alternatives with verified required attributes; no invented wardrobe items.",
+      "contextual_exceptions": "No denim if venue prohibits.",
+      "source_ids": [
+        "R-MRSMART",
+        "R-MRSUIT"
+      ],
+      "evidence_scope": "original synthetic formula inspired by source family; not source-authored or human-rated",
+      "unknown_policy": "Allow candidate generation with missing soft attributes; do not certify required practical or dress-code compliance."
+    }
+  ],
+  "version": "2.0.0-experimental"
+}

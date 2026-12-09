@@ -1,0 +1,2053 @@
+{
+  "schema_version": 1,
+  "version": "2.0.0-experimental",
+  "status": "experimental_unvalidated",
+  "score_mode": "additive_delta_after_existing_PFIE_score_before_final_rank",
+  "max_total_delta": 0.12,
+  "group_caps": {
+    "proportion": 0.055,
+    "palette": 0.035,
+    "focus": 0.045,
+    "texture": 0.025,
+    "layering": 0.055,
+    "footwear": 0.05,
+    "context": 0.035
+  },
+  "rules": [
+    {
+      "id": "PROP-01",
+      "group": "proportion",
+      "exclusive_family": "wide_leg_balance",
+      "delta": 0.035,
+      "when": {
+        "all": [
+          {
+            "path": "bottom.subtype",
+            "op": "eq",
+            "value": "wideLegTrousers"
+          },
+          {
+            "path": "top.silhouette",
+            "op": "in",
+            "value": [
+              "fitted",
+              "straight"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Volumul pantalonilor este echilibrat de partea superioară.",
+      "tip_ro": "Încearcă un top definit, fără a impune o siluetă corporală.",
+      "source_ids": [
+        "S01",
+        "S03"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PROP-02",
+      "group": "proportion",
+      "exclusive_family": "wide_leg_balance",
+      "delta": 0.03,
+      "when": {
+        "all": [
+          {
+            "path": "bottom.subtype",
+            "op": "eq",
+            "value": "wideLegTrousers"
+          },
+          {
+            "path": "top.length",
+            "op": "eq",
+            "value": "cropped"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Lungimea redusă a topului creează un contrast de proporții.",
+      "tip_ro": "Poartă topul scurt dacă te simți confortabil.",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PROP-03",
+      "group": "proportion",
+      "exclusive_family": "volume_balance",
+      "delta": -0.035,
+      "when": {
+        "all": [
+          {
+            "path": "top.silhouette",
+            "op": "eq",
+            "value": "voluminous"
+          },
+          {
+            "path": "bottom.silhouette",
+            "op": "eq",
+            "value": "voluminous"
+          }
+        ]
+      },
+      "unless": {
+        "path": "context.styleIntent",
+        "op": "in",
+        "value": [
+          "streetwear",
+          "relaxed",
+          "maximal"
+        ]
+      },
+      "explanation_ro": "Două volume mari pot ascunde structura ținutei.",
+      "tip_ro": "Încearcă o piesă mai definită sau asumă explicit estetica oversized.",
+      "source_ids": [
+        "S01",
+        "S03"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PROP-04",
+      "group": "proportion",
+      "exclusive_family": "volume_balance",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "top.silhouette",
+            "op": "eq",
+            "value": "voluminous"
+          },
+          {
+            "path": "bottom.silhouette",
+            "op": "eq",
+            "value": "fitted"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Contrastul volumelor creează o siluetă mai clară.",
+      "tip_ro": "Un pantalon ajustat poate echilibra topul voluminos.",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PROP-05",
+      "group": "proportion",
+      "exclusive_family": "PROP-05",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "top.length",
+            "op": "eq",
+            "value": "longline"
+          },
+          {
+            "path": "bottom.silhouette",
+            "op": "in",
+            "value": [
+              "fitted",
+              "straight"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Linia lungă este susținută de un volum mai simplu jos.",
+      "tip_ro": "Testează lungimile împreună în oglindă.",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PROP-06",
+      "group": "proportion",
+      "exclusive_family": "wide_leg_balance",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "bottom.waist",
+            "op": "eq",
+            "value": "high"
+          },
+          {
+            "path": "top.length",
+            "op": "eq",
+            "value": "cropped"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Topul scurt și talia înaltă pot crea o proporție intenționată.",
+      "tip_ro": "Verifică întâlnirea celor două tivuri.",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PROP-07",
+      "group": "proportion",
+      "exclusive_family": "skirt_balance",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "bottom.subtype",
+            "op": "in",
+            "value": [
+              "flowySkirt",
+              "pleatedSkirt"
+            ]
+          },
+          {
+            "path": "top.silhouette",
+            "op": "in",
+            "value": [
+              "fitted",
+              "straight"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Topul mai definit contrastează mișcarea fustei.",
+      "tip_ro": "Alege o parte superioară simplă dacă fusta are volum.",
+      "source_ids": [
+        "S01",
+        "S03"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PROP-08",
+      "group": "proportion",
+      "exclusive_family": "fit_layers",
+      "delta": -0.025,
+      "when": {
+        "all": [
+          {
+            "path": "top.silhouette",
+            "op": "eq",
+            "value": "voluminous"
+          },
+          {
+            "path": "midLayer.silhouette",
+            "op": "eq",
+            "value": "fitted"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Stratul ajustat poate comprima topul voluminos.",
+      "tip_ro": "Încearcă un strat cu mai mult spațiu.",
+      "source_ids": [
+        "S03",
+        "S06"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PROP-09",
+      "group": "proportion",
+      "exclusive_family": "fit_layers",
+      "delta": -0.04,
+      "when": {
+        "all": [
+          {
+            "path": "midLayer.silhouette",
+            "op": "eq",
+            "value": "voluminous"
+          },
+          {
+            "path": "outerwear.silhouette",
+            "op": "eq",
+            "value": "fitted"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Volumul stratului intermediar poate depăși spațiul hainei exterioare.",
+      "tip_ro": "Verifică libertatea de mișcare.",
+      "source_ids": [
+        "S06",
+        "S13"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PROP-10",
+      "group": "proportion",
+      "exclusive_family": "wide_leg_balance",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "bottom.subtype",
+            "op": "eq",
+            "value": "wideLegTrousers"
+          },
+          {
+            "path": "midLayer.length",
+            "op": "eq",
+            "value": "cropped"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Sacoul sau cardiganul scurt poate defini proporția de sus.",
+      "tip_ro": "Încearcă un strat scurt cu pantaloni largi.",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "COL-01",
+      "group": "palette",
+      "exclusive_family": "tonal",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.primaryPaletteComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.primaryColorCount",
+            "op": "lte",
+            "value": 1
+          },
+          {
+            "path": "outfit.textureCount",
+            "op": "gte",
+            "value": 2
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "O paletă tonală capătă profunzime din texturi diferite.",
+      "tip_ro": "Schimbă textura, nu neapărat culoarea.",
+      "source_ids": [
+        "S04",
+        "S18"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "COL-02",
+      "group": "palette",
+      "exclusive_family": "palette_strategy",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.primaryPaletteComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.nonNeutralColorCount",
+            "op": "eq",
+            "value": 1
+          },
+          {
+            "path": "outfit.primaryColorCount",
+            "op": "gte",
+            "value": 2
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Un accent cromatic este susținut de o bază neutră.",
+      "tip_ro": "Lasă culoarea accent să conducă ținuta.",
+      "source_ids": [
+        "S01",
+        "S04"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "COL-03",
+      "group": "palette",
+      "exclusive_family": "tonal",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.primaryPaletteComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.nonNeutralColorCount",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "path": "outfit.textureCount",
+            "op": "gte",
+            "value": 2
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Neutrele câștigă interes prin contrast de textură.",
+      "tip_ro": "Combină suprafețe netede și texturate.",
+      "source_ids": [
+        "S04",
+        "S18"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "COL-04",
+      "group": "palette",
+      "exclusive_family": "palette_strategy",
+      "delta": -0.025,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.fullPaletteComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.fullNonNeutralColorCount",
+            "op": "gte",
+            "value": 4
+          }
+        ]
+      },
+      "unless": {
+        "path": "context.styleIntent",
+        "op": "in",
+        "value": [
+          "maximal",
+          "streetwear"
+        ]
+      },
+      "explanation_ro": "Multe familii cromatice pot concura între ele.",
+      "tip_ro": "Repetă o culoare sau simplifică un accent.",
+      "source_ids": [
+        "S01",
+        "S05"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "COL-05",
+      "group": "palette",
+      "exclusive_family": "color_echo",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.primaryPaletteComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.fullPaletteComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.secondaryEcho",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "O culoare secundară este reluată în alt articol.",
+      "tip_ro": "Repetarea discretă poate lega imprimeul de restul ținutei.",
+      "source_ids": [
+        "S01",
+        "S04"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "COL-06",
+      "group": "palette",
+      "exclusive_family": "palette_strategy",
+      "delta": 0.015,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.primaryPaletteComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.primaryColorCount",
+            "op": "eq",
+            "value": 2
+          },
+          {
+            "path": "outfit.allAchromatic",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Contrastul acromatic păstrează o direcție cromatică simplă.",
+      "tip_ro": "Adaugă textură dacă dorești mai multă profunzime.",
+      "source_ids": [
+        "S04",
+        "S18"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "COL-07",
+      "group": "palette",
+      "exclusive_family": "palette_strategy",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.primaryPaletteComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.primaryColorCount",
+            "op": "eq",
+            "value": 2
+          },
+          {
+            "path": "outfit.beigeBrownOnly",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Bejul și maroul formează o paletă apropiată, la nivel de etichete.",
+      "tip_ro": "Verifică nuanțele reale, deoarece etichetele nu descriu subtonul.",
+      "source_ids": [
+        "S04",
+        "S05"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PAT-01",
+      "group": "focus",
+      "exclusive_family": "pattern_mix",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.patternComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.patternedCount",
+            "op": "eq",
+            "value": 1
+          },
+          {
+            "path": "outfit.solidCount",
+            "op": "gte",
+            "value": 2
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Imprimeul are spațiu să fie elementul central.",
+      "tip_ro": "Păstrează celelalte piese mai calme.",
+      "source_ids": [
+        "S01",
+        "S10"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PAT-02",
+      "group": "focus",
+      "exclusive_family": "pattern_mix",
+      "delta": -0.025,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.patternComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.patternedCount",
+            "op": "gte",
+            "value": 2
+          },
+          {
+            "path": "outfit.fullPaletteComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.patternEcho",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      },
+      "unless": {
+        "path": "context.styleIntent",
+        "op": "in",
+        "value": [
+          "maximal",
+          "streetwear"
+        ]
+      },
+      "explanation_ro": "Imprimeurile fără o culoare comună pot concura.",
+      "tip_ro": "Testează un element uni sau un motiv cu o culoare repetată.",
+      "source_ids": [
+        "S01",
+        "S10"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "PAT-03",
+      "group": "focus",
+      "exclusive_family": "pattern_mix",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.patternComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.patternedCount",
+            "op": "gte",
+            "value": 2
+          },
+          {
+            "path": "outfit.fullPaletteComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.patternEcho",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.patternScaleContrast",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Imprimeurile au un element cromatic comun și scări diferite.",
+      "tip_ro": "Verifică dacă modelele sunt intenționat contrastante.",
+      "source_ids": [
+        "S01",
+        "S10"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "FOC-01",
+      "group": "focus",
+      "exclusive_family": "focal_count",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.statementComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.statementCount",
+            "op": "eq",
+            "value": 1
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Ținuta are un punct de interes clar.",
+      "tip_ro": "Poți păstra accesoriile discrete în jurul piesei dominante.",
+      "source_ids": [
+        "S01",
+        "S02",
+        "S15"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "FOC-02",
+      "group": "focus",
+      "exclusive_family": "focal_count",
+      "delta": -0.035,
+      "when": {
+        "all": [
+          {
+            "path": "outfit.statementComplete",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outfit.statementCount",
+            "op": "gte",
+            "value": 3
+          }
+        ]
+      },
+      "unless": {
+        "path": "context.styleIntent",
+        "op": "in",
+        "value": [
+          "maximal",
+          "streetwear"
+        ]
+      },
+      "explanation_ro": "Mai multe piese dominante pot concura pentru atenție.",
+      "tip_ro": "Încearcă să elimini sau să înlocuiești un accent.",
+      "source_ids": [
+        "S01",
+        "S02"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "FOC-03",
+      "group": "focus",
+      "exclusive_family": "focal_count",
+      "delta": -0.025,
+      "when": {
+        "all": [
+          {
+            "path": "top.decorated",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "midLayer.decorated",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
+      "unless": {
+        "path": "context.styleIntent",
+        "op": "eq",
+        "value": "maximal"
+      },
+      "explanation_ro": "Două zone decorative suprapuse pot face partea superioară prea încărcată.",
+      "tip_ro": "Compară vizual ținuta fără unul dintre straturi.",
+      "source_ids": [
+        "S01",
+        "S02"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "TEX-01",
+      "group": "texture",
+      "exclusive_family": "texture_contrast",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "top.texture",
+            "op": "eq",
+            "value": "knit"
+          },
+          {
+            "path": "bottom.texture",
+            "op": "eq",
+            "value": "smooth"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Tricotul contrastează cu o suprafață netedă.",
+      "tip_ro": "Păstrează diferența texturală intenționată.",
+      "source_ids": [
+        "S01",
+        "S10",
+        "S13"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "TEX-02",
+      "group": "texture",
+      "exclusive_family": "texture_contrast",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "top.material",
+            "op": "eq",
+            "value": "satin"
+          },
+          {
+            "path": "bottom.texture",
+            "op": "eq",
+            "value": "textured"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Suprafața lucioasă și textura mată pot crea contrast.",
+      "tip_ro": "Lasă una dintre texturi să conducă.",
+      "source_ids": [
+        "S01",
+        "S10"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "TEX-03",
+      "group": "texture",
+      "exclusive_family": "texture_contrast",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "midLayer.texture",
+            "op": "eq",
+            "value": "knit"
+          },
+          {
+            "path": "top.texture",
+            "op": "eq",
+            "value": "smooth"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Stratul tricotat adaugă profunzime peste o bază netedă.",
+      "tip_ro": "Verifică și grosimea reală.",
+      "source_ids": [
+        "S10",
+        "S13"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "TEX-04",
+      "group": "texture",
+      "exclusive_family": "texture_contrast",
+      "delta": -0.02,
+      "when": {
+        "all": [
+          {
+            "path": "top.texture",
+            "op": "eq",
+            "value": "sheen"
+          },
+          {
+            "path": "bottom.texture",
+            "op": "eq",
+            "value": "sheen"
+          },
+          {
+            "path": "context.styleIntent",
+            "op": "eq",
+            "value": "minimal"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Două suprafețe lucioase pot domina o direcție minimalistă.",
+      "tip_ro": "Încearcă un contrast mat dacă vrei o estetică discretă.",
+      "source_ids": [
+        "S01",
+        "S10"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "LAY-01",
+      "group": "layering",
+      "exclusive_family": "excess_layers",
+      "delta": -0.045,
+      "when": {
+        "all": [
+          {
+            "path": "context.temperatureCelsius",
+            "op": "gte",
+            "value": 28
+          },
+          {
+            "path": "outfit.layerCount",
+            "op": "gte",
+            "value": 2
+          },
+          {
+            "path": "context.exposure",
+            "op": "in",
+            "value": [
+              "mixed",
+              "outdoor"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Două straturi suplimentare pot fi inutile pe căldură.",
+      "tip_ro": "Verifică necesitatea fiecărui strat.",
+      "source_ids": [
+        "S06",
+        "S12"
+      ],
+      "evidence_type": "practical_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "LAY-02",
+      "group": "layering",
+      "exclusive_family": "excess_layers",
+      "delta": -0.035,
+      "when": {
+        "all": [
+          {
+            "path": "context.temperatureCelsius",
+            "op": "gte",
+            "value": 24
+          },
+          {
+            "path": "context.exposure",
+            "op": "eq",
+            "value": "indoor"
+          },
+          {
+            "path": "outfit.layerCount",
+            "op": "gte",
+            "value": 2
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "În interior cald, straturile multiple pot încărca inutil ținuta.",
+      "tip_ro": "Scoate stratul care nu are funcție estetică sau practică.",
+      "source_ids": [
+        "S06",
+        "S13"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "LAY-03",
+      "group": "layering",
+      "exclusive_family": "weather_layer",
+      "delta": 0.035,
+      "when": {
+        "all": [
+          {
+            "path": "context.temperatureCelsius",
+            "op": "lte",
+            "value": 11
+          },
+          {
+            "path": "context.exposure",
+            "op": "in",
+            "value": [
+              "mixed",
+              "outdoor"
+            ]
+          },
+          {
+            "path": "present.outerwear",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "outerwear.warmth",
+            "op": "gte",
+            "value": 2
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Stratul exterior cunoscut ca mai cald susține contextul rece.",
+      "tip_ro": "Ajustează în funcție de confort și durata expunerii.",
+      "source_ids": [
+        "S06",
+        "S13"
+      ],
+      "evidence_type": "practical_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "LAY-04",
+      "group": "layering",
+      "exclusive_family": "weather_layer",
+      "delta": -0.05,
+      "when": {
+        "all": [
+          {
+            "path": "context.temperatureCelsius",
+            "op": "lte",
+            "value": 5
+          },
+          {
+            "path": "context.exposure",
+            "op": "in",
+            "value": [
+              "mixed",
+              "outdoor"
+            ]
+          },
+          {
+            "path": "present.outerwear",
+            "op": "eq",
+            "value": false
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Lipsește un strat exterior într-un context rece.",
+      "tip_ro": "Verifică dacă ai nevoie de palton sau geacă.",
+      "source_ids": [
+        "S06"
+      ],
+      "evidence_type": "practical_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "LAY-05",
+      "group": "layering",
+      "exclusive_family": "rain",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "context.rain",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "context.exposure",
+            "op": "in",
+            "value": [
+              "mixed",
+              "outdoor"
+            ]
+          },
+          {
+            "path": "outerwear.rainSuitable",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "footwear.rainSuitable",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Geaca și încălțămintea sunt marcate ca potrivite pentru ploaie.",
+      "tip_ro": "Verifică protecția înainte de plecare.",
+      "source_ids": [
+        "S06"
+      ],
+      "evidence_type": "practical_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "LAY-06",
+      "group": "layering",
+      "exclusive_family": "rain",
+      "delta": -0.045,
+      "when": {
+        "all": [
+          {
+            "path": "context.rain",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "context.exposure",
+            "op": "in",
+            "value": [
+              "mixed",
+              "outdoor"
+            ]
+          },
+          {
+            "any": [
+              {
+                "path": "present.outerwear",
+                "op": "eq",
+                "value": false
+              },
+              {
+                "path": "outerwear.rainSuitable",
+                "op": "eq",
+                "value": false
+              },
+              {
+                "path": "footwear.rainSuitable",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "O piesă necesară protecției la ploaie lipsește sau nu este potrivită.",
+      "tip_ro": "Caută o alternativă de protecție, dacă există.",
+      "source_ids": [
+        "S06"
+      ],
+      "evidence_type": "practical_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "LAY-07",
+      "group": "layering",
+      "exclusive_family": "weather_layer",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "midLayer.subtype",
+            "op": "eq",
+            "value": "blazer"
+          },
+          {
+            "path": "outerwear.subtype",
+            "op": "in",
+            "value": [
+              "coat",
+              "trenchCoat"
+            ]
+          },
+          {
+            "path": "outerwear.silhouette",
+            "op": "in",
+            "value": [
+              "relaxed",
+              "voluminous"
+            ]
+          },
+          {
+            "path": "context.temperatureCelsius",
+            "op": "lte",
+            "value": 15
+          },
+          {
+            "path": "context.exposure",
+            "op": "in",
+            "value": [
+              "mixed",
+              "outdoor"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Paltonul sau trenchul cu spațiu suficient poate acoperi sacoul.",
+      "tip_ro": "Verifică dacă sacoul intră confortabil sub stratul exterior.",
+      "source_ids": [
+        "S13",
+        "S14"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "LAY-08",
+      "group": "layering",
+      "exclusive_family": "excess_layers",
+      "delta": -0.03,
+      "when": {
+        "all": [
+          {
+            "path": "midLayer.subtype",
+            "op": "eq",
+            "value": "cardigan"
+          },
+          {
+            "path": "outerwear.subtype",
+            "op": "eq",
+            "value": "coat"
+          },
+          {
+            "path": "top.decorated",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "midLayer.decorated",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "path": "context.exposure",
+            "op": "eq",
+            "value": "indoor"
+          }
+        ]
+      },
+      "unless": {
+        "path": "context.styleIntent",
+        "op": "eq",
+        "value": "maximal"
+      },
+      "explanation_ro": "Straturile decorative și paltonul pot fi prea încărcate pentru interior.",
+      "tip_ro": "Păstrează paltonul pentru exterior și compară combinația fără cardigan.",
+      "source_ids": [
+        "S01",
+        "S06"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "SHO-01",
+      "group": "footwear",
+      "exclusive_family": "office_shoe",
+      "delta": 0.035,
+      "when": {
+        "all": [
+          {
+            "path": "context.occasion",
+            "op": "eq",
+            "value": "office"
+          },
+          {
+            "path": "bottom.subtype",
+            "op": "in",
+            "value": [
+              "tailoredTrousers",
+              "wideLegTrousers",
+              "straightSkirt"
+            ]
+          },
+          {
+            "path": "footwear.subtype",
+            "op": "in",
+            "value": [
+              "loafers",
+              "balletFlats",
+              "formalShoes"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Încălțămintea structurată susține direcția de birou.",
+      "tip_ro": "Alege forma confortabilă și potrivită codului vestimentar.",
+      "source_ids": [
+        "S09",
+        "S11"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "SHO-02",
+      "group": "footwear",
+      "exclusive_family": "office_shoe",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "context.dressCode",
+            "op": "eq",
+            "value": "smartCasual"
+          },
+          {
+            "path": "bottom.subtype",
+            "op": "in",
+            "value": [
+              "tailoredTrousers",
+              "wideLegTrousers"
+            ]
+          },
+          {
+            "path": "footwear.subtype",
+            "op": "eq",
+            "value": "sneakers"
+          },
+          {
+            "path": "footwear.shoeProfile",
+            "op": "eq",
+            "value": "sleek"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Pantofii sport cu profil discret pot crea un contrast smart casual.",
+      "tip_ro": "Păstrează aspectul îngrijit al încălțămintei.",
+      "source_ids": [
+        "S07",
+        "S08"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "SHO-03",
+      "group": "footwear",
+      "exclusive_family": "office_shoe",
+      "delta": -0.035,
+      "when": {
+        "all": [
+          {
+            "path": "context.dressCode",
+            "op": "eq",
+            "value": "businessFormal"
+          },
+          {
+            "path": "footwear.subtype",
+            "op": "eq",
+            "value": "sneakers"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Pantofii sport pot fi prea casual pentru un cod business formal.",
+      "tip_ro": "Încearcă mocasini sau pantofi eleganți dacă sunt disponibili.",
+      "source_ids": [
+        "S09",
+        "S11"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "SHO-04",
+      "group": "footwear",
+      "exclusive_family": "office_shoe",
+      "delta": -0.02,
+      "when": {
+        "all": [
+          {
+            "path": "context.occasion",
+            "op": "eq",
+            "value": "office"
+          },
+          {
+            "path": "footwear.subtype",
+            "op": "eq",
+            "value": "sneakers"
+          },
+          {
+            "path": "footwear.shoeProfile",
+            "op": "eq",
+            "value": "chunky"
+          }
+        ]
+      },
+      "unless": {
+        "path": "context.styleIntent",
+        "op": "in",
+        "value": [
+          "streetwear",
+          "sporty"
+        ]
+      },
+      "explanation_ro": "Profilul masiv al pantofilor sport poate schimba direcția către casual.",
+      "tip_ro": "Compară cu o pereche mai discretă.",
+      "source_ids": [
+        "S07",
+        "S11"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "SHO-05",
+      "group": "footwear",
+      "exclusive_family": "skirt_shoe",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "bottom.subtype",
+            "op": "in",
+            "value": [
+              "pleatedSkirt",
+              "straightSkirt",
+              "flowySkirt"
+            ]
+          },
+          {
+            "path": "footwear.subtype",
+            "op": "in",
+            "value": [
+              "loafers",
+              "balletFlats"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Pantofii plați pot susține o combinație rafinată cu fustă.",
+      "tip_ro": "Verifică lungimea tivului în raport cu încălțămintea.",
+      "source_ids": [
+        "S11",
+        "S19"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "SHO-06",
+      "group": "footwear",
+      "exclusive_family": "weather_shoe",
+      "delta": -0.045,
+      "when": {
+        "all": [
+          {
+            "path": "context.temperatureCelsius",
+            "op": "lte",
+            "value": 7
+          },
+          {
+            "path": "context.exposure",
+            "op": "in",
+            "value": [
+              "mixed",
+              "outdoor"
+            ]
+          },
+          {
+            "path": "footwear.subtype",
+            "op": "eq",
+            "value": "sandals"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Sandalele pot lăsa piciorul prea expus în frig.",
+      "tip_ro": "Caută o alternativă închisă dacă există.",
+      "source_ids": [
+        "S06"
+      ],
+      "evidence_type": "practical_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "SHO-07",
+      "group": "footwear",
+      "exclusive_family": "weather_shoe",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "context.temperatureCelsius",
+            "op": "lte",
+            "value": 11
+          },
+          {
+            "path": "context.exposure",
+            "op": "in",
+            "value": [
+              "mixed",
+              "outdoor"
+            ]
+          },
+          {
+            "path": "footwear.subtype",
+            "op": "in",
+            "value": [
+              "boots",
+              "ankleBoots"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Încălțămintea închisă este o opțiune pentru vreme rece.",
+      "tip_ro": "Nu presupune că orice cizmă este izolată sau impermeabilă.",
+      "source_ids": [
+        "S06",
+        "S13"
+      ],
+      "evidence_type": "practical_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "SHO-08",
+      "group": "footwear",
+      "exclusive_family": "event_shoe",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "onePiece.subtype",
+            "op": "eq",
+            "value": "eveningDress"
+          },
+          {
+            "path": "footwear.subtype",
+            "op": "in",
+            "value": [
+              "heels",
+              "formalShoes",
+              "balletFlats"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Încălțămintea elegantă poate susține direcția rochiei de seară.",
+      "tip_ro": "Tocul nu este obligatoriu; alege confortul și codul vestimentar.",
+      "source_ids": [
+        "S01",
+        "S11"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "CTX-01",
+      "group": "context",
+      "exclusive_family": "summer_material",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "context.temperatureCelsius",
+            "op": "gte",
+            "value": 24
+          },
+          {
+            "path": "top.material",
+            "op": "eq",
+            "value": "linen"
+          },
+          {
+            "path": "context.exposure",
+            "op": "in",
+            "value": [
+              "mixed",
+              "outdoor"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Inul poate fi o alegere potrivită pentru o ținută de vară.",
+      "tip_ro": "Greutatea și construcția reală a materialului contează.",
+      "source_ids": [
+        "S12"
+      ],
+      "evidence_type": "practical_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "CTX-02",
+      "group": "context",
+      "exclusive_family": "office_structure",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "context.occasion",
+            "op": "eq",
+            "value": "office"
+          },
+          {
+            "path": "midLayer.subtype",
+            "op": "eq",
+            "value": "blazer"
+          },
+          {
+            "path": "bottom.subtype",
+            "op": "in",
+            "value": [
+              "tailoredTrousers",
+              "straightSkirt",
+              "wideLegTrousers"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Sacoul și piesa inferioară structurată definesc o direcție de birou.",
+      "tip_ro": "Alege un top compatibil și încălțăminte adecvată.",
+      "source_ids": [
+        "S09"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "CTX-03",
+      "group": "context",
+      "exclusive_family": "sport_structure",
+      "delta": 0.025,
+      "when": {
+        "all": [
+          {
+            "path": "context.dressCode",
+            "op": "eq",
+            "value": "sport"
+          },
+          {
+            "path": "top.subtype",
+            "op": "in",
+            "value": [
+              "tee",
+              "hoodie"
+            ]
+          },
+          {
+            "path": "bottom.subtype",
+            "op": "in",
+            "value": [
+              "leggings",
+              "shorts"
+            ]
+          },
+          {
+            "path": "footwear.subtype",
+            "op": "eq",
+            "value": "sneakers"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Combinația susține un context sportiv casual.",
+      "tip_ro": "Pentru sport tehnic verifică echipamentul specific; nu inferăm performanța.",
+      "source_ids": [
+        "S06",
+        "S10"
+      ],
+      "evidence_type": "product_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "CTX-04",
+      "group": "context",
+      "exclusive_family": "vacation_structure",
+      "delta": 0.02,
+      "when": {
+        "all": [
+          {
+            "path": "context.occasion",
+            "op": "eq",
+            "value": "vacation"
+          },
+          {
+            "path": "context.temperatureCelsius",
+            "op": "gte",
+            "value": 24
+          },
+          {
+            "path": "onePiece.subtype",
+            "op": "eq",
+            "value": "casualDress"
+          },
+          {
+            "path": "footwear.subtype",
+            "op": "eq",
+            "value": "sandals"
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Rochia de zi cu sandale este o formulă simplă pentru vreme caldă.",
+      "tip_ro": "Verifică activitatea și confortul la mers.",
+      "source_ids": [
+        "S10",
+        "S12"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "CTX-05",
+      "group": "context",
+      "exclusive_family": "office_structure",
+      "delta": -0.025,
+      "when": {
+        "all": [
+          {
+            "path": "context.dressCode",
+            "op": "eq",
+            "value": "businessFormal"
+          },
+          {
+            "path": "top.subtype",
+            "op": "in",
+            "value": [
+              "hoodie"
+            ]
+          },
+          {
+            "path": "bottom.subtype",
+            "op": "in",
+            "value": [
+              "leggings",
+              "shorts"
+            ]
+          }
+        ]
+      },
+      "unless": null,
+      "explanation_ro": "Combinația este predominant casual într-un context formal.",
+      "tip_ro": "Verifică dacă dress code-ul a fost ales corect.",
+      "source_ids": [
+        "S09"
+      ],
+      "evidence_type": "editorial_inference",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior"
+    },
+    {
+      "id": "FK2-C01-POS",
+      "group": "palette",
+      "exclusive_family": "palette_strategy",
+      "delta": 0.035,
+      "when": {
+        "path": "v2.tonal",
+        "op": "eq",
+        "value": "positive"
+      },
+      "unless": null,
+      "explanation_ro": "Nuanțele măsurate susțin direcția tonală aleasă.",
+      "tip_ro": "Folosește diferențe de luminozitate sau textură.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "C01"
+    },
+    {
+      "id": "FK2-C01-NEG",
+      "group": "palette",
+      "exclusive_family": "palette_strategy",
+      "delta": -0.035,
+      "when": {
+        "path": "v2.tonal",
+        "op": "eq",
+        "value": "negative"
+      },
+      "unless": null,
+      "explanation_ro": "Culorile dominante măsurate se îndepărtează de direcția tonală cerută.",
+      "tip_ro": "Încearcă nuanțe mai apropiate, dacă dorești un look tonal.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "C01"
+    },
+    {
+      "id": "FK2-C02-POS",
+      "group": "palette",
+      "exclusive_family": "palette_strategy",
+      "delta": 0.035,
+      "when": {
+        "path": "v2.analogous",
+        "op": "eq",
+        "value": "positive"
+      },
+      "unless": null,
+      "explanation_ro": "Culorile dominante ocupă un arc cromatic apropiat.",
+      "tip_ro": "Păstrează direcția analogă aleasă.",
+      "source_ids": [
+        "R-ADOBE",
+        "S04"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "C02"
+    },
+    {
+      "id": "FK2-C02-NEG",
+      "group": "palette",
+      "exclusive_family": "palette_strategy",
+      "delta": -0.035,
+      "when": {
+        "path": "v2.analogous",
+        "op": "eq",
+        "value": "negative"
+      },
+      "unless": null,
+      "explanation_ro": "Culorile dominante sunt prea îndepărtate pentru direcția analogă cerută.",
+      "tip_ro": "Apropie familiile cromatice.",
+      "source_ids": [
+        "R-ADOBE",
+        "S04"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "C02"
+    },
+    {
+      "id": "FK2-C04-POS",
+      "group": "palette",
+      "exclusive_family": "palette_strategy",
+      "delta": 0.035,
+      "when": {
+        "path": "v2.neutralAccent",
+        "op": "eq",
+        "value": "positive"
+      },
+      "unless": null,
+      "explanation_ro": "Baza cromatică discretă susține un accent măsurat.",
+      "tip_ro": "Lasă accentul să conducă paleta.",
+      "source_ids": [
+        "S04",
+        "S01"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "C04"
+    },
+    {
+      "id": "FK2-C05-POS",
+      "group": "palette",
+      "exclusive_family": "value_contrast",
+      "delta": 0.02,
+      "when": {
+        "path": "v2.valueContrast",
+        "op": "eq",
+        "value": "positive"
+      },
+      "unless": null,
+      "explanation_ro": "Contrastul de luminozitate este compatibil cu preferința explicită.",
+      "tip_ro": "Menține nivelul de contrast dorit.",
+      "source_ids": [
+        "S01",
+        "S04"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "C05"
+    },
+    {
+      "id": "FK2-C05-NEG",
+      "group": "palette",
+      "exclusive_family": "value_contrast",
+      "delta": -0.02,
+      "when": {
+        "path": "v2.valueContrast",
+        "op": "eq",
+        "value": "negative"
+      },
+      "unless": null,
+      "explanation_ro": "Contrastul măsurat nu se aliniază preferinței explicite.",
+      "tip_ro": "Ajustează diferența de luminozitate.",
+      "source_ids": [
+        "S01",
+        "S04"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "C05"
+    },
+    {
+      "id": "FK2-C08-POS",
+      "group": "palette",
+      "exclusive_family": "tonal",
+      "delta": 0.025,
+      "when": {
+        "path": "v2.tonalDimension",
+        "op": "eq",
+        "value": "positive"
+      },
+      "unless": null,
+      "explanation_ro": "Direcția tonală are variație de luminozitate măsurată.",
+      "tip_ro": "Păstrează profunzimea tonală.",
+      "source_ids": [
+        "S04",
+        "S02"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "C08"
+    },
+    {
+      "id": "FK2-P04-POS",
+      "group": "proportion",
+      "exclusive_family": "waist_definition",
+      "delta": 0.025,
+      "when": {
+        "path": "v2.waistDefinition",
+        "op": "eq",
+        "value": "positive"
+      },
+      "unless": null,
+      "explanation_ro": "Linia taliei confirmată susține direcția cerută.",
+      "tip_ro": "Păstrează definirea taliei dacă îți place.",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "P04"
+    },
+    {
+      "id": "FK2-P04-NEG",
+      "group": "proportion",
+      "exclusive_family": "waist_definition",
+      "delta": -0.025,
+      "when": {
+        "path": "v2.waistDefinition",
+        "op": "eq",
+        "value": "negative"
+      },
+      "unless": null,
+      "explanation_ro": "Linia taliei confirmată nu susține direcția cerută.",
+      "tip_ro": "Încearcă un top mai scurt sau un tuck, dacă este confortabil.",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "P04"
+    },
+    {
+      "id": "FK2-PT04-POS",
+      "group": "focus",
+      "exclusive_family": "pattern_mix",
+      "delta": 0.025,
+      "when": {
+        "path": "v2.matchingSet",
+        "op": "eq",
+        "value": "positive"
+      },
+      "unless": null,
+      "explanation_ro": "Piesele desemnate aparțin aceluiași set confirmat.",
+      "tip_ro": "Tratează setul ca un singur motiv vizual.",
+      "source_ids": [
+        "R-PRINT",
+        "S10"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "PT04"
+    },
+    {
+      "id": "FK2-PT04-NEG",
+      "group": "focus",
+      "exclusive_family": "pattern_mix",
+      "delta": -0.025,
+      "when": {
+        "path": "v2.matchingSet",
+        "op": "eq",
+        "value": "negative"
+      },
+      "unless": null,
+      "explanation_ro": "Piesele desemnate provin din seturi diferite confirmate.",
+      "tip_ro": "Alege componentele setului dorit sau schimbă intenția.",
+      "source_ids": [
+        "R-PRINT",
+        "S10"
+      ],
+      "evidence_type": "engineering_hypothesis_from_research_pack",
+      "missing_policy": "skip_if_unknown",
+      "weight_status": "uncalibrated_prior",
+      "origin_rule": "PT04"
+    }
+  ]
+}

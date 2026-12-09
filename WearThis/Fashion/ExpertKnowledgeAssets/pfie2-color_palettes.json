@@ -1,0 +1,1719 @@
+{
+  "version": "0.1.0",
+  "status": "illustrative_unvalidated",
+  "color_space": "sRGB D65; Lab D65 via standard sRGB transfer and reference white; not garment color measurements",
+  "swatches": [
+    {
+      "id": "ivory",
+      "srgb_hex": "#F3E9D5",
+      "lab_d65": [
+        92.636,
+        0.082,
+        10.927
+      ]
+    },
+    {
+      "id": "cream",
+      "srgb_hex": "#EDE1C6",
+      "lab_d65": [
+        89.828,
+        -0.273,
+        14.688
+      ]
+    },
+    {
+      "id": "white",
+      "srgb_hex": "#F6F5F1",
+      "lab_d65": [
+        96.512,
+        -0.366,
+        2.038
+      ]
+    },
+    {
+      "id": "black",
+      "srgb_hex": "#242326",
+      "lab_d65": [
+        13.926,
+        1.21,
+        -1.836
+      ]
+    },
+    {
+      "id": "charcoal",
+      "srgb_hex": "#44454A",
+      "lab_d65": [
+        29.361,
+        0.736,
+        -3.147
+      ]
+    },
+    {
+      "id": "gray",
+      "srgb_hex": "#939597",
+      "lab_d65": [
+        61.596,
+        -0.332,
+        -1.307
+      ]
+    },
+    {
+      "id": "stone",
+      "srgb_hex": "#B9B2A5",
+      "lab_d65": [
+        72.808,
+        0.207,
+        7.527
+      ]
+    },
+    {
+      "id": "taupe",
+      "srgb_hex": "#9B897B",
+      "lab_d65": [
+        58.312,
+        4.425,
+        9.991
+      ]
+    },
+    {
+      "id": "camel",
+      "srgb_hex": "#B68B58",
+      "lab_d65": [
+        60.885,
+        10.115,
+        33.436
+      ]
+    },
+    {
+      "id": "chocolate",
+      "srgb_hex": "#56382D",
+      "lab_d65": [
+        26.725,
+        11.846,
+        12.3
+      ]
+    },
+    {
+      "id": "espresso",
+      "srgb_hex": "#382C27",
+      "lab_d65": [
+        19.177,
+        4.575,
+        5.326
+      ]
+    },
+    {
+      "id": "beige",
+      "srgb_hex": "#D5C2A4",
+      "lab_d65": [
+        79.278,
+        1.983,
+        17.542
+      ]
+    },
+    {
+      "id": "sand",
+      "srgb_hex": "#C9AE8B",
+      "lab_d65": [
+        72.598,
+        4.562,
+        21.596
+      ]
+    },
+    {
+      "id": "navy",
+      "srgb_hex": "#263750",
+      "lab_d65": [
+        22.735,
+        1.156,
+        -17.386
+      ]
+    },
+    {
+      "id": "denim",
+      "srgb_hex": "#55799A",
+      "lab_d65": [
+        49.421,
+        -3.546,
+        -21.769
+      ]
+    },
+    {
+      "id": "sky",
+      "srgb_hex": "#A7C9DD",
+      "lab_d65": [
+        79.161,
+        -6.897,
+        -13.668
+      ]
+    },
+    {
+      "id": "cobalt",
+      "srgb_hex": "#2854B3",
+      "lab_d65": [
+        37.923,
+        19.648,
+        -54.821
+      ]
+    },
+    {
+      "id": "teal",
+      "srgb_hex": "#397D80",
+      "lab_d65": [
+        48.379,
+        -20.438,
+        -8.177
+      ]
+    },
+    {
+      "id": "petrol",
+      "srgb_hex": "#285D65",
+      "lab_d65": [
+        36.402,
+        -14.925,
+        -9.902
+      ]
+    },
+    {
+      "id": "forest",
+      "srgb_hex": "#325545",
+      "lab_d65": [
+        33.145,
+        -16.837,
+        5.384
+      ]
+    },
+    {
+      "id": "olive",
+      "srgb_hex": "#707548",
+      "lab_d65": [
+        47.797,
+        -9.597,
+        24.212
+      ]
+    },
+    {
+      "id": "sage",
+      "srgb_hex": "#9BAA8B",
+      "lab_d65": [
+        67.711,
+        -11.001,
+        14.246
+      ]
+    },
+    {
+      "id": "moss",
+      "srgb_hex": "#5E6948",
+      "lab_d65": [
+        42.689,
+        -10.515,
+        17.217
+      ]
+    },
+    {
+      "id": "mint",
+      "srgb_hex": "#A7C8B2",
+      "lab_d65": [
+        77.72,
+        -15.353,
+        7.348
+      ]
+    },
+    {
+      "id": "lime",
+      "srgb_hex": "#A8BF49",
+      "lab_d65": [
+        73.589,
+        -24.457,
+        55.234
+      ]
+    },
+    {
+      "id": "burgundy",
+      "srgb_hex": "#713448",
+      "lab_d65": [
+        30.486,
+        29.272,
+        0.461
+      ]
+    },
+    {
+      "id": "wine",
+      "srgb_hex": "#8C4354",
+      "lab_d65": [
+        38.254,
+        32.839,
+        4.523
+      ]
+    },
+    {
+      "id": "red",
+      "srgb_hex": "#BA323B",
+      "lab_d65": [
+        42.823,
+        54.295,
+        27.551
+      ]
+    },
+    {
+      "id": "rust",
+      "srgb_hex": "#AE573A",
+      "lab_d65": [
+        47.136,
+        33.125,
+        32.852
+      ]
+    },
+    {
+      "id": "terracotta",
+      "srgb_hex": "#B76D52",
+      "lab_d65": [
+        53.617,
+        26.657,
+        27.574
+      ]
+    },
+    {
+      "id": "coral",
+      "srgb_hex": "#D77871",
+      "lab_d65": [
+        60.849,
+        36.204,
+        20.257
+      ]
+    },
+    {
+      "id": "blush",
+      "srgb_hex": "#DDA9AA",
+      "lab_d65": [
+        73.967,
+        19.209,
+        6.887
+      ]
+    },
+    {
+      "id": "rose",
+      "srgb_hex": "#BB778A",
+      "lab_d65": [
+        57.651,
+        29.205,
+        0.852
+      ]
+    },
+    {
+      "id": "pink",
+      "srgb_hex": "#DF7D9F",
+      "lab_d65": [
+        64.049,
+        41.823,
+        -1.321
+      ]
+    },
+    {
+      "id": "fuchsia",
+      "srgb_hex": "#C33980",
+      "lab_d65": [
+        47.092,
+        60.214,
+        -8.679
+      ]
+    },
+    {
+      "id": "plum",
+      "srgb_hex": "#69405F",
+      "lab_d65": [
+        32.912,
+        23.028,
+        -10.912
+      ]
+    },
+    {
+      "id": "lavender",
+      "srgb_hex": "#B4A5D1",
+      "lab_d65": [
+        70.328,
+        14.053,
+        -20.385
+      ]
+    },
+    {
+      "id": "violet",
+      "srgb_hex": "#7558A0",
+      "lab_d65": [
+        43.211,
+        27.427,
+        -34.803
+      ]
+    },
+    {
+      "id": "mustard",
+      "srgb_hex": "#BA963D",
+      "lab_d65": [
+        63.828,
+        3.749,
+        50.452
+      ]
+    },
+    {
+      "id": "butter",
+      "srgb_hex": "#EBD993",
+      "lab_d65": [
+        86.7,
+        -3.649,
+        36.749
+      ]
+    },
+    {
+      "id": "ochre",
+      "srgb_hex": "#AF853F",
+      "lab_d65": [
+        58.273,
+        8.4,
+        43.093
+      ]
+    },
+    {
+      "id": "orange",
+      "srgb_hex": "#D67639",
+      "lab_d65": [
+        59.482,
+        32.863,
+        48.716
+      ]
+    },
+    {
+      "id": "silver",
+      "srgb_hex": "#B8BCC3",
+      "lab_d65": [
+        76.129,
+        -0.046,
+        -4.008
+      ]
+    },
+    {
+      "id": "gold",
+      "srgb_hex": "#B99A57",
+      "lab_d65": [
+        65.054,
+        3.059,
+        39.173
+      ]
+    }
+  ],
+  "palettes": [
+    {
+      "id": "PAL-01",
+      "strategy": "tonal",
+      "anchor_swatches": [
+        "olive",
+        "moss",
+        "sage"
+      ],
+      "support_swatches": [
+        "taupe",
+        "cream"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "minimalist",
+        "utility"
+      ],
+      "example": "Olive trousers, sage shirt, moss knit; taupe footwear.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-02",
+      "strategy": "tonal",
+      "anchor_swatches": [
+        "navy",
+        "denim",
+        "sky"
+      ],
+      "support_swatches": [
+        "white"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "classic",
+        "minimalist"
+      ],
+      "example": "Navy trousers, sky shirt, denim jacket.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-03",
+      "strategy": "tonal",
+      "anchor_swatches": [
+        "chocolate",
+        "espresso",
+        "camel"
+      ],
+      "support_swatches": [
+        "ivory"
+      ],
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "style_affinities": [
+        "classic",
+        "minimalist"
+      ],
+      "example": "Chocolate trousers, camel knit, espresso shoes.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-04",
+      "strategy": "tonal",
+      "anchor_swatches": [
+        "cream",
+        "beige",
+        "stone"
+      ],
+      "support_swatches": [
+        "taupe"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "minimalist",
+        "classic"
+      ],
+      "example": "Cream knit, stone trousers, beige coat.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-05",
+      "strategy": "tonal",
+      "anchor_swatches": [
+        "burgundy",
+        "wine",
+        "rose"
+      ],
+      "support_swatches": [
+        "charcoal"
+      ],
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "style_affinities": [
+        "romantic",
+        "evening"
+      ],
+      "example": "Burgundy skirt, wine knit, rose scarf.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-06",
+      "strategy": "tonal",
+      "anchor_swatches": [
+        "plum",
+        "violet",
+        "lavender"
+      ],
+      "support_swatches": [
+        "gray"
+      ],
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "style_affinities": [
+        "romantic",
+        "eclectic"
+      ],
+      "example": "Plum skirt, lavender blouse, violet scarf.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-07",
+      "strategy": "tonal",
+      "anchor_swatches": [
+        "charcoal",
+        "gray",
+        "silver"
+      ],
+      "support_swatches": [
+        "black"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "minimalist",
+        "evening"
+      ],
+      "example": "Charcoal trousers, gray knit, silver accessory.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-08",
+      "strategy": "tonal",
+      "anchor_swatches": [
+        "teal",
+        "petrol",
+        "sky"
+      ],
+      "support_swatches": [
+        "navy"
+      ],
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "style_affinities": [
+        "scandi",
+        "classic"
+      ],
+      "example": "Petrol trousers, teal knit, pale blue detail.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-09",
+      "strategy": "analogous",
+      "anchor_swatches": [
+        "forest",
+        "teal",
+        "petrol"
+      ],
+      "support_swatches": [
+        "stone"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "classic",
+        "scandi"
+      ],
+      "example": "Forest knit, petrol trousers, stone loafers.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-10",
+      "strategy": "analogous",
+      "anchor_swatches": [
+        "sage",
+        "olive",
+        "lime"
+      ],
+      "support_swatches": [
+        "cream"
+      ],
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "style_affinities": [
+        "scandi",
+        "utility"
+      ],
+      "example": "Sage shirt, olive trousers, lime bag.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-11",
+      "strategy": "analogous",
+      "anchor_swatches": [
+        "burgundy",
+        "plum",
+        "rose"
+      ],
+      "support_swatches": [
+        "taupe"
+      ],
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "style_affinities": [
+        "romantic",
+        "evening"
+      ],
+      "example": "Burgundy dress, plum scarf, rose accessory.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-12",
+      "strategy": "analogous",
+      "anchor_swatches": [
+        "rust",
+        "terracotta",
+        "coral"
+      ],
+      "support_swatches": [
+        "sand"
+      ],
+      "seasons": [
+        "summer",
+        "autumn"
+      ],
+      "style_affinities": [
+        "bohemian",
+        "resort"
+      ],
+      "example": "Rust trousers, coral shirt, sand sandals.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-13",
+      "strategy": "analogous",
+      "anchor_swatches": [
+        "mustard",
+        "ochre",
+        "orange"
+      ],
+      "support_swatches": [
+        "cream"
+      ],
+      "seasons": [
+        "autumn"
+      ],
+      "style_affinities": [
+        "eclectic",
+        "bohemian"
+      ],
+      "example": "Ochre trousers, mustard knit, orange detail.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-14",
+      "strategy": "analogous",
+      "anchor_swatches": [
+        "sky",
+        "denim",
+        "lavender"
+      ],
+      "support_swatches": [
+        "gray"
+      ],
+      "seasons": [
+        "spring"
+      ],
+      "style_affinities": [
+        "romantic",
+        "scandi"
+      ],
+      "example": "Denim skirt, lavender top, sky accessory.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-15",
+      "strategy": "analogous",
+      "anchor_swatches": [
+        "red",
+        "coral",
+        "pink"
+      ],
+      "support_swatches": [
+        "ivory"
+      ],
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "style_affinities": [
+        "maximalist",
+        "romantic"
+      ],
+      "example": "Red skirt, coral blouse, pink accent.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-16",
+      "strategy": "complementary",
+      "anchor_swatches": [
+        "navy",
+        "rust"
+      ],
+      "support_swatches": [
+        "cream",
+        "camel"
+      ],
+      "seasons": [
+        "autumn",
+        "all"
+      ],
+      "style_affinities": [
+        "classic",
+        "relaxed_tailoring"
+      ],
+      "example": "Navy blazer, cream shirt, rust scarf.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-17",
+      "strategy": "complementary",
+      "anchor_swatches": [
+        "forest",
+        "burgundy"
+      ],
+      "support_swatches": [
+        "taupe"
+      ],
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "style_affinities": [
+        "classic",
+        "eclectic"
+      ],
+      "example": "Forest trousers, burgundy knit, taupe shoes.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-18",
+      "strategy": "complementary",
+      "anchor_swatches": [
+        "plum",
+        "mustard"
+      ],
+      "support_swatches": [
+        "gray"
+      ],
+      "seasons": [
+        "autumn"
+      ],
+      "style_affinities": [
+        "eclectic",
+        "maximalist"
+      ],
+      "example": "Plum skirt, gray top, mustard bag.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-19",
+      "strategy": "complementary",
+      "anchor_swatches": [
+        "cobalt",
+        "orange"
+      ],
+      "support_swatches": [
+        "white"
+      ],
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "style_affinities": [
+        "maximalist",
+        "scandi"
+      ],
+      "example": "Cobalt trousers, white tee, orange bag.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-20",
+      "strategy": "complementary",
+      "anchor_swatches": [
+        "teal",
+        "terracotta"
+      ],
+      "support_swatches": [
+        "cream"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "bohemian",
+        "eclectic"
+      ],
+      "example": "Teal blouse, terracotta skirt, cream shoes.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-21",
+      "strategy": "complementary",
+      "anchor_swatches": [
+        "olive",
+        "rose"
+      ],
+      "support_swatches": [
+        "ivory"
+      ],
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "style_affinities": [
+        "romantic",
+        "utility"
+      ],
+      "example": "Olive trousers, rose blouse, ivory flats.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-22",
+      "strategy": "complementary",
+      "anchor_swatches": [
+        "lavender",
+        "butter"
+      ],
+      "support_swatches": [
+        "white"
+      ],
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "style_affinities": [
+        "romantic",
+        "scandi"
+      ],
+      "example": "Lavender skirt, butter knit, white flats.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-23",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "red"
+      ],
+      "support_swatches": [
+        "navy",
+        "white",
+        "gray"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "classic",
+        "preppy"
+      ],
+      "example": "Navy trousers, white shirt, red shoes.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-24",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "cobalt"
+      ],
+      "support_swatches": [
+        "cream",
+        "camel",
+        "navy"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "classic",
+        "eclectic"
+      ],
+      "example": "Camel coat, cream knit, cobalt bag.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-25",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "fuchsia"
+      ],
+      "support_swatches": [
+        "charcoal",
+        "black",
+        "gray"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "edgy",
+        "eclectic"
+      ],
+      "example": "Charcoal suit, fuchsia top.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-26",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "mustard"
+      ],
+      "support_swatches": [
+        "navy",
+        "ivory",
+        "denim"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "preppy",
+        "classic"
+      ],
+      "example": "Navy skirt, ivory shirt, mustard cardigan.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-27",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "forest"
+      ],
+      "support_swatches": [
+        "cream",
+        "beige",
+        "espresso"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "classic",
+        "minimalist"
+      ],
+      "example": "Beige trousers, forest knit, espresso shoes.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-28",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "burgundy"
+      ],
+      "support_swatches": [
+        "gray",
+        "charcoal",
+        "cream"
+      ],
+      "seasons": [
+        "autumn",
+        "winter"
+      ],
+      "style_affinities": [
+        "classic",
+        "evening"
+      ],
+      "example": "Gray suit, cream blouse, burgundy bag.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-29",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "coral"
+      ],
+      "support_swatches": [
+        "sand",
+        "white",
+        "denim"
+      ],
+      "seasons": [
+        "summer"
+      ],
+      "style_affinities": [
+        "resort",
+        "classic"
+      ],
+      "example": "White shirt, denim skirt, coral sandals.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-30",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "lime"
+      ],
+      "support_swatches": [
+        "charcoal",
+        "white",
+        "black"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "streetwear",
+        "scandi"
+      ],
+      "example": "Charcoal pants, white tee, lime trainers.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-31",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "lavender"
+      ],
+      "support_swatches": [
+        "stone",
+        "gray",
+        "white"
+      ],
+      "seasons": [
+        "spring"
+      ],
+      "style_affinities": [
+        "romantic",
+        "minimalist"
+      ],
+      "example": "Stone trousers, lavender knit, white shoes.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-32",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "teal"
+      ],
+      "support_swatches": [
+        "navy",
+        "cream",
+        "taupe"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "classic",
+        "bohemian"
+      ],
+      "example": "Navy trousers, cream shirt, teal scarf.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-33",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "rust"
+      ],
+      "support_swatches": [
+        "olive",
+        "cream",
+        "chocolate"
+      ],
+      "seasons": [
+        "autumn"
+      ],
+      "style_affinities": [
+        "utility",
+        "bohemian"
+      ],
+      "example": "Olive pants, cream tee, rust jacket.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-34",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "pink"
+      ],
+      "support_swatches": [
+        "camel",
+        "cream",
+        "chocolate"
+      ],
+      "seasons": [
+        "spring",
+        "autumn"
+      ],
+      "style_affinities": [
+        "romantic",
+        "classic"
+      ],
+      "example": "Camel trousers, pink blouse, chocolate shoes.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-35",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "gold"
+      ],
+      "support_swatches": [
+        "black",
+        "ivory",
+        "espresso"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "evening",
+        "minimalist"
+      ],
+      "example": "Black dress, gold accessory, espresso shoes.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-36",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "silver"
+      ],
+      "support_swatches": [
+        "charcoal",
+        "white",
+        "navy"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "evening",
+        "edgy"
+      ],
+      "example": "Navy dress, silver shoes, charcoal coat.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-37",
+      "strategy": "multicolor",
+      "anchor_swatches": [
+        "cobalt",
+        "red",
+        "butter"
+      ],
+      "support_swatches": [
+        "white"
+      ],
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "style_affinities": [
+        "maximalist",
+        "eclectic"
+      ],
+      "example": "Cobalt skirt, butter blouse, red bag.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-38",
+      "strategy": "multicolor",
+      "anchor_swatches": [
+        "forest",
+        "plum",
+        "ochre"
+      ],
+      "support_swatches": [
+        "cream"
+      ],
+      "seasons": [
+        "autumn"
+      ],
+      "style_affinities": [
+        "maximalist",
+        "bohemian"
+      ],
+      "example": "Forest coat, plum skirt, ochre scarf.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-39",
+      "strategy": "multicolor",
+      "anchor_swatches": [
+        "teal",
+        "coral",
+        "butter"
+      ],
+      "support_swatches": [
+        "sand"
+      ],
+      "seasons": [
+        "summer"
+      ],
+      "style_affinities": [
+        "resort",
+        "eclectic"
+      ],
+      "example": "Teal trousers, coral top, butter detail.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-40",
+      "strategy": "multicolor",
+      "anchor_swatches": [
+        "lavender",
+        "sage",
+        "blush"
+      ],
+      "support_swatches": [
+        "white"
+      ],
+      "seasons": [
+        "spring"
+      ],
+      "style_affinities": [
+        "romantic",
+        "scandi"
+      ],
+      "example": "Sage skirt, blush top, lavender bag.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-41",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "navy"
+      ],
+      "support_swatches": [
+        "camel",
+        "ivory",
+        "chocolate"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "classic",
+        "relaxed_tailoring"
+      ],
+      "example": "Camel coat, navy trousers, ivory blouse.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-42",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "olive"
+      ],
+      "support_swatches": [
+        "black",
+        "cream",
+        "taupe"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "utility",
+        "minimalist"
+      ],
+      "example": "Olive trousers, cream top, black boots.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-43",
+      "strategy": "tonal",
+      "anchor_swatches": [
+        "espresso",
+        "chocolate",
+        "taupe"
+      ],
+      "support_swatches": [
+        "cream"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "minimalist",
+        "classic"
+      ],
+      "example": "Espresso skirt, taupe knit, chocolate shoes.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-44",
+      "strategy": "tonal",
+      "anchor_swatches": [
+        "red",
+        "wine",
+        "burgundy"
+      ],
+      "support_swatches": [
+        "ivory"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "evening",
+        "maximalist"
+      ],
+      "example": "Wine trousers, red blouse, burgundy shoes.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-45",
+      "strategy": "analogous",
+      "anchor_swatches": [
+        "mint",
+        "sage",
+        "teal"
+      ],
+      "support_swatches": [
+        "cream"
+      ],
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "style_affinities": [
+        "resort",
+        "romantic"
+      ],
+      "example": "Mint shirt, sage skirt, teal accessory.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-46",
+      "strategy": "complementary",
+      "anchor_swatches": [
+        "pink",
+        "forest"
+      ],
+      "support_swatches": [
+        "cream"
+      ],
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "style_affinities": [
+        "romantic",
+        "eclectic"
+      ],
+      "example": "Pink top, forest trousers, cream flats.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-47",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "sky"
+      ],
+      "support_swatches": [
+        "espresso",
+        "cream",
+        "stone"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "classic",
+        "scandi"
+      ],
+      "example": "Sky shirt, espresso trousers, stone coat.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    },
+    {
+      "id": "PAL-48",
+      "strategy": "neutral_accent",
+      "anchor_swatches": [
+        "red"
+      ],
+      "support_swatches": [
+        "black",
+        "white",
+        "charcoal"
+      ],
+      "seasons": [
+        "all"
+      ],
+      "style_affinities": [
+        "edgy",
+        "classic"
+      ],
+      "example": "Black skirt, white top, red accessory.",
+      "role_policy": "For neutral_accent, support colors usually occupy larger surfaces and anchor is focal; for other strategies choose one or more dominant anchors, adapt to chosen intent; no fixed ratios.",
+      "substitution": "Use approximate perceptual matches rather than string equality; do not infer missing hue or guarantee coordination from names alone.",
+      "source_ids": [
+        "S04",
+        "R-ADOBE"
+      ],
+      "evidence_scope": "original illustrative palette; not a validated color-wheel classification or human rating"
+    }
+  ],
+  "notes": [
+    "Named colors are arbitrary representative anchors. Do not equate exact swatch values to garment color labels.",
+    "Some palette labels are editorial color relationships (not exact Lab angular relationships); verify using the desired color-wheel model.",
+    "Season tags are aesthetic suggestions, never hard climate rules.",
+    "No skin-tone matching or fixed three-color maximum."
+  ]
+}

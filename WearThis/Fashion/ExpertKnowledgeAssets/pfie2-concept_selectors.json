@@ -1,0 +1,1213 @@
+{
+  "version": "2.0",
+  "selectors": {
+    "a_line_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "ankle_boots": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": "ankleBoots",
+      "requires_verified_concept": false
+    },
+    "athletic_tee": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "backpack": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "baggy_jeans": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "ballet_flats": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": "balletFlats",
+      "requires_verified_concept": false
+    },
+    "base_layer": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "beanie": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "belt": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": "belt",
+      "requires_verified_concept": false
+    },
+    "biker_jacket": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "blazer": {
+      "canonical_roles": [
+        "midLayer"
+      ],
+      "exact_subtype": "blazer",
+      "requires_verified_concept": false
+    },
+    "blouse": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": "blouse",
+      "requires_verified_concept": false
+    },
+    "boat_shoes": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "bomber": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "bow_tie": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "boxy_shirt": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "button_down": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "cap": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "cardigan": {
+      "canonical_roles": [
+        "midLayer",
+        "outerwear"
+      ],
+      "exact_subtype": "cardigan",
+      "requires_verified_concept": false
+    },
+    "cargo_shorts": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "cargo_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "chelsea_boots": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "chino_shorts": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "chinos": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": "chinos",
+      "requires_verified_concept": false
+    },
+    "chunky_boots": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "chunky_knit": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "chunky_sneakers": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "clean_sneakers": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "clutch": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "cocktail_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "column_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "cover_up": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "crossbody_bag": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "dark_jeans": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "denim_jacket": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "denim_shorts": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "derby_shoes": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "dress_coat": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "dress_flats": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "dress_sandals": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "dress_shirt": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": "dressShirt",
+      "requires_verified_concept": false
+    },
+    "dressy_blouse": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "dressy_jumpsuit": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "embroidered_blouse": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "espadrilles": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "evening_gown": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "field_jacket": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "fine_knit": {
+      "canonical_roles": [
+        "midLayer",
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "fitted_knit": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "flannel_shirt": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "flare_jeans": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "flat_sandals": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "fleece": {
+      "canonical_roles": [
+        "midLayer"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "flip_flops": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "floral_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "floral_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "flowing_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": "flowySkirt",
+      "requires_verified_concept": false
+    },
+    "formal_shirt": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "gloves": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "graphic_tee": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "henley": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "hoodie": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": "hoodie",
+      "requires_verified_concept": false
+    },
+    "insulated_coat": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "insulated_jacket": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "insulating_knit": {
+      "canonical_roles": [
+        "midLayer"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "jewelry": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": "jewelry",
+      "requires_verified_concept": false
+    },
+    "joggers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "kitten_heels": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "knit_top": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "lace_blouse": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "lace_up_boots": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "leather_look_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "leather_look_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "leggings": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": "leggings",
+      "requires_verified_concept": false
+    },
+    "lightweight_blazer": {
+      "canonical_roles": [
+        "midLayer"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "lightweight_blouse": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "lightweight_jacket": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "lightweight_shirt": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "lightweight_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "linen_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "linen_shirt": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "linen_shorts": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "linen_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "loafers": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": "loafers",
+      "requires_verified_concept": false
+    },
+    "long_coat": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "long_sleeve_maxi_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "longline_shirt": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "loose_blouse": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "loose_shirt": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "maxi_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "maxi_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "midi_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "midi_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "occasion_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "outdoor_boots": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "outdoor_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "overshirt": {
+      "canonical_roles": [
+        "midLayer",
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "oversized_tee": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "oxfords": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "palazzo_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "patent_dress_shoes": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "patterned_shirt": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "patterned_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "peasant_blouse": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "pencil_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "plain_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "plain_knit": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "plain_tee": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "pleated_shorts": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "pleated_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": "pleatedSkirt",
+      "requires_verified_concept": false
+    },
+    "polo": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": "polo",
+      "requires_verified_concept": false
+    },
+    "printed_blouse": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "printed_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "printed_maxi_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "printed_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "printed_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "puffer": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": "pufferJacket",
+      "requires_verified_concept": false
+    },
+    "pumps": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "ruffle_blouse": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "running_shoes": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "satin_blouse": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "satin_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "scarf": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": "scarf",
+      "requires_verified_concept": false
+    },
+    "sheath_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "shirt_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "shorts": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": "shorts",
+      "requires_verified_concept": false
+    },
+    "skate_shoes": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "slip_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "small_bag": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "smock_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "sneakers": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": "sneakers",
+      "requires_verified_concept": false
+    },
+    "socks": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "sports_tank": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "statement_bag": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "statement_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "statement_jacket": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "statement_shoes": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "statement_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "statement_top": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "straight_jeans": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "straight_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "striped_top": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "structured_bag": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "suede_jacket": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "suit_jacket": {
+      "canonical_roles": [
+        "midLayer"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "suit_skirt": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "suit_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "sun_hat": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "sweater_vest": {
+      "canonical_roles": [
+        "midLayer"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "sweatshirt": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "tailored_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": "tailoredTrousers",
+      "requires_verified_concept": false
+    },
+    "tank": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "tie": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "tiered_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "tote_bag": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "track_pants": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "trainers": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "training_shoes": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "training_shorts": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "trench_coat": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": "trenchCoat",
+      "requires_verified_concept": false
+    },
+    "turtleneck": {
+      "canonical_roles": [
+        "top"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "tuxedo_jacket": {
+      "canonical_roles": [
+        "midLayer"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "tuxedo_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "unstructured_blazer": {
+      "canonical_roles": [
+        "midLayer"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "utility_jumpsuit": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "walking_shoes": {
+      "canonical_roles": [
+        "footwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "weather_shell": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "wide_leg_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": "wideLegTrousers",
+      "requires_verified_concept": false
+    },
+    "wool_coat": {
+      "canonical_roles": [
+        "outerwear"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "wool_trousers": {
+      "canonical_roles": [
+        "bottom"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "woven_bag": {
+      "canonical_roles": [
+        "accessory"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    },
+    "wrap_dress": {
+      "canonical_roles": [
+        "onePiece"
+      ],
+      "exact_subtype": null,
+      "requires_verified_concept": true
+    }
+  },
+  "policy": "Exact subtype only where equivalent; other concepts require explicit verified concept ID and role. Never infer narrower attributes from subtype."
+}

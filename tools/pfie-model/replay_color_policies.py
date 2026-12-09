@@ -104,6 +104,7 @@ def main():
         "FashionScoring.swift", "FashionTaste.swift", "GarmentAttributeDraft.swift", "GarmentCorrectionEngine.swift",
         "GarmentPhotoAssessment.swift", "RecommendationCache.swift", "TasteReplay.swift"
     )]
+    sources.extend(sorted((fashion / "ExpertKnowledge").glob("*.swift")))
     with tempfile.TemporaryDirectory(prefix="wearthis-color-replay-") as directory:
         binary = Path(directory) / "replay"
         runner = Path(__file__).with_suffix(".swift")

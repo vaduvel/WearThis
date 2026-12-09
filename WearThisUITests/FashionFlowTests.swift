@@ -2,6 +2,19 @@ import XCTest
 
 final class FashionFlowTests: XCTestCase {
 
+    @MainActor func testPFIEExpertShadowPreservesTodayOutfitAndAlternativeFlow() {
+        let app = launch("-wearthis-qa-seasonal-fixture", extra: ["-wearthis-pfie2-refiner-shadow"])
+        XCTAssertTrue(element("editorial-outfit-board", in: app).waitForExistence(timeout: 12))
+        let compare = app.buttons.matching(NSPredicate(format: "identifier IN %@",
+            ["today-alternatives", "today-find-alternatives"])).firstMatch
+        XCTAssertTrue(compare.waitForExistence(timeout: 7))
+        revealTodayAction(compare, in: app)
+        compare.tap()
+        XCTAssertTrue(app.navigationBars["Combinații"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons.matching(identifier: "today-choose-alternative").firstMatch.waitForExistence(timeout: 5))
+    }
+
+
     @MainActor func testComparisonWithLockedTrousersCannotRecordWear() {
         let app = launch("-wearthis-qa-seasonal-fixture")
         let quick = app.buttons["outfit-quick-adjustments"]
@@ -311,6 +324,25 @@ final class FashionFlowTests: XCTestCase {
             NSPredicate(format: "label CONTAINS[c] %@", "Fustă roșie fluidă")).firstMatch.exists)
     }
 
+    @MainActor func testPFIEExpertShadowWardrobeAnchorAndMissingFootwear() {
+        let args = ["-wearthis-pfie2-refiner-shadow"]
+        var app = launch("-wearthis-qa-anchor-fixture", extra: args)
+        buildOutfitFromRedSkirt(in: app)
+        XCTAssertTrue(app.buttons["wear-today"].waitForExistence(timeout: 12))
+        XCTAssertTrue(element("outfit-kept-summary", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'board-piece-'")).matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "Fustă roșie fluidă")).firstMatch.exists)
+        app.terminate()
+
+        app = launch("-wearthis-qa-anchor-sparse", extra: args)
+        buildOutfitFromRedSkirt(in: app, expectsToday: false)
+        let alert = app.alerts["Nu putem crea încă o ținută"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 8))
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "încălțăminte")).firstMatch.exists)
+        alert.buttons["Am înțeles"].tap()
+        XCTAssertTrue(app.navigationBars["Piesă din dulap"].exists)
+    }
+
     @MainActor func testWardrobeBuildOutfitWithOnlyASkirtExplainsWhatIsMissing() {
         let app = launch("-wearthis-qa-anchor-sparse")
         buildOutfitFromRedSkirt(in: app, expectsToday: false)
@@ -412,10 +444,10 @@ final class FashionFlowTests: XCTestCase {
         if adjust.value as? String != "Deschis" { adjust.tap() }
     }
 
-    @MainActor private func launch(_ fixture: String) -> XCUIApplication {
+    @MainActor private func launch(_ fixture: String, extra: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments += [fixture]
+        app.launchArguments += [fixture] + extra
         app.launch()
         return app
     }

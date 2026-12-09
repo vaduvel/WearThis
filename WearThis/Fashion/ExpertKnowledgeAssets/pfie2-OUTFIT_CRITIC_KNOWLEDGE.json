@@ -1,0 +1,498 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "id": "C01",
+      "title": "Competing focal pieces",
+      "when": [
+        {
+          "feature": "focal_piece_count",
+          "op": "gte",
+          "value": 2
+        },
+        {
+          "feature": "intent",
+          "op": "in",
+          "value": [
+            "minimalist",
+            "classic"
+          ]
+        }
+      ],
+      "unless": [
+        {
+          "feature": "intentional_complexity",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "severity": "medium",
+      "action": "remove_optional_focal",
+      "exceptions_or_alternative_explanations": "multiple dominant items may be intentional; no body judgment",
+      "source_ids": [
+        "S01"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C02",
+      "title": "Redundant indoor layer",
+      "when": [
+        {
+          "feature": "exposure",
+          "op": "eq",
+          "value": "indoor"
+        },
+        {
+          "feature": "optional_layer_count",
+          "op": "gte",
+          "value": 2
+        },
+        {
+          "feature": "thermal_need_extra_layer",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "unless": [
+        {
+          "feature": "user_requests_layer",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "severity": "medium",
+      "action": "remove_optional_layer",
+      "exceptions_or_alternative_explanations": "comfort preference may justify extra layers",
+      "source_ids": [
+        "LAYER",
+        "THERM"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C03",
+      "title": "Physical layer conflict",
+      "when": [
+        {
+          "feature": "layer_fit_conflict_verified",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "unless": [],
+      "severity": "high",
+      "action": "replace_outer_or_inner",
+      "exceptions_or_alternative_explanations": "only verified dimensions or wearer report; never infer fit",
+      "source_ids": [
+        "LAYER"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C04",
+      "title": "Footwear violates required dress code",
+      "when": [
+        {
+          "feature": "shoe_allowed_by_explicit_code",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "unless": [],
+      "severity": "high",
+      "action": "replace_shoe",
+      "exceptions_or_alternative_explanations": "dress code explicitly supplied",
+      "source_ids": [
+        "S09"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C05",
+      "title": "Unplanned contrast",
+      "when": [
+        {
+          "feature": "formality_gap",
+          "op": "gte",
+          "value": 2
+        },
+        {
+          "feature": "contrast_intent",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "unless": [
+        {
+          "feature": "dress_code",
+          "op": "eq",
+          "value": "casual"
+        }
+      ],
+      "severity": "low",
+      "action": "align_formality",
+      "exceptions_or_alternative_explanations": "high-low mix can be deliberate",
+      "source_ids": [
+        "SHOE"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C06",
+      "title": "Unverified rain protection",
+      "when": [
+        {
+          "feature": "rain",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "feature": "outdoor_exposure",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "feature": "rain_protection_verified",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "unless": [],
+      "severity": "medium",
+      "action": "offer_verified_rain_layer",
+      "exceptions_or_alternative_explanations": "unknown protection never treated as proven failure",
+      "source_ids": [
+        "LAYER"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C07",
+      "title": "Excess insulation reported",
+      "when": [
+        {
+          "feature": "wearer_reports_too_warm",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "unless": [],
+      "severity": "high",
+      "action": "remove_optional_layer",
+      "exceptions_or_alternative_explanations": "retain required coverage and user locks",
+      "source_ids": [
+        "THERM"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C08",
+      "title": "Insufficient insulation reported",
+      "when": [
+        {
+          "feature": "wearer_reports_too_cold",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "unless": [],
+      "severity": "high",
+      "action": "add_functional_layer",
+      "exceptions_or_alternative_explanations": "not a temperature guarantee",
+      "source_ids": [
+        "THERM"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C09",
+      "title": "Unplanned pattern competition",
+      "when": [
+        {
+          "feature": "dominant_pattern_count",
+          "op": "gte",
+          "value": 2
+        },
+        {
+          "feature": "shared_pattern_anchor",
+          "op": "eq",
+          "value": false
+        },
+        {
+          "feature": "intentional_complexity",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "unless": [],
+      "severity": "low",
+      "action": "replace_one_pattern",
+      "exceptions_or_alternative_explanations": "not a ban on pattern mixing",
+      "source_ids": [
+        "S04"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C10",
+      "title": "Color accent overload",
+      "when": [
+        {
+          "feature": "focal_color_count",
+          "op": "gte",
+          "value": 3
+        },
+        {
+          "feature": "intent",
+          "op": "in",
+          "value": [
+            "minimalist",
+            "classic"
+          ]
+        },
+        {
+          "feature": "intentional_complexity",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "unless": [],
+      "severity": "low",
+      "action": "remove_optional_focal",
+      "exceptions_or_alternative_explanations": "no penalty for maximalist or unknown visible area",
+      "source_ids": [
+        "GOLD",
+        "S04"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C11",
+      "title": "Excess visual volume for chosen intent",
+      "when": [
+        {
+          "feature": "top_volume",
+          "op": "eq",
+          "value": "high"
+        },
+        {
+          "feature": "bottom_volume",
+          "op": "eq",
+          "value": "high"
+        },
+        {
+          "feature": "intent",
+          "op": "eq",
+          "value": "defined_waist"
+        }
+      ],
+      "unless": [
+        {
+          "feature": "oversized_intent",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "severity": "low",
+      "action": "try_waist_definition",
+      "exceptions_or_alternative_explanations": "volume is garment-level not actual fit",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C12",
+      "title": "Redundant accessory",
+      "when": [
+        {
+          "feature": "optional_accessory_count",
+          "op": "gte",
+          "value": 2
+        },
+        {
+          "feature": "accessory_purpose_verified",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "unless": [
+        {
+          "feature": "intentional_complexity",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "severity": "low",
+      "action": "remove_optional_accessory",
+      "exceptions_or_alternative_explanations": "do not assume lack of purpose from missing metadata",
+      "source_ids": [
+        "S01"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C13",
+      "title": "Required garment unavailable",
+      "when": [
+        {
+          "feature": "all_garments_available",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "unless": [],
+      "severity": "high",
+      "action": "replace_unavailable",
+      "exceptions_or_alternative_explanations": "existing PFIE hard constraints take precedence",
+      "source_ids": [],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C14",
+      "title": "Coverage conflicts with user setting",
+      "when": [
+        {
+          "feature": "coverage_requirement_met",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "unless": [],
+      "severity": "high",
+      "action": "replace_for_coverage",
+      "exceptions_or_alternative_explanations": "only explicit user coverage preference",
+      "source_ids": [],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C15",
+      "title": "Walking comfort conflict",
+      "when": [
+        {
+          "feature": "long_walk",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "feature": "shoe_comfort_confirmed",
+          "op": "eq",
+          "value": false
+        }
+      ],
+      "unless": [],
+      "severity": "medium",
+      "action": "replace_shoe",
+      "exceptions_or_alternative_explanations": "no claims about comfort based on appearance",
+      "source_ids": [],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    },
+    {
+      "id": "C16",
+      "title": "No coherent requested style direction",
+      "when": [
+        {
+          "feature": "style_intent_supported",
+          "op": "eq",
+          "value": false
+        },
+        {
+          "feature": "style_intent_known",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "unless": [],
+      "severity": "low",
+      "action": "align_style",
+      "exceptions_or_alternative_explanations": "subjective; no universal aesthetic penalty",
+      "source_ids": [
+        "WORDS"
+      ],
+      "evidence": "original candidate heuristic or explicit practical constraint; not learned",
+      "support_count": null,
+      "conflict_count": null,
+      "missing_policy": "unknown; no suggestion",
+      "score_effect": 0,
+      "status": "diagnostic_shadow_only"
+    }
+  ],
+  "activation": "shadow diagnostic only; avoid double counting baseline",
+  "required_evidence": "explicit verified or high-confidence inputs; low confidence omitted"
+}

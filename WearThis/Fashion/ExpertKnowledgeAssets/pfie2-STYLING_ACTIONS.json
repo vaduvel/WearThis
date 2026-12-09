@@ -1,0 +1,310 @@
+{
+  "schema_version": 1,
+  "actions": [
+    {
+      "id": "A01",
+      "name": "Full tuck",
+      "roles": [
+        "top"
+      ],
+      "requires": {
+        "tuck_feasible": true,
+        "waist_accessible": true
+      },
+      "visual_effect": "clarify waist and clean vertical line",
+      "limitations": "avoid if bulky fabric or wearer dislikes",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A02",
+      "name": "Partial front tuck",
+      "roles": [
+        "top"
+      ],
+      "requires": {
+        "tuck_feasible": true,
+        "waist_accessible": true
+      },
+      "visual_effect": "partly define waist while preserving relaxed shape",
+      "limitations": "avoid if garment hem construction conflicts",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A03",
+      "name": "Wear untucked",
+      "roles": [
+        "top"
+      ],
+      "requires": {
+        "untucked_feasible": true
+      },
+      "visual_effect": "relaxed drape",
+      "limitations": "check coverage and desired hem",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A04",
+      "name": "Roll sleeves",
+      "roles": [
+        "top",
+        "midLayer"
+      ],
+      "requires": {
+        "sleeve_roll_feasible": true
+      },
+      "visual_effect": "expose wrist, relax styling",
+      "limitations": "not for rigid or tight sleeves",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A05",
+      "name": "Push sleeves",
+      "roles": [
+        "top",
+        "midLayer"
+      ],
+      "requires": {
+        "sleeve_push_feasible": true
+      },
+      "visual_effect": "shorten apparent sleeve line",
+      "limitations": "avoid constriction",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A06",
+      "name": "Wear jacket open",
+      "roles": [
+        "midLayer",
+        "outerwear"
+      ],
+      "requires": {
+        "jacket_open_feasible": true,
+        "thermal_need_closed": false
+      },
+      "visual_effect": "vertical opening exposes inner layer",
+      "limitations": "close if weather or comfort requires",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A07",
+      "name": "Wear jacket closed",
+      "roles": [
+        "midLayer",
+        "outerwear"
+      ],
+      "requires": {
+        "jacket_close_feasible": true
+      },
+      "visual_effect": "continuous outer shape",
+      "limitations": "do not promise warmth",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A08",
+      "name": "Wear cardigan open",
+      "roles": [
+        "midLayer"
+      ],
+      "requires": {
+        "cardigan_open_feasible": true,
+        "thermal_need_closed": false
+      },
+      "visual_effect": "visible inner layer",
+      "limitations": "check intended underlayer",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A09",
+      "name": "Wear cardigan buttoned",
+      "roles": [
+        "top",
+        "midLayer"
+      ],
+      "requires": {
+        "cardigan_button_feasible": true,
+        "coverage_requirement_met": true
+      },
+      "visual_effect": "continuous front shape",
+      "limitations": "not every cardigan can serve as top",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A10",
+      "name": "Define waist with owned belt",
+      "roles": [
+        "accessory",
+        "bottom"
+      ],
+      "requires": {
+        "belt_available": true,
+        "belt_compatible": true
+      },
+      "visual_effect": "waist emphasis",
+      "limitations": "optional; no body-shape assumptions",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [
+        "S01"
+      ],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A11",
+      "name": "Cuff trousers",
+      "roles": [
+        "bottom"
+      ],
+      "requires": {
+        "cuff_feasible": true
+      },
+      "visual_effect": "change hem break and shoe exposure",
+      "limitations": "not every hem or fabric permits cuff",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [
+        "S03"
+      ],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A12",
+      "name": "Drape removable layer",
+      "roles": [
+        "midLayer",
+        "outerwear"
+      ],
+      "requires": {
+        "drape_feasible": true,
+        "thermal_need_closed": false
+      },
+      "visual_effect": "relaxed styling accent",
+      "limitations": "avoid where mobility or safety compromised",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A13",
+      "name": "Show inner layer edge",
+      "roles": [
+        "top",
+        "midLayer"
+      ],
+      "requires": {
+        "layer_exposure_feasible": true
+      },
+      "visual_effect": "deliberate layer contrast",
+      "limitations": "avoid excess bulk",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A14",
+      "name": "Adjust scarf",
+      "roles": [
+        "accessory"
+      ],
+      "requires": {
+        "scarf_available": true,
+        "scarf_placement_feasible": true
+      },
+      "visual_effect": "change accent placement",
+      "limitations": "avoid snagging or tightness",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A15",
+      "name": "Remove optional accessory",
+      "roles": [
+        "accessory"
+      ],
+      "requires": {
+        "accessory_optional": true,
+        "accessory_locked": false
+      },
+      "visual_effect": "reduce visual complexity",
+      "limitations": "retain required or personally meaningful item",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [
+        "S01"
+      ],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    },
+    {
+      "id": "A16",
+      "name": "Add owned focal accessory",
+      "roles": [
+        "accessory"
+      ],
+      "requires": {
+        "statement_accessory_available": true,
+        "focal_piece_count_zero_verified": true
+      },
+      "visual_effect": "introduce focal point",
+      "limitations": "never require purchase",
+      "contexts": "respect selected occasion/weather/intent; optional suggestion only",
+      "source_ids": [
+        "S01"
+      ],
+      "evidence": "original styling hypothesis; sources support broad principle, not action-specific measured benefit",
+      "confidence": "uncalibrated",
+      "missing_policy": "do not suggest"
+    }
+  ],
+  "note": "Never automatically change garment data or claim actual fit."
+}

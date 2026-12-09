@@ -15,6 +15,7 @@ xcrun swiftc -O -swift-version 6 -module-name SmartImportEvaluation \
     WearThis/Fashion/FashionCLIPInput.swift WearThis/Fashion/FashionColor.swift \
     WearThis/Fashion/FashionCompatibility.swift WearThis/Fashion/FashionDomain.swift \
     WearThis/Fashion/FashionDrafts.swift WearThis/Fashion/FashionEnrichment.swift WearThis/Fashion/FashionFeatures.swift \
+    WearThis/Fashion/ExpertKnowledge/*.swift \
     WearThis/Fashion/FashionRecommendation.swift WearThis/Fashion/FashionScoring.swift WearThis/Fashion/FashionTaste.swift \
     WearThis/Fashion/GarmentAttributeDraft.swift WearThis/Fashion/GarmentCorrectionEngine.swift \
     WearThis/Fashion/GarmentPhotoAssessment.swift WearThis/Fashion/RecommendationCache.swift \

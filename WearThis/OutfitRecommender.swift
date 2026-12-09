@@ -7,23 +7,28 @@ struct OutfitRecommender: OutfitRecommending {
     let taste: TasteSnapshot
     var cache: RecommendationCache?
     var revision: UInt64 = 0
+    let expertMode: PFIEExpertMode
+    let expertPack: ExpertKnowledgePack?
 
     init(wardrobe: [Garment], profiles: [UUID: FashionImageProfile] = [:], wear: [WearRecord] = [], taste: TasteSnapshot = .empty,
-         cache: RecommendationCache? = nil, revision: UInt64 = 0) {
+         cache: RecommendationCache? = nil, revision: UInt64 = 0, expertMode: PFIEExpertMode = .launchMode, expertPack: ExpertKnowledgePack? = nil) {
         self.wardrobe = wardrobe
         self.profiles = profiles
         self.wear = wear
         self.taste = taste
         self.cache = cache
         self.revision = revision
+        self.expertMode = expertMode
+        self.expertPack = expertPack
     }
 
     private var pieces: [FashionPiece] { wardrobe.map { FashionPiece($0, profile: profiles[$0.id]) } }
 
     func recommend(_ request: RecommendationRequest) async -> RecommendationResult {
         guard !Task.isCancelled else { return .init(issue: .cancelled) }
-        let fingerprint = request.fingerprint(revision: revision)
-        if let result = await cache?.value(for: fingerprint), !Task.isCancelled { return result }
+        let baseKey = request.fingerprint(revision: revision)
+        let fingerprint = expertMode == .off ? baseKey : baseKey + ":" + expertMode.rawValue
+        if expertPack == nil, let result = await cache?.value(for: fingerprint), !Task.isCancelled { return result }
         let worker = Task.detached(priority: .userInitiated) { self.result(for: request) }
         var result = await withTaskCancellationHandler {
             await worker.value
@@ -32,12 +37,17 @@ struct OutfitRecommender: OutfitRecommending {
         }
         guard !Task.isCancelled else { return .init(issue: .cancelled) }
         result.inputFingerprint = fingerprint
-        await cache?.insert(result, for: fingerprint)
+        if expertPack == nil { await cache?.insert(result, for: fingerprint) }
         return result
     }
 
     func result(for request: RecommendationRequest) -> RecommendationResult {
-        FashionSearch(pieces: pieces, wear: wear, taste: taste, request: request).run()
+        let wardrobePieces = pieces
+        var result = FashionSearch(pieces: wardrobePieces, wear: wear, taste: taste, request: request).run()
+        if expertMode != .off, let pack = expertPack ?? ExpertKnowledgePack.bundled, !Task.isCancelled {
+            result.expertShadow = PFIEExpertExperiment(pack: pack).run(expertMode, result: result, pieces: wardrobePieces, profiles: profiles, taste: taste, request: request)
+        }
+        return result
     }
 
     func suggestions(

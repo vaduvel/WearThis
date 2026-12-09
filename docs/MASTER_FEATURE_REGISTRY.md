@@ -207,3 +207,7 @@ No billing activation, paid request, secret logging, or private photo publicatio
 
 
 **Beta 4 clarification (batch import):** the original photo-first Editorial grid remains. Ready pieces can be added without confirming usable color/subtype suggestions individually; guided review covers unresolved category, missing primary color, and possible duplicate. Existing local drafts and Marqo outputs are retained. The physical 4/12/24-photo acceptance gate still applies.
+
+## PFIE 2.0 expert shadow (isolated Private Beta experiment)
+
+- **WT-PFIE-EXPERT-01 — EXPERIMENTAL, not Private Beta accepted or commercially cleared.** From Private Beta `cf50a66`, integrate the owner-supplied baseline knowledge, critic, recipes and counterfactual refiner as a diagnostic-only shadow. Default flags off; no UI change, no network on ordinary outfit generation, no scoring contribution, no promotion of alternatives. See [integration and evidence scope](pfie/EXPERT_SHADOW_PILOT.md).

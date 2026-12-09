@@ -66,3 +66,7 @@ The owner selected **Marqo FashionSigLIP FP16 original + Semantic Color** as the
 | Signing and provisioning | Preserve Original, QA and Lab identities, installations and data | Separate authorized QA install first; recipient only via authorized distribution/entitlements | iOS rejected the isolated install at the free developer profile’s three-app cap. Protected app identity/version inventories matched; no Beta execution. Obtain authorized capacity without removing or overwriting a protected app. |
 
 `PFIE_EVALUATION`, all `-wearthis-qa-…` and Lab arguments remain test/research-only. Inspect `BetaDebug` separately from intended Release-like `Beta`; no diagnostic flag is required for the intended app.
+
+## PFIE 2.0 experimental diagnostics
+
+`-wearthis-pfie2-knowledge-shadow` and `-wearthis-pfie2-refiner-shadow` are debug-only launch arguments. Refiner shadow includes knowledge diagnostics. Off by default; neither flag applies a score or alters visible results. See [shadow pilot](pfie/EXPERT_SHADOW_PILOT.md).

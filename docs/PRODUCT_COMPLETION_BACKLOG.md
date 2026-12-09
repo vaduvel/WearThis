@@ -164,3 +164,9 @@ Source work may proceed with injected transports and anonymized fixtures. No add
 6. **P1 Visual and accessibility release pass; P2 optional work held.** No VoiceOver/Reduce Motion certification by screenshot, and no commercial readiness implication from private acceptance. Keep WeatherKit, Vinted connectivity, cloud synchronization, optional outfit enrichment and guided SAM research off. Provide authorized install/update path and independent Dot QA handoff; do not upload publicly or merge main.
 
 Historical finalized-device research: [d3b146e](AI_ENGINE_FINALIZATION.md). Numerical parity, targeted Studio checks and simulator thermal tests inform sequencing; they are not final Beta coverage.
+
+## PFIE 2.0 expert shadow
+
+| ID | Priority | Dependencies | Action and acceptance |
+| --- | --- | --- | --- |
+| WT-PFIE-EXPERT-01 | P1 | Existing PFIE, Fashion Taste | Validate default-versus-shadow identical visible rankings, matched eligible wardrobe and locks, unknown/conflicting evidence, actionable whole-outfit edits, offline simulator flow, ingredient provenance. Keep default off; hold ranked promotion for garment-disjoint blinded human benefit and approved physical QA. No distribution clearance inferred. |
