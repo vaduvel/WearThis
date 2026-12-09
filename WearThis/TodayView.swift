@@ -16,6 +16,7 @@ struct TodayView: View {
     @State private var choosingAnchor = false
     @State private var choosingWithAI = false
     @State private var showingHistory = false
+    @State private var showingFavoriteOutfits = false
     @State private var showingStarterImport = false
     @State private var date = CalendarDay.today
     @State private var message: String?
@@ -126,6 +127,12 @@ struct TodayView: View {
             StyleBuilderPicker(garments: store.availableGarments,
                                existingLocks: selection?.keptIDs ?? []) { ids, layering in
                 suggest(SuggestionAction(kept: ids, preserveOnFailure: true, intentionalLayering: layering))
+            }
+        }
+        .sheet(isPresented: $showingFavoriteOutfits) {
+            FavoriteOutfitsView { day in
+                showingFavoriteOutfits = false
+                openPlan(day)
             }
         }
         .sheet(isPresented: $showingHistory) {
@@ -305,6 +312,8 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top, spacing: 8) {
                     WearHeader(title: greeting, detail: "O ținută care se simte ca tine.", eyebrow: date.label.capitalizedFirst)
+                    WearCircleAction(symbol: "heart", label: "Ținute favorite") { showingFavoriteOutfits = true }
+                        .accessibilityIdentifier("today-favorite-outfits")
                     WearCircleAction(symbol: "clock", label: "Istoric") { showingHistory = true }
                         .accessibilityIdentifier("today-wear-history")
                 }

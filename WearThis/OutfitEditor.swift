@@ -8,6 +8,7 @@ struct OutfitEditor: View {
     var context: RecommendationContext?
     var comparison: Binding<Outfit?>?
     var editorialBoard = false
+    var allowsFavorite = true
 
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -80,6 +81,7 @@ struct OutfitEditor: View {
                 OutfitFeedback(outfit: selection.outfit, context: context)
             }
             if !editorialBoard { outfitAlternatives }
+            if allowsFavorite { OutfitFavoriteToggle(outfit: selection.outfit) }
             Text(store.wearSummary(for: selection.outfit).detail)
                 .font(.caption)
                 .foregroundStyle(WearStyle.secondary)

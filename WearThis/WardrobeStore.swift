@@ -10,6 +10,7 @@ struct WearThisData: Codable, Equatable {
     var todayChoice: PlannedLook?
     var recent: [Outfit] = []
     var wearHistory: [WearRecord] = []
+    var favoriteOutfits: [FavoriteOutfit] = []
     var fashionProfiles: [UUID: FashionImageProfile] = [:]
     var taste = TasteHistory()
     var classification = GarmentCorrectionHistory()
@@ -26,6 +27,7 @@ struct WearThisData: Codable, Equatable {
         todayChoice = try container.decodeIfPresent(PlannedLook.self, forKey: .todayChoice)
         recent = try container.decodeIfPresent([Outfit].self, forKey: .recent) ?? []
         fashionProfiles = try container.decodeIfPresent([UUID: FashionImageProfile].self, forKey: .fashionProfiles) ?? [:]
+        favoriteOutfits = try container.decodeIfPresent([FavoriteOutfit].self, forKey: .favoriteOutfits) ?? []
         taste = try container.decodeIfPresent(TasteHistory.self, forKey: .taste) ?? TasteHistory()
         classification = (try? container.decodeIfPresent(GarmentCorrectionHistory.self, forKey: .classification)) ?? .init()
         classification.recover(garments: garments)
@@ -223,6 +225,7 @@ final class WardrobeStore: TasteLearning {
         guard tasteHistory.enabled else { return }
         guard outfit.isComplete(in: garments) else { throw SelectionError.incomplete }
         var updated = data
+        if reason?.isContextual != true { Self.clearFavoriteTaste(for: outfit, in: &updated.taste) }
         updated.taste.setVote(vote, outfit: outfit, day: day, at: timestamp, features: tasteFeatures(outfit),
                              reason: reason, context: context.map(TasteFeedbackContext.init))
         if updated != data { try commit(updated) }

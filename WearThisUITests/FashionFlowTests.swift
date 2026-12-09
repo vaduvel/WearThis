@@ -130,6 +130,38 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertTrue(quick.waitForExistence(timeout: 5))
     }
 
+    @MainActor func testFavoriteOutfitSavesBrowsesAndRequiresExplicitWear() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        let toggle = app.buttons["outfit-toggle-favorite"]
+        revealTodayAction(toggle, in: app)
+        XCTAssertEqual(toggle.label, "Salvează ținuta la favorite")
+        toggle.tap()
+        XCTAssertEqual(toggle.label, "Scoate ținuta de la favorite")
+        XCTAssertFalse(element("wear-confirmed", in: app).exists)
+
+        let browse = app.buttons["today-favorite-outfits"]
+        revealTodayAction(browse, in: app)
+        browse.tap()
+        XCTAssertTrue(app.navigationBars["Ținute favorite"].waitForExistence(timeout: 5))
+        let favorite = app.buttons.matching(identifier: "favorite-outfit-row").firstMatch
+        XCTAssertTrue(favorite.waitForExistence(timeout: 5))
+        favorite.tap()
+        let wear = app.buttons["wear-today"]
+        scrollTo(wear, in: app)
+        XCTAssertTrue(wear.isHittable)
+        wear.tap()
+        XCTAssertTrue(element("wear-confirmed", in: app).waitForExistence(timeout: 5))
+
+        let remove = app.buttons["favorite-outfit-remove"]
+        scrollTo(remove, in: app)
+        XCTAssertTrue(remove.isHittable)
+        remove.tap()
+        let confirmRemove = app.sheets.buttons["Scoate de la favorite"]
+        XCTAssertTrue(confirmRemove.waitForExistence(timeout: 5))
+        confirmRemove.tap()
+        XCTAssertTrue(app.staticTexts["Nicio ținută favorită"].waitForExistence(timeout: 5))
+    }
+
     @MainActor func testCompactWearConfirmationStillAllowsUndo() {
         let app = launch("-wearthis-qa-seasonal-fixture")
         let wear = app.buttons["wear-today"]
