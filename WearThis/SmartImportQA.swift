@@ -17,6 +17,25 @@ enum SmartImportQA {
 
     static func sources() -> [GarmentImportSource] {
         let arguments = ProcessInfo.processInfo.arguments
+        // Explicit local-device QA only: load a bounded photo set from the
+        // app's temporary container. Never package personal photos in the app.
+        let inputPrefix = "-wearthis-taxonomy-qa-input="
+        if arguments.contains("-wearthis-taxonomy-qa-native-marqo"),
+           let input = arguments.first(where: { $0.hasPrefix(inputPrefix) }) {
+            guard let uuid = UUID(uuidString: String(input.dropFirst(inputPrefix.count))) else { return [] }
+            let directory = URL.temporaryDirectory.appending(path: "WearThisTaxonomyQA-\(uuid.uuidString)", directoryHint: .isDirectory)
+            let files = (try? FileManager.default.contentsOfDirectory(at: directory,
+                includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles])) ?? []
+            return files.filter { url in
+                guard ["jpg", "jpeg", "png", "heic"].contains(url.pathExtension.lowercased()),
+                      let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else { return false }
+                return values.isRegularFile == true && values.isSymbolicLink == false
+            }.sorted { $0.lastPathComponent < $1.lastPathComponent }.prefix(24).map { url in
+                GarmentImportSource {
+                    try await Task.detached(priority: .userInitiated) { try GarmentImages.prepare(at: url) }.value
+                }
+            }
+        }
         let bundled = (Bundle.main.urls(forResourcesWithExtension: "jpg", subdirectory: "SmartImport-QAFixtures") ?? [])
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         if !bundled.isEmpty {
