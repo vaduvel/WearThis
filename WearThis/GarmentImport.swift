@@ -142,7 +142,16 @@ struct GarmentImportEntry: Identifiable {
     var processing = false
     var allowDuplicate = false
     private(set) var betaReviewed = false
-    var requiresBetaReview: Bool { !betaReviewed && !draft.betaReviewFields.isEmpty }
+    // A close rank is not proof of an error. Ask only when the item identity
+    // is unclear or no primary color can be proposed, not on fine-grained ties.
+    var requiredBetaReviewFields: Set<GarmentAttribute> {
+        guard !betaReviewed, draft.assessment?.usesBetaPipeline == true else { return [] }
+        var result = Set<GarmentAttribute>()
+        if draft.betaReviewFields.contains(.category) { result.insert(.category) }
+        if draft.garment.color == .other && !draft.protects(.color) { result.insert(.color) }
+        return result
+    }
+    var requiresBetaReview: Bool { !requiredBetaReviewFields.isEmpty }
     fileprivate mutating func setBetaReviewed(_ value: Bool) { betaReviewed = value }
     fileprivate var source: GarmentImportSource?
 
@@ -326,11 +335,10 @@ final class GarmentImportBatch {
 
     func reviewReasons(_ entry: GarmentImportEntry) -> [GarmentImportReviewReason] {
         guard entry.photo != nil, !entry.failed, !entry.processing else { return [] }
-        let fields = entry.betaReviewed ? [] : entry.draft.betaReviewFields
+        let fields = entry.requiredBetaReviewFields
         var reasons: [GarmentImportReviewReason] = []
         if entry.category == .unknown || fields.contains(.category) { reasons.append(.category) }
         if fields.contains(.color) { reasons.append(.primaryColor) }
-        if fields.contains(.subtype) { reasons.append(.subtype) }
         if requiresDuplicateReview && !entry.allowDuplicate && isDuplicate(entry) { reasons.append(.duplicate) }
         return reasons
     }

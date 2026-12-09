@@ -81,6 +81,7 @@ struct WardrobeImportView: View {
                     }
                     .padding(WearStyle.gutter)
                 }
+                .contentMargins(.top, 8, for: .scrollContent)
                 .scrollDismissesKeyboard(.interactively)
                 footer
             }
@@ -88,6 +89,8 @@ struct WardrobeImportView: View {
             .background(WearStyle.editorialCanvas.ignoresSafeArea())
             .navigationTitle("Adaugă haine")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(WearStyle.editorialCanvas, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Închide", action: close)
@@ -321,7 +324,7 @@ struct WardrobeImportView: View {
     }
 
     private func betaRows(_ entries: [GarmentImportEntry]) -> some View {
-        LazyVStack(spacing: 8) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
             ForEach(entries, id: \.id) { entry in
                 let position = (batch.entries.firstIndex { $0.id == entry.id } ?? 0) + 1
                 Button {
@@ -332,31 +335,10 @@ struct WardrobeImportView: View {
                         editing = entry
                     }
                 } label: {
-                    HStack(spacing: 12) {
-                        if let image = entry.image {
-                            SmartImportPreview(url: image.thumbnail, label: "", fallbackURL: entry.photo?.original.thumbnail)
-                                .frame(width: 64, height: 72)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                                .accessibilityHidden(true)
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(entry.draft.garment.title).font(.headline)
-                            Text(entry.category.title).font(.subheadline)
-                            let reasons = reviewLabels(entry)
-                            Text((reasons.isEmpty ? [batchAccessibilityValue(entry)] : reasons).joined(separator: " · ")).font(.caption)
-                                .foregroundStyle(WearStyle.editorialSecondary)
-                        }
-                        Spacer(minLength: 4)
-                        Image(systemName: selectingRows ? (marked.contains(entry.id) ? "checkmark.circle.fill" : "circle") : "chevron.right")
-                            .accessibilityHidden(true)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                    .padding(12)
-                    .foregroundStyle(WearStyle.editorialInk)
-                    .background(WearStyle.editorialSurface, in: RoundedRectangle(cornerRadius: 16))
+                    entryTile(entry)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Poza \(position), \(entry.category.title)")
+                .accessibilityLabel("Poza \(position), \(entry.draft.garment.title)")
                 .accessibilityValue(batchAccessibilityValue(entry))
                 .accessibilityAddTraits(marked.contains(entry.id) ? .isSelected : [])
                 .accessibilityIdentifier("import-item-\(position)")
@@ -469,21 +451,22 @@ struct WardrobeImportView: View {
                 Text(entry.draft.garment.title)
                     .font(WearStyle.editorialTitle)
                     .foregroundStyle(WearStyle.editorialInk)
-                if betaImport && entry.photo != nil {
-                    let garment = entry.draft.garment
-                    Text(garment.category == .unknown ? "Categorie de ales" : garment.category.title)
-                        .font(.caption)
-                    if !FashionSubtype.importOptions(for: garment.category).isEmpty {
-                        Text(garment.fashionAttributes?.subtype?.definition.title ?? "Tip necompletat")
-                            .font(.caption)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                if betaImport {
+                    let reasons = reviewLabels(entry)
+                    if reasons.isEmpty {
+                        Text(status(entry)).font(.caption).foregroundStyle(WearStyle.editorialSecondary)
+                    } else {
+                        Label(reasons.joined(separator: " · "), systemImage: "exclamationmark.circle")
+                            .font(.caption).foregroundStyle(WearStyle.editorialAccent)
                     }
-                    Text(garment.color == .other ? "Culoare necompletată" : garment.color.title)
-                        .font(.caption)
-                } else if let subtype = entry.draft.garment.fashionAttributes?.subtype,
-                          subtype.definition.title != entry.draft.garment.title {
-                    Text(subtype.definition.title).font(.caption)
+                } else {
+                    if let subtype = entry.draft.garment.fashionAttributes?.subtype,
+                       subtype.definition.title != entry.draft.garment.title {
+                        Text(subtype.definition.title).font(.caption)
+                    }
+                    Text(status(entry)).font(.caption).foregroundStyle(WearStyle.editorialAccent)
                 }
-                Text(status(entry)).font(.caption).foregroundStyle(WearStyle.editorialAccent)
             }
             .padding(12)
         }
@@ -522,7 +505,7 @@ struct WardrobeImportView: View {
         if entry.photo == nil { return "În așteptare" }
         if batch.isDuplicate(entry) && !entry.allowDuplicate { return "Posibil duplicat" }
         if entry.category == .unknown { return "Alege categoria" }
-        if betaImport && entry.requiresBetaReview { return "Verifică detaliile" }
+        if betaImport && entry.requiresBetaReview { return "De verificat" }
         return "Gata de adăugat"
     }
 
@@ -587,17 +570,17 @@ struct WardrobeImportView: View {
                     if betaImport && batch.isBatchSession && !batch.isWorking && !selectingRows,
                        let first = batch.entries.first(where: { !$0.failed && $0.photo != nil && !batch.reviewReasons($0).isEmpty }) {
                         let count = batch.entries.count(where: { !$0.failed && $0.photo != nil && !batch.reviewReasons($0).isEmpty })
-                        Button(count == 1 ? "Verifică piesa" : "Verifică cele \(count) piese") {
+                        if batch.readyCount > 0 {
+                            Button(confirmTitle, action: save)
+                                .buttonStyle(WearButton(editorial: true))
+                                .accessibilityIdentifier("import-confirm")
+                        }
+                        Button(count == 1 ? "Verifică o piesă" : "Verifică cele \(count) piese") {
                             reviewingBetaBatch = true
                             editing = first
                         }
-                        .buttonStyle(WearButton(editorial: true))
+                        .buttonStyle(WearButton(primary: batch.readyCount == 0, editorial: true))
                         .accessibilityIdentifier("import-batch-primary-review")
-                        if batch.readyCount > 0 {
-                            Button(confirmTitle, action: save)
-                                .buttonStyle(WearButton(primary: false, editorial: true))
-                                .accessibilityIdentifier("import-confirm")
-                        }
                     } else if betaImport && batch.isBatchSession && !batch.isWorking && !selectingRows,
                               batch.readyCount == 0, let failed = batch.entries.first(where: \.failed) {
                         Button("Rezolvă fotografiile nereușite") {

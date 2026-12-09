@@ -191,3 +191,6 @@ Scope is the review workflow only: retain original Marqo FP16 with Marqo Semanti
 ## Finalization checkpoint, superseded only for model selection
 
 [Historical evidence at d3b146e](AI_ENGINE_FINALIZATION.md): 56/56 reference tensors were bit-identical and 56/56 native embedding cosine scores passed the strict >0.999 threshold (minimum 0.9999964237). The device replay produced 27/27 raw categories and 22/22 raw subtypes, but accepted **0/27 and 0/22** without calibration. The 170.17 ms warm median is a signed research probe from analysis to proposal, not actual Beta save latency. Five accepted-mask probes and a targeted native Studio interaction established manual-field protection and safe warning behavior, not independent QA or automatic quality. The owner's Beta brief supersedes the older recommendation to retain FashionCLIP as the selected candidate, not these evidence limits.
+
+
+**Beta 4 clarification (batch import):** the original photo-first Editorial grid remains. Ready pieces can be added without confirming usable color/subtype suggestions individually; guided review covers unresolved category, missing primary color, and possible duplicate. Existing local drafts and Marqo outputs are retained. The physical 4/12/24-photo acceptance gate still applies.

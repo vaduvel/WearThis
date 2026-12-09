@@ -17,6 +17,12 @@ Give each photo one visible state. Keep states disjoint and counts consistent, i
 
 Use **Verifică cele X piese** as the primary review action when unresolved rows exist. Count pieces, not individual questions. Use correct Romanian singular and plural copy. Hide the action when the count is zero. Keep the approved photo-card rhythm, consistent thumbnail aspect/fit and concise garment titles. Use short titles in the list without mutating persisted names; surface full content where the user needs it.
 
+### Physical feedback correction (Beta 4)
+
+Keep the original two-column, photo-first Editorial grid instead of replacing it with list rows. Add the ready pieces as the primary action; show the guided review button for unresolved pieces as a secondary action when there are ready pieces, or primary when review is the next available step. The navigation background is opaque so the section title does not show through it.
+
+A usable proposed primary color or compatible subtype remains editable, but a close color/subtype ranking alone is not a mandatory review stop. Require attention for an unresolved category (including genuinely close category alternatives), a missing primary color with no user decision, or an unresolved duplicate. Do not silently drop a tentative subtype or replace a manually corrected value. Failed imports still have separate recovery. Existing draft photos, ranks and corrections survive the Beta update and the classification is not rerun.
+
 ## 2. Guided review
 
 - Visit the pending pieces sequentially. For each piece, show the photo and ask only about fields genuinely uncertain, conflicting or missing. A field without valid choices for the selected category is not a required blank. Keep already-valid and manually confirmed fields intact; do not make high-confidence fields mandatory stops.

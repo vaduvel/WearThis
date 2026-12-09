@@ -52,6 +52,37 @@ struct MarqoBetaProviderTests {
         #expect(draft.garment.color == .brown)
     }
 
+    @Test func betaBatchDoesNotBlockUsableDraftsForCloseColorOrSubtypeRanks() {
+        let photo = GarmentVisualEvidence(photoRevision: UUID(), digest: "review-gate", vector: nil)
+        let fields: [SemanticPrototypeScore] = [
+            .init(group: "category", label: "shirts", score: 0.086),
+            .init(group: "category", label: "outerwear", score: 0.042),
+            .init(group: "subtype", label: "blouse", score: 0.062),
+            .init(group: "subtype", label: "dressShirt", score: 0.057),
+        ]
+        let colors: [SemanticPrototypeScore] = [
+            .init(group: "color", label: "white", score: 0.058),
+            .init(group: "color", label: "beige", score: 0.050),
+        ]
+        func entry(_ fields: [SemanticPrototypeScore], colors: [SemanticPrototypeScore]) -> GarmentImportEntry {
+            let raw = MarqoBetaObservation(modelRevision: MarqoBetaProvider.modelRevision,
+                                          recognitionScores: fields, semanticColorScores: colors)
+            var draft = GarmentAttributeDraft(garment: Garment(category: .unknown, color: .other))
+            draft.updateAssessment(.init(evidence: photo, scores: [], palette: [], paletteEstimated: false,
+                                         correctionPredictions: false, betaObservation: raw), apply: true)
+            return GarmentImportEntry(draft: draft)
+        }
+        let usable = entry(fields, colors: colors)
+        #expect(usable.draft.betaReviewFields == Set([.subtype, .color]))
+        #expect(!usable.requiresBetaReview)
+        #expect(usable.draft.garment.color == .white)
+        #expect(usable.draft.garment.fashionAttributes?.subtype == .blouse)
+        let ambiguous = entry([.init(group: "category", label: "trousers", score: 0.066),
+                              .init(group: "category", label: "dress", score: 0.061)], colors: colors)
+        #expect(ambiguous.requiredBetaReviewFields == Set([.category]))
+        #expect(entry(fields, colors: []).requiredBetaReviewFields == Set([.color]))
+    }
+
     @Test func wrongIdentityNeverLoadsAndKeepsManualMeasuredFallback() async {
         let rejected = MarqoBetaProvider(expectedBundleIdentifier: "ro.wearthis.ios")
         let configured = await rejected.isConfigured
