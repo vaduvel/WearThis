@@ -1,0 +1,486 @@
+{
+  "version": 2,
+  "roles": {
+    "tee": [
+      "primary_top"
+    ],
+    "tank_top": [
+      "primary_top"
+    ],
+    "camisole": [
+      "primary_top"
+    ],
+    "bandeau": [
+      "primary_top"
+    ],
+    "halter_top": [
+      "primary_top"
+    ],
+    "bodysuit": [
+      "primary_top"
+    ],
+    "peplum_top": [
+      "primary_top"
+    ],
+    "asymmetric_top": [
+      "primary_top"
+    ],
+    "button_down_shirt": [
+      "primary_top"
+    ],
+    "dress_shirt": [
+      "primary_top"
+    ],
+    "oxford_shirt": [
+      "primary_top"
+    ],
+    "casual_shirt": [
+      "primary_top"
+    ],
+    "blouse": [
+      "primary_top"
+    ],
+    "wrap_blouse": [
+      "primary_top"
+    ],
+    "tunic": [
+      "primary_top"
+    ],
+    "overshirt": [
+      "primary_top",
+      "mid_layer",
+      "outerwear"
+    ],
+    "bow_neck_blouse": [
+      "primary_top"
+    ],
+    "peasant_blouse": [
+      "primary_top"
+    ],
+    "polo": [
+      "primary_top"
+    ],
+    "sweater": [
+      "primary_top",
+      "mid_layer"
+    ],
+    "cardigan": [
+      "primary_top",
+      "mid_layer"
+    ],
+    "knitted_vest": [
+      "primary_top",
+      "mid_layer"
+    ],
+    "sweatshirt": [
+      "primary_top"
+    ],
+    "hoodie": [
+      "primary_top",
+      "mid_layer"
+    ],
+    "fleece_top": [
+      "primary_top"
+    ],
+    "track_jacket": [
+      "primary_top",
+      "mid_layer",
+      "outerwear"
+    ],
+    "blazer": [
+      "structured_mid_layer",
+      "outerwear"
+    ],
+    "suit_jacket": [
+      "structured_mid_layer",
+      "outerwear"
+    ],
+    "waistcoat": [
+      "structured_mid_layer",
+      "mid_layer"
+    ],
+    "casual_vest": [
+      "structured_mid_layer",
+      "mid_layer"
+    ],
+    "denim_jacket": [
+      "outerwear"
+    ],
+    "leather_jacket": [
+      "outerwear"
+    ],
+    "biker_jacket": [
+      "outerwear"
+    ],
+    "bomber_jacket": [
+      "outerwear"
+    ],
+    "puffer_jacket": [
+      "outerwear"
+    ],
+    "quilted_jacket": [
+      "outerwear"
+    ],
+    "utility_jacket": [
+      "outerwear"
+    ],
+    "rain_jacket": [
+      "outerwear"
+    ],
+    "windbreaker": [
+      "outerwear"
+    ],
+    "softshell": [
+      "outerwear"
+    ],
+    "parka": [
+      "outerwear"
+    ],
+    "padded_vest": [
+      "outerwear"
+    ],
+    "fleece_jacket": [
+      "outerwear"
+    ],
+    "overcoat": [
+      "outerwear"
+    ],
+    "wrap_coat": [
+      "outerwear"
+    ],
+    "trench_coat": [
+      "outerwear"
+    ],
+    "peacoat": [
+      "outerwear"
+    ],
+    "duffle_coat": [
+      "outerwear"
+    ],
+    "cape": [
+      "outerwear"
+    ],
+    "long_padded_coat": [
+      "outerwear"
+    ],
+    "trousers": [
+      "lower_body"
+    ],
+    "jeans": [
+      "lower_body"
+    ],
+    "chinos": [
+      "lower_body"
+    ],
+    "tailored_trousers": [
+      "lower_body"
+    ],
+    "cargo_trousers": [
+      "lower_body"
+    ],
+    "joggers": [
+      "lower_body"
+    ],
+    "leggings": [
+      "lower_body"
+    ],
+    "track_pants": [
+      "lower_body"
+    ],
+    "culottes": [
+      "lower_body"
+    ],
+    "shorts": [
+      "lower_body"
+    ],
+    "bermuda_shorts": [
+      "lower_body"
+    ],
+    "skirt": [
+      "lower_body"
+    ],
+    "straight_skirt": [
+      "lower_body"
+    ],
+    "pencil_skirt": [
+      "lower_body"
+    ],
+    "a_line_skirt": [
+      "lower_body"
+    ],
+    "pleated_skirt": [
+      "lower_body"
+    ],
+    "wrap_skirt": [
+      "lower_body"
+    ],
+    "denim_skirt": [
+      "lower_body"
+    ],
+    "flared_skirt": [
+      "lower_body"
+    ],
+    "slip_skirt": [
+      "lower_body"
+    ],
+    "skort": [
+      "lower_body"
+    ],
+    "day_dress": [
+      "one_piece"
+    ],
+    "shirt_dress": [
+      "one_piece"
+    ],
+    "wrap_dress": [
+      "one_piece"
+    ],
+    "slip_dress": [
+      "one_piece"
+    ],
+    "knit_dress": [
+      "one_piece"
+    ],
+    "sheath_dress": [
+      "one_piece"
+    ],
+    "blazer_dress": [
+      "one_piece"
+    ],
+    "cocktail_dress": [
+      "one_piece"
+    ],
+    "evening_gown": [
+      "one_piece"
+    ],
+    "sundress": [
+      "one_piece"
+    ],
+    "pinafore_dress": [
+      "one_piece"
+    ],
+    "jumpsuit": [
+      "one_piece"
+    ],
+    "romper": [
+      "one_piece"
+    ],
+    "dungarees": [
+      "one_piece"
+    ],
+    "trouser_suit": [
+      "reference_only"
+    ],
+    "skirt_suit": [
+      "reference_only"
+    ],
+    "coordinated_set": [
+      "reference_only"
+    ],
+    "sneakers": [
+      "footwear"
+    ],
+    "running_shoes": [
+      "footwear"
+    ],
+    "training_shoes": [
+      "footwear"
+    ],
+    "loafers": [
+      "footwear"
+    ],
+    "ballet_flats": [
+      "footwear"
+    ],
+    "mary_janes": [
+      "footwear"
+    ],
+    "oxford_shoes": [
+      "footwear"
+    ],
+    "derby_shoes": [
+      "footwear"
+    ],
+    "brogues": [
+      "footwear"
+    ],
+    "pumps": [
+      "footwear"
+    ],
+    "slingbacks": [
+      "footwear"
+    ],
+    "mules": [
+      "footwear"
+    ],
+    "sandals": [
+      "footwear"
+    ],
+    "espadrilles": [
+      "footwear"
+    ],
+    "wedges": [
+      "footwear"
+    ],
+    "ankle_boots": [
+      "footwear"
+    ],
+    "chelsea_boots": [
+      "footwear"
+    ],
+    "knee_high_boots": [
+      "footwear"
+    ],
+    "over_knee_boots": [
+      "footwear"
+    ],
+    "combat_boots": [
+      "footwear"
+    ],
+    "hiking_boots": [
+      "footwear"
+    ],
+    "wellington_boots": [
+      "footwear"
+    ],
+    "slides": [
+      "footwear"
+    ],
+    "slippers": [
+      "restricted"
+    ],
+    "bag": [
+      "functional_accessory"
+    ],
+    "tote": [
+      "functional_accessory"
+    ],
+    "shoulder_bag": [
+      "functional_accessory"
+    ],
+    "crossbody": [
+      "functional_accessory"
+    ],
+    "handbag": [
+      "functional_accessory"
+    ],
+    "clutch": [
+      "functional_accessory"
+    ],
+    "backpack": [
+      "functional_accessory"
+    ],
+    "satchel": [
+      "functional_accessory"
+    ],
+    "bucket_bag": [
+      "functional_accessory"
+    ],
+    "belt_bag": [
+      "functional_accessory"
+    ],
+    "evening_bag": [
+      "functional_accessory"
+    ],
+    "belt": [
+      "functional_accessory",
+      "decorative_accessory"
+    ],
+    "scarf": [
+      "functional_accessory",
+      "decorative_accessory"
+    ],
+    "foulard": [
+      "functional_accessory",
+      "decorative_accessory"
+    ],
+    "hat": [
+      "functional_accessory",
+      "decorative_accessory"
+    ],
+    "cap": [
+      "functional_accessory",
+      "decorative_accessory"
+    ],
+    "beanie": [
+      "functional_accessory",
+      "decorative_accessory"
+    ],
+    "gloves": [
+      "functional_accessory",
+      "decorative_accessory"
+    ],
+    "sunglasses": [
+      "functional_accessory",
+      "decorative_accessory"
+    ],
+    "eyeglasses": [
+      "functional_accessory",
+      "decorative_accessory"
+    ],
+    "watch": [
+      "decorative_accessory"
+    ],
+    "necklace": [
+      "decorative_accessory"
+    ],
+    "earrings": [
+      "decorative_accessory"
+    ],
+    "bracelet": [
+      "decorative_accessory"
+    ],
+    "ring": [
+      "decorative_accessory"
+    ],
+    "brooch": [
+      "decorative_accessory"
+    ],
+    "tie": [
+      "decorative_accessory"
+    ],
+    "bow_tie": [
+      "decorative_accessory"
+    ],
+    "hair_accessory": [
+      "decorative_accessory"
+    ],
+    "thermal_top": [
+      "restricted",
+      "base_layer"
+    ],
+    "thermal_bottoms": [
+      "restricted",
+      "base_layer"
+    ],
+    "swimsuit": [
+      "restricted"
+    ],
+    "bikini_top": [
+      "restricted"
+    ],
+    "swim_bottoms": [
+      "restricted"
+    ],
+    "sleepwear": [
+      "restricted"
+    ],
+    "loungewear": [
+      "restricted"
+    ],
+    "underwear": [
+      "restricted"
+    ],
+    "bra": [
+      "restricted"
+    ],
+    "socks": [
+      "restricted",
+      "base_layer"
+    ],
+    "tights": [
+      "restricted",
+      "base_layer"
+    ]
+  }
+}

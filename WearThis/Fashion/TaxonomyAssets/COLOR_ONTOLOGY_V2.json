@@ -1,0 +1,399 @@
+{
+  "version": 2,
+  "families": [
+    {
+      "id": "black",
+      "labels": {
+        "ro": "Negru",
+        "en": "Black"
+      },
+      "legacyColor": "black",
+      "shades": []
+    },
+    {
+      "id": "white",
+      "labels": {
+        "ro": "Alb",
+        "en": "White"
+      },
+      "legacyColor": "white",
+      "shades": [
+        {
+          "id": "ivory",
+          "labels": {
+            "ro": "Fildeș",
+            "en": "Ivory"
+          }
+        },
+        {
+          "id": "cream",
+          "labels": {
+            "ro": "Crem",
+            "en": "Cream"
+          }
+        },
+        {
+          "id": "off_white",
+          "labels": {
+            "ro": "Alb spart",
+            "en": "Off-white"
+          }
+        },
+        {
+          "id": "ecru",
+          "labels": {
+            "ro": "Ecru",
+            "en": "Ecru"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gray",
+      "labels": {
+        "ro": "Gri",
+        "en": "Gray"
+      },
+      "legacyColor": "gray",
+      "shades": [
+        {
+          "id": "charcoal",
+          "labels": {
+            "ro": "Antracit",
+            "en": "Charcoal"
+          }
+        },
+        {
+          "id": "light_gray",
+          "labels": {
+            "ro": "Gri deschis",
+            "en": "Light gray"
+          }
+        }
+      ]
+    },
+    {
+      "id": "beige",
+      "labels": {
+        "ro": "Bej",
+        "en": "Beige"
+      },
+      "legacyColor": "beige",
+      "shades": [
+        {
+          "id": "taupe",
+          "labels": {
+            "ro": "Gri-bej",
+            "en": "Taupe"
+          }
+        },
+        {
+          "id": "camel",
+          "labels": {
+            "ro": "Camel",
+            "en": "Camel"
+          }
+        }
+      ]
+    },
+    {
+      "id": "brown",
+      "labels": {
+        "ro": "Maro",
+        "en": "Brown"
+      },
+      "legacyColor": "brown",
+      "shades": [
+        {
+          "id": "chocolate",
+          "labels": {
+            "ro": "Ciocolatiu",
+            "en": "Chocolate"
+          }
+        },
+        {
+          "id": "cognac",
+          "labels": {
+            "ro": "Coniac",
+            "en": "Cognac"
+          }
+        }
+      ]
+    },
+    {
+      "id": "blue",
+      "labels": {
+        "ro": "Albastru",
+        "en": "Blue"
+      },
+      "legacyColor": "blue",
+      "shades": [
+        {
+          "id": "light_blue",
+          "labels": {
+            "ro": "Albastru deschis",
+            "en": "Light blue"
+          }
+        },
+        {
+          "id": "powder_blue",
+          "labels": {
+            "ro": "Albastru pudrat",
+            "en": "Powder blue"
+          }
+        },
+        {
+          "id": "royal_blue",
+          "labels": {
+            "ro": "Albastru regal",
+            "en": "Royal blue"
+          }
+        },
+        {
+          "id": "turquoise",
+          "labels": {
+            "ro": "Turcoaz",
+            "en": "Turquoise"
+          }
+        },
+        {
+          "id": "teal",
+          "labels": {
+            "ro": "Albastru petrol",
+            "en": "Teal"
+          }
+        }
+      ]
+    },
+    {
+      "id": "navy",
+      "labels": {
+        "ro": "Bleumarin",
+        "en": "Navy"
+      },
+      "legacyColor": "navy",
+      "shades": []
+    },
+    {
+      "id": "green",
+      "labels": {
+        "ro": "Verde",
+        "en": "Green"
+      },
+      "legacyColor": "green",
+      "shades": [
+        {
+          "id": "olive",
+          "labels": {
+            "ro": "Verde măsliniu",
+            "en": "Olive"
+          }
+        },
+        {
+          "id": "khaki",
+          "labels": {
+            "ro": "Kaki",
+            "en": "Khaki"
+          }
+        },
+        {
+          "id": "sage",
+          "labels": {
+            "ro": "Verde salvie",
+            "en": "Sage"
+          }
+        },
+        {
+          "id": "emerald",
+          "labels": {
+            "ro": "Verde smarald",
+            "en": "Emerald"
+          }
+        },
+        {
+          "id": "forest_green",
+          "labels": {
+            "ro": "Verde pădure",
+            "en": "Forest green"
+          }
+        },
+        {
+          "id": "mint",
+          "labels": {
+            "ro": "Verde mentă",
+            "en": "Mint"
+          }
+        }
+      ]
+    },
+    {
+      "id": "yellow",
+      "labels": {
+        "ro": "Galben",
+        "en": "Yellow"
+      },
+      "legacyColor": "yellow",
+      "shades": [
+        {
+          "id": "mustard",
+          "labels": {
+            "ro": "Muștar",
+            "en": "Mustard"
+          }
+        }
+      ]
+    },
+    {
+      "id": "orange",
+      "labels": {
+        "ro": "Portocaliu",
+        "en": "Orange"
+      },
+      "legacyColor": "other",
+      "shades": [
+        {
+          "id": "rust",
+          "labels": {
+            "ro": "Ruginiu",
+            "en": "Rust"
+          }
+        },
+        {
+          "id": "terracotta",
+          "labels": {
+            "ro": "Teracotă",
+            "en": "Terracotta"
+          }
+        },
+        {
+          "id": "coral",
+          "labels": {
+            "ro": "Corai",
+            "en": "Coral"
+          }
+        }
+      ]
+    },
+    {
+      "id": "red",
+      "labels": {
+        "ro": "Roșu",
+        "en": "Red"
+      },
+      "legacyColor": "red",
+      "shades": [
+        {
+          "id": "burgundy",
+          "labels": {
+            "ro": "Burgund",
+            "en": "Burgundy"
+          }
+        },
+        {
+          "id": "wine",
+          "labels": {
+            "ro": "Bordo",
+            "en": "Wine"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pink",
+      "labels": {
+        "ro": "Roz",
+        "en": "Pink"
+      },
+      "legacyColor": "pink",
+      "shades": [
+        {
+          "id": "dusty_pink",
+          "labels": {
+            "ro": "Roz pudrat",
+            "en": "Dusty pink"
+          }
+        },
+        {
+          "id": "fuchsia",
+          "labels": {
+            "ro": "Fucsia",
+            "en": "Fuchsia"
+          }
+        }
+      ]
+    },
+    {
+      "id": "purple",
+      "labels": {
+        "ro": "Mov",
+        "en": "Purple"
+      },
+      "legacyColor": "other",
+      "shades": [
+        {
+          "id": "lavender",
+          "labels": {
+            "ro": "Lavandă",
+            "en": "Lavender"
+          }
+        },
+        {
+          "id": "lilac",
+          "labels": {
+            "ro": "Liliachiu",
+            "en": "Lilac"
+          }
+        },
+        {
+          "id": "plum",
+          "labels": {
+            "ro": "Prună",
+            "en": "Plum"
+          }
+        }
+      ]
+    },
+    {
+      "id": "metallic",
+      "labels": {
+        "ro": "Metalic",
+        "en": "Metallic"
+      },
+      "legacyColor": "other",
+      "shades": [
+        {
+          "id": "silver",
+          "labels": {
+            "ro": "Argintiu",
+            "en": "Silver"
+          }
+        },
+        {
+          "id": "gold",
+          "labels": {
+            "ro": "Auriu",
+            "en": "Gold"
+          }
+        }
+      ]
+    },
+    {
+      "id": "multicolor",
+      "labels": {
+        "ro": "Multicolor",
+        "en": "Multicolor"
+      },
+      "legacyColor": "other",
+      "shades": []
+    },
+    {
+      "id": "other",
+      "labels": {
+        "ro": "Altă culoare",
+        "en": "Other"
+      },
+      "legacyColor": "other",
+      "shades": []
+    }
+  ]
+}

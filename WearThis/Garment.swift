@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 enum GarmentCategory: String, CaseIterable, Codable, Identifiable, Sendable {
@@ -163,6 +164,10 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
     var originalPhotoFraming: GarmentPhotoFraming?
     var cutoutPhotoFraming: GarmentPhotoFraming?
     var cutoutRevision: UUID?
+    /// Optional versioned evidence. The legacy archive is never rewritten just to migrate it.
+    var ontology: GarmentOntologyMetadata?
+
+    var resolvedOntology: GarmentOntologyMetadata? { CanonicalGarmentTaxonomy.shared?.resolved(self) }
 
     var isSold: Bool { sold == true }
     var isAvailable: Bool { unavailable != true && !isSold }
@@ -209,6 +214,7 @@ extension Garment {
         originalPhotoFraming = try? values.decodeIfPresent(GarmentPhotoFraming.self, forKey: .originalPhotoFraming)
         cutoutPhotoFraming = try? values.decodeIfPresent(GarmentPhotoFraming.self, forKey: .cutoutPhotoFraming)
         cutoutRevision = try? values.decodeIfPresent(UUID.self, forKey: .cutoutRevision)
+        ontology = try? values.decodeIfPresent(GarmentOntologyMetadata.self, forKey: .ontology)
     }
 }
 

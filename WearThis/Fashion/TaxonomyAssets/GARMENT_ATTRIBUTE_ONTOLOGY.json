@@ -1,0 +1,621 @@
+{
+  "version": 2,
+  "attributes": [
+    {
+      "id": "neckline",
+      "labels": {
+        "ro": "Decolteu",
+        "en": "Neckline"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "crew",
+        "v_neck",
+        "turtleneck",
+        "mock_neck",
+        "boat",
+        "square",
+        "scoop",
+        "halter",
+        "sweetheart"
+      ]
+    },
+    {
+      "id": "collar",
+      "labels": {
+        "ro": "Guler",
+        "en": "Collar"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "none",
+        "point",
+        "button_down",
+        "spread",
+        "mandarin",
+        "stand",
+        "shawl",
+        "notch",
+        "peak"
+      ]
+    },
+    {
+      "id": "sleeve_length",
+      "labels": {
+        "ro": "Lungimea mânecii",
+        "en": "Sleeve length"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "sleeveless",
+        "short",
+        "elbow",
+        "three_quarter",
+        "long"
+      ]
+    },
+    {
+      "id": "sleeve_construction",
+      "labels": {
+        "ro": "Construcția mânecii",
+        "en": "Sleeve construction"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "set_in",
+        "raglan",
+        "drop_shoulder",
+        "puff",
+        "batwing",
+        "kimono"
+      ]
+    },
+    {
+      "id": "closure",
+      "labels": {
+        "ro": "Închidere",
+        "en": "Closure"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "pullover",
+        "open",
+        "buttons",
+        "zip",
+        "half_zip",
+        "tie",
+        "snap",
+        "buckle",
+        "laces",
+        "hook"
+      ]
+    },
+    {
+      "id": "button_configuration",
+      "labels": {
+        "ro": "Configurația nasturilor",
+        "en": "Button configuration"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "single_breasted",
+        "double_breasted",
+        "covered",
+        "none"
+      ]
+    },
+    {
+      "id": "waist_construction",
+      "labels": {
+        "ro": "Construcția taliei",
+        "en": "Waist construction"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "elastic",
+        "drawstring",
+        "structured",
+        "wrap",
+        "belted",
+        "unstructured"
+      ]
+    },
+    {
+      "id": "waist_rise",
+      "labels": {
+        "ro": "Înălțimea taliei",
+        "en": "Waist rise"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "low",
+        "mid",
+        "high"
+      ]
+    },
+    {
+      "id": "hem_shape",
+      "labels": {
+        "ro": "Forma tivului",
+        "en": "Hem shape"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "straight",
+        "curved",
+        "asymmetric",
+        "scalloped",
+        "split"
+      ]
+    },
+    {
+      "id": "opening",
+      "labels": {
+        "ro": "Deschidere",
+        "en": "Opening"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "fixed",
+        "front",
+        "back",
+        "side"
+      ]
+    },
+    {
+      "id": "shoulder_construction",
+      "labels": {
+        "ro": "Construcția umărului",
+        "en": "Shoulder construction"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "natural",
+        "structured",
+        "padded",
+        "dropped"
+      ]
+    },
+    {
+      "id": "length",
+      "labels": {
+        "ro": "Lungimea piesei",
+        "en": "Garment length"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "cropped",
+        "regular",
+        "longline",
+        "mini",
+        "midi",
+        "maxi"
+      ]
+    },
+    {
+      "id": "transparency",
+      "labels": {
+        "ro": "Transparență",
+        "en": "Transparency"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "opaque",
+        "semi_sheer",
+        "sheer"
+      ]
+    },
+    {
+      "id": "rigidity",
+      "labels": {
+        "ro": "Rigiditatea țesăturii",
+        "en": "Fabric rigidity"
+      },
+      "kind": "choice",
+      "group": "construction",
+      "values": [
+        "soft",
+        "moderate",
+        "structured"
+      ]
+    },
+    {
+      "id": "fit",
+      "labels": {
+        "ro": "Croială declarată",
+        "en": "Declared fit"
+      },
+      "kind": "choice",
+      "group": "fit",
+      "values": [
+        "fitted",
+        "slim",
+        "regular",
+        "straight",
+        "relaxed",
+        "oversized"
+      ]
+    },
+    {
+      "id": "silhouette",
+      "labels": {
+        "ro": "Silueta piesei",
+        "en": "Garment silhouette"
+      },
+      "kind": "choice",
+      "group": "fit",
+      "values": [
+        "straight",
+        "fitted",
+        "relaxed",
+        "voluminous",
+        "tailored",
+        "flowing",
+        "a_line"
+      ]
+    },
+    {
+      "id": "leg_cut",
+      "labels": {
+        "ro": "Croiala cracului",
+        "en": "Leg cut"
+      },
+      "kind": "choice",
+      "group": "fit",
+      "values": [
+        "skinny",
+        "straight",
+        "wide_leg",
+        "bootcut",
+        "flare",
+        "tapered",
+        "barrel_leg",
+        "palazzo"
+      ]
+    },
+    {
+      "id": "fiber_composition",
+      "labels": {
+        "ro": "Compoziție de pe etichetă",
+        "en": "Label fiber composition"
+      },
+      "kind": "fiber_blend",
+      "group": "materials",
+      "values": [
+        "cotton",
+        "linen",
+        "wool",
+        "cashmere",
+        "silk",
+        "viscose",
+        "lyocell",
+        "modal",
+        "polyester",
+        "nylon",
+        "elastane",
+        "leather",
+        "suede",
+        "other"
+      ]
+    },
+    {
+      "id": "fabric",
+      "labels": {
+        "ro": "Construcția materialului",
+        "en": "Fabric construction"
+      },
+      "kind": "choice",
+      "group": "materials",
+      "values": [
+        "denim",
+        "tweed",
+        "corduroy",
+        "velvet",
+        "satin",
+        "chiffon",
+        "lace",
+        "fleece",
+        "knit",
+        "crochet",
+        "ribbed",
+        "mesh",
+        "woven"
+      ]
+    },
+    {
+      "id": "surface_texture",
+      "labels": {
+        "ro": "Textură de suprafață",
+        "en": "Surface texture"
+      },
+      "kind": "choice",
+      "group": "materials",
+      "values": [
+        "smooth",
+        "textured",
+        "brushed",
+        "glossy",
+        "matte",
+        "napped",
+        "ribbed"
+      ]
+    },
+    {
+      "id": "material_appearance",
+      "labels": {
+        "ro": "Aspectul materialului",
+        "en": "Material appearance"
+      },
+      "kind": "choice",
+      "group": "materials",
+      "values": [
+        "leather_like",
+        "suede_like",
+        "satin_like",
+        "faux_leather_like",
+        "denim_like",
+        "knit_like"
+      ]
+    },
+    {
+      "id": "pattern",
+      "labels": {
+        "ro": "Imprimeu",
+        "en": "Pattern"
+      },
+      "kind": "choice",
+      "group": "visual",
+      "values": [
+        "solid",
+        "stripes",
+        "checks",
+        "plaid",
+        "houndstooth",
+        "polka_dots",
+        "floral",
+        "animal_print",
+        "geometric",
+        "abstract",
+        "paisley",
+        "graphic",
+        "colour_blocking"
+      ]
+    },
+    {
+      "id": "decorations",
+      "labels": {
+        "ro": "Detalii decorative",
+        "en": "Decorative details"
+      },
+      "kind": "choices",
+      "group": "visual",
+      "values": [
+        "embroidery",
+        "sequins",
+        "rhinestones",
+        "fringe",
+        "ruffles",
+        "pleats",
+        "lace_detailing"
+      ]
+    },
+    {
+      "id": "warmth",
+      "labels": {
+        "ro": "Căldură",
+        "en": "Warmth"
+      },
+      "kind": "level",
+      "group": "function",
+      "values": []
+    },
+    {
+      "id": "coverage",
+      "labels": {
+        "ro": "Acoperire",
+        "en": "Coverage"
+      },
+      "kind": "level",
+      "group": "function",
+      "values": []
+    },
+    {
+      "id": "breathability",
+      "labels": {
+        "ro": "Respirabilitate",
+        "en": "Breathability"
+      },
+      "kind": "level",
+      "group": "function",
+      "values": []
+    },
+    {
+      "id": "layering_capacity",
+      "labels": {
+        "ro": "Spațiu pentru stratificare",
+        "en": "Layering capacity"
+      },
+      "kind": "level",
+      "group": "function",
+      "values": []
+    },
+    {
+      "id": "wind_protection",
+      "labels": {
+        "ro": "Protecție la vânt",
+        "en": "Wind protection"
+      },
+      "kind": "level",
+      "group": "function",
+      "values": []
+    },
+    {
+      "id": "rain_protection",
+      "labels": {
+        "ro": "Protecție la ploaie",
+        "en": "Rain protection"
+      },
+      "kind": "level",
+      "group": "function",
+      "values": []
+    },
+    {
+      "id": "stretch",
+      "labels": {
+        "ro": "Elasticitate",
+        "en": "Stretch"
+      },
+      "kind": "level",
+      "group": "function",
+      "values": []
+    },
+    {
+      "id": "mobility",
+      "labels": {
+        "ro": "Mobilitate",
+        "en": "Mobility"
+      },
+      "kind": "level",
+      "group": "function",
+      "values": []
+    },
+    {
+      "id": "indoor_suitable",
+      "labels": {
+        "ro": "Potrivit pentru interior",
+        "en": "Indoor suitability"
+      },
+      "kind": "boolean",
+      "group": "function",
+      "values": []
+    },
+    {
+      "id": "outdoor_suitable",
+      "labels": {
+        "ro": "Potrivit pentru exterior",
+        "en": "Outdoor suitability"
+      },
+      "kind": "boolean",
+      "group": "function",
+      "values": []
+    },
+    {
+      "id": "activity",
+      "labels": {
+        "ro": "Utilizare",
+        "en": "Activity suitability"
+      },
+      "kind": "choices",
+      "group": "function",
+      "values": [
+        "activewear",
+        "hiking",
+        "office",
+        "ceremony",
+        "travel",
+        "swim",
+        "home",
+        "sleep"
+      ]
+    },
+    {
+      "id": "aesthetic",
+      "labels": {
+        "ro": "Estetică",
+        "en": "Aesthetic"
+      },
+      "kind": "choices",
+      "group": "aesthetic",
+      "values": [
+        "minimalist",
+        "classic",
+        "tailored",
+        "streetwear",
+        "romantic",
+        "preppy",
+        "sporty",
+        "bohemian"
+      ]
+    },
+    {
+      "id": "heel_height_mm",
+      "labels": {
+        "ro": "Înălțimea tocului",
+        "en": "Heel height"
+      },
+      "kind": "millimeters",
+      "group": "footwear",
+      "values": []
+    },
+    {
+      "id": "heel_shape",
+      "labels": {
+        "ro": "Forma tocului",
+        "en": "Heel shape"
+      },
+      "kind": "choice",
+      "group": "footwear",
+      "values": [
+        "flat",
+        "block",
+        "stiletto",
+        "wedge",
+        "kitten"
+      ]
+    },
+    {
+      "id": "toe_shape",
+      "labels": {
+        "ro": "Forma vârfului",
+        "en": "Toe shape"
+      },
+      "kind": "choice",
+      "group": "footwear",
+      "values": [
+        "round",
+        "almond",
+        "pointed",
+        "square",
+        "open"
+      ]
+    },
+    {
+      "id": "platform_height_mm",
+      "labels": {
+        "ro": "Înălțimea platformei",
+        "en": "Platform height"
+      },
+      "kind": "millimeters",
+      "group": "footwear",
+      "values": []
+    },
+    {
+      "id": "shaft_height",
+      "labels": {
+        "ro": "Înălțimea carâmbului",
+        "en": "Shaft height"
+      },
+      "kind": "choice",
+      "group": "footwear",
+      "values": [
+        "ankle",
+        "mid_calf",
+        "knee_high",
+        "over_knee"
+      ]
+    }
+  ]
+}

@@ -44,6 +44,7 @@ def build_and_run(source, data, temporary, legacy):
         fashion = source / "WearThis/Fashion"
         sources.append(fashion / "FashionCompatibility.swift")
         sources.extend(sorted((fashion / "ExpertKnowledge").glob("*.swift")))
+        sources.extend(sorted((fashion / "Taxonomy").glob("*.swift")))
     binary = temporary / ("pfie-v1" if legacy else "pfie-v1-1")
     subprocess.run(["xcrun", "swiftc", "-swift-version", "6", "-O", *options, *map(str, sources),
                     str(Path(__file__).with_name("export_candidates.swift")), "-o", str(binary)], check=True)

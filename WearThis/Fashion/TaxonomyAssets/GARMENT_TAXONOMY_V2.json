@@ -1,0 +1,1724 @@
+{
+  "version": 2,
+  "families": [
+    {
+      "id": "tops",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Topuri",
+        "en": "Tops"
+      }
+    },
+    {
+      "id": "shirts",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Cămăși și bluze",
+        "en": "Shirts and blouses"
+      }
+    },
+    {
+      "id": "knitwear",
+      "displayCategory": "sweaters",
+      "labels": {
+        "ro": "Tricotaje",
+        "en": "Knitwear"
+      }
+    },
+    {
+      "id": "sweats",
+      "displayCategory": "sweaters",
+      "labels": {
+        "ro": "Hanorace și bluze sport",
+        "en": "Sweatshirts and hoodies"
+      }
+    },
+    {
+      "id": "tailoring",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Sacouri și veste",
+        "en": "Blazers and vests"
+      }
+    },
+    {
+      "id": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Jachete",
+        "en": "Jackets"
+      }
+    },
+    {
+      "id": "coats",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Paltoane și trenchuri",
+        "en": "Coats and trench coats"
+      }
+    },
+    {
+      "id": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Pantaloni",
+        "en": "Trousers"
+      }
+    },
+    {
+      "id": "skirts",
+      "displayCategory": "skirts",
+      "labels": {
+        "ro": "Fuste",
+        "en": "Skirts"
+      }
+    },
+    {
+      "id": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Rochii",
+        "en": "Dresses"
+      }
+    },
+    {
+      "id": "onepieces",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Salopete",
+        "en": "Jumpsuits"
+      }
+    },
+    {
+      "id": "sets",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Seturi coordonate",
+        "en": "Coordinated sets"
+      }
+    },
+    {
+      "id": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Încălțăminte",
+        "en": "Footwear"
+      }
+    },
+    {
+      "id": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Genți",
+        "en": "Bags"
+      }
+    },
+    {
+      "id": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Accesorii",
+        "en": "Accessories"
+      }
+    },
+    {
+      "id": "specialty",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Piese specializate",
+        "en": "Specialty garments"
+      }
+    }
+  ],
+  "types": [
+    {
+      "id": "tee",
+      "familyID": "tops",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Tricou",
+        "en": "T-shirt"
+      },
+      "restricted": false,
+      "legacySubtype": "tee"
+    },
+    {
+      "id": "tank_top",
+      "familyID": "tops",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Maiou",
+        "en": "Tank top"
+      },
+      "restricted": false
+    },
+    {
+      "id": "camisole",
+      "familyID": "tops",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Top cu bretele",
+        "en": "Camisole"
+      },
+      "restricted": false,
+      "legacySubtype": "camisole"
+    },
+    {
+      "id": "bandeau",
+      "familyID": "tops",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Top bandeau",
+        "en": "Bandeau"
+      },
+      "restricted": false
+    },
+    {
+      "id": "halter_top",
+      "familyID": "tops",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Top cu prindere la gât",
+        "en": "Halter top"
+      },
+      "restricted": false
+    },
+    {
+      "id": "bodysuit",
+      "familyID": "tops",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Body",
+        "en": "Bodysuit"
+      },
+      "restricted": false,
+      "legacySubtype": "bodysuit"
+    },
+    {
+      "id": "peplum_top",
+      "familyID": "tops",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Top cu volan în talie",
+        "en": "Peplum top"
+      },
+      "restricted": false
+    },
+    {
+      "id": "asymmetric_top",
+      "familyID": "tops",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Top asimetric",
+        "en": "Asymmetric top"
+      },
+      "restricted": false
+    },
+    {
+      "id": "button_down_shirt",
+      "familyID": "shirts",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Cămașă cu nasturi",
+        "en": "Button-down shirt"
+      },
+      "restricted": false
+    },
+    {
+      "id": "dress_shirt",
+      "familyID": "shirts",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Cămașă elegantă",
+        "en": "Dress shirt"
+      },
+      "restricted": false,
+      "legacySubtype": "dressShirt"
+    },
+    {
+      "id": "oxford_shirt",
+      "familyID": "shirts",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Cămașă Oxford",
+        "en": "Oxford shirt"
+      },
+      "restricted": false,
+      "legacySubtype": "dressShirt"
+    },
+    {
+      "id": "casual_shirt",
+      "familyID": "shirts",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Cămașă casual",
+        "en": "Casual shirt"
+      },
+      "restricted": false
+    },
+    {
+      "id": "blouse",
+      "familyID": "shirts",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Bluză",
+        "en": "Blouse"
+      },
+      "restricted": false,
+      "legacySubtype": "blouse"
+    },
+    {
+      "id": "wrap_blouse",
+      "familyID": "shirts",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Bluză petrecută",
+        "en": "Wrap blouse"
+      },
+      "restricted": false,
+      "legacySubtype": "blouse"
+    },
+    {
+      "id": "tunic",
+      "familyID": "shirts",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Tunică",
+        "en": "Tunic"
+      },
+      "restricted": false
+    },
+    {
+      "id": "overshirt",
+      "familyID": "shirts",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Cămașă-jachetă",
+        "en": "Overshirt"
+      },
+      "restricted": false
+    },
+    {
+      "id": "bow_neck_blouse",
+      "familyID": "shirts",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Bluză cu fundă",
+        "en": "Bow-neck blouse"
+      },
+      "restricted": false,
+      "legacySubtype": "blouse"
+    },
+    {
+      "id": "peasant_blouse",
+      "familyID": "shirts",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Bluză țărănească",
+        "en": "Peasant blouse"
+      },
+      "restricted": false,
+      "legacySubtype": "blouse"
+    },
+    {
+      "id": "polo",
+      "familyID": "tops",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Tricou polo",
+        "en": "Polo shirt"
+      },
+      "restricted": false,
+      "legacySubtype": "polo"
+    },
+    {
+      "id": "sweater",
+      "familyID": "knitwear",
+      "displayCategory": "sweaters",
+      "labels": {
+        "ro": "Pulover",
+        "en": "Sweater"
+      },
+      "restricted": false,
+      "legacySubtype": "sweater"
+    },
+    {
+      "id": "cardigan",
+      "familyID": "knitwear",
+      "displayCategory": "sweaters",
+      "labels": {
+        "ro": "Cardigan",
+        "en": "Cardigan"
+      },
+      "restricted": false,
+      "legacySubtype": "cardigan"
+    },
+    {
+      "id": "knitted_vest",
+      "familyID": "knitwear",
+      "displayCategory": "sweaters",
+      "labels": {
+        "ro": "Vestă tricotată",
+        "en": "Knitted vest"
+      },
+      "restricted": false
+    },
+    {
+      "id": "sweatshirt",
+      "familyID": "sweats",
+      "displayCategory": "sweaters",
+      "labels": {
+        "ro": "Bluză de trening",
+        "en": "Sweatshirt"
+      },
+      "restricted": false
+    },
+    {
+      "id": "hoodie",
+      "familyID": "sweats",
+      "displayCategory": "sweaters",
+      "labels": {
+        "ro": "Hanorac",
+        "en": "Hoodie"
+      },
+      "restricted": false,
+      "legacySubtype": "hoodie"
+    },
+    {
+      "id": "fleece_top",
+      "familyID": "sweats",
+      "displayCategory": "sweaters",
+      "labels": {
+        "ro": "Bluză polar",
+        "en": "Fleece top"
+      },
+      "restricted": false
+    },
+    {
+      "id": "track_jacket",
+      "familyID": "sweats",
+      "displayCategory": "sweaters",
+      "labels": {
+        "ro": "Jachetă de trening",
+        "en": "Track jacket"
+      },
+      "restricted": false
+    },
+    {
+      "id": "blazer",
+      "familyID": "tailoring",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Sacou",
+        "en": "Blazer"
+      },
+      "restricted": false,
+      "legacySubtype": "blazer"
+    },
+    {
+      "id": "suit_jacket",
+      "familyID": "tailoring",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Sacou de costum",
+        "en": "Suit jacket"
+      },
+      "restricted": false,
+      "legacySubtype": "blazer"
+    },
+    {
+      "id": "waistcoat",
+      "familyID": "tailoring",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Vestă de costum",
+        "en": "Waistcoat"
+      },
+      "restricted": false
+    },
+    {
+      "id": "casual_vest",
+      "familyID": "tailoring",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Vestă casual",
+        "en": "Casual vest"
+      },
+      "restricted": false
+    },
+    {
+      "id": "denim_jacket",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Geacă de blugi",
+        "en": "Denim jacket"
+      },
+      "restricted": false,
+      "legacySubtype": "lightJacket"
+    },
+    {
+      "id": "leather_jacket",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Geacă de piele",
+        "en": "Leather jacket"
+      },
+      "restricted": false
+    },
+    {
+      "id": "biker_jacket",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Geacă biker",
+        "en": "Biker jacket"
+      },
+      "restricted": false
+    },
+    {
+      "id": "bomber_jacket",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Geacă bomber",
+        "en": "Bomber jacket"
+      },
+      "restricted": false
+    },
+    {
+      "id": "puffer_jacket",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Geacă puffer",
+        "en": "Puffer jacket"
+      },
+      "restricted": false,
+      "legacySubtype": "pufferJacket"
+    },
+    {
+      "id": "quilted_jacket",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Geacă matlasată",
+        "en": "Quilted jacket"
+      },
+      "restricted": false
+    },
+    {
+      "id": "utility_jacket",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Jachetă utilitară",
+        "en": "Utility jacket"
+      },
+      "restricted": false
+    },
+    {
+      "id": "rain_jacket",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Jachetă de ploaie",
+        "en": "Rain jacket"
+      },
+      "restricted": false,
+      "legacySubtype": "rainShell"
+    },
+    {
+      "id": "windbreaker",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Geacă de vânt",
+        "en": "Windbreaker"
+      },
+      "restricted": false,
+      "legacySubtype": "lightJacket"
+    },
+    {
+      "id": "softshell",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Geacă softshell",
+        "en": "Softshell"
+      },
+      "restricted": false
+    },
+    {
+      "id": "parka",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Parka",
+        "en": "Parka"
+      },
+      "restricted": false
+    },
+    {
+      "id": "padded_vest",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Vestă capitonată",
+        "en": "Padded vest"
+      },
+      "restricted": false
+    },
+    {
+      "id": "fleece_jacket",
+      "familyID": "jackets",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Jachetă polar",
+        "en": "Fleece jacket"
+      },
+      "restricted": false
+    },
+    {
+      "id": "overcoat",
+      "familyID": "coats",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Palton",
+        "en": "Overcoat"
+      },
+      "restricted": false
+    },
+    {
+      "id": "wrap_coat",
+      "familyID": "coats",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Palton petrecut",
+        "en": "Wrap coat"
+      },
+      "restricted": false
+    },
+    {
+      "id": "trench_coat",
+      "familyID": "coats",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Trench",
+        "en": "Trench coat"
+      },
+      "restricted": false,
+      "legacySubtype": "trenchCoat"
+    },
+    {
+      "id": "peacoat",
+      "familyID": "coats",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Palton marinăresc",
+        "en": "Peacoat"
+      },
+      "restricted": false
+    },
+    {
+      "id": "duffle_coat",
+      "familyID": "coats",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Palton cu închizători tip corn",
+        "en": "Duffle coat"
+      },
+      "restricted": false
+    },
+    {
+      "id": "cape",
+      "familyID": "coats",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Capă",
+        "en": "Cape"
+      },
+      "restricted": false
+    },
+    {
+      "id": "long_padded_coat",
+      "familyID": "coats",
+      "displayCategory": "outerwear",
+      "labels": {
+        "ro": "Palton pufos lung",
+        "en": "Long padded coat"
+      },
+      "restricted": false
+    },
+    {
+      "id": "trousers",
+      "familyID": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Pantaloni",
+        "en": "Trousers"
+      },
+      "restricted": false
+    },
+    {
+      "id": "jeans",
+      "familyID": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Blugi",
+        "en": "Jeans"
+      },
+      "restricted": false,
+      "legacySubtype": "jeans"
+    },
+    {
+      "id": "chinos",
+      "familyID": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Chinos",
+        "en": "Chinos"
+      },
+      "restricted": false,
+      "legacySubtype": "chinos"
+    },
+    {
+      "id": "tailored_trousers",
+      "familyID": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Pantaloni de costum",
+        "en": "Tailored trousers"
+      },
+      "restricted": false,
+      "legacySubtype": "tailoredTrousers"
+    },
+    {
+      "id": "cargo_trousers",
+      "familyID": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Pantaloni cargo",
+        "en": "Cargo trousers"
+      },
+      "restricted": false
+    },
+    {
+      "id": "joggers",
+      "familyID": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Pantaloni jogger",
+        "en": "Joggers"
+      },
+      "restricted": false
+    },
+    {
+      "id": "leggings",
+      "familyID": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Colanți",
+        "en": "Leggings"
+      },
+      "restricted": false,
+      "legacySubtype": "leggings"
+    },
+    {
+      "id": "track_pants",
+      "familyID": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Pantaloni de trening",
+        "en": "Track pants"
+      },
+      "restricted": false
+    },
+    {
+      "id": "culottes",
+      "familyID": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Pantaloni culotte",
+        "en": "Culottes"
+      },
+      "restricted": false
+    },
+    {
+      "id": "shorts",
+      "familyID": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Pantaloni scurți",
+        "en": "Shorts"
+      },
+      "restricted": false,
+      "legacySubtype": "shorts"
+    },
+    {
+      "id": "bermuda_shorts",
+      "familyID": "trousers",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Bermude",
+        "en": "Bermuda shorts"
+      },
+      "restricted": false,
+      "legacySubtype": "shorts"
+    },
+    {
+      "id": "skirt",
+      "familyID": "skirts",
+      "displayCategory": "skirts",
+      "labels": {
+        "ro": "Fustă",
+        "en": "Skirt"
+      },
+      "restricted": false
+    },
+    {
+      "id": "straight_skirt",
+      "familyID": "skirts",
+      "displayCategory": "skirts",
+      "labels": {
+        "ro": "Fustă dreaptă",
+        "en": "Straight skirt"
+      },
+      "restricted": false,
+      "legacySubtype": "straightSkirt"
+    },
+    {
+      "id": "pencil_skirt",
+      "familyID": "skirts",
+      "displayCategory": "skirts",
+      "labels": {
+        "ro": "Fustă creion",
+        "en": "Pencil skirt"
+      },
+      "restricted": false,
+      "legacySubtype": "straightSkirt"
+    },
+    {
+      "id": "a_line_skirt",
+      "familyID": "skirts",
+      "displayCategory": "skirts",
+      "labels": {
+        "ro": "Fustă în A",
+        "en": "A-line skirt"
+      },
+      "restricted": false
+    },
+    {
+      "id": "pleated_skirt",
+      "familyID": "skirts",
+      "displayCategory": "skirts",
+      "labels": {
+        "ro": "Fustă plisată",
+        "en": "Pleated skirt"
+      },
+      "restricted": false,
+      "legacySubtype": "pleatedSkirt"
+    },
+    {
+      "id": "wrap_skirt",
+      "familyID": "skirts",
+      "displayCategory": "skirts",
+      "labels": {
+        "ro": "Fustă petrecută",
+        "en": "Wrap skirt"
+      },
+      "restricted": false
+    },
+    {
+      "id": "denim_skirt",
+      "familyID": "skirts",
+      "displayCategory": "skirts",
+      "labels": {
+        "ro": "Fustă de blugi",
+        "en": "Denim skirt"
+      },
+      "restricted": false,
+      "legacySubtype": "denimSkirt"
+    },
+    {
+      "id": "flared_skirt",
+      "familyID": "skirts",
+      "displayCategory": "skirts",
+      "labels": {
+        "ro": "Fustă evazată",
+        "en": "Flared skirt"
+      },
+      "restricted": false
+    },
+    {
+      "id": "slip_skirt",
+      "familyID": "skirts",
+      "displayCategory": "skirts",
+      "labels": {
+        "ro": "Fustă tip furou",
+        "en": "Slip skirt"
+      },
+      "restricted": false
+    },
+    {
+      "id": "skort",
+      "familyID": "skirts",
+      "displayCategory": "skirts",
+      "labels": {
+        "ro": "Fustă-pantalon",
+        "en": "Skort"
+      },
+      "restricted": false
+    },
+    {
+      "id": "day_dress",
+      "familyID": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Rochie de zi",
+        "en": "Day dress"
+      },
+      "restricted": false,
+      "legacySubtype": "casualDress"
+    },
+    {
+      "id": "shirt_dress",
+      "familyID": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Rochie-cămașă",
+        "en": "Shirt dress"
+      },
+      "restricted": false
+    },
+    {
+      "id": "wrap_dress",
+      "familyID": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Rochie petrecută",
+        "en": "Wrap dress"
+      },
+      "restricted": false
+    },
+    {
+      "id": "slip_dress",
+      "familyID": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Rochie tip furou",
+        "en": "Slip dress"
+      },
+      "restricted": false
+    },
+    {
+      "id": "knit_dress",
+      "familyID": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Rochie tricotată",
+        "en": "Knit dress"
+      },
+      "restricted": false
+    },
+    {
+      "id": "sheath_dress",
+      "familyID": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Rochie teacă",
+        "en": "Sheath dress"
+      },
+      "restricted": false,
+      "legacySubtype": "tailoredDress"
+    },
+    {
+      "id": "blazer_dress",
+      "familyID": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Rochie-sacou",
+        "en": "Blazer dress"
+      },
+      "restricted": false,
+      "legacySubtype": "tailoredDress"
+    },
+    {
+      "id": "cocktail_dress",
+      "familyID": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Rochie de cocktail",
+        "en": "Cocktail dress"
+      },
+      "restricted": false
+    },
+    {
+      "id": "evening_gown",
+      "familyID": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Rochie de gală",
+        "en": "Evening gown"
+      },
+      "restricted": false,
+      "legacySubtype": "eveningDress"
+    },
+    {
+      "id": "sundress",
+      "familyID": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Rochie de vară",
+        "en": "Sundress"
+      },
+      "restricted": false
+    },
+    {
+      "id": "pinafore_dress",
+      "familyID": "dresses",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Sarafan",
+        "en": "Pinafore dress"
+      },
+      "restricted": false
+    },
+    {
+      "id": "jumpsuit",
+      "familyID": "onepieces",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Salopetă",
+        "en": "Jumpsuit"
+      },
+      "restricted": false,
+      "legacySubtype": "jumpsuit"
+    },
+    {
+      "id": "romper",
+      "familyID": "onepieces",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Salopetă scurtă",
+        "en": "Romper"
+      },
+      "restricted": false
+    },
+    {
+      "id": "dungarees",
+      "familyID": "onepieces",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Salopetă cu bretele",
+        "en": "Dungarees"
+      },
+      "restricted": false
+    },
+    {
+      "id": "trouser_suit",
+      "familyID": "sets",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Costum cu pantaloni",
+        "en": "Trouser suit"
+      },
+      "restricted": true
+    },
+    {
+      "id": "skirt_suit",
+      "familyID": "sets",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Costum cu fustă",
+        "en": "Skirt suit"
+      },
+      "restricted": true
+    },
+    {
+      "id": "coordinated_set",
+      "familyID": "sets",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Set coordonat",
+        "en": "Coordinated set"
+      },
+      "restricted": true
+    },
+    {
+      "id": "sneakers",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Pantofi sport",
+        "en": "Sneakers"
+      },
+      "restricted": false,
+      "legacySubtype": "sneakers"
+    },
+    {
+      "id": "running_shoes",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Pantofi de alergare",
+        "en": "Running shoes"
+      },
+      "restricted": false,
+      "legacySubtype": "sneakers"
+    },
+    {
+      "id": "training_shoes",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Pantofi de antrenament",
+        "en": "Training shoes"
+      },
+      "restricted": false,
+      "legacySubtype": "sneakers"
+    },
+    {
+      "id": "loafers",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Mocasini",
+        "en": "Loafers"
+      },
+      "restricted": false,
+      "legacySubtype": "loafers"
+    },
+    {
+      "id": "ballet_flats",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Balerini",
+        "en": "Ballet flats"
+      },
+      "restricted": false,
+      "legacySubtype": "balletFlats"
+    },
+    {
+      "id": "mary_janes",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Pantofi cu baretă",
+        "en": "Mary Janes"
+      },
+      "restricted": false
+    },
+    {
+      "id": "oxford_shoes",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Pantofi Oxford",
+        "en": "Oxford shoes"
+      },
+      "restricted": false,
+      "legacySubtype": "formalShoes"
+    },
+    {
+      "id": "derby_shoes",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Pantofi Derby",
+        "en": "Derby shoes"
+      },
+      "restricted": false,
+      "legacySubtype": "formalShoes"
+    },
+    {
+      "id": "brogues",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Pantofi brogue",
+        "en": "Brogues"
+      },
+      "restricted": false,
+      "legacySubtype": "formalShoes"
+    },
+    {
+      "id": "pumps",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Pantofi decoltați cu toc",
+        "en": "Pumps"
+      },
+      "restricted": false,
+      "legacySubtype": "heels"
+    },
+    {
+      "id": "slingbacks",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Pantofi cu baretă la călcâi",
+        "en": "Slingbacks"
+      },
+      "restricted": false
+    },
+    {
+      "id": "mules",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Pantofi fără călcâi",
+        "en": "Mules"
+      },
+      "restricted": false
+    },
+    {
+      "id": "sandals",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Sandale",
+        "en": "Sandals"
+      },
+      "restricted": false,
+      "legacySubtype": "sandals"
+    },
+    {
+      "id": "espadrilles",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Espadrile",
+        "en": "Espadrilles"
+      },
+      "restricted": false,
+      "legacySubtype": "sandals"
+    },
+    {
+      "id": "wedges",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Pantofi cu talpă ortopedică",
+        "en": "Wedges"
+      },
+      "restricted": false
+    },
+    {
+      "id": "ankle_boots",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Botine",
+        "en": "Ankle boots"
+      },
+      "restricted": false,
+      "legacySubtype": "ankleBoots"
+    },
+    {
+      "id": "chelsea_boots",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Ghete Chelsea",
+        "en": "Chelsea boots"
+      },
+      "restricted": false
+    },
+    {
+      "id": "knee_high_boots",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Cizme până la genunchi",
+        "en": "Knee-high boots"
+      },
+      "restricted": false
+    },
+    {
+      "id": "over_knee_boots",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Cizme peste genunchi",
+        "en": "Over-the-knee boots"
+      },
+      "restricted": false
+    },
+    {
+      "id": "combat_boots",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Bocanci tip militar",
+        "en": "Combat boots"
+      },
+      "restricted": false
+    },
+    {
+      "id": "hiking_boots",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Bocanci de drumeție",
+        "en": "Hiking boots"
+      },
+      "restricted": false
+    },
+    {
+      "id": "wellington_boots",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Cizme de cauciuc",
+        "en": "Wellington boots"
+      },
+      "restricted": false
+    },
+    {
+      "id": "slides",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Papuci tip slide",
+        "en": "Slides"
+      },
+      "restricted": false
+    },
+    {
+      "id": "slippers",
+      "familyID": "footwear",
+      "displayCategory": "shoes",
+      "labels": {
+        "ro": "Papuci de casă",
+        "en": "Slippers"
+      },
+      "restricted": true
+    },
+    {
+      "id": "bag",
+      "familyID": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Geantă",
+        "en": "Bag"
+      },
+      "restricted": false,
+      "legacySubtype": "bag"
+    },
+    {
+      "id": "tote",
+      "familyID": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Geantă tote",
+        "en": "Tote bag"
+      },
+      "restricted": false,
+      "legacySubtype": "bag"
+    },
+    {
+      "id": "shoulder_bag",
+      "familyID": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Geantă de umăr",
+        "en": "Shoulder bag"
+      },
+      "restricted": false,
+      "legacySubtype": "bag"
+    },
+    {
+      "id": "crossbody",
+      "familyID": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Geantă crossbody",
+        "en": "Crossbody bag"
+      },
+      "restricted": false,
+      "legacySubtype": "bag"
+    },
+    {
+      "id": "handbag",
+      "familyID": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Geantă de mână",
+        "en": "Handbag"
+      },
+      "restricted": false,
+      "legacySubtype": "bag"
+    },
+    {
+      "id": "clutch",
+      "familyID": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Plic",
+        "en": "Clutch"
+      },
+      "restricted": false,
+      "legacySubtype": "bag"
+    },
+    {
+      "id": "backpack",
+      "familyID": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Rucsac",
+        "en": "Backpack"
+      },
+      "restricted": false,
+      "legacySubtype": "bag"
+    },
+    {
+      "id": "satchel",
+      "familyID": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Geantă tip servietă",
+        "en": "Satchel"
+      },
+      "restricted": false,
+      "legacySubtype": "bag"
+    },
+    {
+      "id": "bucket_bag",
+      "familyID": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Geantă tip găleată",
+        "en": "Bucket bag"
+      },
+      "restricted": false,
+      "legacySubtype": "bag"
+    },
+    {
+      "id": "belt_bag",
+      "familyID": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Borsetă",
+        "en": "Belt bag"
+      },
+      "restricted": false,
+      "legacySubtype": "bag"
+    },
+    {
+      "id": "evening_bag",
+      "familyID": "bags",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Geantă de seară",
+        "en": "Evening bag"
+      },
+      "restricted": false,
+      "legacySubtype": "bag"
+    },
+    {
+      "id": "belt",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Curea",
+        "en": "Belt"
+      },
+      "restricted": false,
+      "legacySubtype": "belt"
+    },
+    {
+      "id": "scarf",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Eșarfă",
+        "en": "Scarf"
+      },
+      "restricted": false,
+      "legacySubtype": "scarf"
+    },
+    {
+      "id": "foulard",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Batic",
+        "en": "Foulard"
+      },
+      "restricted": false,
+      "legacySubtype": "scarf"
+    },
+    {
+      "id": "hat",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Pălărie",
+        "en": "Hat"
+      },
+      "restricted": false,
+      "legacySubtype": "hat"
+    },
+    {
+      "id": "cap",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Șapcă",
+        "en": "Cap"
+      },
+      "restricted": false,
+      "legacySubtype": "hat"
+    },
+    {
+      "id": "beanie",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Căciulă",
+        "en": "Beanie"
+      },
+      "restricted": false,
+      "legacySubtype": "hat"
+    },
+    {
+      "id": "gloves",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Mănuși",
+        "en": "Gloves"
+      },
+      "restricted": false
+    },
+    {
+      "id": "sunglasses",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Ochelari de soare",
+        "en": "Sunglasses"
+      },
+      "restricted": false
+    },
+    {
+      "id": "eyeglasses",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Ochelari de vedere",
+        "en": "Eyeglasses"
+      },
+      "restricted": false
+    },
+    {
+      "id": "watch",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Ceas",
+        "en": "Watch"
+      },
+      "restricted": false
+    },
+    {
+      "id": "necklace",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Colier",
+        "en": "Necklace"
+      },
+      "restricted": false,
+      "legacySubtype": "jewelry"
+    },
+    {
+      "id": "earrings",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Cercei",
+        "en": "Earrings"
+      },
+      "restricted": false,
+      "legacySubtype": "jewelry"
+    },
+    {
+      "id": "bracelet",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Brățară",
+        "en": "Bracelet"
+      },
+      "restricted": false,
+      "legacySubtype": "jewelry"
+    },
+    {
+      "id": "ring",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Inel",
+        "en": "Ring"
+      },
+      "restricted": false,
+      "legacySubtype": "jewelry"
+    },
+    {
+      "id": "brooch",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Broșă",
+        "en": "Brooch"
+      },
+      "restricted": false,
+      "legacySubtype": "jewelry"
+    },
+    {
+      "id": "tie",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Cravată",
+        "en": "Tie"
+      },
+      "restricted": false
+    },
+    {
+      "id": "bow_tie",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Papion",
+        "en": "Bow tie"
+      },
+      "restricted": false
+    },
+    {
+      "id": "hair_accessory",
+      "familyID": "accessories",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Accesoriu de păr",
+        "en": "Hair accessory"
+      },
+      "restricted": false
+    },
+    {
+      "id": "thermal_top",
+      "familyID": "specialty",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Bluză termică",
+        "en": "Thermal top"
+      },
+      "restricted": true
+    },
+    {
+      "id": "thermal_bottoms",
+      "familyID": "specialty",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Colanți termici",
+        "en": "Thermal bottoms"
+      },
+      "restricted": true
+    },
+    {
+      "id": "swimsuit",
+      "familyID": "specialty",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Costum de baie întreg",
+        "en": "One-piece swimsuit"
+      },
+      "restricted": true
+    },
+    {
+      "id": "bikini_top",
+      "familyID": "specialty",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Sutien de baie",
+        "en": "Bikini top"
+      },
+      "restricted": true
+    },
+    {
+      "id": "swim_bottoms",
+      "familyID": "specialty",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Slip de baie",
+        "en": "Swim bottoms"
+      },
+      "restricted": true
+    },
+    {
+      "id": "sleepwear",
+      "familyID": "specialty",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Îmbrăcăminte de noapte",
+        "en": "Sleepwear"
+      },
+      "restricted": true
+    },
+    {
+      "id": "loungewear",
+      "familyID": "specialty",
+      "displayCategory": "dress",
+      "labels": {
+        "ro": "Îmbrăcăminte de casă",
+        "en": "Loungewear"
+      },
+      "restricted": true
+    },
+    {
+      "id": "underwear",
+      "familyID": "specialty",
+      "displayCategory": "trousers",
+      "labels": {
+        "ro": "Lenjerie intimă",
+        "en": "Underwear"
+      },
+      "restricted": true
+    },
+    {
+      "id": "bra",
+      "familyID": "specialty",
+      "displayCategory": "shirts",
+      "labels": {
+        "ro": "Sutien",
+        "en": "Bra"
+      },
+      "restricted": true
+    },
+    {
+      "id": "socks",
+      "familyID": "specialty",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Șosete",
+        "en": "Socks"
+      },
+      "restricted": true
+    },
+    {
+      "id": "tights",
+      "familyID": "specialty",
+      "displayCategory": "accessory",
+      "labels": {
+        "ro": "Dresuri",
+        "en": "Tights"
+      },
+      "restricted": true
+    }
+  ]
+}

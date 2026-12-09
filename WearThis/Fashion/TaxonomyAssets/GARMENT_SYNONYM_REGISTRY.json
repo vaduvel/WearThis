@@ -1,0 +1,641 @@
+{
+  "version": 2,
+  "synonyms": {
+    "tee": [
+      "Tricou",
+      "T-shirt",
+      "t shirt",
+      "tshirt"
+    ],
+    "tank_top": [
+      "Maiou",
+      "Tank top",
+      "tank"
+    ],
+    "camisole": [
+      "Top cu bretele",
+      "Camisole"
+    ],
+    "bandeau": [
+      "Top bandeau",
+      "Bandeau"
+    ],
+    "halter_top": [
+      "Top cu prindere la gât",
+      "Halter top"
+    ],
+    "bodysuit": [
+      "Body",
+      "Bodysuit"
+    ],
+    "peplum_top": [
+      "Top cu volan în talie",
+      "Peplum top"
+    ],
+    "asymmetric_top": [
+      "Top asimetric",
+      "Asymmetric top"
+    ],
+    "button_down_shirt": [
+      "Cămașă cu nasturi",
+      "Button-down shirt"
+    ],
+    "dress_shirt": [
+      "Cămașă elegantă",
+      "Dress shirt"
+    ],
+    "oxford_shirt": [
+      "Cămașă Oxford",
+      "Oxford shirt",
+      "oxford button down"
+    ],
+    "casual_shirt": [
+      "Cămașă casual",
+      "Casual shirt"
+    ],
+    "blouse": [
+      "Bluză",
+      "Blouse"
+    ],
+    "wrap_blouse": [
+      "Bluză petrecută",
+      "Wrap blouse"
+    ],
+    "tunic": [
+      "Tunică",
+      "Tunic"
+    ],
+    "overshirt": [
+      "Cămașă-jachetă",
+      "Overshirt"
+    ],
+    "bow_neck_blouse": [
+      "Bluză cu fundă",
+      "Bow-neck blouse"
+    ],
+    "peasant_blouse": [
+      "Bluză țărănească",
+      "Peasant blouse"
+    ],
+    "polo": [
+      "Tricou polo",
+      "Polo shirt"
+    ],
+    "sweater": [
+      "Pulover",
+      "Sweater",
+      "jumper",
+      "pullover sweater",
+      "turtleneck sweater",
+      "mock neck sweater",
+      "crew neck sweater",
+      "v neck sweater",
+      "half zip knitwear"
+    ],
+    "cardigan": [
+      "Cardigan",
+      "Cardigan"
+    ],
+    "knitted_vest": [
+      "Vestă tricotată",
+      "Knitted vest",
+      "sweater vest",
+      "knit vest"
+    ],
+    "sweatshirt": [
+      "Bluză de trening",
+      "Sweatshirt"
+    ],
+    "hoodie": [
+      "Hanorac",
+      "Hoodie",
+      "zip-up hoodie",
+      "pullover hoodie"
+    ],
+    "fleece_top": [
+      "Bluză polar",
+      "Fleece top",
+      "polar fleece top"
+    ],
+    "track_jacket": [
+      "Jachetă de trening",
+      "Track jacket"
+    ],
+    "blazer": [
+      "Sacou",
+      "Blazer"
+    ],
+    "suit_jacket": [
+      "Sacou de costum",
+      "Suit jacket"
+    ],
+    "waistcoat": [
+      "Vestă de costum",
+      "Waistcoat",
+      "tailored vest"
+    ],
+    "casual_vest": [
+      "Vestă casual",
+      "Casual vest"
+    ],
+    "denim_jacket": [
+      "Geacă de blugi",
+      "Denim jacket"
+    ],
+    "leather_jacket": [
+      "Geacă de piele",
+      "Leather jacket"
+    ],
+    "biker_jacket": [
+      "Geacă biker",
+      "Biker jacket"
+    ],
+    "bomber_jacket": [
+      "Geacă bomber",
+      "Bomber jacket"
+    ],
+    "puffer_jacket": [
+      "Geacă puffer",
+      "Puffer jacket",
+      "puffer coat jacket"
+    ],
+    "quilted_jacket": [
+      "Geacă matlasată",
+      "Quilted jacket"
+    ],
+    "utility_jacket": [
+      "Jachetă utilitară",
+      "Utility jacket"
+    ],
+    "rain_jacket": [
+      "Jachetă de ploaie",
+      "Rain jacket"
+    ],
+    "windbreaker": [
+      "Geacă de vânt",
+      "Windbreaker"
+    ],
+    "softshell": [
+      "Geacă softshell",
+      "Softshell"
+    ],
+    "parka": [
+      "Parka",
+      "Parka"
+    ],
+    "padded_vest": [
+      "Vestă capitonată",
+      "Padded vest"
+    ],
+    "fleece_jacket": [
+      "Jachetă polar",
+      "Fleece jacket",
+      "polar fleece jacket"
+    ],
+    "overcoat": [
+      "Palton",
+      "Overcoat",
+      "winter overcoat"
+    ],
+    "wrap_coat": [
+      "Palton petrecut",
+      "Wrap coat"
+    ],
+    "trench_coat": [
+      "Trench",
+      "Trench coat"
+    ],
+    "peacoat": [
+      "Palton marinăresc",
+      "Peacoat"
+    ],
+    "duffle_coat": [
+      "Palton cu închizători tip corn",
+      "Duffle coat"
+    ],
+    "cape": [
+      "Capă",
+      "Cape"
+    ],
+    "long_padded_coat": [
+      "Palton pufos lung",
+      "Long padded coat"
+    ],
+    "trousers": [
+      "Pantaloni",
+      "Trousers"
+    ],
+    "jeans": [
+      "Blugi",
+      "Jeans"
+    ],
+    "chinos": [
+      "Chinos",
+      "Chinos"
+    ],
+    "tailored_trousers": [
+      "Pantaloni de costum",
+      "Tailored trousers"
+    ],
+    "cargo_trousers": [
+      "Pantaloni cargo",
+      "Cargo trousers",
+      "cargo pants"
+    ],
+    "joggers": [
+      "Pantaloni jogger",
+      "Joggers"
+    ],
+    "leggings": [
+      "Colanți",
+      "Leggings"
+    ],
+    "track_pants": [
+      "Pantaloni de trening",
+      "Track pants"
+    ],
+    "culottes": [
+      "Pantaloni culotte",
+      "Culottes"
+    ],
+    "shorts": [
+      "Pantaloni scurți",
+      "Shorts",
+      "short trousers"
+    ],
+    "bermuda_shorts": [
+      "Bermude",
+      "Bermuda shorts"
+    ],
+    "skirt": [
+      "Fustă",
+      "Skirt"
+    ],
+    "straight_skirt": [
+      "Fustă dreaptă",
+      "Straight skirt"
+    ],
+    "pencil_skirt": [
+      "Fustă creion",
+      "Pencil skirt"
+    ],
+    "a_line_skirt": [
+      "Fustă în A",
+      "A-line skirt"
+    ],
+    "pleated_skirt": [
+      "Fustă plisată",
+      "Pleated skirt"
+    ],
+    "wrap_skirt": [
+      "Fustă petrecută",
+      "Wrap skirt"
+    ],
+    "denim_skirt": [
+      "Fustă de blugi",
+      "Denim skirt"
+    ],
+    "flared_skirt": [
+      "Fustă evazată",
+      "Flared skirt"
+    ],
+    "slip_skirt": [
+      "Fustă tip furou",
+      "Slip skirt"
+    ],
+    "skort": [
+      "Fustă-pantalon",
+      "Skort"
+    ],
+    "day_dress": [
+      "Rochie de zi",
+      "Day dress",
+      "casual dress"
+    ],
+    "shirt_dress": [
+      "Rochie-cămașă",
+      "Shirt dress"
+    ],
+    "wrap_dress": [
+      "Rochie petrecută",
+      "Wrap dress"
+    ],
+    "slip_dress": [
+      "Rochie tip furou",
+      "Slip dress"
+    ],
+    "knit_dress": [
+      "Rochie tricotată",
+      "Knit dress"
+    ],
+    "sheath_dress": [
+      "Rochie teacă",
+      "Sheath dress"
+    ],
+    "blazer_dress": [
+      "Rochie-sacou",
+      "Blazer dress"
+    ],
+    "cocktail_dress": [
+      "Rochie de cocktail",
+      "Cocktail dress"
+    ],
+    "evening_gown": [
+      "Rochie de gală",
+      "Evening gown"
+    ],
+    "sundress": [
+      "Rochie de vară",
+      "Sundress"
+    ],
+    "pinafore_dress": [
+      "Sarafan",
+      "Pinafore dress"
+    ],
+    "jumpsuit": [
+      "Salopetă",
+      "Jumpsuit",
+      "all in one jumpsuit"
+    ],
+    "romper": [
+      "Salopetă scurtă",
+      "Romper"
+    ],
+    "dungarees": [
+      "Salopetă cu bretele",
+      "Dungarees"
+    ],
+    "trouser_suit": [
+      "Costum cu pantaloni",
+      "Trouser suit"
+    ],
+    "skirt_suit": [
+      "Costum cu fustă",
+      "Skirt suit"
+    ],
+    "coordinated_set": [
+      "Set coordonat",
+      "Coordinated set"
+    ],
+    "sneakers": [
+      "Pantofi sport",
+      "Sneakers"
+    ],
+    "running_shoes": [
+      "Pantofi de alergare",
+      "Running shoes"
+    ],
+    "training_shoes": [
+      "Pantofi de antrenament",
+      "Training shoes"
+    ],
+    "loafers": [
+      "Mocasini",
+      "Loafers"
+    ],
+    "ballet_flats": [
+      "Balerini",
+      "Ballet flats",
+      "ballerina flats"
+    ],
+    "mary_janes": [
+      "Pantofi cu baretă",
+      "Mary Janes"
+    ],
+    "oxford_shoes": [
+      "Pantofi Oxford",
+      "Oxford shoes"
+    ],
+    "derby_shoes": [
+      "Pantofi Derby",
+      "Derby shoes"
+    ],
+    "brogues": [
+      "Pantofi brogue",
+      "Brogues"
+    ],
+    "pumps": [
+      "Pantofi decoltați cu toc",
+      "Pumps"
+    ],
+    "slingbacks": [
+      "Pantofi cu baretă la călcâi",
+      "Slingbacks"
+    ],
+    "mules": [
+      "Pantofi fără călcâi",
+      "Mules"
+    ],
+    "sandals": [
+      "Sandale",
+      "Sandals"
+    ],
+    "espadrilles": [
+      "Espadrile",
+      "Espadrilles"
+    ],
+    "wedges": [
+      "Pantofi cu talpă ortopedică",
+      "Wedges"
+    ],
+    "ankle_boots": [
+      "Botine",
+      "Ankle boots"
+    ],
+    "chelsea_boots": [
+      "Ghete Chelsea",
+      "Chelsea boots"
+    ],
+    "knee_high_boots": [
+      "Cizme până la genunchi",
+      "Knee-high boots"
+    ],
+    "over_knee_boots": [
+      "Cizme peste genunchi",
+      "Over-the-knee boots"
+    ],
+    "combat_boots": [
+      "Bocanci tip militar",
+      "Combat boots"
+    ],
+    "hiking_boots": [
+      "Bocanci de drumeție",
+      "Hiking boots"
+    ],
+    "wellington_boots": [
+      "Cizme de cauciuc",
+      "Wellington boots"
+    ],
+    "slides": [
+      "Papuci tip slide",
+      "Slides"
+    ],
+    "slippers": [
+      "Papuci de casă",
+      "Slippers"
+    ],
+    "bag": [
+      "Geantă",
+      "Bag"
+    ],
+    "tote": [
+      "Geantă tote",
+      "Tote bag"
+    ],
+    "shoulder_bag": [
+      "Geantă de umăr",
+      "Shoulder bag"
+    ],
+    "crossbody": [
+      "Geantă crossbody",
+      "Crossbody bag"
+    ],
+    "handbag": [
+      "Geantă de mână",
+      "Handbag"
+    ],
+    "clutch": [
+      "Plic",
+      "Clutch"
+    ],
+    "backpack": [
+      "Rucsac",
+      "Backpack"
+    ],
+    "satchel": [
+      "Geantă tip servietă",
+      "Satchel"
+    ],
+    "bucket_bag": [
+      "Geantă tip găleată",
+      "Bucket bag"
+    ],
+    "belt_bag": [
+      "Borsetă",
+      "Belt bag"
+    ],
+    "evening_bag": [
+      "Geantă de seară",
+      "Evening bag"
+    ],
+    "belt": [
+      "Curea",
+      "Belt"
+    ],
+    "scarf": [
+      "Eșarfă",
+      "Scarf"
+    ],
+    "foulard": [
+      "Batic",
+      "Foulard"
+    ],
+    "hat": [
+      "Pălărie",
+      "Hat"
+    ],
+    "cap": [
+      "Șapcă",
+      "Cap"
+    ],
+    "beanie": [
+      "Căciulă",
+      "Beanie"
+    ],
+    "gloves": [
+      "Mănuși",
+      "Gloves"
+    ],
+    "sunglasses": [
+      "Ochelari de soare",
+      "Sunglasses"
+    ],
+    "eyeglasses": [
+      "Ochelari de vedere",
+      "Eyeglasses",
+      "eyewear glasses",
+      "spectacles",
+      "prescription glasses"
+    ],
+    "watch": [
+      "Ceas",
+      "Watch"
+    ],
+    "necklace": [
+      "Colier",
+      "Necklace"
+    ],
+    "earrings": [
+      "Cercei",
+      "Earrings"
+    ],
+    "bracelet": [
+      "Brățară",
+      "Bracelet"
+    ],
+    "ring": [
+      "Inel",
+      "Ring"
+    ],
+    "brooch": [
+      "Broșă",
+      "Brooch"
+    ],
+    "tie": [
+      "Cravată",
+      "Tie"
+    ],
+    "bow_tie": [
+      "Papion",
+      "Bow tie"
+    ],
+    "hair_accessory": [
+      "Accesoriu de păr",
+      "Hair accessory"
+    ],
+    "thermal_top": [
+      "Bluză termică",
+      "Thermal top"
+    ],
+    "thermal_bottoms": [
+      "Colanți termici",
+      "Thermal bottoms"
+    ],
+    "swimsuit": [
+      "Costum de baie întreg",
+      "One-piece swimsuit"
+    ],
+    "bikini_top": [
+      "Sutien de baie",
+      "Bikini top"
+    ],
+    "swim_bottoms": [
+      "Slip de baie",
+      "Swim bottoms"
+    ],
+    "sleepwear": [
+      "Îmbrăcăminte de noapte",
+      "Sleepwear"
+    ],
+    "loungewear": [
+      "Îmbrăcăminte de casă",
+      "Loungewear"
+    ],
+    "underwear": [
+      "Lenjerie intimă",
+      "Underwear"
+    ],
+    "bra": [
+      "Sutien",
+      "Bra"
+    ],
+    "socks": [
+      "Șosete",
+      "Socks"
+    ],
+    "tights": [
+      "Dresuri",
+      "Tights"
+    ]
+  }
+}
