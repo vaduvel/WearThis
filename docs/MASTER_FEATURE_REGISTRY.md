@@ -211,3 +211,9 @@ No billing activation, paid request, secret logging, or private photo publicatio
 ## PFIE 2.0 expert shadow (isolated Private Beta experiment)
 
 - **WT-PFIE-EXPERT-01 — EXPERIMENTAL, not Private Beta accepted or commercially cleared.** From Private Beta `cf50a66`, integrate the owner-supplied baseline knowledge, critic, recipes and counterfactual refiner as a diagnostic-only shadow. Default flags off; no UI change, no network on ordinary outfit generation, no scoring contribution, no promotion of alternatives. See [integration and evidence scope](pfie/EXPERT_SHADOW_PILOT.md).
+
+## Garment Taxonomy 2.0 (isolated Private Beta experiment)
+
+- **WT-WARD-TAX-01 — EXPERIMENTAL, not shipping.** Add a canonical garment identity and family, separately qualified attributes, color hierarchy and legacy projection while preserving Wardrobe navigation and all locked/model-reviewed user data. The operating release-gate is physical Smart Review; see the independent validation ledger before changing rollout status.
+- **WT-AI-TAX-01 — EXPERIMENTAL, not shipping.** Versioned recognition vocabulary and structured enhancement share canonical taxonomy IDs. Legacy semantic-color and classification outputs stay authoritative until measured acceptance. Vocabulary coverage alone does not meet the accuracy gate.
+- **WT-PFIE-TAX-01 — EXPERIMENTAL, not shipping.** Known construction and consumer-visible compatible attributes inform eligibility and contextual role experiments. Do not promote changes based on shadow score alone.

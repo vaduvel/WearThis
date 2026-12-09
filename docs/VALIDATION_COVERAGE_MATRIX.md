@@ -97,3 +97,11 @@ This is the next Private Beta source integration, not proof of Enhanced activati
 | Domain | Source / automated / simulator | Physical evidence | Independent release gap |
 | --- | --- | --- | --- |
 | WT-PFIE-EXPERT-01 | Experimental source `37cabfc` from `cf50a66`; iPhone 13 Pro simulator, iOS 26.5: 7/7 `PFIEExpertTests` and native Today → Alternatives passed (8/8 in `pfie2-targeted.xcresult`). Broad Swift simulator regression 152/152. Filtered candidate regression 13/13 including anchored outfit, sparse refusal, skip/reopen/partial import save and 24 Marqo inferences. Supplied offline pack: 125/125 extension assertions and 144/144 baseline fixtures. No score contribution; recipe and counterfactual results separate. | Pending owner return; no experimental build installed on a physical phone. | Match historical inputs; collect independent garment-disjoint photos and blinded human preferences. Measure physical latency, memory and thermal behavior. A diagnostic hit, unchanged ranking or passed simulator build is not aesthetic benefit. |
+
+## Garment Taxonomy 2.0: acceptance gates
+
+| Feature ID | Baseline evidence | Evidence required to promote |
+|---|---|---|
+| WT-WARD-TAX-01 | Beta 11 physical: real mixed partial save succeeded, but primary review used edit mode; saved pieces and draft persisted. | On approved physical build, verify actual review title and Skip/Confirm actions, bulk ready addition, exact duplicate case, migration and equal before/after hashes for unmodified records. |
+| WT-AI-TAX-01 | Existing baseline remains frozen. | Report actual per-field top-1/top-3, abstention, unsupported labels, per-cohort performance, latency and independent color/garment evidence; no shipping promotion based solely on expanded label inventory. |
+| WT-PFIE-TAX-01 | PFIE 2.0 shadow previously preserved exact ranking in reference replay. | Replay the integrated build, compare actual tested coverage and locked-item legality; test specialized exclusions, false layering and unknown fields. Measure hardware independently from Mac/simulator. |

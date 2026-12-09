@@ -170,3 +170,11 @@ Historical finalized-device research: [d3b146e](AI_ENGINE_FINALIZATION.md). Nume
 | ID | Priority | Dependencies | Action and acceptance |
 | --- | --- | --- | --- |
 | WT-PFIE-EXPERT-01 | P1 | Existing PFIE, Fashion Taste | Validate default-versus-shadow identical visible rankings, matched eligible wardrobe and locks, unknown/conflicting evidence, actionable whole-outfit edits, offline simulator flow, ingredient provenance. Keep default off; hold ranked promotion for garment-disjoint blinded human benefit and approved physical QA. No distribution clearance inferred. |
+
+## Garment Taxonomy 2.0 gates
+
+| Feature ID | Priority | Dependency | Exit condition |
+|---|---|---|---|
+| WT-WARD-TAX-01 | P0 | Current Wardrobe, Smart Import and Smart Review | Pass exact first-open and resume actions on real hardware; validate targeted migration, rollback, scoped editing and persisted records. Do not require optional facts at import. |
+| WT-AI-TAX-01 | P1 | WT-WARD-TAX-01; frozen verified Marqo and Semantic Color baseline | Exact asset/manifest validation, independent held-out guided-photo scorecard, 99 Vinted and 14 guided regression reported separately, evidence-based no-regression gate. |
+| WT-PFIE-TAX-01 | P1 | WT-WARD-TAX-01; WT-PFIE-EXPERT-01 | Offline bounded role handling; known, unknown and conflicting facts preserved; no lock/availability regressions; reference replay and blinded wardrobe comparisons before ranking promotion. |
