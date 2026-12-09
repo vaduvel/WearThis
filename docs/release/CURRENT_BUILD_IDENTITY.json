@@ -1,0 +1,25 @@
+{
+  "personal_integration_branch": "codex/wearthis-1-0-personal-release",
+  "pinned_baseline": "384c939a64c4d435de3f46e2a38f77797a0294c7",
+  "prior_signed_beta13": {
+    "version": "1.0",
+    "build": 13,
+    "bundle": "ro.wearthis.ios.beta",
+    "runtime_source": "523029299321efec80a31d8fdfb2fbc0c26498aa",
+    "scope": "prior checked hardware artifact; not proof of final release candidate"
+  },
+  "local_recognition": [
+    "Apple Vision",
+    "Marqo FashionSigLIP FP16 original",
+    "Marqo Semantic Color"
+  ],
+  "offline_outfits": "PFIE",
+  "enhanced": [
+    "Gemini 3.1 Flash-Lite",
+    "Gemini Decision 1",
+    "deterministic fusion"
+  ],
+  "experimental_banks_default_off": true,
+  "private_distribution_only": true,
+  "final_candidate": null
+}
