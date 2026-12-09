@@ -226,6 +226,20 @@ def config_for(arm, built, schema, mask_source_features=True):
                 ignored_metadata_indices=source_feature_indices(schema) if mask_source_features else ())
 
 
+def fully_visual_subset(batch, details, *, require_overall=False):
+    if batch is None:
+        return None
+    if len(batch) != len(details):
+        raise ValueError("visual cohort receipt does not match encoded batch")
+    indices = [i for i, row in enumerate(details) if row["visual_complete"]]
+    if not indices:
+        return None
+    selected = batch.select(indices)
+    if require_overall and not bool(selected.mask[:, 0].any()):
+        return None
+    return selected
+
+
 def training_sizes(total, fractions):
     return sorted({max(1, min(total, int(round(total * f)))) for f in fractions} | {total})
 
@@ -419,11 +433,24 @@ def main():
         "runs": [],
     }
     complete = []
-    sizes = training_sizes(len(data["train"]), args.fractions)
+    visual_train = fully_visual_subset(data["train"], details["train"], require_overall=True)
+    visual_validation = fully_visual_subset(validation, details.get("validation", []), require_overall=True)
+    common_validation = visual_validation if visual_train is not None and visual_validation is not None else validation
+    select_visual_models = visual_train is not None and visual_validation is not None
+    report["selection_cohort"] = "fully_visual_validation" if select_visual_models else "metadata_validation_only"
+    report["skipped_arms"] = []
     for arm in args.arms:
-        config = config_for(arm, data["train"], schema, mask_source_features=not args.include_source_features)
+        if arm == "marqo_relational" and visual_train is None:
+            report["skipped_arms"].append({"arm": arm, "reason": "no fully visual supervised training cohort"})
+            continue
+        arm_train = visual_train if arm == "marqo_relational" else data["train"]
+        arm_validation = common_validation
+        if arm in ("marqo_relational", "hybrid_relational") and not select_visual_models:
+            arm_validation = None
+        sizes = training_sizes(len(arm_train), args.fractions)
+        config = config_for(arm, arm_train, schema, mask_source_features=not args.include_source_features)
         for seed in args.seeds:
-            indices = list(range(len(data["train"])))
+            indices = list(range(len(arm_train)))
             random.Random(seed).shuffle(indices)
             initial_state = None
             if pretrain and arm != "marqo_relational":
@@ -434,22 +461,24 @@ def main():
                 _, initial_state, pre_stats = fit(config, pre_batches["train"], None, names, pre_args, args.device, seed)
                 report["pretraining"].append(dict(arm=arm, seed=seed, **pre_stats))
             for size in sizes:
-                model, state, stats = fit(config, data["train"].select(indices[:size]), validation, names, args, args.device, seed, initial_state)
+                model, state, stats = fit(config, arm_train.select(indices[:size]), arm_validation, names, args, args.device, seed, initial_state)
                 key = f"{arm}-n{size}-s{seed}"
-                row = dict(id=key, arm=arm, seed=seed, **stats)
+                row = dict(id=key, arm=arm, seed=seed,
+                           training_cohort="fully_visual" if arm == "marqo_relational" else "all_supervised",
+                           visual_selection_eligible=select_visual_models, **stats)
                 report["runs"].append(row)
                 if size == sizes[-1]:
-                    torch.save({"model_spec": config, "state_dict": state, "head_names": names, "schema_sha256": hashlib.sha256(canonical(schema).encode()).hexdigest(), "diagnostic": validation is None}, args.out / (key + ".pt"))
+                    torch.save({"model_spec": config, "state_dict": state, "head_names": names, "schema_sha256": hashlib.sha256(canonical(schema).encode()).hexdigest(), "diagnostic": arm_validation is None}, args.out / (key + ".pt"))
                     complete.append((row, config, state))
                 print(f"{key} train={size} epoch={stats['checkpoint_epoch']}", flush=True)
 
     # Freeze all variants and select on validation before checking any assessment.
     selected = None
     if validation is not None:
-        pool = complete
-        if not any(r["visual_complete"] for r in details["validation"]):
+        pool = [x for x in complete if x[0]["validation"] is not None]
+        if not select_visual_models:
             pool = [x for x in pool if x[0]["arm"] in ("metadata_linear", "metadata_relational")]
-            report["selection_limit"] = "Validation has no visually complete rows; only metadata models are eligible for validation selection."
+            report["selection_limit"] = "Visual train/validation cohorts with overall supervision are required for visual model selection."
         if pool:
             selected = min(pool, key=lambda x: (x[0]["validation"]["heads"]["overall"]["normalized_bce"], x[0]["id"]))
         report["selected_checkpoint"] = selected[0]["id"] + ".pt" if selected else None
@@ -466,12 +495,14 @@ def main():
             indices = [i for i, q in enumerate(details[split]) if q["visual_complete"]]
             if indices:
                 row["assessments"][split + "_fully_visual"] = evaluate(model, data[split].select(indices), names, args.auxiliary_weight)
-    if args.benchmark_devices:
+    if args.benchmark_devices and complete:
         pick = selected or next((x for x in complete if x[0]["arm"] == "hybrid_relational"), complete[0])
         report["device_benchmark"] = device_bench(pick[1], pick[2], data["train"].select(list(range(min(16, len(data["train"]))))), args)
     report["fresh_independent_evaluation_claim"] = False
     (args.out / "metrics.json").write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
-    print(json.dumps({k: report[k] for k in ("supervised_partitions", "selected_checkpoint", "fresh_independent_evaluation_claim")}, indent=2))
+    print(json.dumps({k: report[k] for k in ("supervised_partitions", "selected_checkpoint", "skipped_arms", "fresh_independent_evaluation_claim")}, indent=2))
+    if not complete:
+        raise SystemExit("No requested arm has the required training inputs; see metrics.json")
 
 
 if __name__ == "__main__":

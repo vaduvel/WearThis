@@ -11,7 +11,7 @@ from library_import import import_library
 from dataset_audit import audit_records
 from corpus_review import review_training
 from features import encode, feature_names
-from train import check_partitions, source_feature_indices
+from train import check_partitions, source_feature_indices, build_batches, fully_visual_subset
 from model import OutfitRanker
 import torch
 
@@ -148,6 +148,22 @@ class DataPipelineTests(unittest.TestCase):
             self.assertTrue(torch.equal(model(*values), model(values[0], changed, *values[2:])))
             model(values[0], changed, *values[2:]).sum().backward()
             self.assertEqual(torch.count_nonzero(changed.grad[:, :, list(indices)]).item(), 0)
+
+    def test_visual_cohort_requires_real_vectors_and_ranking_supervision(self):
+        with tempfile.TemporaryDirectory() as d:
+            row = self.fixture(Path(d))[0]
+            batches, details = build_batches([row], SCHEMA, encode)
+            self.assertIsNone(fully_visual_subset(batches["train"], details["train"], require_overall=True))
+            visual = deepcopy(row); visual["id"] = "visual"
+            for item in visual["a"] + visual["b"]:
+                item["embedding"] = [1.0] + [0.0] * 767
+            batches, details = build_batches([row, visual], SCHEMA, encode)
+            subset = fully_visual_subset(batches["train"], details["train"], require_overall=True)
+            self.assertEqual(len(subset), 1)
+            self.assertTrue(bool(subset.a[-1][0, 0]))
+            visual["targets"]["overall"] = None
+            batches, details = build_batches([visual], SCHEMA, encode)
+            self.assertIsNone(fully_visual_subset(batches["train"], details["train"], require_overall=True))
 
     def test_historical_benchmark_cannot_overlap_validation(self):
         with tempfile.TemporaryDirectory() as d:
