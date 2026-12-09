@@ -3,6 +3,18 @@ import Testing
 @testable import WearThis
 
 struct CanonicalGarmentTaxonomyTests {
+    @Test func familyOnlyCoordinatedSetKeepsValidatedMemberReferences() throws {
+        let taxonomy = try #require(CanonicalGarmentTaxonomy.shared)
+        let member = UUID()
+        var item = Garment(category: .dress)
+        #expect(item.setCanonicalFamily("sets", registry: taxonomy))
+        let parent = item.id
+        item.ontology?.setMemberIDs = [member, member, parent]
+        #expect(item.resolvedOntology?.familyID == "sets")
+        #expect(item.resolvedOntology?.typeID == nil)
+        #expect(item.resolvedOntology?.setMemberIDs == [member])
+    }
+
     private func registry() throws -> CanonicalGarmentTaxonomy {
         try #require(CanonicalGarmentTaxonomy.shared)
     }

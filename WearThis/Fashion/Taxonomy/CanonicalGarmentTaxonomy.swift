@@ -404,7 +404,7 @@ struct CanonicalGarmentTaxonomy: Sendable {
                 output[pair.key] = value
             }
         }
-        if identity.flatMap({ type(id: $0)?.familyID }) != "sets" {
+        if result.familyID != "sets" {
             result.setMemberIDs = []
         } else {
             var members = Set<UUID>()
