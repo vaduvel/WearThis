@@ -89,7 +89,7 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
             "items": ["type": "STRING", "enum": vocabulary["primary"] ?? []]
         ]
         let prompt = Self.context + """
-        
+
         Return the first garment's fields and the number of garments (cap at 3).
         Use null for any uncertain, unobservable or inapplicable field. Return [] for secondary
         only when there are clearly no significant accent colors. Do not repeat the primary.
