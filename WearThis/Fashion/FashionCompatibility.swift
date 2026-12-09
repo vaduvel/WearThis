@@ -203,3 +203,102 @@ enum PFIETaxonomyLayerPlanner {
         return feasible ?? firstConflict
     }
 }
+
+/// Only used for a user-requested layered outfit; ordinary PFIE keeps its
+/// existing single-role search. A construction-compatible plan is a proposal,
+/// not a promise of fit on a person.
+enum StyleLayering {
+    struct Placement: Codable, Equatable, Sendable {
+        let garmentID: UUID
+        let role: FashionRole
+    }
+
+    private static let knownMids: Set<FashionSubtype> = [.sweater, .cardigan, .blazer]
+    private static let knownOuters: Set<FashionSubtype> = [.lightJacket, .coat, .rainShell, .trenchCoat, .pufferJacket]
+    private static let canonicalMids: Set<String> = ["sweater", "knitted_vest", "waistcoat", "cardigan", "blazer", "suit_jacket"]
+    private static let canonicalOuters: Set<String> = ["overcoat", "trench_coat", "puffer_jacket", "rain_jacket"]
+
+    private static func confirmedType(_ item: Garment) -> String? {
+        guard let details = item.resolvedOntology, details.typeSource?.isVerified == true else { return nil }
+        return details.typeID
+    }
+
+    /// Older stored subtype labels identify the archetype only, never capacity or fit.
+    private static func savedSubtype(_ item: Garment) -> FashionSubtype? {
+        guard item.attributeProvenance?[.subtype]?.source.isUserValue != false else { return nil }
+        return item.fashionAttributes?.subtype
+    }
+
+    private static func opensInFront(_ item: Garment) -> Bool {
+        let opening = PFIETaxonomyBridge.fact("opening", on: item)?.value
+        guard opening == .choice("front"),
+              let closure = PFIETaxonomyBridge.fact("closure", on: item)?.value else { return false }
+        let openings: [OntologyAttributeValue] = [.choice("buttons"), .choice("zip"), .choice("open"), .choice("snap")]
+        return openings.contains(closure)
+    }
+
+    static func roles(for piece: FashionPiece) -> [FashionRole] {
+        let item = piece.garment
+        guard piece.role != .unknown, !PFIETaxonomyBridge.excludedFromOrdinaryOutfits(item) else { return [] }
+        var result = piece.role.isCore || piece.role == .accessory ? [piece.role] : []
+        let saved = savedSubtype(item)
+        let type = confirmedType(item)
+        let construction = PFIETaxonomyBridge.layerInput(piece)
+        let userConfirmedOpening = opensInFront(item)
+        let mid = saved.map(knownMids.contains) == true || type.map(canonicalMids.contains) == true
+            || (userConfirmedOpening && (item.category == .shirts || construction.roles.contains(.midLayer)))
+        let outer = saved.map(knownOuters.contains) == true || type.map(canonicalOuters.contains) == true
+            || (userConfirmedOpening && construction.roles.contains(.outerwear) && item.category != .shirts)
+        if mid { result.append(.midLayer) }
+        if outer { result.append(.outerwear) }
+        return result
+    }
+
+    static func arranged(_ pieces: [FashionPiece], placements: [Placement],
+                         context: RecommendationContext? = nil) -> [FashionPiece]? {
+        let ids = Set(pieces.map(\.id))
+        guard (3...6).contains(pieces.count), pieces.count == ids.count, placements.count == pieces.count,
+              Set(placements.map(\.garmentID)) == ids else { return nil }
+        let byID = Dictionary(uniqueKeysWithValues: pieces.map { ($0.id, $0) })
+        var positioned: [FashionPiece] = []
+        for placement in placements {
+            guard let source = byID[placement.garmentID], roles(for: source).contains(placement.role) else { return nil }
+            positioned.append(source.withRole(placement.role))
+        }
+        guard FashionTemplate.isComplete(positioned),
+              let base = positioned.first(where: { $0.role == .top || $0.role == .onePiece }) else { return nil }
+        let mid = positioned.first { $0.role == .midLayer }
+        let outer = positioned.first { $0.role == .outerwear }
+        guard mid != nil || outer != nil else { return nil }
+        if let mid, !fits(above: base, outer: mid) { return nil }
+        if let outer, !fits(above: mid ?? base, outer: outer) { return nil }
+        if let temperature = context?.effectiveTemperature,
+           context?.conditions.exposure != .indoor, temperature >= 26 {
+            let insulators = [base, mid, outer].compactMap { $0 }
+            let warmth = insulators.compactMap(\.warmth)
+            if warmth.count >= 2, warmth.reduce(0, +) >= (temperature >= 28 ? 4 : 5) { return nil }
+        }
+        return FashionTemplate.sorted(positioned)
+    }
+
+    private static func fits(above inner: FashionPiece, outer: FashionPiece) -> Bool {
+        let outerItem = outer.garment
+        let innerItem = inner.garment
+        if PFIETaxonomyBridge.fact("layering_capacity", on: outerItem)?.value == .level(0) { return false }
+        let innerShape = PFIETaxonomyBridge.fact("silhouette", on: innerItem)?.value
+        let innerFit = PFIETaxonomyBridge.fact("fit", on: innerItem)?.value
+        let outerFit = PFIETaxonomyBridge.fact("fit", on: outerItem)?.value
+        if (inner.silhouette == .voluminous || innerShape == .choice("voluminous") || innerFit == .choice("oversized"))
+            && (outer.silhouette == .fitted || outerFit == .choice("fitted") || outerFit == .choice("slim")) { return false }
+        let innerLength = PFIETaxonomyBridge.fact("length", on: innerItem)?.value
+        let outerLength = PFIETaxonomyBridge.fact("length", on: outerItem)?.value
+        if (inner.length == .longline || innerLength == .choice("longline")),
+           (outer.length == .cropped || outerLength == .choice("cropped")), inner.role != .onePiece { return false }
+        let innerNeck = PFIETaxonomyBridge.fact("neckline", on: innerItem)?.value
+        let outerNeck = PFIETaxonomyBridge.fact("neckline", on: outerItem)?.value
+        if innerNeck == .choice("turtleneck"), outerNeck == .choice("turtleneck"), !opensInFront(outerItem) { return false }
+        // A button-up shirt is only an over-layer when front opening is confirmed.
+        if outerItem.category == .shirts, !opensInFront(outerItem) { return false }
+        return true
+    }
+}

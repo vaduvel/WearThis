@@ -68,6 +68,7 @@ struct OutfitEditor: View {
             } else {
                 garmentGrid
             }
+            if let layering = selection.outfit.layering { layerOrder(layering) }
             if editorialBoard { outfitAlternatives }
             if let context {
                 let reasons = store.recommender.explain(selection.outfit, context: context, keeping: selection.keptIDs)
@@ -111,6 +112,11 @@ struct OutfitEditor: View {
                 emptyMessage: "Adaugă o altă piesă din această categorie în Dulap.",
                 preferredSeason: context?.season
             ) { replacement in
+                guard store.recommender.replacements(for: current.id, in: selection, context: context)
+                    .contains(where: { $0.id == replacement.id }) else {
+                    message = "Piesa aleasă nu se mai potrivește ținutei. Celelalte piese au rămas neschimbate."
+                    return
+                }
                 var updated = selection
                 updated.replace(current.id, with: replacement.id)
                 change(to: updated.outfit, manual: true)
@@ -227,6 +233,7 @@ struct OutfitEditor: View {
     private var quickAdjustmentSheet: some View {
         let shoes = currentGarments.first { $0.fashionRole == .footwear }
         let trousers = currentGarments.first { $0.category == .trousers }
+        let bottom = currentGarments.first { $0.fashionRole == .bottom }
         return NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -239,6 +246,11 @@ struct OutfitEditor: View {
                         .disabled(everythingKept)
                         .accessibilityIdentifier("outfit-intent-\(intent.rawValue)")
                     }
+                    adjustmentRow("Creează straturi potrivite", symbol: "square.3.layers.3d") {
+                        showingQuickAdjustments = false
+                        createLayers()
+                    }
+                    .accessibilityIdentifier("outfit-intent-layer")
                     Divider()
                     Text("Alege piesele").font(WearStyle.title)
                     if let shoes {
@@ -248,6 +260,14 @@ struct OutfitEditor: View {
                         }
                         .disabled(selection.keptIDs.contains(shoes.id))
                         .accessibilityIdentifier("outfit-intent-swap-shoes")
+                    }
+                    if let bottom {
+                        adjustmentRow("Găsește pantaloni sau fustă potrivită", symbol: "arrow.left.arrow.right") {
+                            afterQuickSheet = .replacement(bottom)
+                            showingQuickAdjustments = false
+                        }
+                        .disabled(selection.keptIDs.contains(bottom.id))
+                        .accessibilityIdentifier("outfit-intent-swap-bottom")
                     }
                     if let trousers {
                         let kept = selection.keptIDs.contains(trousers.id)
@@ -365,6 +385,52 @@ struct OutfitEditor: View {
         shown.removeAll()
         exhausted = false
         message = nil
+    }
+
+    private func layerOrder(_ layering: [StyleLayering.Placement]) -> some View {
+        let items = [.top, .onePiece, .midLayer, .outerwear].compactMap { (role: FashionRole) -> Garment? in
+            guard let id = layering.first(where: { $0.role == role })?.garmentID else { return nil }
+            return currentGarments.first { $0.id == id }
+        }
+        return VStack(alignment: .leading, spacing: 5) {
+            Text("Ordinea straturilor").font(.subheadline.weight(.semibold))
+            Text(items.map(\.title).joined(separator: " → "))
+                .font(.footnote).foregroundStyle(WearStyle.secondary)
+            Text("Din interior spre exterior. Verifică lejeritatea la probă.")
+                .font(.caption).foregroundStyle(WearStyle.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("outfit-layer-order")
+    }
+
+    private func createLayers() {
+        guard regeneration == nil, !choosingWithAI else { return }
+        let original = selection
+        let base = context ?? RecommendationContext(day: .today, occasion: original.outfit.occasion,
+                                                    conditions: .init(allSeasons: true))
+        let core = Set(currentGarments.filter {
+            let id = $0.id
+            let role = original.outfit.layering?.first(where: { $0.garmentID == id })?.role ?? $0.fashionRole
+            return role.isCore
+        }.map(\.id))
+        let required = original.keptIDs.union(core)
+        let request = RecommendationRequest(context: base, requiredIDs: required, previous: original.outfit,
+                                            avoiding: store.recent + avoiding, limit: 3, mode: .styleItem,
+                                            intentionalLayering: true)
+        let engine = store.recommender
+        message = nil
+        regeneration = Task {
+            let result = await engine.recommend(request)
+            guard !Task.isCancelled else { return }
+            regeneration = nil
+            guard selection == original, engine.revision == store.recommendationRevision else { return }
+            if let next = result.candidates.first?.outfit, next.isComplete(in: store.garments),
+               required.isSubset(of: next.pieces) {
+                change(to: next, manual: true)
+            } else {
+                message = result.issue?.title ?? RecommendationIssue.noIntentionalLayering.title
+            }
+        }
     }
 
     private func refine(_ intent: OutfitRefinement) {
@@ -588,11 +654,14 @@ struct OutfitEditor: View {
     private func candidates(for original: OutfitSelection, excluding shown: Set<Set<UUID>>) async -> RecommendationResult? {
         let context = context ?? RecommendationContext(day: .today, occasion: original.outfit.occasion, conditions: .init(allSeasons: true))
         let request = RecommendationRequest(context: context, requiredIDs: original.keptIDs, previous: original.outfit,
-                                            avoiding: store.recent + avoiding, shown: shown, mode: .regenerate)
+                                            avoiding: store.recent + avoiding, shown: shown, mode: .regenerate,
+                                            intentionalLayering: original.outfit.layering != nil)
         let engine = store.recommender
         var result = await engine.recommend(request)
         guard !Task.isCancelled, selection == original, engine.revision == store.recommendationRevision else { return nil }
-        result.candidates.removeAll { !$0.outfit.isComplete(in: store.garments) }
+        result.candidates.removeAll {
+            !original.keptIDs.isSubset(of: $0.outfit.pieces) || !$0.outfit.isComplete(in: store.garments)
+        }
         return result
     }
 
@@ -624,7 +693,8 @@ struct OutfitEditor: View {
     }
 
     private func change(to outfit: Outfit, manual: Bool = false) {
-        guard outfit != selection.outfit else { return }
+        guard outfit != selection.outfit, selection.keptIDs.isSubset(of: outfit.pieces),
+              outfit.isComplete(in: store.garments) else { return }
         previous = selection
         previousComparison = comparison?.wrappedValue
         if manual {

@@ -74,6 +74,25 @@ struct FashionPiece: Sendable {
         }
     }
 
+    func withRole(_ role: FashionRole) -> FashionPiece { FashionPiece(copying: self, role: role) }
+
+    private init(copying item: FashionPiece, role: FashionRole) {
+        garment = item.garment
+        self.role = role
+        subtype = item.subtype
+        seasons = item.seasons
+        formality = item.formality
+        warmth = item.warmth
+        styles = item.styles
+        pattern = item.pattern
+        material = item.material
+        silhouette = item.silhouette
+        length = item.length
+        texture = item.texture
+        palette = item.palette
+        paletteVerified = item.paletteVerified
+    }
+
     func isSeasonal(_ season: WearSeason?) -> Bool {
         season.map(seasons.contains) ?? true
     }

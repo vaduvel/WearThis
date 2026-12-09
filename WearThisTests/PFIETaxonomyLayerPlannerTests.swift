@@ -147,3 +147,107 @@ struct PFIETaxonomyLayerPlannerTests {
     }
 
 }
+
+struct StyleLayeringReleaseTests {
+    private let context = RecommendationContext(day: .today, occasion: .goingOut,
+                                                conditions: .init(allSeasons: true, exposure: .indoor))
+
+    private func garment(_ name: String, _ bucket: GarmentCategory, _ subtype: FashionSubtype? = nil,
+                         type: String? = nil) -> Garment {
+        var item = Garment(name: name, category: bucket, color: .navy,
+                           fashionAttributes: subtype.map { FashionAttributes(subtype: $0) })
+        if let type, let taxonomy = CanonicalGarmentTaxonomy.shared { _ = item.setCanonicalType(type, registry: taxonomy) }
+        return item
+    }
+
+    private func result(_ wardrobe: [Garment], locked: [Garment], layering: Bool = true,
+                        context: RecommendationContext? = nil) -> RecommendationResult {
+        FashionSearch(pieces: wardrobe.map { FashionPiece($0) }, wear: [], taste: .empty,
+                      request: .init(context: context ?? self.context, requiredIDs: Set(locked.map(\.id)),
+                                     mode: .styleItem, intentionalLayering: layering)).run()
+    }
+
+    @Test func explicitIntentUsesConstructionToOrderAllRequestedRepresentativeLayerPairs() throws {
+        _ = try #require(CanonicalGarmentTaxonomy.shared)
+        let shirt = garment("Cămașă", .shirts, .dressShirt)
+        let sweater = garment("Pulover", .sweaters, .sweater)
+        let cardigan = garment("Cardigan", .outerwear, .cardigan)
+        let vest = garment("Vestă tricotată", .sweaters, type: "knitted_vest")
+        let blazer = garment("Sacou", .outerwear, .blazer)
+        let coat = garment("Palton", .outerwear, .coat)
+        let dress = garment("Rochie", .dress, .casualDress)
+        var turtleneck = garment("Helancă", .sweaters, .sweater, type: "sweater")
+        turtleneck.ontology?.attributes["neckline"] = .init(value: .choice("turtleneck"), source: .userConfirmed)
+        let tee = garment("Tricou", .shirts, .tee)
+        var openShirt = garment("Cămașă purtată deschis", .shirts, type: "overshirt")
+        openShirt.ontology?.attributes["opening"] = .init(value: .choice("front"), source: .userConfirmed)
+        openShirt.ontology?.attributes["closure"] = .init(value: .choice("buttons"), source: .userConfirmed)
+        let trousers = garment("Pantaloni", .trousers, .chinos)
+        let shoes = garment("Mocasini", .shoes, .loafers)
+        let examples: [(Garment, Garment, Garment?)] = [
+            (shirt, sweater, nil), (shirt, vest, nil), (shirt, cardigan, nil),
+            (shirt, blazer, nil), (shirt, sweater, coat), (turtleneck, blazer, nil),
+            (dress, cardigan, nil), (tee, openShirt, nil)
+        ]
+
+        for (base, mid, third) in examples {
+            let locked = [base, mid, third].compactMap { $0 }
+            let wardrobe = locked + (base.category == .dress ? [] : [trousers]) + [shoes]
+            let recommendation = result(wardrobe, locked: locked)
+            let outfit = try #require(recommendation.candidates.first?.outfit,
+                                      "Missing style combination: \(base.title) and \(mid.title)")
+            let placements = try #require(outfit.layering)
+            #expect(placements.contains { $0.garmentID == base.id && $0.role == (base.category == .dress ? .onePiece : .top) })
+            #expect(placements.contains { $0.garmentID == mid.id && $0.role == .midLayer })
+            if let third { #expect(placements.contains { $0.garmentID == third.id && $0.role == .outerwear }) }
+            #expect(Set(locked.map(\.id)).isSubset(of: outfit.pieces))
+            #expect(outfit.isComplete(in: wardrobe))
+            let persisted = try JSONDecoder().decode(Outfit.self, from: JSONEncoder().encode(outfit))
+            #expect(persisted == outfit)
+        }
+    }
+
+    @Test func ordinarySearchIsUnchangedAndUnverifiedOpenShirtIsNotASecondTop() {
+        let tee = garment("Tricou", .shirts, .tee)
+        var shirt = garment("Cămașă", .shirts, type: "overshirt")
+        shirt.ontology?.attributes["opening"] = .init(value: .choice("front"), source: .modelSuggested)
+        shirt.ontology?.attributes["closure"] = .init(value: .choice("buttons"), source: .modelSuggested)
+        let wardrobe = [tee, shirt, garment("Pantaloni", .trousers, .chinos), garment("Mocasini", .shoes, .loafers)]
+        #expect(result(wardrobe, locked: [tee, shirt], layering: false).issue == .invalidLockCombination)
+        #expect(result(wardrobe, locked: [tee, shirt]).issue == .noIntentionalLayering)
+        #expect(result(wardrobe, locked: [tee], layering: false).candidates.first?.outfit.layering == nil)
+    }
+
+    @Test func explicitLayeringRefusesMissingFootwearVerifiedBulkAndHeat() {
+        var shirt = garment("Cămașă", .shirts, .dressShirt)
+        shirt.fashionAttributes?.silhouette = .voluminous
+        var sweater = garment("Pulover", .sweaters, .sweater)
+        sweater.fashionAttributes?.silhouette = .fitted
+        let pants = garment("Pantaloni", .trousers, .chinos)
+        let shoes = garment("Mocasini", .shoes, .loafers)
+        #expect(result([shirt, sweater, pants], locked: [shirt, sweater]).issue == .insufficientWardrobe([.footwear], season: nil))
+        #expect(result([shirt, sweater, pants, shoes], locked: [shirt, sweater]).issue == .noIntentionalLayering)
+        sweater.fashionAttributes?.silhouette = .relaxed
+        sweater.fashionAttributes?.warmth = 3
+        let summer = RecommendationContext(day: .today, occasion: .goingOut,
+                                           conditions: .init(allSeasons: true, exposure: .outdoor, temperatureCelsius: 30))
+        #expect(result([shirt, sweater, pants, shoes], locked: [shirt, sweater], context: summer).issue == .noIntentionalLayering)
+    }
+
+    @Test func replacingOneLayeredPiecePreservesEverythingElseAndLocks() throws {
+        let shirt = garment("Cămașă", .shirts, .dressShirt)
+        let mid = garment("Pulover", .sweaters, .sweater)
+        let pants = garment("Pantaloni", .trousers, .chinos)
+        let skirt = garment("Fustă", .skirts, .flowySkirt)
+        let shoes = garment("Mocasini", .shoes, .loafers)
+        let wardrobe = [shirt, mid, pants, shoes]
+        let outfit = try #require(result(wardrobe, locked: [shirt, mid]).candidates.first?.outfit)
+        var selection = OutfitSelection(outfit: outfit, keptIDs: [shirt.id, mid.id])
+        selection.replace(mid.id, with: skirt.id)
+        #expect(selection.outfit == outfit)
+        selection.replace(pants.id, with: skirt.id)
+        #expect(selection.outfit.pieces == outfit.pieces.subtracting([pants.id]).union([skirt.id]))
+        #expect(selection.outfit.layering?.contains { $0.garmentID == skirt.id && $0.role == .bottom } == true)
+        #expect(selection.outfit.isComplete(in: wardrobe + [skirt]))
+    }
+}

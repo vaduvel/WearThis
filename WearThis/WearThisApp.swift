@@ -65,6 +65,10 @@ struct WearThisApp: App {
                         Garment(name: "Mocasini negri", category: .shoes, color: .black)
                     ]
                 }
+                if arguments.contains("-wearthis-qa-layering-fixture") {
+                    fixture.append(Garment(name: "Pulover de probă", category: .sweaters, color: .beige,
+                                           fashionAttributes: FashionAttributes(subtype: .sweater)))
+                }
                 for garment in fixture { try? store.save(garment, photo: nil) }
             }
             return store

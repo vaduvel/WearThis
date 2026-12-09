@@ -49,12 +49,13 @@ extension RecommendationRequest {
             String(revision), String(FashionRules.version), String(TasteFeatures.version), model, contextKey, mode.rawValue,
             key(requiredIDs), key(excludedIDs), poolIDs.map(key) ?? "*", previous.map { key($0.pieces) } ?? "",
         ]
-        let varietyParts = [
+        var varietyParts = [
             avoiding.suffix(7).map { key($0.pieces) }.joined(separator: ";"),
             shown.map(key).sorted().joined(separator: ";"),
             key(preferredIDs), excludedOutfits.map(key).sorted().joined(separator: ";"),
             String(limit), String(minimumQuality), String(operationLimit), refinement?.rawValue ?? "",
         ]
+        if intentionalLayering { varietyParts.append("intentional-layers-v1") }
         let payload = (contextParts + varietyParts).map { "\($0.utf8.count):\($0)" }.joined()
         return SHA256.hash(data: Data(payload.utf8)).map { String(format: "%02x", $0) }.joined()
     }

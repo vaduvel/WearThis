@@ -41,6 +41,7 @@ enum Occasion: String, CaseIterable, Codable, Identifiable, Sendable {
 struct Outfit: Codable, Equatable, Sendable {
     let occasion: Occasion
     var garmentIDs: [UUID]
+    var layering: [StyleLayering.Placement]? = nil
 
     var pieces: Set<UUID> { Set(garmentIDs) }
 
@@ -52,7 +53,9 @@ struct Outfit: Codable, Equatable, Sendable {
     func isComplete(in wardrobe: [Garment]) -> Bool {
         let garments = garments(in: wardrobe)
         guard garments.count == garmentIDs.count, garments.allSatisfy(\.isAvailable) else { return false }
-        return FashionTemplate.isComplete(garments.map { FashionPiece($0) })
+        let pieces = garments.map { FashionPiece($0) }
+        if let layering { return StyleLayering.arranged(pieces, placements: layering) != nil }
+        return FashionTemplate.isComplete(pieces)
     }
 }
 
@@ -69,5 +72,8 @@ struct OutfitSelection: Codable, Equatable, Sendable {
         guard !keptIDs.contains(id), !outfit.garmentIDs.contains(replacement),
               let index = outfit.garmentIDs.firstIndex(of: id) else { return }
         outfit.garmentIDs[index] = replacement
+        if let layering = outfit.layering {
+            outfit.layering = layering.map { $0.garmentID == id ? .init(garmentID: replacement, role: $0.role) : $0 }
+        }
     }
 }

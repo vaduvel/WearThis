@@ -44,7 +44,7 @@ struct OutfitRecommender: OutfitRecommending {
     func result(for request: RecommendationRequest) -> RecommendationResult {
         let wardrobePieces = pieces
         var result = FashionSearch(pieces: wardrobePieces, wear: wear, taste: taste, request: request).run()
-        if expertMode != .off, let pack = expertPack ?? ExpertKnowledgePack.bundled, !Task.isCancelled {
+        if !request.intentionalLayering, expertMode != .off, let pack = expertPack ?? ExpertKnowledgePack.bundled, !Task.isCancelled {
             result.expertShadow = PFIEExpertExperiment(pack: pack).run(expertMode, result: result, pieces: wardrobePieces, profiles: profiles, taste: taste, request: request)
         }
         return result
@@ -83,7 +83,15 @@ struct OutfitRecommender: OutfitRecommending {
     func repair(_ selection: OutfitSelection, context: RecommendationContext? = nil, avoiding recent: [Outfit] = []) -> OutfitSelection? {
         let available = selection.outfit.garments(in: wardrobe).filter(\.isAvailable)
         let preferred = Set(available.map(\.id))
-        let kept = selection.keptIDs.intersection(preferred)
+        let kept = selection.keptIDs
+        guard kept.isSubset(of: preferred) else { return nil }
+        if selection.outfit.layering != nil {
+            let context = context ?? RecommendationContext(day: .today, occasion: selection.outfit.occasion,
+                                                           conditions: .init(allSeasons: true))
+            return result(for: .init(context: context, requiredIDs: kept, avoiding: recent,
+                                     preferredIDs: preferred, limit: 1, mode: .styleItem, intentionalLayering: true))
+                .candidates.first.map { OutfitSelection(outfit: $0.outfit, keptIDs: kept) }
+        }
         return suggestions(
             for: selection.outfit.occasion, context: context, keeping: kept, avoiding: recent, preferring: preferred, limit: 1
         ).first.map { OutfitSelection(outfit: $0, keptIDs: kept) }
@@ -95,10 +103,17 @@ struct OutfitRecommender: OutfitRecommending {
         let remaining = current.filter { $0.id != id }
         let context = context ?? RecommendationContext(day: .today, occasion: selection.outfit.occasion, conditions: .init(allSeasons: true))
         return pieces.compactMap { candidate -> (FashionPiece, Double)? in
-            guard candidate.garment.isAvailable, candidate.role == piece.role, !selection.outfit.pieces.contains(candidate.id),
-                  FashionEligibility.allows(candidate, in: context),
-                  FashionTemplate.isComplete(remaining + [candidate]) else { return nil }
-            let outfit = remaining + [candidate]
+            guard candidate.garment.isAvailable, !selection.outfit.pieces.contains(candidate.id),
+                  FashionEligibility.allows(candidate, in: context) else { return nil }
+            let outfit: [FashionPiece]
+            if let layering = selection.outfit.layering {
+                let placements = layering.map { $0.garmentID == id ? StyleLayering.Placement(garmentID: candidate.id, role: $0.role) : $0 }
+                guard let arranged = StyleLayering.arranged(remaining + [candidate], placements: placements, context: context) else { return nil }
+                outfit = arranged
+            } else {
+                guard candidate.role == piece.role, FashionTemplate.isComplete(remaining + [candidate]) else { return nil }
+                outfit = remaining + [candidate]
+            }
             return (candidate, FashionScoring.quality(outfit, context: context).score - FashionScoring.seasonalPenalty(outfit, context: context))
         }.sorted { first, second in
             if first.1 != second.1 { return first.1 > second.1 }
@@ -108,8 +123,15 @@ struct OutfitRecommender: OutfitRecommending {
     }
 
     func explain(_ outfit: Outfit, context: RecommendationContext, keeping: Set<UUID> = []) -> [FashionReason] {
-        let selected = outfit.garments(in: wardrobe).map { FashionPiece($0, profile: profiles[$0.id]) }
-        guard FashionTemplate.isComplete(selected) else { return [] }
+        let pieces = outfit.garments(in: wardrobe).map { FashionPiece($0, profile: profiles[$0.id]) }
+        let selected: [FashionPiece]
+        if let layering = outfit.layering {
+            guard let arranged = StyleLayering.arranged(pieces, placements: layering, context: context) else { return [] }
+            selected = arranged
+        } else {
+            guard FashionTemplate.isComplete(pieces) else { return [] }
+            selected = pieces
+        }
         let quality = FashionScoring.quality(selected, context: context)
         var reasons = FashionScoring.reasons(selected, quality: quality, context: context)
         if quality.score < FashionRules.qualityFloor { reasons.insert(.limitedMatch, at: 0) }

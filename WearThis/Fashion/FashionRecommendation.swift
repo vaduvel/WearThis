@@ -78,6 +78,7 @@ struct RecommendationRequest: Sendable {
     var mode: Mode = .daily
     var operationLimit = FashionRules.operationsLimit
     var refinement: OutfitRefinement?
+    var intentionalLayering = false
 }
 
 enum RecommendationIssue: Equatable, Sendable {
@@ -91,6 +92,7 @@ enum RecommendationIssue: Equatable, Sendable {
     case storageUnavailable
     case exhausted
     case noRefinementMatch
+    case noIntentionalLayering
     case cancelled
 
     var title: String {
@@ -108,6 +110,7 @@ enum RecommendationIssue: Equatable, Sendable {
         case .storageUnavailable: return "Dulapul salvat nu a putut fi deschis."
         case .exhausted: return "Ai parcurs combinațiile disponibile pentru această selecție."
         case .noRefinementMatch: return "Nu am găsit o variantă potrivită pentru această ajustare. Ținuta a rămas neschimbată."
+        case .noIntentionalLayering: return "Nu am găsit straturi compatibile cu piesele păstrate și condițiile alese. Poți încerca fără straturi, poți elibera o piesă sau poți alege alt strat."
         case .cancelled: return "Căutarea a fost oprită."
         }
     }
@@ -220,6 +223,7 @@ struct FashionSearch {
     func run() -> RecommendationResult {
         guard !Task.isCancelled else { return .init(issue: .cancelled) }
         let context = context
+        if request.intentionalLayering { return intentionalLayering(context: context) }
         let available = pieces.filter {
             $0.garment.isAvailable && !request.excludedIDs.contains($0.id)
                 && (request.poolIDs?.contains($0.id) ?? true)
@@ -420,6 +424,120 @@ struct FashionSearch {
             if qualifying.isEmpty { reasons.append(.limitedMatch) }
             return OutfitCandidate(outfit: row.outfit, coreIDs: row.coreIDs, quality: row.quality, score: row.score, reasons: reasons)
         }, approximate: budget.approximate, operations: budget.spent)
+    }
+
+    private func intentionalLayering(context: RecommendationContext) -> RecommendationResult {
+        let available = pieces.filter {
+            $0.garment.isAvailable && !request.excludedIDs.contains($0.id)
+                && (request.poolIDs?.contains($0.id) ?? true)
+        }
+        let locked = available.filter { request.requiredIDs.contains($0.id) }
+        guard locked.count == request.requiredIDs.count else { return .init(issue: .lockedItemUnavailable) }
+        guard locked.allSatisfy({ $0.role != .unknown }) else { return .init(issue: .needsCategory) }
+        guard locked.allSatisfy({ FashionEligibility.fitsDressCode($0, in: context) }) else {
+            return .init(issue: .strictConstraintConflict)
+        }
+        if let season = context.requiredSeason, !locked.allSatisfy({ $0.isSeasonal(season) }) {
+            return .init(issue: .strictSeasonConflict(season))
+        }
+
+        let classified = available.filter { $0.role != .unknown }
+        let present = Set(classified.map(\.role))
+        let requiredCore = Set(locked.map(\.role)).intersection([.bottom, .onePiece, .footwear])
+        let bases = FashionTemplate.bases.filter { requiredCore.isSubset(of: Set($0)) }
+        guard !bases.isEmpty else { return .init(issue: .invalidLockCombination) }
+        guard bases.contains(where: { Set($0).isSubset(of: present) }) else {
+            let missing = bases.map { $0.filter { !present.contains($0) } }.min { $0.count < $1.count } ?? []
+            return .init(issue: .insufficientWardrobe(missing, season: nil))
+        }
+        let eligible = classified.filter { FashionEligibility.allows($0, in: context) }
+        let roles = Dictionary(uniqueKeysWithValues: eligible.map { ($0.id, StyleLayering.roles(for: $0)) })
+        let rotation = FashionRotation(records: wear, context: context, avoiding: request.avoiding)
+        let scored = eligible.map { (piece: $0, score: preliminary($0, rotation: rotation)) }.sorted {
+            if request.requiredIDs.contains($0.piece.id) != request.requiredIDs.contains($1.piece.id) {
+                return request.requiredIDs.contains($0.piece.id)
+            }
+            return $0.score == $1.score ? $0.piece.id.uuidString < $1.piece.id.uuidString : $0.score > $1.score
+        }.map(\.piece)
+        let accessories = locked.filter { $0.role == .accessory }
+        guard FashionTemplate.canKeep(accessories) else { return .init(issue: .invalidLockCombination) }
+        let required = request.requiredIDs.subtracting(accessories.map(\.id))
+        let marker = request.shown.union(request.excludedOutfits).union(request.previous.map { [$0.pieces] } ?? [])
+        let last = request.previous?.pieces ?? []
+        let starting = max(0, min(request.operationLimit, FashionRules.operationsLimit))
+        var remaining = starting
+        var rows: [OutfitCandidate] = []
+        var seen = Set<Set<UUID>>()
+        let templates = bases.flatMap { base in
+            let stacks: [[FashionRole]] = [[.midLayer], [.outerwear], [.midLayer, .outerwear]]
+            return stacks.map { base + $0 }
+        }
+        for (index, template) in templates.enumerated() {
+            if Task.isCancelled { return .init(issue: .cancelled, operations: starting - remaining) }
+            guard template.count + accessories.count <= 6 else { continue }
+            let limit = remaining - remaining / (templates.count - index)
+            let slots = template.map { role in (role, scored.filter { roles[$0.id]?.contains(role) == true }) }
+            guard !slots.contains(where: { $0.1.isEmpty }) else { continue }
+            let byConstraint = slots.sorted {
+                if $0.1.count == $1.1.count { return $0.0.rawValue < $1.0.rawValue }
+                return $0.1.count < $1.1.count
+            }
+
+            func visit(_ depth: Int, entries: [StyleLayering.Placement], ids: Set<UUID>) {
+                guard remaining > limit, !Task.isCancelled else { return }
+                remaining -= 1
+                if depth == byConstraint.count {
+                    guard required.isSubset(of: ids) else { return }
+                    let all = ids.union(accessories.map(\.id))
+                    guard !marker.contains(all), !seen.contains(all) else { return }
+                    let placements = entries + accessories.map { StyleLayering.Placement(garmentID: $0.id, role: .accessory) }
+                    let originals = eligible.filter { ids.contains($0.id) } + accessories
+                    guard let arranged = StyleLayering.arranged(originals, placements: placements, context: context) else { return }
+                    seen.insert(all)
+                    let quality = FashionScoring.quality(arranged, context: context)
+                    let preserved = Double(last.intersection(all).count) / Double(max(1, last.count))
+                    let score = quality.score - FashionScoring.seasonalPenalty(arranged, context: context)
+                        + preserved * 0.06
+                    let core = Set(arranged.filter(\.role.isCore).map(\.id))
+                    let outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: arranged.map(\.id),
+                                        layering: placements)
+                    var reasons = FashionScoring.reasons(arranged, quality: quality, context: context)
+                    if !request.requiredIDs.isEmpty { reasons.insert(.retainedSelection, at: 0) }
+                    if quality.score < request.minimumQuality { reasons.append(.limitedMatch) }
+                    rows.append(.init(outfit: outfit, coreIDs: core, quality: quality, score: score, reasons: reasons))
+                    return
+                }
+                let pending = required.subtracting(ids)
+                guard pending.count <= byConstraint.count - depth else { return }
+                let tail = byConstraint[depth...]
+                guard pending.allSatisfy({ id in tail.contains { $0.1.contains { $0.id == id } } }) else { return }
+                let (role, options) = byConstraint[depth]
+                for piece in options where !ids.contains(piece.id) {
+                    if remaining <= limit || Task.isCancelled { return }
+                    if pending.count == tail.count, !pending.contains(piece.id) { continue }
+                    visit(depth + 1, entries: entries + [.init(garmentID: piece.id, role: role)], ids: ids.union([piece.id]))
+                }
+            }
+            visit(0, entries: [], ids: [])
+        }
+        if Task.isCancelled { return .init(issue: .cancelled, operations: starting - remaining) }
+        let sorted = rows.sorted {
+            if $0.score != $1.score { return $0.score > $1.score }
+            return $0.outfit.fashionSignature < $1.outfit.fashionSignature
+        }
+        let resultLimit = max(1, min(5, request.limit))
+        let qualifying = sorted.filter { $0.quality.score >= request.minimumQuality }
+        let ranked = qualifying.isEmpty ? sorted : qualifying
+        var ensembles = Set<Set<UUID>>()
+        var distinctStacks = ranked.filter { row in
+            let layers = row.outfit.layering?.filter { $0.role == .midLayer || $0.role == .outerwear } ?? []
+            return ensembles.insert(Set(layers.map(\.garmentID))).inserted
+        }
+        let first = Set(distinctStacks.map(\.id))
+        distinctStacks += ranked.filter { !first.contains($0.id) }
+        return .init(candidates: Array(distinctStacks.prefix(resultLimit)),
+                     issue: rows.isEmpty ? .noIntentionalLayering : nil,
+                     approximate: remaining == 0, operations: starting - remaining)
     }
 
     private func productSize(upTo limit: Int, groups: [[FashionPiece]]) -> Int? {

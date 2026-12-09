@@ -42,7 +42,7 @@ struct TodayView: View {
         var kept: Set<UUID> = []
         var preferred: Set<UUID> = []
         var preserveOnFailure = false
-        var fallbackToUnpinned = false
+        var intentionalLayering = false
         var previewOnly = false
     }
 
@@ -104,7 +104,7 @@ struct TodayView: View {
             }
         }
         .onChange(of: store.plannedLook(on: date)) { _, _ in
-            if calendarLook != nil || occasion == .office { reset() }
+            if calendarLook != nil || occasion == .office { changeOccasion() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { updateIfNeeded() }
@@ -123,11 +123,9 @@ struct TodayView: View {
             self.requestedGarment = nil
         }
         .sheet(isPresented: $choosingAnchor) {
-            GarmentChoiceSheet(
-                title: "Pornește de la o piesă", garments: store.availableGarments,
-                emptyMessage: "Adaugă sau fă disponibilă o piesă din Dulap."
-            ) {
-                anchor($0)
+            StyleBuilderPicker(garments: store.availableGarments,
+                               existingLocks: selection?.keptIDs ?? []) { ids, layering in
+                suggest(SuggestionAction(kept: ids, preserveOnFailure: true, intentionalLayering: layering))
             }
         }
         .sheet(isPresented: $showingHistory) {
@@ -157,7 +155,8 @@ struct TodayView: View {
                 conditions = updated
                 alternatives = []
                 if store.savedToday(occasion, on: date) == nil {
-                    suggest(SuggestionAction(kept: selection?.keptIDs ?? []))
+                    suggest(SuggestionAction(kept: selection?.keptIDs ?? [], preserveOnFailure: selection != nil,
+                                             intentionalLayering: selection?.outfit.layering != nil))
                 }
             }, conditions: conditions)
         }
@@ -166,7 +165,8 @@ struct TodayView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         WearHeader(title: "Compară variantele", detail: "Ținuta de acum rămâne neschimbată până alegi alta.", eyebrow: "The Daily Edit")
-                        if FashionFeatures.pfieEnabled, FashionFeatures.guidedFashionAlternativesEnabled, selection != nil {
+                        if FashionFeatures.pfieEnabled, FashionFeatures.guidedFashionAlternativesEnabled,
+                           let selection, selection.outfit.layering == nil {
                             Button("Caută alternative stilizate", systemImage: "sparkle.magnifyingglass") { loadGuidedPreview() }
                                 .frame(minHeight: 44)
                                 .disabled(guidedTask != nil)
@@ -263,7 +263,7 @@ struct TodayView: View {
     }
 
     private func loadGuidedPreview() {
-        guard let original = selection else { return }
+        guard let original = selection, original.outfit.layering == nil else { return }
         clearGuidedPreview()
         let recommender = store.recommender
         let conditions = context
@@ -322,6 +322,9 @@ struct TodayView: View {
                     }
                 }
                 if store.canDress { outfitOptions }
+                else if !store.storageUnavailable && !store.availableGarments.isEmpty {
+                    anchorButton.foregroundStyle(WearStyle.editorialAccent)
+                }
                 if pendingRequest != nil {
                     ProgressView("Căutăm în dulap…")
                 }
@@ -368,7 +371,8 @@ struct TodayView: View {
         } else if pendingRequest == nil, let selection,
                   !selection.outfit.pieces.isSubset(of: selection.keptIDs) {
             Button("Compară variantele", systemImage: "rectangle.stack") {
-                suggest(SuggestionAction(kept: selection.keptIDs, preserveOnFailure: true, previewOnly: true))
+                suggest(SuggestionAction(kept: selection.keptIDs, preserveOnFailure: true,
+                                         intentionalLayering: selection.outfit.layering != nil, previewOnly: true))
             }
             .font(.subheadline.weight(.medium))
             .frame(minHeight: 44)
@@ -425,7 +429,7 @@ struct TodayView: View {
         Button {
             choosingAnchor = true
         } label: {
-            Label("Pornește de la o piesă", systemImage: "pin")
+            Label("Pornește de la piese", systemImage: "pin")
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -530,9 +534,11 @@ struct TodayView: View {
 
     private func updateIfNeeded() {
         let today = CalendarDay.today
-        if date != today || (pendingRequest == nil && selection?.outfit.isComplete(in: store.garments) != true) {
+        if date != today {
             date = today
             reset()
+        } else if pendingRequest == nil && selection?.outfit.isComplete(in: store.garments) != true {
+            changeOccasion()
         }
     }
 
@@ -558,11 +564,13 @@ struct TodayView: View {
             reset()
             return
         }
-        suggest(SuggestionAction(kept: pinned, fallbackToUnpinned: true))
+        suggest(SuggestionAction(kept: pinned, preserveOnFailure: true,
+                                 intentionalLayering: selection?.outfit.layering != nil))
     }
 
     private func anchor(_ garment: Garment) {
-        suggest(SuggestionAction(kept: [garment.id], preserveOnFailure: true))
+        suggest(SuggestionAction(kept: (selection?.keptIDs ?? []).union([garment.id]), preserveOnFailure: true,
+                                 intentionalLayering: selection?.outfit.layering != nil))
     }
 
     private func suggest(_ action: SuggestionAction) {
@@ -580,14 +588,17 @@ struct TodayView: View {
         let hidden = action.previewOnly ? selection.map { Set([$0.outfit.pieces]) } ?? [] : []
         let request = RecommendationRequest(context: context, requiredIDs: action.kept, avoiding: store.recent, shown: hidden,
                                             preferredIDs: action.preferred, limit: action.previewOnly ? 4 : 5,
-                                            mode: action.kept.isEmpty ? .daily : .styleItem)
+                                            mode: action.kept.isEmpty ? .daily : .styleItem,
+                                            intentionalLayering: action.intentionalLayering)
         pendingRequest = Task {
             let result = await recommender.recommend(request)
             guard !Task.isCancelled else { return }
             guard recommender.revision == store.recommendationRevision else { suggest(action); return }
             pendingRequest = nil
             pendingAction = nil
-            let available = result.candidates.filter { $0.outfit.isComplete(in: store.garments) }
+            let available = result.candidates.filter {
+                action.kept.isSubset(of: $0.outfit.pieces) && $0.outfit.isComplete(in: store.garments)
+            }
             if let outfit = available.first?.outfit {
                 alternatives = available
                 if action.previewOnly {
@@ -597,12 +608,90 @@ struct TodayView: View {
                     comparison = nil
                     editorID = UUID()
                 }
-            } else if action.fallbackToUnpinned {
-                reset()
             } else {
                 if !action.preserveOnFailure { selection = nil }
                 message = result.issue?.title ?? "Piesele disponibile nu formează o ținută completă."
             }
         }
+    }
+}
+
+private struct StyleBuilderPicker: View {
+    @Environment(\.dismiss) private var dismiss
+    let garments: [Garment]
+    let existingLocks: Set<UUID>
+    let onBuild: (Set<UUID>, Bool) -> Void
+    @State private var selected: Set<UUID>
+    @State private var layering = false
+    @State private var query = ""
+
+    init(garments: [Garment], existingLocks: Set<UUID>, onBuild: @escaping (Set<UUID>, Bool) -> Void) {
+        self.garments = garments
+        self.existingLocks = existingLocks
+        self.onBuild = onBuild
+        _selected = State(initialValue: existingLocks)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Toggle("Creează o ținută în straturi", isOn: $layering)
+                        .accessibilityIdentifier("style-builder-layering")
+                } footer: {
+                    Text("Alege una sau mai multe piese pe care vrei să le porți. Cele deja păstrate rămân selectate.")
+                }
+                Section("Din dulap") {
+                    let terms = query.split(whereSeparator: \.isWhitespace)
+                    let matches = garments.filter { $0.fashionRole != .unknown && $0.matchesSearch(terms) }
+                    if matches.isEmpty {
+                        Text("Nu sunt piese disponibile pentru această căutare.")
+                            .foregroundStyle(WearStyle.secondary)
+                    }
+                    ForEach(matches) { garment in
+                        let kept = selected.contains(garment.id)
+                        let locked = existingLocks.contains(garment.id)
+                        Button {
+                            if selected.remove(garment.id) == nil { selected.insert(garment.id) }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(garment.title)
+                                    Text(garment.category.title).font(.caption).foregroundStyle(WearStyle.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: locked ? "lock.fill" : (kept ? "checkmark.circle.fill" : "circle"))
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(locked)
+                        .accessibilityAddTraits(kept ? .isSelected : [])
+                        .accessibilityIdentifier("style-builder-garment-\(garment.id.uuidString)")
+                    }
+                }
+            }
+            .searchable(text: $query, prompt: Text("Caută în dulap"))
+            .scrollContentBackground(.hidden)
+            .background(WearStyle.canvas)
+            .navigationTitle("Pornește de la piese")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Anulează") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Creează ținuta") {
+                        onBuild(selected, layering)
+                        dismiss()
+                    }
+                    .disabled(selected.isEmpty)
+                    .accessibilityIdentifier("style-builder-generate")
+                }
+            }
+        }
+        .tint(WearStyle.editorialAccent)
     }
 }
