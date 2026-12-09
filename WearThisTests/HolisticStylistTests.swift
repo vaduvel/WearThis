@@ -61,6 +61,38 @@ final class HolisticStylistTests: XCTestCase {
         }
     }
 
+    func testRefinerPreselectionUsesActualBaseAndNotUUIDPrefix() throws {
+        let blouse = item(.blouse, .shirts, .white)
+        let pants = item(.tailoredTrousers, .trousers, .gray)
+        let base = [FashionPiece(blouse), FashionPiece(pants)]
+        var distractors = (1...6).map { _ in item(.sneakers, .shoes, .pink) }
+        var best = item(.loafers, .shoes, .black)
+        for index in distractors.indices {
+            distractors[index].id = try XCTUnwrap(UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index + 1)))
+        }
+        best.id = try XCTUnwrap(UUID(uuidString: "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"))
+        var strict = context
+        strict.conditions.dressCode = .businessFormal
+        strict.conditions.strictDressCode = true
+        let options = HolisticStylist.rankedEditOptions((distractors + [best]).map { FashionPiece($0) },
+                                                        base: base, context: strict, limit: 5)
+        XCTAssertTrue(options.contains { $0.id == best.id })
+        XCTAssertLessThanOrEqual(options.count, 5)
+        XCTAssertEqual(options.map(\.id), HolisticStylist.rankedEditOptions(([best] + distractors).map { FashionPiece($0) },
+            base: base, context: strict, limit: 5).map(\.id))
+    }
+
+    func testReplacementCannotRetainUnavailableCompanion() {
+        let top = item(.blouse, .shirts, .white)
+        var pants = item(.tailoredTrousers, .trousers, .gray)
+        pants.unavailable = true
+        let shoes = item(.loafers, .shoes, .black)
+        let alternate = item(.loafers, .shoes, .brown)
+        let engine = OutfitRecommender(wardrobe: [top, pants, shoes, alternate], stylistArm: .full)
+        let outfit = Outfit(occasion: .office, garmentIDs: [top.id, pants.id, shoes.id])
+        XCTAssertTrue(engine.replacements(for: shoes.id, in: OutfitSelection(outfit: outfit), context: context).isEmpty)
+    }
+
     func testRedCardiganWhiteBlouseAndBlazerAreDistinctLayerRoles() throws {
         let blouse = item(.blouse, .shirts, .white), red = item(.cardigan, .sweaters, .red)
         let jacket = item(.blazer, .outerwear, .gray), pants = item(.wideLegTrousers, .trousers, .gray)

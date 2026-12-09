@@ -71,7 +71,9 @@ enum FashionToolbox {
     static func versatility(of id: UUID, in recommender: OutfitRecommender, on day: CalendarDay,
                             conditions: FashionConditions = .init(allSeasons: true)) -> Versatility {
         let context = RecommendationContext(day: day, conditions: conditions)
-        let neutral = OutfitRecommender(wardrobe: recommender.wardrobe, profiles: recommender.profiles)
+        let neutral = OutfitRecommender(wardrobe: recommender.wardrobe, profiles: recommender.profiles,
+                                        expertMode: recommender.expertMode, expertPack: recommender.expertPack,
+                                        stylistArm: recommender.stylistArm)
         let found = neutral.result(for: .init(context: context, requiredIDs: [id], limit: 30, minimumQuality: strongMatch, mode: .optimizer))
         let qualified = found.candidates.filter { $0.quality.score >= strongMatch }
         return Versatility(count: qualified.count, examples: Array(qualified.prefix(3)), issue: found.issue,
@@ -112,7 +114,8 @@ enum FashionToolbox {
                        on day: CalendarDay) -> PurchaseAssessment {
         let context = RecommendationContext(day: day, conditions: .init(allSeasons: true))
         let active = owner.wardrobe.filter(\.isAvailable)
-        let baseline = OutfitRecommender(wardrobe: active, profiles: owner.profiles).result(
+        let baseline = OutfitRecommender(wardrobe: active, profiles: owner.profiles, expertMode: owner.expertMode,
+                                         expertPack: owner.expertPack, stylistArm: owner.stylistArm).result(
             for: .init(context: context, limit: 50, minimumQuality: strongMatch, mode: .purchase)
         )
         var profiles = owner.profiles
@@ -120,7 +123,8 @@ enum FashionToolbox {
             profiles[hypothetical.id] = FashionImageProfile(photoID: photoID, fingerprint: "", palette: palette,
                                                           status: paletteEstimated ? .partial : .ready)
         }
-        let search = OutfitRecommender(wardrobe: active + [hypothetical], profiles: profiles)
+        let search = OutfitRecommender(wardrobe: active + [hypothetical], profiles: profiles,
+                                       expertMode: owner.expertMode, expertPack: owner.expertPack, stylistArm: owner.stylistArm)
         let found = search.result(for: .init(context: context, requiredIDs: [hypothetical.id], limit: 50, minimumQuality: strongMatch, mode: .purchase))
         let prospective = FashionPiece(hypothetical, profile: profiles[hypothetical.id])
         let current = active.map { FashionPiece($0, profile: profiles[$0.id]) }

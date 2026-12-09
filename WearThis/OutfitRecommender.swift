@@ -109,7 +109,11 @@ struct OutfitRecommender: OutfitRecommending {
         guard !selection.keptIDs.contains(id), let piece = current.first(where: { $0.id == id }) else { return [] }
         let remaining = current.filter { $0.id != id }
         let context = context ?? RecommendationContext(day: .today, occasion: selection.outfit.occasion, conditions: .init(allSeasons: true))
-        return pieces.compactMap { candidate -> (FashionPiece, Double)? in
+        let request = RecommendationRequest(context: context, requiredIDs: selection.keptIDs,
+                                            intentionalLayering: selection.outfit.layering != nil)
+        let holisticPack = (stylistArm == .holistic || stylistArm == .full) ? (expertPack ?? ExpertKnowledgePack.bundled) : nil
+        let intent = holisticPack.map { _ in StylingIntent(request: request, available: pieces.filter { $0.garment.isAvailable }, taste: taste) }
+        return pieces.compactMap { candidate -> (FashionPiece, Double, Int, Bool)? in
             guard candidate.garment.isAvailable, !selection.outfit.pieces.contains(candidate.id),
                   FashionEligibility.allows(candidate, in: context) else { return nil }
             let outfit: [FashionPiece]
@@ -121,8 +125,23 @@ struct OutfitRecommender: OutfitRecommending {
                 guard candidate.role == piece.role, FashionTemplate.isComplete(remaining + [candidate]) else { return nil }
                 outfit = remaining + [candidate]
             }
-            return (candidate, FashionScoring.quality(outfit, context: context).score - FashionScoring.seasonalPenalty(outfit, context: context))
+            // A replacement may not preserve an unavailable or strictly
+            // ineligible companion merely because its own role is correct.
+            guard outfit.allSatisfy({ $0.garment.isAvailable && FashionEligibility.allows($0, in: context) }) else { return nil }
+            let quality = FashionScoring.quality(outfit, context: context)
+            if let holisticPack, let intent {
+                let assessment = StylistAssessment(outfit, quality: quality, intent: intent, request: request,
+                                                   pack: holisticPack, critique: stylistArm == .full)
+                let weight = taste.personalWeight(in: context)
+                let personal = taste.preference(TasteFeatures(pieces: outfit), in: context)
+                let score = (0.85 - weight) * assessment.aesthetic + weight * personal + assessment.practical
+                    - 0.025 * (1 - assessment.confidence)
+                return (candidate, score, assessment.findings.count, quality.score >= request.minimumQuality)
+            }
+            return (candidate, quality.score - FashionScoring.seasonalPenalty(outfit, context: context), 0, true)
         }.sorted { first, second in
+            if first.3 != second.3 { return first.3 }
+            if first.2 != second.2 { return first.2 < second.2 }
             if first.1 != second.1 { return first.1 > second.1 }
             let order = first.0.garment.title.localizedCompare(second.0.garment.title)
             return order == .orderedSame ? first.0.id.uuidString < second.0.id.uuidString : order == .orderedAscending

@@ -180,6 +180,7 @@ struct StylistTrace: Equatable, Sendable {
     var recipes = 0
     var evaluated = 0
     var editAttempts = 0
+    var editPreselectionChecks = 0
     var improvedEdits = 0
     var topFindings: [String] = []
     var topConfidence: Double?
@@ -202,6 +203,23 @@ struct HolisticStylist {
         let qualityPass: Bool
         let conflicts: Int
         let changed: Int
+    }
+
+    /// Rank bounded refiner proposals by their relationship to the actual base,
+    /// not by the arbitrary ID order of wardrobe records. Full evaluation and
+    /// admission still obey the existing edit budget and hard constraints.
+    static func rankedEditOptions(_ candidates: [FashionPiece], base: [FashionPiece],
+                                  context: RecommendationContext, limit: Int) -> [FashionPiece] {
+        let options = candidates.compactMap { candidate -> (FashionPiece, Double)? in
+            guard !Task.isCancelled, candidate.garment.isAvailable,
+                  FashionEligibility.allows(candidate, in: context),
+                  FashionTemplate.isComplete(base + [candidate]) else { return nil }
+            let quality = FashionScoring.quality(base + [candidate], context: context)
+            return (candidate, quality.score - FashionScoring.seasonalPenalty(base + [candidate], context: context))
+        }
+        return options.sorted { a, b in
+            a.1 == b.1 ? a.0.id.uuidString < b.0.id.uuidString : a.1 > b.1
+        }.prefix(max(0, limit)).map { $0.0 }
     }
 
     func run() -> RecommendationResult {
@@ -298,11 +316,13 @@ struct HolisticStylist {
             return row
         }
         func admit(_ row: Row) { rows[row.candidate.outfit.pieces] = row }
-        for seed in seeds {
-            if let row = assess(seed.ids.compactMap { byID[$0] }) { admit(row); trace.recipes += 1 }
-        }
+        // Never allow recipe seeds to exhaust the evaluation budget before
+        // the ordinary PFIE candidates have a chance to enter the comparison.
         for candidate in baseline {
             if let row = assess(candidate.outfit.garmentIDs.compactMap { byID[$0] }) { admit(row) }
+        }
+        for seed in seeds {
+            if let row = assess(seed.ids.compactMap { byID[$0] }) { admit(row); trace.recipes += 1 }
         }
         func better(_ a: Row, _ b: Row) -> Bool {
             if a.retained != b.retained { return a.retained > b.retained }
@@ -339,12 +359,19 @@ struct HolisticStylist {
                 let unused = available.filter { !parent.candidate.outfit.pieces.contains($0.id) }
                 for piece in parent.items where !request.requiredIDs.contains(piece.id) {
                     let remainder = parent.items.filter { $0.id != piece.id }
-                    for swap in unused.lazy.filter({ $0.role == piece.role }).prefix(5) {
+                    guard trace.evaluated < editBudget, !Task.isCancelled else { break }
+                    let swaps = unused.filter { $0.role == piece.role }
+                    trace.editPreselectionChecks += swaps.count
+                    for swap in Self.rankedEditOptions(swaps, base: remainder, context: context, limit: 5) {
                         consider(remainder + [swap], from: parent)
                     }
                 }
-                for layer in unused.lazy.filter({ $0.role == .midLayer || $0.role == .outerwear }).prefix(6) {
-                    consider(parent.items + [layer], from: parent)
+                if trace.evaluated < editBudget && !Task.isCancelled {
+                    let layers = unused.filter { $0.role == .midLayer || $0.role == .outerwear }
+                    trace.editPreselectionChecks += layers.count
+                    for layer in Self.rankedEditOptions(layers, base: parent.items, context: context, limit: 6) {
+                        consider(parent.items + [layer], from: parent)
+                    }
                 }
             }
         }
@@ -373,7 +400,7 @@ struct HolisticStylist {
     /// even when the same garment has a different default role in the wardrobe.
     private func arrangedLayers(intent: StylingIntent) -> RecommendationResult {
         var search = request
-        search.limit = 5
+        search.limit = max(5, min(50, request.limit))
         var result = FashionSearch(pieces: inventory, wear: wear, taste: taste, request: search).run()
         let byID = Dictionary(uniqueKeysWithValues: inventory.map { ($0.id, $0) })
         let rows = result.candidates.compactMap { candidate -> (OutfitCandidate, StylistAssessment)? in
