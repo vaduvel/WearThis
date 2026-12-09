@@ -214,6 +214,8 @@ struct FashionSearch {
     let wear: [WearRecord]
     let taste: TasteSnapshot
     let request: RecommendationRequest
+    // Opt-in local replay observer. The app supplies none and never records garment IDs.
+    var observeInsertion: ((Set<UUID>, UUID, Double, Double, Bool) -> Void)? = nil
 
     private var context: RecommendationContext {
         if FashionFeatures.pfieEnabled { return request.context }
@@ -358,7 +360,9 @@ struct FashionSearch {
                     let expanded = base.pieces + [piece]
                     guard FashionTemplate.canKeep(expanded), let other = rate(expanded, until: end) else { continue }
                     let improves = other.score >= base.score + (role == .accessory ? 0.02 : 0.004)
-                    if improves || other.refinementGain != nil || request.preferredIDs.contains(piece.id) || excluded.contains(base.outfit.pieces) {
+                    let admitted = improves || other.refinementGain != nil || request.preferredIDs.contains(piece.id) || excluded.contains(base.outfit.pieces)
+                    observeInsertion?(base.outfit.pieces, piece.id, base.score, other.score, admitted)
+                    if admitted {
                         next.append(other)
                     }
                 }

@@ -23,6 +23,15 @@ struct StylingIntent {
     let office: Bool
     let allowsSport: Bool
 
+    func matchesRecipeStyle(_ key: String?) -> Bool {
+        switch key {
+        case "minimal": return styles.contains(.minimalist)
+        case "relaxed": return styles.contains(.casual)
+        case "sportyChic": return allowsSport
+        default: return key.flatMap(FashionStyle.init(rawValue:)).map(styles.contains) ?? false
+        }
+    }
+
     init(request: RecommendationRequest, available: [FashionPiece], taste: TasteSnapshot) {
         let context = request.context
         office = context.occasion == .office
@@ -87,9 +96,11 @@ struct StylistAssessment {
             let removed = pieces.filter { $0.id != middle.id }
             needsKnit = weather > (FashionScoring.quality(removed, context: context).weather ?? weather) + 0.02
         }
+        let confirmedShoe = shoes?.garment.resolvedOntology
+        let runningShoe = confirmedShoe?.typeSource?.isVerified == true && confirmedShoe?.typeID == "running_shoes"
         let footwearIsAccent = shoes.map { !$0.garment.color.isNeutral && $0.garment.color != .other } ?? false
         let officeSport = intent.office && !intent.allowsSport && shoes?.subtype == .sneakers
-            && (footwearIsAccent || shoes?.garment.ontology?.typeID == "running_shoes" || intent.dressCode == .businessFormal)
+            && (footwearIsAccent || runningShoe || intent.dressCode == .businessFormal)
         let hasIndoorOuter = indoor && outer != nil && (outer?.warmth ?? 0) >= 2
         let competingLayers = duplicateKnit && !needsKnit
         let innerConflict = under?.silhouette == .voluminous && outer?.silhouette == .fitted
@@ -110,7 +121,10 @@ struct StylistAssessment {
 
         let layering: Double? = competingLayers || hasIndoorOuter || innerConflict ? 0.20 :
             (top?.subtype != nil && (middle?.subtype != nil || outer?.subtype != nil) ? 0.85 : nil)
-        let hierarchy: Double? = completePalette ? (accents.count <= 1 ? 0.90 : accents.count == 2 ? 0.70 : 0.48) : nil
+        let printed = pieces.filter { $0.pattern != nil && $0.pattern != .solid }
+        let competingPrints = printed.count >= 2 && accents.count >= 2 && !intent.allowsSport
+        if competingPrints { problems.insert("competingPrints") }
+        let hierarchy: Double? = completePalette ? (competingPrints ? 0.40 : accents.count <= 1 ? 0.90 : accents.count == 2 ? 0.70 : 0.48) : nil
         var materials = [Double]()
         for (index, item) in pieces.enumerated() {
             for other in pieces.dropFirst(index + 1) {
@@ -121,10 +135,16 @@ struct StylistAssessment {
         let finish = shoes?.formality.flatMap { value in context.targetFormality.map { target in
             officeSport ? 0.30 : FashionRules.clamp(1 - abs(target - value))
         } }
+        let accessories = pieces.filter { $0.role == .accessory && $0.garment.color != .other }
+        let repeatedColors = Set(core.map(\.garment.color))
+        let accessoryEcho = accessories.isEmpty ? nil : Double(accessories.filter {
+            $0.garment.color.isNeutral || repeatedColors.contains($0.garment.color)
+        }.count) / Double(accessories.count)
+        let finishing = finish.map { shoe in accessoryEcho.map { 0.8 * shoe + 0.2 * $0 } ?? shoe }
         let dimensions: [(Double, Double?)] = [(0.25, coherence), (0.15, silhouette),
             (0.15, knownPalette >= 2 ? quality.color : nil),
             (0.15, core.contains(where: { $0.formality != nil }) ? quality.occasion : nil),
-            (0.10, layering), (0.10, hierarchy), (0.05, material), (0.05, finish)]
+            (0.10, layering), (0.10, hierarchy), (0.05, material), (0.05, finishing)]
         let coverage = dimensions.reduce(0.0) { $0 + ($1.1 == nil ? 0 : $1.0) }
         confidence = coverage
         // Unknowns retain a neutral prior; confidence is evidence coverage, not accuracy.
@@ -134,7 +154,10 @@ struct StylistAssessment {
             + (rain && outer?.garment.fashionAttributes?.rainSuitable == true ? 0.06 : 0)
             - FashionScoring.seasonalPenalty(pieces, context: context)
         findings = problems
-        if competingLayers { notes.append(.stylingCompromise("Puloverul și cardiganul au un rol asemănător. Poți purta un singur tricot.")) }
+        if competingLayers, let top {
+            notes.append(.stylingCompromise("„" + top.garment.title + "” și cardiganul au un rol asemănător. Poți păstra doar unul dintre ele."))
+        }
+        if competingPrints { notes.append(.stylingCompromise("Mai multe imprimeuri și accente atrag atenția. Pentru o variantă mai liniștită, poți păstra unul singur.")) }
         if hasIndoorOuter { notes.append(.stylingCompromise("Piesa groasă de exterior poate rămâne la garderobă în timpul zilei.")) }
         if officeSport { notes.append(.stylingCompromise("Pantofii sport dau ținutei de birou o direcție mai relaxată.")) }
         if problems.contains("construction") { notes.append(.stylingCompromise("Verifică ordinea straturilor. Una dintre piese este marcată ca nepotrivită peste alt strat.")) }
@@ -146,7 +169,7 @@ struct StylistAssessment {
         } else if completePalette && accents.isEmpty {
             notes.append(.styling("Nuanțele neutre leagă partea de sus de încălțăminte."))
         } else if top?.subtype == .blouse && bottom?.subtype == .wideLegTrousers {
-            notes.append(.styling("Bluza și pantalonii largi formează o bază de birou cu o linie relaxată.".replacingOccurrences(of: "de birou ", with: intent.office ? "de birou " : "")))
+            notes.append(.styling("Bluza și pantalonii largi formează o bază cu o linie relaxată."))
         }
         if needsKnit { notes.append(.styling("Stratul de tricot aduce căldură la temperatura selectată pentru exterior.")) }
         reasons = notes
@@ -196,13 +219,19 @@ struct HolisticStylist {
         }
         let limit = min(FashionRules.operationsLimit, request.operationLimit)
         // Reduced-budget callers keep their original bounded search contract.
+        if request.intentionalLayering && arm != .recipes { return arrangedLayers(intent: intent) }
         if limit < 128 || request.intentionalLayering {
             return FashionSearch(pieces: inventory, wear: wear, taste: taste, request: request).run()
         }
         var recipeContext = ExpertContextFact.context(request.context)
         if let code = intent.dressCode { recipeContext["dressCode"] = code.rawValue }
         let seeds = PFIEExpertExperiment(pack: pack).recipeCandidates(available, context: recipeContext,
-            request: request, taste: taste, verifiedOntology: true, validate: valid)
+            request: request, taste: taste, verifiedOntology: true, intent: intent, validate: valid)
+        if arm == .recipes && seeds.isEmpty {
+            var unchanged = FashionSearch(pieces: inventory, wear: wear, taste: taste, request: request).run()
+            unchanged.stylistTrace = StylistTrace()
+            return unchanged
+        }
         let editBudget = min(180, limit / 4)
         var search = request
         search.limit = max(search.limit, 8)
@@ -211,6 +240,7 @@ struct HolisticStylist {
         // Validation errors, cancellation and strict constraints are owned by PFIE.
         if result.candidates.isEmpty, result.issue != .exhausted && result.issue != .searchLimit { return result }
         let baseline = result.candidates
+        let baselineScores = Dictionary(uniqueKeysWithValues: baseline.map { ($0.outfit.pieces, $0.score) })
         var trace = StylistTrace()
         let weight = taste.personalWeight(in: request.context)
         let rotation = FashionRotation(records: wear, context: request.context, avoiding: request.avoiding)
@@ -238,6 +268,13 @@ struct HolisticStylist {
             score += assessment?.practical ?? (-FashionScoring.seasonalPenalty(ordered, context: context))
             score += 0.10 * rotation.score(ids) - rotation.penalty(ids) - taste.repeatPenalty(for: outfit, in: context)
             score += (recipeKeys.contains(ids) ? 0.035 : 0) + 0.12 * min(gain ?? 0, 1)
+            if arm == .recipes {
+                let casualPenalty = context.occasion == .office ? 0.018 * Double(ordered.filter { $0.role.isCore && $0.garment.style == .casual }.count) : 0
+                let base = (0.90 - weight) * quality.score + weight * (estimate?.probability ?? 0.5) + 0.10 * rotation.score(ids)
+                    - rotation.penalty(ids) - 0.03 * (1 - quality.coverage) - casualPenalty
+                    - FashionScoring.seasonalPenalty(ordered, context: context) - taste.repeatPenalty(for: outfit, in: context)
+                score = (baselineScores[ids] ?? FashionRules.clamp(base)) + (recipeKeys.contains(ids) ? 0.035 : 0)
+            }
             if let assessment { score -= 0.025 * (1 - assessment.confidence) }
             if arm == .full {
                 // Optional pieces must earn their place, including in directly seeded recipes.
@@ -329,6 +366,33 @@ struct HolisticStylist {
         }
         result.operations += trace.evaluated
         result.stylistTrace = trace
+        return result
+    }
+
+    /// The layer planner owns placement. Preserve its base/mid/outer assignments,
+    /// even when the same garment has a different default role in the wardrobe.
+    private func arrangedLayers(intent: StylingIntent) -> RecommendationResult {
+        var search = request
+        search.limit = 5
+        var result = FashionSearch(pieces: inventory, wear: wear, taste: taste, request: search).run()
+        let byID = Dictionary(uniqueKeysWithValues: inventory.map { ($0.id, $0) })
+        let rows = result.candidates.compactMap { candidate -> (OutfitCandidate, StylistAssessment)? in
+            guard let placements = candidate.outfit.layering,
+                  let arranged = StyleLayering.arranged(candidate.outfit.garmentIDs.compactMap { byID[$0] },
+                                                        placements: placements, context: request.context) else { return nil }
+            let assessment = StylistAssessment(arranged, quality: candidate.quality, intent: intent, request: request,
+                                               pack: pack, critique: arm == .full)
+            let score = assessment.aesthetic + assessment.practical
+            let row = OutfitCandidate(outfit: candidate.outfit, coreIDs: candidate.coreIDs, quality: candidate.quality,
+                score: score, reasons: assessment.reasons + candidate.reasons)
+            return (row, assessment)
+        }.sorted { a, b in
+            if a.1.findings.count != b.1.findings.count { return a.1.findings.count < b.1.findings.count }
+            return a.0.score == b.0.score ? a.0.id < b.0.id : a.0.score > b.0.score
+        }
+        result.candidates = rows.prefix(max(1, request.limit)).map { $0.0 }
+        result.stylistTrace = StylistTrace(evaluated: rows.count, topFindings: rows.first?.1.findings.sorted() ?? [],
+            topConfidence: rows.first?.1.confidence, topAesthetic: rows.first?.1.aesthetic)
         return result
     }
 }

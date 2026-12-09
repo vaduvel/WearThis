@@ -73,6 +73,30 @@ final class StylistReplayTests: XCTestCase {
                     "findings": result.stylistTrace?.topFindings ?? [], "approximate": result.approximate]
                 record["confidence"] = result.stylistTrace?.topConfidence
                 record["issue"] = result.issue.map { String(describing: $0) }
+                if scenario.wardrobe == "owner-seven", arm == .baseline {
+                    var insertions = [[String: Any]]()
+                    let search = FashionSearch(pieces: pieces, wear: shelf.wear ?? [],
+                        taste: shelf.taste.map { TasteSnapshot(history: $0) } ?? .empty, request: req) { base, added, before, after, accepted in
+                        insertions.append(["base": base.map(\.uuidString).sorted(), "added": added.uuidString,
+                                           "before": before, "after": after, "accepted": accepted])
+                    }
+                    _ = search.run()
+                    record["insertions"] = insertions
+                    if let first = candidates.first {
+                        let top = pieces.filter { first.outfit.pieces.contains($0.id) }
+                        var pairs = [[String: Any]]()
+                        for (i, a) in top.enumerated() {
+                            for b in top.dropFirst(i + 1) {
+                                let pair = FashionCompatibility.pair(a, b, context: scenario.context)
+                                var values: [String: Any] = ["first": a.id.uuidString, "second": b.id.uuidString]
+                                values["compatibility"] = pair.score
+                                values["style"] = FashionCompatibility.styleAffinity(a.styles, b.styles)
+                                pairs.append(values)
+                            }
+                        }
+                        record["pairs"] = pairs
+                    }
+                }
                 rows.append(record)
             }
         }

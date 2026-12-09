@@ -72,6 +72,7 @@ struct PFIEExpertExperiment {
     private struct LegacyRecipe: Decodable {
         let id: String
         var title_ro: String?
+        var style_intent: String?
         let occasions, seasons, dress_codes: [String]
         let required: [String: [String]]
         let optional: [String: [String]]
@@ -219,7 +220,7 @@ struct PFIEExpertExperiment {
     }
 
     func recipeCandidates(_ available: [FashionPiece], context: [String: Any], request: RecommendationRequest,
-                                  taste: TasteSnapshot, verifiedOntology: Bool, validate: ([FashionPiece]) -> Bool) -> [ExpertRecipeCandidate] {
+                                  taste: TasteSnapshot, verifiedOntology: Bool, intent: StylingIntent? = nil, validate: ([FashionPiece]) -> Bool) -> [ExpertRecipeCandidate] {
         let byID = Dictionary(available.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         let locked = available.filter { request.requiredIDs.contains($0.id) }
         let mapped = available.map(verifiedOntology ? ExpertFeatureAdapter.recipePiece : ExpertFeatureAdapter.baselinePiece)
@@ -234,7 +235,13 @@ struct PFIEExpertExperiment {
         var seeds: [(String, [FashionKnowledgeEngine.RecipeSlot])] = []
         if let occasion = context["occasion"] as? String, let season = context["season"] as? String,
            let code = context["dressCode"] as? String {
-            for recipe in legacy where recipe.occasions.contains(occasion) && recipe.seasons.contains(season) && recipe.dress_codes.contains(code) {
+            let prioritized = intent.map { direction in
+                legacy.sorted { a, b in
+                    let x = direction.matchesRecipeStyle(a.style_intent), y = direction.matchesRecipeStyle(b.style_intent)
+                    return x == y ? a.id < b.id : x
+                }
+            } ?? legacy
+            for recipe in prioritized where recipe.occasions.contains(occasion) && recipe.seasons.contains(season) && recipe.dress_codes.contains(code) {
                 var slots: [FashionKnowledgeEngine.RecipeSlot] = []
                 for (required, spec) in [(true, recipe.required), (false, recipe.optional)] {
                     for (key, values) in spec.sorted(by: { $0.key < $1.key }) {

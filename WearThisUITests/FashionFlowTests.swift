@@ -2,6 +2,55 @@ import XCTest
 
 final class FashionFlowTests: XCTestCase {
 
+    @MainActor func testStylistComparisonWorksOfflineWithLockedTrousers() {
+        let app = launch("-wearthis-qa-seasonal-fixture", extra: ["-wearthis-pfie21", "full"])
+        let adjust = app.buttons["outfit-quick-adjustments"]
+        XCTAssertTrue(adjust.waitForExistence(timeout: 12))
+        revealTodayAction(adjust, in: app)
+        adjust.tap()
+        let keep = app.buttons["outfit-intent-keep-trousers"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        scrollTo(keep, in: app)
+        keep.tap()
+        let alternatives = app.buttons["today-alternatives"]
+        XCTAssertTrue(alternatives.waitForExistence(timeout: 8))
+        revealTodayAction(alternatives, in: app)
+        alternatives.tap()
+        let choice = app.buttons.matching(identifier: "today-choose-alternative").firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 10))
+        scrollTo(choice, in: app)
+        choice.tap()
+        XCTAssertTrue(element("outfit-kept-summary", in: app).waitForExistence(timeout: 6))
+        XCTAssertFalse(element("wear-confirmed", in: app).exists)
+    }
+
+    @MainActor func testPrivateStylistComparisonScreens() throws {
+        #if targetEnvironment(simulator)
+        guard ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] == "WearThis Stylist QA" else {
+            throw XCTSkip("Private photo comparison requires the isolated owner-data simulator.")
+        }
+        for arm in ["baseline", "full"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-wearthis-pfie21", arm]
+            app.launch()
+            let alternatives = app.buttons["today-alternatives"]
+            XCTAssertTrue(alternatives.waitForExistence(timeout: 12))
+            revealTodayAction(alternatives, in: app)
+            alternatives.tap()
+            let option = app.buttons.matching(identifier: "today-choose-alternative").firstMatch
+            XCTAssertTrue(option.waitForExistence(timeout: 10))
+            let capture = XCTAttachment(screenshot: app.screenshot())
+            capture.name = "private-comparison-" + arm
+            capture.lifetime = .keepAlways
+            add(capture)
+            app.buttons["Închide"].tap()
+            app.terminate()
+        }
+        #else
+        throw XCTSkip("Private simulator only.")
+        #endif
+    }
+
     @MainActor func testWearCanBeConfirmedWithoutPhotoThenJournaled() {
         let app = launch("-wearthis-qa-seasonal-fixture")
         let wear = app.buttons["wear-today"]
