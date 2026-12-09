@@ -479,18 +479,23 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertTrue(builder.waitForExistence(timeout: 8))
         let layer = app.switches["style-builder-layering"]
         XCTAssertTrue(layer.waitForExistence(timeout: 8))
-        layer.tap()
+        // The switch's accessibility frame includes its long label. Tap the
+        // physical trailing control and assert it actually changed state.
+        layer.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(layer.value as? String, "1", app.debugDescription)
         for title in ["Cămașă albă", "Pulover de probă"] {
             let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'style-builder-garment-' AND label CONTAINS[c] %@", title)).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 8))
             if !row.isHittable { app.swipeUp() }
             row.tap()
+            XCTAssertTrue(row.isSelected, "The selected anchor must be reflected in the picker: \(title)")
         }
         let build = app.buttons["style-builder-generate"]
         XCTAssertTrue(build.isEnabled)
         build.tap()
         let order = element("outfit-layer-order", in: app)
-        XCTAssertTrue(order.waitForExistence(timeout: 12))
+        XCTAssertTrue(order.waitForExistence(timeout: 12), element("today-message", in: app).exists
+            ? element("today-message", in: app).label : app.debugDescription)
         XCTAssertTrue(order.label.contains("Cămașă albă → Pulover de probă"))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'board-piece-' AND label CONTAINS[c] %@",
                                                          "Fustă roșie fluidă")).firstMatch.exists)
