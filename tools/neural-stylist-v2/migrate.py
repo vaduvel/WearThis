@@ -27,6 +27,12 @@ def key(s):
 
 
 def vote(value):
+    if isinstance(value, dict):
+        if value.get("uncertain") or value.get("status") == "uncertain":
+            return None
+        value = value.get("preferred", value.get("preference", value.get("value")))
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return value if value in (0, .5, 1) else None
     return VOTES.get(key(value))
 
 
@@ -113,46 +119,21 @@ def clean(prefix, raw):
 
 
 def attrs(source, **add):
-    raw = {k: source.get(k) for k in ("pattern", "silhouette", "length", "leg_cut", "heel_shape", "shaft_height",
-                                      "toe_shape", "neckline", "waist_rise", "fabric", "surface_texture")}
-    typ = key(source.get("subtype") or source.get("garment_type") or source.get("type"))
-    col = key(source.get("primary_color") or source.get("color"))
-    raw.update(canonical_type=TYPES.get(typ, typ), primary_color=COLORS.get(col, col))
-    if "secondary_colors" in source:
-        raw["secondary_colors"] = [COLORS.get(key(s), key(s)) for s in source["secondary_colors"] or []]
-    construction = source.get("construction_attributes")
-    if isinstance(construction, dict):
-        for a, b in {"neckline":"neckline", "leg_shape":"leg_cut", "rise":"waist_rise", "shoe_profile":"shaft_height",
-                     "heel_type":"heel_shape", "toe_shape":"toe_shape", "collar":"collar"}.items():
-            if a in construction:
-                v = key(construction[a])
-                raw[b] = {"crew_neck":"crew", "wide":"wide_leg", "notched_lapel":"notch"}.get(v, v)
-    texture = key(source.get("texture"))
-    if texture in {"knit", "denim", "ribbed", "satin", "tweed", "woven"}:
-        raw["fabric"] = texture
-    if texture in {"glossy", "matte", "smooth", "brushed", "ribbed", "textured"}:
-        raw["surface_texture"] = texture
-    if typ in {"flared_trousers", "straight_trousers", "tapered_trousers", "wide_leg_trousers"}:
-        raw["leg_cut"] = {"flared":"flare","wide":"wide_leg"}.get(typ.split("_")[0], typ.split("_")[0])
-    if typ in {"turtleneck", "v_neck_sweater"}:
-        raw["neckline"] = "turtleneck" if typ == "turtleneck" else "v_neck"
-    raw.update(add)
-    return clean("attrs.", raw)
+    """Preserve all supported canonical fields; explicit values beat inferred aliases."""
+    from data_contract import normalize_attrs
+    return normalize_attrs(source, FIELDS, TYPES, COLORS, add)[0]
 
 
 def contexts(raw):
-    if not isinstance(raw, dict):
-        raw = {"occasion": raw}
-    raw = dict(raw)
-    raw.setdefault("aesthetic_intent", raw.get("style_intent"))
-    raw.setdefault("preferences", raw.get("personal_preferences"))
-    return clean("", raw)
+    from data_contract import normalize_context
+    return normalize_context(raw, FIELDS)[0]
 
 
 def item(assets, identifier, role, state=None):
     out = deepcopy(assets[identifier])
+    role = key(role)
     out["role"] = ROLES.get(role, role)
-    if out["role"] == "top" and out["attrs"].get("canonical_type") in {"day_dress", "knit_dress"}:
+    if out["role"] == "top" and (out["attrs"].get("canonical_type", "").endswith("_dress") or out["attrs"].get("canonical_type") in {"evening_gown", "sundress", "jumpsuit", "romper", "dungarees"}):
         out["role"] = "one_piece"
     if out["role"] not in FIELDS["role"]["values"]:
         raise ValueError(f"{identifier} has unsupported role: {role}")
@@ -162,15 +143,9 @@ def item(assets, identifier, role, state=None):
 
 def styled(assets, outfit):
     out = []
+    from data_contract import normalize_state
     for g in outfit["items"]:
-        state = {"layer_position": g.get("layer_index")}
-        for action in g.get("styling_actions") or []:
-            if action in ("full_tuck", "half_tuck", "untucked"):
-                state["tuck"] = {"full_tuck":"tucked","half_tuck":"half_tucked"}.get(action, action)
-            if action in ("open_front", "buttoned"):
-                state["closure"] = "open" if action == "open_front" else "closed"
-            if action in ("belt_tied", "belted", "sleeves_rolled", "trouser_cuffs"):
-                state["belted" if action == "belt_tied" else action] = True
+        state, _ = normalize_state(g, FIELDS)
         out.append(item(assets, g["garment_id"], g["role"], state))
     return out
 
@@ -181,6 +156,10 @@ def dict_side(assets, d):
 
 def asset(identifier, features, source, img=None, sha=None, embed=None, embed_img=None, origin=None):
     o = {"id": identifier, "attrs": features, "provenance": {"source": source, **(origin or {})}}
+    if isinstance(o["provenance"].get("source_manifest"), dict):
+        from data_contract import normalize_attrs
+        _, receipt = normalize_attrs(o["provenance"]["source_manifest"], FIELDS, TYPES, COLORS)
+        o["provenance"]["attribute_migration"] = receipt
     o["provenance_kind"] = ("declared_synthetic" if source in {"Dot_W03-W06", "Owner_Visual_Library_W03", "Fashion_Academy_02"} else "observed_image")
     if img is not None:
         o["photo_sha256"] = verified(img, sha)
@@ -192,9 +171,18 @@ def asset(identifier, features, source, img=None, sha=None, embed=None, embed_im
 
 
 def pair(identifier, group, split, modality, a, b, context, overall, dimensions, audit):
-    return {"id": identifier, "group": group, "split": split, "modality": modality, "a": a, "b": b,
-            "context": contexts(context), "targets": {"overall": overall, "dimensions": {k:dimensions.get(k) for k in DIMS}},
-            "audit": audit}
+    from data_contract import normalize_context, normalize_evidence
+    ctx, ctx_report = normalize_context(context, FIELDS)
+    audit = {**audit, "context_migration": ctx_report}
+    result = {"id": identifier, "group": group, "split": split, "modality": modality, "a": a, "b": b,
+              "context": ctx, "targets": {"overall": overall, "dimensions": {k:dimensions.get(k) for k in DIMS}},
+              "audit": audit}
+    original = audit.get("original", {})
+    for side in ("a", "b"):
+        evidence, receipt = normalize_evidence(original.get(side + "_evidence"), SCHEMA["relation_fields"])
+        result[side + "_evidence"] = evidence
+        audit[side + "_evidence_migration"] = receipt
+    return result
 
 
 def dot_context(r):
@@ -330,7 +318,7 @@ def academy2(path):
         def read(name):
             return jsonl(z.read(name + ".jsonl").decode("utf-8"))
         gs = {g["garment_id"]:asset(g["garment_id"],attrs(g),"Fashion_Academy_02",
-                                     origin={"image_origin":"metadata_only"}) for g in read("garments")}
+                                     origin={"image_origin":"metadata_only", "source_manifest":g}) for g in read("garments")}
         outfits = {o["outfit_id"]:o for o in read("outfits")}
         for r in read("comparisons"):
             # This is the closest target mapping. Keep broader original axes (e.g.
@@ -361,6 +349,8 @@ def main():
     for name in ("dot", "library3","academic","academy1","academy2"):
         p.add_argument("--"+name, type=Path)
     p.add_argument("--pilot2", type=Path)
+    p.add_argument("--library", type=Path, action="append", default=[], help="New Academy/Visual Library directory; repeatable. Metadata is accepted without images.")
+    p.add_argument("--library-cache", type=Path, action="append", default=[], help="Optional verified embedding cache for a library; see DATA_PIPELINE_V202.md.")
     p.add_argument("--out", type=Path, required=True)
     opt = p.parse_args()
     opt.out.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -369,6 +359,9 @@ def main():
         path = getattr(opt,name)
         if path:
             data.extend(globals()[name](path))
+    from library_import import import_library
+    for path in opt.library:
+        data.extend(import_library(path, opt.library_cache))
     if not data:
         p.error("Supply at least one source")
     ids = [r["id"] for r in data]
@@ -388,6 +381,8 @@ def main():
     if opt.library3:
         emit(opt.out / "suitability_unpaired_W03.jsonl", rows(opt.library3 / "outfit_context_labels.jsonl"))
     report = summarize(data)
+    from dataset_audit import audit_records
+    (opt.out / "field_coverage.json").write_text(json.dumps(audit_records(data, SCHEMA), indent=2, ensure_ascii=False) + "\n")
     if opt.pilot2:
         with ZipFile(opt.pilot2) as z:
             pilot = json.loads(z.read("manifest.json"))
