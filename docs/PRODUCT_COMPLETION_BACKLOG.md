@@ -181,3 +181,5 @@ Historical finalized-device research: [d3b146e](AI_ENGINE_FINALIZATION.md). Nume
 
 ## Personal completion acceptance queue
 Use the stable WT-PER-01–12 IDs in the [Master Feature Registry](MASTER_FEATURE_REGISTRY.md). Owner-approved order: reconcile, PFIE knowledge, Style Builder, Timeless/Signature, Favorites, How I Look, Wardrobe Care, Label Import, existing-feature regression, composer/Editorial, physical acceptance, personal RC. Missing exact Timeless package blocks that package integration only, not independent reversible implementation. Existing recognition stack is frozen. No further encoder, segmentation, taxonomy expansion or paid cloud research. Apple Intelligence stays independent.
+
+**Integration update:** WT-PER-02 is implemented behind the explicit comparison action; WT-PER-03 locks/layering, WT-PER-04/05 Timeless/Signature, WT-PER-06 favorites, WT-PER-07 journal, WT-PER-08 care and WT-PER-09 label review have actual source paths. Prioritize targeted simulator failures and consolidated physical evidence before release. Product catalog matching is not a personal-release dependency. Apple Intelligence remains separate.
