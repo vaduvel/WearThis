@@ -33,20 +33,23 @@ struct PFIEBridgeTests {
         let lockUnavailable = PFIEBridge.rank(result, request: request, wardrobe: [trousers, alternate, shoes],
                                              experimentalOptIn: true, priorityBand: { _ in 0 }, score: { _ in 1 })
         precondition(lockUnavailable.route == .infeasibleLocks && lockUnavailable.ordered.isEmpty)
+        var described = shirt
+        described.fashionAttributes = .init(silhouette: .fitted, length: .cropped)
+        let declared = NeuralPFIEInput.declaration(FashionPiece(described))!
+        let attrs = declared["attrs"] as! NeuralStylistFeatureEncoder.Object
+        precondition(attrs["silhouette"] as? String == "fitted")
+        precondition(attrs["length"] as? String == "cropped")
+        precondition(attrs["primary_color"] as? String == "white")
+        precondition(declared["embedding"] == nil && declared["provenance_kind"] == nil)
+        let state = declared["state"] as! NeuralStylistFeatureEncoder.Object
+        precondition(state["layer_position"] as? Int == 0 && state["tuck"] == nil)
+        precondition(NeuralPFIEInput.context(request.context)["occasion"] as? String == "errands")
         if CommandLine.arguments.count == 4 {
             let model = try PFIECheckpoint(model: URL(fileURLWithPath: CommandLine.arguments[1]),
                                            schema: URL(fileURLWithPath: CommandLine.arguments[2]),
                                            canonicalSchemaSHA256: CommandLine.arguments[3])
-            let items = Dictionary(uniqueKeysWithValues: wardrobe.map { ($0.id, FashionPiece($0)) })
-            let roles: [FashionRole: String] = [.top: "top", .bottom: "bottom", .footwear: "shoes"]
             func encoded(_ candidate: OutfitCandidate) throws -> NeuralStylistFeatureEncoder.Side {
-                let declarations: [NeuralStylistFeatureEncoder.Object] = candidate.outfit.garmentIDs.map { id in
-                    let item = items[id]!
-                    return ["id": id.uuidString, "role": roles[item.role]!,
-                            "attrs": ["primary_color": item.garment.color.rawValue]]
-                }
-                return try model.features.encode(["id": candidate.id, "a": declarations, "b": declarations,
-                                                   "context": ["occasion": "errands", "season": "all_season"]]).a
+                try NeuralPFIEInput.encode(candidate, request: request, wardrobe: wardrobe, using: model.features)
             }
             var successful = 0
             let start = DispatchTime.now().uptimeNanoseconds
