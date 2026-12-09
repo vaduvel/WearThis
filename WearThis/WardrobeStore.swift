@@ -10,6 +10,7 @@ struct WearThisData: Codable, Equatable {
     var todayChoice: PlannedLook?
     var recent: [Outfit] = []
     var wearHistory: [WearRecord] = []
+    var wearJournal: [WearJournalEntry] = []
     var favoriteOutfits: [FavoriteOutfit] = []
     var fashionProfiles: [UUID: FashionImageProfile] = [:]
     var taste = TasteHistory()
@@ -31,6 +32,7 @@ struct WearThisData: Codable, Equatable {
         taste = try container.decodeIfPresent(TasteHistory.self, forKey: .taste) ?? TasteHistory()
         classification = (try? container.decodeIfPresent(GarmentCorrectionHistory.self, forKey: .classification)) ?? .init()
         classification.recover(garments: garments)
+        wearJournal = try container.decodeIfPresent([WearJournalEntry].self, forKey: .wearJournal) ?? []
         if let recorded = try container.decodeIfPresent([WearRecord].self, forKey: .wearHistory) {
             wearHistory = recorded
         } else if let choice = todayChoice {
@@ -983,5 +985,89 @@ final class WardrobeStore: TasteLearning {
             }
         }
         return planned.sorted { $0.day < $1.day }
+    }
+}
+
+
+extension WardrobeStore {
+    var wearJournal: [WearJournalEntry] { data.wearJournal }
+
+    func wearJournalDraft(for record: WearRecord) -> WearJournalEntry {
+        if let existing = wearJournal.first(where: { $0.wearID == record.id }) { return existing }
+        let names = Dictionary(uniqueKeysWithValues: record.outfit.garments(in: garments).map { ($0.id, $0.title) })
+        return WearJournalEntry(record: record, garmentNames: names)
+    }
+
+    private var wearJournalDirectory: URL {
+        directory.appending(path: "PrivateWearJournal", directoryHint: .isDirectory)
+    }
+
+    private func wearJournalPhotoURL(_ id: UUID) -> URL {
+        wearJournalDirectory.appending(path: id.uuidString + ".jpg", directoryHint: .notDirectory)
+    }
+
+    func wearJournalPhoto(_ entry: WearJournalEntry) -> Data? {
+        guard let persisted = wearJournal.first(where: { $0.id == entry.id }),
+              let id = persisted.photoID else { return nil }
+        return try? Data(contentsOf: wearJournalPhotoURL(id), options: .mappedIfSafe)
+    }
+
+    func saveWearJournal(_ draft: WearJournalEntry, initial: WearJournalEntry, photo: WearJournalPhotoChange) throws {
+        guard draft.id == initial.id, draft.wearID == initial.wearID, draft.outfit == initial.outfit,
+              draft.garmentNames == initial.garmentNames else { throw WearJournalError.competingEdit }
+        let existing = wearJournal.first(where: { $0.id == draft.id })
+        if let existing {
+            guard existing == initial else { throw WearJournalError.competingEdit }
+        } else {
+            guard !wearJournal.contains(where: { $0.wearID == draft.wearID }),
+                  let original = wearHistory.first(where: { $0.id == draft.wearID }),
+                  original.outfit == draft.outfit else { throw WearJournalError.unknownWear }
+        }
+        let location = draft.location.trimmingCharacters(in: .whitespacesAndNewlines)
+        let notes = draft.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard location.count <= 120, notes.count <= 4_000 else { throw WearJournalError.textTooLong }
+        var revised = draft
+        revised.location = location
+        revised.notes = notes
+        revised.photoID = existing?.photoID
+        var newPhotoURL: URL?
+        switch photo {
+        case .keep: break
+        case .remove: revised.photoID = nil
+        case .replace(let bytes):
+            let prepared = try PrivateWearJournalPhoto.prepare(bytes)
+            let id = UUID()
+            let destination = wearJournalPhotoURL(id)
+            var directory = wearJournalDirectory
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try directory.setResourceValues(values)
+            try prepared.write(to: destination, options: [.atomic, .completeFileProtection])
+            newPhotoURL = destination
+            revised.photoID = id
+        }
+        var updated = data
+        if let i = updated.wearJournal.firstIndex(where: { $0.id == revised.id }) {
+            updated.wearJournal[i] = revised
+        } else {
+            updated.wearJournal.append(revised)
+        }
+        do { try commit(updated) }
+        catch {
+            if let newPhotoURL { try? FileManager.default.removeItem(at: newPhotoURL) }
+            throw error
+        }
+        if let old = existing?.photoID, old != revised.photoID {
+            try? FileManager.default.removeItem(at: wearJournalPhotoURL(old))
+        }
+    }
+
+    func removeWearJournal(_ id: UUID) throws {
+        guard let entry = wearJournal.first(where: { $0.id == id }) else { return }
+        var updated = data
+        updated.wearJournal.removeAll { $0.id == id }
+        try commit(updated)
+        if let photoID = entry.photoID { try? FileManager.default.removeItem(at: wearJournalPhotoURL(photoID)) }
     }
 }

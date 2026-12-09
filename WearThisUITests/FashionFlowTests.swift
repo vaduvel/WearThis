@@ -2,6 +2,23 @@ import XCTest
 
 final class FashionFlowTests: XCTestCase {
 
+    @MainActor func testWearCanBeConfirmedWithoutPhotoThenJournaled() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        let wear = app.buttons["wear-today"]
+        XCTAssertTrue(wear.waitForExistence(timeout: 12))
+        revealTodayAction(wear, in: app)
+        wear.tap()
+        let journal = app.buttons["wear-today-journal"]
+        XCTAssertTrue(journal.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.navigationBars["Cum arăt"].exists)
+        revealTodayAction(journal, in: app)
+        journal.tap()
+        XCTAssertTrue(app.navigationBars["Cum arăt"].waitForExistence(timeout: 8))
+        app.buttons["wear-journal-save"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["wear-confirmed"].waitForExistence(timeout: 8))
+    }
+
+
     @MainActor func testExplicitGuidedPreviewRunsWithoutSelectingOrWearing() {
         let app = launch("-wearthis-qa-seasonal-fixture")
         let board = element("editorial-outfit-board", in: app)

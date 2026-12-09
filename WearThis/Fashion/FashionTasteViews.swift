@@ -167,6 +167,12 @@ struct FashionToolsHome: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("fashion-timeless")
                         Divider()
+                        NavigationLink(destination: WearJournalView()) {
+                            WearToolRow(title: "Cum arăt", detail: "Amintiri private din ținutele purtate.", symbol: "photo.on.rectangle")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("fashion-wear-journal")
+                        Divider()
                         NavigationLink(destination: WardrobeOptimizerView(styleGarment: styleGarment)) {
                             WearToolRow(title: "Redescoperă piese", detail: "Mai multe idei din dulapul tău.", symbol: "hanger")
                         }

@@ -7,6 +7,7 @@ struct WearHistoryView: View {
     @State private var removing: WearRecord?
     @State private var confirmingRemoval = false
     @State private var message: String?
+    @State private var journal: WearJournalEntry?
 
     private var groups: [OutfitHistoryGroup] {
         let records = store.wearHistory.filter { record in
@@ -52,6 +53,7 @@ struct WearHistoryView: View {
         .background(WearStyle.canvas.ignoresSafeArea())
         .navigationTitle("Istoric de purtare")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $journal) { WearJournalEditor(entry: $0) }
         .alert("Anulezi purtarea?", isPresented: $confirmingRemoval, presenting: removing) { record in
             Button("Păstrează purtarea", role: .cancel) {}
             Button("Anulează purtarea", role: .destructive) { remove(record) }
@@ -90,6 +92,13 @@ struct WearHistoryView: View {
                         .font(.subheadline)
                         .foregroundStyle(WearStyle.ink)
                     Spacer(minLength: 4)
+                    Button {
+                        journal = store.wearJournalDraft(for: record)
+                    } label: {
+                        Image(systemName: "photo.on.rectangle")
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel("Amintire din \(record.day.historyLabel)")
                     Button("Anulează") {
                         removing = record
                         confirmingRemoval = true

@@ -739,6 +739,7 @@ struct OutfitWearControl: View {
 
     @Environment(WardrobeStore.self) private var store
     @State private var message: String?
+    @State private var editingJournal: WearJournalEntry?
 
     private static let savedTitle = "Purtare salvată în istoric"
 
@@ -758,6 +759,13 @@ struct OutfitWearControl: View {
                     .disabled(choosingWithAI)
                     .accessibilityIdentifier("wear-today")
             }
+            if let record = store.wearHistory.first(where: { $0.day == day && $0.outfit.pieces == selection.outfit.pieces }) {
+                Button("Adaugă o amintire", systemImage: "photo.badge.plus") {
+                    editingJournal = store.wearJournalDraft(for: record)
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("wear-today-journal")
+            }
             if let message {
                 Label(message, systemImage: "exclamationmark.circle")
                     .font(.footnote)
@@ -766,6 +774,7 @@ struct OutfitWearControl: View {
             }
         }
         .onChange(of: selection.outfit) { _, _ in message = nil }
+        .sheet(item: $editingJournal) { WearJournalEditor(entry: $0) }
     }
 
     private var savedStatus: some View {
