@@ -1578,6 +1578,13 @@ final class PersonalCollectionsStore {
         var collections: [PersonalGarmentCollection]
     }
 
+    nonisolated static func validateBackup(_ data: Data) throws {
+        let archive = try JSONDecoder().decode(Archive.self, from: data)
+        guard archive.version == 1, Set(archive.collections.map(\.id)).count == archive.collections.count else {
+            throw PrivateWardrobeArchive.Failure.invalidManifest
+        }
+    }
+
     private(set) var collections: [PersonalGarmentCollection] = [.favorites]
     private(set) var storageUnavailable = false
     private let file: URL

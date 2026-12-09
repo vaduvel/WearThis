@@ -198,6 +198,17 @@ struct FashionToolsHome: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("classification-settings")
+                        if let backup = LocalWardrobeBackup.privateBeta {
+                            Divider()
+                            NavigationLink {
+                                WardrobeBackupView(service: backup)
+                            } label: {
+                                WearToolRow(title: "Copie de siguranță", detail: "Exportă sau restaurează dulapul și jurnalul privat.",
+                                            symbol: "externaldrive")
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("wardrobe-backup")
+                        }
                     }
                     if !store.fashionProfiles.isEmpty {
                         Button("Șterge analiza pozelor", role: .destructive) { clearing = true }

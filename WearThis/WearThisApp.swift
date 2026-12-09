@@ -9,6 +9,9 @@ struct WearThisApp: App {
     @State private var tab: Tab = .today
     @State private var requestedDay: String?
     @State private var requestedGarment: UUID?
+    @State private var restoringBackup = LocalWardrobeBackup.privateBeta?.hasStartupWork == true
+    @State private var backupBlocked = false
+    @State private var backupResult: String?
 
     private enum Tab { case today, wardrobe, plan, style }
 
@@ -87,12 +90,50 @@ struct WearThisApp: App {
 
     var body: some Scene {
         WindowGroup {
-            #if DEBUG
-            tabs.preferredColorScheme(SmartImportQA.requestedAppearance)
-            #else
-            tabs
-            #endif
+            if restoringBackup {
+                ProgressView("Verificăm copia și restaurăm datele…")
+                    .accessibilityIdentifier("wardrobe-backup-startup")
+                    .task { await completeStartupBackup() }
+            } else if backupBlocked {
+                ContentUnavailableView {
+                    Label("Restaurare întreruptă", systemImage: "externaldrive.badge.exclamationmark")
+                } description: {
+                    Text("Am păstrat copia de revenire. Nu deschidem dulapul până la recuperare.")
+                } actions: {
+                    Button("Încearcă recuperarea") { restoringBackup = true }
+                        .buttonStyle(WearButton())
+                }
+            } else {
+                #if DEBUG
+                tabs.preferredColorScheme(SmartImportQA.requestedAppearance)
+                #else
+                tabs
+                #endif
+            }
         }
+    }
+
+    private func completeStartupBackup() async {
+        guard let backup = LocalWardrobeBackup.privateBeta else {
+            restoringBackup = false
+            return
+        }
+        let result = await Task.detached(priority: .userInitiated) { backup.completeAtStartup() }.value
+        switch result {
+        case .restored:
+            store = Self.makeStore()
+            backupResult = "Copia a fost restaurată."
+            backupBlocked = false
+        case .recovered:
+            store = Self.makeStore()
+            backupResult = "Restaurarea nu s-a încheiat. Am revenit la datele dinainte."
+            backupBlocked = false
+        case .blocked:
+            backupBlocked = true
+        case .notNeeded:
+            backupBlocked = false
+        }
+        restoringBackup = false
     }
 
     private var tabs: some View {
@@ -130,6 +171,12 @@ struct WearThisApp: App {
         .toolbarBackground(.visible, for: .tabBar)
         .environment(store)
         .environment(reminders)
+        .alert("Copie de siguranță", isPresented: Binding(
+            get: { backupResult != nil },
+            set: { if !$0 { backupResult = nil } }
+        )) {
+            Button("Am înțeles") { backupResult = nil }
+        } message: { Text(backupResult ?? "") }
         .tint(WearStyle.editorialAccent)
         .task {
             refreshRecurringPlan()

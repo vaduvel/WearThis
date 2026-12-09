@@ -1,0 +1,9 @@
+# Private wardrobe backup
+
+WearThis Beta exposes **Stilul meu → Copie de siguranță**. Export is user-triggered through Files/share sheet. It includes a verified snapshot of managed wardrobe records, wardrobe imagery and historical revisions, Favorites, date-linked journal records and local journal photographs, Signature Looks, collections, and staged import drafts. It does not include credentials/Keychain, transient caches, arbitrary program preferences, tools, or unrelated files. The archive is not encryption: the person chooses a private storage destination.
+
+Restore verifies format version, manifest integrity, each file payload, exact whitelisted relative paths, data schemas, original and archived garment photo references, journal photo references and persisted draft photo references before a destructive confirmation. Confirmation schedules an app-private copy for the next launch; cancelling before relaunch leaves the current wardrobe alone. Before mounting editors, startup builds a local safety backup and replaces only managed files from the archive. Files not represented in the snapshot are left on disk. A successful restore can be reversed by selecting the retained pre-restore safety archive.
+
+The wardrobe and companion paths are separate application directories. This is **not a single atomic app-root rename**. Each file swap is atomic; the write-ahead local journal holds current bytes and can roll back interrupted transactions before views open. A dirty transaction never silently retries the original restore. No cloud API is called. Restore is Beta-only, out of Debug fixture stores.
+
+Tests target disposable directories, not a real wardrobe. Round-trip, random corruption, truncation, appended garbage, invalid paths, missing approval and injected cross-root rollback are covered by source tests. Do not report simulator/native or physical outcomes until separately verified.

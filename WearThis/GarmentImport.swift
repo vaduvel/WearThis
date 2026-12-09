@@ -242,6 +242,24 @@ final class GarmentImportBatch {
         let digests: Set<String>
     }
 
+    nonisolated static func validateBackup(_ data: Data, files: Set<PrivateWardrobeArchive.Location>) throws {
+        let decoder = JSONDecoder()
+        decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "+inf", negativeInfinity: "-inf", nan: "nan")
+        let snapshot = try decoder.decode(Snapshot.self, from: data)
+        guard snapshot.rows.count <= 24, Set(snapshot.rows.map { $0.draft.garment.id }).count == snapshot.rows.count,
+              snapshot.removed >= 0 else { throw PrivateWardrobeArchive.Failure.invalidManifest }
+        for row in snapshot.rows {
+            guard let photo = row.photo else { continue }
+            let folder = photo.directory.lastPathComponent
+            guard UUID(uuidString: folder) != nil else { throw PrivateWardrobeArchive.Failure.invalidPath }
+            let urls = [photo.original.full, photo.original.thumbnail, photo.cutout?.full,
+                        photo.cutout?.thumbnail, photo.originalSourceURL].compactMap { $0 }
+            guard urls.allSatisfy({ files.contains(.init(root: .drafts, name: folder + "/" + $0.lastPathComponent)) }) else {
+                throw PrivateWardrobeArchive.Failure.invalidManifest
+            }
+        }
+    }
+
     init(requiresDuplicateReview: Bool = false, backpressure: ImportThermalBackpressure = .device,
          persistent: Bool = false, draftDirectory: URL? = nil) {
         self.requiresDuplicateReview = requiresDuplicateReview
