@@ -14,6 +14,15 @@ struct CanonicalGarmentTaxonomyTests {
         #expect(item.resolvedOntology?.familyID == "sets")
         #expect(item.resolvedOntology?.typeID == nil)
         #expect(item.resolvedOntology?.setMemberIDs == [member])
+        let repeatedFamily = item.setCanonicalFamily("sets", registry: taxonomy)
+        #expect(repeatedFamily)
+        #expect(item.resolvedOntology?.setMemberIDs == [member])
+        let refinedType = item.setCanonicalType("trouser_suit", registry: taxonomy)
+        #expect(refinedType)
+        #expect(item.resolvedOntology?.setMemberIDs == [member])
+        let changeAway = item.setCanonicalFamily("knitwear", registry: taxonomy)
+        #expect(changeAway)
+        #expect(item.resolvedOntology?.setMemberIDs.isEmpty != false)
     }
 
     private func registry() throws -> CanonicalGarmentTaxonomy {

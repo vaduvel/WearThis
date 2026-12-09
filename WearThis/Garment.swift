@@ -190,8 +190,8 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
         if retainedType == nil {
             fashionAttributes?.subtype = nil
             metadata.attributes = [:]
-            metadata.setMemberIDs = []
         }
+        metadata.setMemberIDs = familyID == "sets" && current?.familyID == "sets" ? current?.setMemberIDs ?? [] : []
         ontology = metadata
         return true
     }
@@ -201,7 +201,7 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
     @discardableResult
     mutating func setCanonicalType(_ typeID: String, registry: CanonicalGarmentTaxonomy) -> Bool {
         guard let type = registry.type(id: typeID), (ontology?.version ?? 2) == 2 else { return false }
-        let previousType = registry.resolved(self)?.typeID
+        let current = registry.resolved(self)
         var metadata = ontology ?? GarmentOntologyMetadata()
         if !registry.isCompatible(type, category: category) { category = type.displayCategory }
         metadata.familyID = type.familyID
@@ -211,7 +211,7 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
         metadata.attributes = metadata.attributes.filter {
             registry.validatedAttribute(id: $0.key, evidence: $0.value, for: type.id) != nil
         }
-        if previousType != type.id || type.familyID != "sets" { metadata.setMemberIDs = [] }
+        metadata.setMemberIDs = type.familyID == "sets" && current?.familyID == "sets" ? current?.setMemberIDs ?? [] : []
         if let legacy = type.legacySubtype, FashionSubtype.options(for: category).contains(legacy) {
             if fashionAttributes == nil { fashionAttributes = FashionAttributes() }
             fashionAttributes?.subtype = legacy
