@@ -6,8 +6,41 @@
   "recognition_research_closed": true,
   "billing_activated": false,
   "main_modified": false,
-  "baseline": {"simulator_unit_target_passed": 189, "simulator_unit_target_failed": 0, "source": "b52d1a8143b757146946e9d0aa831dc03840f103"},
-  "expert_comparison": {"implemented": true, "ordinary_rank_promotion": false, "simulator_entrypoint_verified": true, "published_initial_source": "de24beebd28ad29159a20d0c8a778ed66e459f8e"},
-  "timeless_archive": {"located": true, "verified_inner_payloads": 72, "collections": 26, "adaptations": 91, "candidate_seasonal_variants": 97},
-  "combined_device_run": null
+  "baseline": {
+    "simulator_unit_target_passed": 189,
+    "simulator_unit_target_failed": 0,
+    "source": "b52d1a8143b757146946e9d0aa831dc03840f103"
+  },
+  "expert_comparison": {
+    "implemented": true,
+    "ordinary_rank_promotion": false,
+    "simulator_entrypoint_verified": true,
+    "published_initial_source": "de24beebd28ad29159a20d0c8a778ed66e459f8e"
+  },
+  "timeless_archive": {
+    "located": true,
+    "verified_inner_payloads": 72,
+    "collections": 26,
+    "adaptations": 91,
+    "candidate_seasonal_variants": 97
+  },
+  "combined_device_run": null,
+  "consolidated_features": [
+    "style_builder",
+    "timeless_classics",
+    "signature_looks",
+    "outfit_favorites",
+    "wear_photo_journal",
+    "wardrobe_care",
+    "smart_label_review",
+    "private_backup",
+    "shared_outfit_composer"
+  ],
+  "native_ui_checkpoint": {
+    "source": "c13c9bbb8642a49444e37f351451a107dee9229b",
+    "passed": 6,
+    "physical": false,
+    "all_unit_target_passed": false
+  },
+  "physical_deferred_by_owner": true
 }
