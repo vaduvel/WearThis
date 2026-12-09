@@ -146,4 +146,46 @@ struct PFIEExpertTests {
         #expect(names.filter { $0.hasPrefix("pfie2-") }.count == 6)
         #expect(!names.contains("research_only") && !names.contains("OUTFIT_COMPATIBILITY_GRAPH.json"))
     }
+    @Test func verifiedOntologyShadowObservesConstructionWithoutClaimingFitOrActions() throws {
+        var shirt = Self.wardrobe[0]
+        shirt.ontology = .init(typeID: "button_down_shirt", typeSource: .userConfirmed, attributes: [
+            "silhouette": .init(value: .choice("voluminous"), source: .userConfirmed),
+            "sleeve_length": .init(value: .choice("long"), source: .modelSuggested)
+        ])
+        var coat = Self.wardrobe[3]
+        coat.ontology = .init(typeID: "trench_coat", typeSource: .userConfirmed, attributes: [
+            "opening": .init(value: .choice("front"), source: .userConfirmed),
+            "closure": .init(value: .choice("buttons"), source: .measured),
+            "layering_capacity": .init(value: .level(0), source: .userConfirmed)
+        ])
+        var belt = Garment(name: "Curea", category: .accessory, color: .brown)
+        belt.ontology = .init(typeID: "belt", typeSource: .userConfirmed)
+        var scarf = Garment(name: "Fular", category: .accessory, color: .navy)
+        scarf.ontology = .init(typeID: "scarf", typeSource: .modelSuggested)
+
+        let wardrobe = [shirt, Self.wardrobe[1], Self.wardrobe[2], coat, belt, scarf]
+        let request = RecommendationRequest(context: Self.context, requiredIDs: [shirt.id, coat.id], minimumQuality: 0.1)
+        let baseline = OutfitRecommender(wardrobe: wardrobe, expertMode: .off).result(for: request)
+        let experiment = OutfitRecommender(wardrobe: wardrobe, expertMode: .verifiedOntologyShadow).result(for: request)
+        #expect(experiment.candidates == baseline.candidates)
+        #expect(experiment.operations == baseline.operations)
+        let shadow = try #require(experiment.expertShadow)
+        #expect(shadow.appliedScoreDelta == 0)
+        let row = try #require(shadow.outfits.first)
+        #expect(row.verifiedEvidence?["top_volume"] == .known(.text("high")))
+        #expect(row.verifiedEvidence?["layer_fit_conflict_verified"] == .unknown)
+        #expect(row.verifiedEvidence?["belt_available"] == .known(.boolean(true)))
+        #expect(row.verifiedEvidence?["scarf_available"] == .unknown)
+        #expect(row.constructionObservations[shirt.id]?["construction_sleeve_length"] == .unknown)
+        #expect(row.constructionObservations[coat.id]?["construction_fastener"] == .known(.text("buttons")))
+        #expect(row.constructionObservations[coat.id]?["garment_layer_capacity"] == .known(.number(0)))
+        #expect(row.diagnostics.first { $0.id == "C03" }?.state == .unknown)
+        #expect(Set(row.allowedActions).isSubset(of: ["A15"]))
+
+        var excluded = request
+        excluded.excludedIDs.insert(belt.id)
+        let filtered = OutfitRecommender(wardrobe: wardrobe, expertMode: .verifiedOntologyShadow).result(for: excluded)
+        #expect(filtered.expertShadow?.outfits.first?.verifiedEvidence?["belt_available"] == .unknown)
+    }
+
 }

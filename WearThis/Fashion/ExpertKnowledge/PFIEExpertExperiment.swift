@@ -29,6 +29,8 @@ struct ExpertOutfitShadow: Equatable, Sendable {
     var allowedActions: [String] = []
     var measuredPalette: ExpertPaletteObservation?
     var layeringPlan: PFIETaxonomyLayerPlanner.Plan?
+    var verifiedEvidence: ExpertEvidence?
+    var constructionObservations: [UUID: ExpertEvidence] = [:]
 }
 
 struct PFIEExpertShadow: Equatable, Sendable {
@@ -51,8 +53,8 @@ struct PFIEExpertExperiment {
         let optional: [String: [String]]
     }
 
-    private func diagnostics(_ outfit: [FashionPiece], request: RecommendationRequest) -> [ExpertDiagnostic] {
-        let evidence = ExpertFeatureAdapter.evidence(outfit, request: request)
+    private func diagnostics(_ outfit: [FashionPiece], request: RecommendationRequest, mode: PFIEExpertMode) -> [ExpertDiagnostic] {
+        let evidence = ExpertFeatureAdapter.evidence(outfit, request: request, mode: mode)
         return pack.critic.map { .init(id: $0.id, state: $0.evaluate(evidence), explanation: $0.title, action: $0.action) }
     }
 
@@ -92,12 +94,20 @@ struct PFIEExpertExperiment {
                                         explanations: baseline?.hits.prefix(3).map(\.explanation) ?? [],
                                         matchedRecipeIDs: (baseline?.matchedRecipeIDs ?? []) + research)
             out.measuredPalette = ExpertColorEvidence.describe(items, profiles: profiles)
-            if mode == .criticRefinerShadow {
+            if mode.runsCritic {
                 if items.contains(where: { $0.garment.ontology != nil }) {
                     out.layeringPlan = PFIETaxonomyLayerPlanner.plan(items.map(PFIETaxonomyBridge.layerInput))
                 }
-                out.diagnostics = diagnostics(items, request: request)
-                let facts = ExpertFeatureAdapter.evidence(items, request: request)
+                out.diagnostics = diagnostics(items, request: request, mode: mode)
+                var facts = ExpertFeatureAdapter.evidence(items, request: request, mode: mode)
+                if mode == .verifiedOntologyShadow {
+                    facts.overlay(ExpertFeatureAdapter.verifiedAccessoryInventory(available))
+                    out.verifiedEvidence = facts
+                    for item in items {
+                        let evidence = ExpertFeatureAdapter.constructionEvidence(item)
+                        if !evidence.facts.isEmpty { out.constructionObservations[item.id] = evidence }
+                    }
+                }
                 out.allowedActions = Array(Set(items.flatMap { item in
                     let itemFacts = ExpertFeatureAdapter.actionEvidence(item, request: request, outfitFacts: facts)
                     return pack.actions.filter { $0.allowed(for: item.role, facts: itemFacts) }.map(\.id)
@@ -106,8 +116,8 @@ struct PFIEExpertExperiment {
             return out
         }
         let recipes = recipeCandidates(available, context: context, request: request, taste: taste, validate: valid)
-        let edits = mode == .criticRefinerShadow
-            ? dresses.first.map { counterfactuals(from: $0.1, available: available, taste: taste, request: request, validate: valid) } ?? []
+        let edits = mode.runsCritic
+            ? dresses.first.map { counterfactuals(from: $0.1, available: available, taste: taste, request: request, mode: mode, validate: valid) } ?? []
             : []
         let shadow = PFIEExpertShadow(mode: mode, outfits: observations, recipeCandidates: recipes, counterfactuals: edits)
         let findings = observations.flatMap(\.diagnostics).filter { $0.state == .hit }.count
@@ -202,9 +212,9 @@ struct PFIEExpertExperiment {
     }
 
     private func counterfactuals(from original: [FashionPiece], available: [FashionPiece], taste: TasteSnapshot,
-                                 request: RecommendationRequest, validate: ([FashionPiece]) -> Bool) -> [ExpertCounterfactual] {
+                                 request: RecommendationRequest, mode: PFIEExpertMode, validate: ([FashionPiece]) -> Bool) -> [ExpertCounterfactual] {
         let baseline = evaluate(original, context: request.context, taste: taste)
-        let baselineDiagnostics = diagnostics(original, request: request).filter { $0.state == .hit }
+        let baselineDiagnostics = diagnostics(original, request: request, mode: mode).filter { $0.state == .hit }
         let originalIDs = Set(original.map(\.id))
         let eligibleNew = available.filter { !originalIDs.contains($0.id) }
         var candidates: [(ExpertCounterfactual, Double)] = []
@@ -216,7 +226,7 @@ struct PFIEExpertExperiment {
             guard validate(items), seen.insert(Set(items.map(\.id))).inserted else { return }
             let ordered = FashionTemplate.sorted(items)
             let assessed = evaluate(ordered, context: request.context, taste: taste)
-            let revised = diagnostics(ordered, request: request)
+            let revised = diagnostics(ordered, request: request, mode: mode)
             let old = Set(baselineDiagnostics.map(\.id))
             guard revised.allSatisfy({ $0.state != .hit || old.contains($0.id) }),
                   assessed.quality.score >= request.minimumQuality,

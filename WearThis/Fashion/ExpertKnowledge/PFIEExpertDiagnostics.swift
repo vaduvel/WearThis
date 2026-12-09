@@ -2,11 +2,14 @@ import Foundation
 
 /// Deliberately separate recommendation evidence from the selected outfit's score.
 enum PFIEExpertMode: String, Sendable {
-    case off, knowledgeShadow, criticRefinerShadow
+    case off, knowledgeShadow, criticRefinerShadow, verifiedOntologyShadow
+
+    var runsCritic: Bool { self == .criticRefinerShadow || self == .verifiedOntologyShadow }
 
     static var launchMode: Self {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
+        if args.contains("-wearthis-pfie2-verified-ontology-shadow") { return .verifiedOntologyShadow }
         if args.contains("-wearthis-pfie2-refiner-shadow") { return .criticRefinerShadow }
         if args.contains("-wearthis-pfie2-knowledge-shadow") { return .knowledgeShadow }
         #endif
@@ -31,7 +34,7 @@ enum ExpertFact: Equatable, Sendable {
     var value: ExpertValue? { if case let .known(v) = self { v } else { nil } }
 }
 
-struct ExpertEvidence: Sendable {
+struct ExpertEvidence: Equatable, Sendable {
     private(set) var facts: [String: ExpertFact] = [:]
     subscript(_ name: String) -> ExpertFact { facts[name] ?? .unknown }
 
@@ -244,7 +247,8 @@ enum ExpertFeatureAdapter {
         return result
     }
 
-    static func evidence(_ pieces: [FashionPiece], request: RecommendationRequest) -> ExpertEvidence {
+    static func evidence(_ pieces: [FashionPiece], request: RecommendationRequest,
+                         mode: PFIEExpertMode = .criticRefinerShadow) -> ExpertEvidence {
         var f = ExpertEvidence()
         let context = request.context
         f.record("all_garments_available", .boolean(pieces.allSatisfy(\.garment.isAvailable)))
@@ -273,7 +277,7 @@ enum ExpertFeatureAdapter {
             if level == 0 { f.record("rain_protection_verified", .boolean(false)) }
             if level == 3 { f.record("rain_protection_verified", .boolean(true)) }
         }
-        if pieces.contains(where: { $0.garment.ontology != nil }),
+        if mode != .verifiedOntologyShadow, pieces.contains(where: { $0.garment.ontology != nil }),
            PFIETaxonomyLayerPlanner.plan(pieces.map(PFIETaxonomyBridge.layerInput))?.evidence == .verifiedConflict {
             f.record("layer_fit_conflict_verified", .boolean(true))
         }
@@ -294,6 +298,15 @@ enum ExpertFeatureAdapter {
                 }
             }
         }
+        if mode == .verifiedOntologyShadow {
+            for piece in pieces where piece.role == .top || piece.role == .bottom {
+                guard case let .choice(shape)? = PFIETaxonomyBridge.fact("silhouette", on: piece.garment)?.value else { continue }
+                let volume = ["fitted": "low", "straight": "medium", "voluminous": "high"][shape]
+                // Garment-level visual volume only. Do not equate relaxed
+                // fit with volume or visual silhouette with the user's intent.
+                if let volume { f.record(piece.role.rawValue + "_volume", .text(volume)) }
+            }
+        }
         let core = pieces.filter(\.role.isCore)
         let forms = core.compactMap { $0.garment.fashionAttributes?.formality }.map { (5 * $0.value).rounded() }
         if forms.count == core.count, let hi = forms.max(), let lo = forms.min() {
@@ -310,6 +323,40 @@ enum ExpertFeatureAdapter {
             result.record("accessory_optional", .boolean(!locked))
         }
         return result
+    }
+
+    /// Trace-only observations from the applicable, verified ontology. These
+    /// keys are intentionally not action-feasibility or wearer-fit predicates.
+    static func constructionEvidence(_ piece: FashionPiece) -> ExpertEvidence {
+        var facts = ExpertEvidence()
+        let garment = piece.garment
+        let observations = [
+            "opening": "construction_opening", "closure": "construction_fastener",
+            "sleeve_length": "construction_sleeve_length", "hem_shape": "construction_hem_shape",
+            "rigidity": "construction_rigidity", "silhouette": "construction_silhouette",
+            "coverage": "garment_coverage_level", "layering_capacity": "garment_layer_capacity"
+        ]
+        for (source, target) in observations {
+            switch PFIETaxonomyBridge.fact(source, on: garment)?.value {
+            case .choice(let value): facts.record(target, .text(value))
+            case .level(let value): facts.record(target, .number(Double(value)))
+            default: break
+            }
+        }
+        return facts
+    }
+
+    /// The caller passes only PFIE-qualified wardrobe items. Absence of
+    /// positively identified types is unknown, not "does not own".
+    static func verifiedAccessoryInventory(_ available: [FashionPiece]) -> ExpertEvidence {
+        var facts = ExpertEvidence()
+        for piece in available where piece.role == .accessory {
+            guard piece.garment.ontology?.typeID != nil, let ontology = piece.garment.resolvedOntology,
+                  ontology.typeSource?.isVerified == true else { continue }
+            if ontology.typeID == "belt" { facts.record("belt_available", .boolean(true)) }
+            if ontology.typeID == "scarf" { facts.record("scarf_available", .boolean(true)) }
+        }
+        return facts
     }
 
     static func deltaE76(_ first: [Double], _ second: [Double]) -> Double? {
