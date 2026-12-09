@@ -201,7 +201,7 @@ struct WearThisTests {
         #expect(reminders.contains { $0.day == destination && !$0.needsRepair })
     }
 
-    @Test func repairReplacesUnavailablePieceAndKeepsTheRest() throws {
+    @Test func repairOnlyReplacesUnavailableLockedPieceAfterExplicitRelease() throws {
         var wardrobe = exampleWardrobe()
         wardrobe[4].unavailable = true
         let initial = OutfitSelection(
@@ -214,7 +214,11 @@ struct WearThisTests {
         #expect(!generator.replacements(for: wardrobe[5].id, in: OutfitSelection(
             outfit: Outfit(occasion: .office, garmentIDs: [wardrobe[0].id, wardrobe[2].id, wardrobe[5].id])
         )).contains(where: { $0.id == wardrobe[4].id }))
-        let repaired = try #require(generator.repair(initial))
+        // An unavailable garment is never an implicit release of the user's lock.
+        #expect(generator.repair(initial) == nil)
+        var explicitlyReleased = initial
+        explicitlyReleased.keptIDs.remove(wardrobe[4].id)
+        let repaired = try #require(generator.repair(explicitlyReleased))
         #expect(repaired.keptIDs == [wardrobe[0].id])
         #expect(repaired.outfit.garmentIDs == [wardrobe[0].id, wardrobe[2].id, wardrobe[5].id])
     }
