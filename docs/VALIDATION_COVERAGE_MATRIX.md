@@ -113,3 +113,16 @@ The baseline reproducibility run lives in the Phase 1 reconciliation record; do 
 
 - **WT-PER-01:** exact baseline `b52d1a8` native hosted test target, 189 passed including real Marqo and 24-image isolated batch. The previous missing native linkage failure was corrected by byte-identical verified staging; no model change.
 - **WT-PER-02:** 10 focused Swift checks with a valid recipe, lock/availability checks and schema guards; independent XCUITest passed through Today → Compare → explicit guided preview → result → dismissal, without choosing or recording wear. Paired replay: 36 new recipe alternatives / 15 historical scenarios plus 10 / 4 garment-disjoint holdout scenarios, with unchanged normal PFIE order/score and no constraint violations. No refiner edit qualified for exposure. No physical deployment yet.
+
+### Consolidated Beta 14: simulator verification and physical gate
+The exact runtime source is `de5b62b`. The app was exercised through real native views as well as deterministic engine and hosted-model tests. Captures contain reference garments, not the owner's wardrobe. A development-signed candidate is recorded in [Build Identity](release/CURRENT_BUILD_IDENTITY.json); it was not installed or validated on the physical phone.
+
+| Scope | Proved on this source | Not proved by this evidence |
+| --- | --- | --- |
+| Local recognition, taxonomy, Smart Review | Real hosted original Marqo Core ML and 24-photo run; native family-only category save/filter and review skip/resume/save-once. | Recognition-accuracy lift, 24-photo physical throughput/thermal behavior, Camera permissions, or a new live Enhanced response. |
+| PFIE, Style Builder and classics | Native explicit guided comparison, multiple locked items and intentional layer order, sparse Timeless refusal and complete Signature generation. | Independent aesthetic improvement or physical fit. |
+| Favorites, How I Look and care | Native favorite save/browse/explicit wear/remove; confirmed wear and separate optional journal; overlapping care and ready again. Data and interrupted-write behavior also covered by focused tests. | Private photo capture from device Camera and actual scheduling notification delivery. |
+| Smart Label and backup | Actual offline OCR/QR tests and safe invalid-code fallback; archive export, data validation, rollback and restore tests. | External product catalog; full native file picker/export/restore acceptance. |
+| Composer and appearance | Deterministic role/scale unit cases; populated Light/Dark simulator captures from actual reference photos. | Estate-wide VoiceOver/Reduce Motion and physical photo rendering. |
+
+The manual owner and physical acceptance gates remain open. See the [native regression receipts](release/NATIVE_REGRESSION.md) for per-run results.

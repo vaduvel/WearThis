@@ -21,5 +21,33 @@
   ],
   "experimental_banks_default_off": true,
   "private_distribution_only": true,
-  "final_candidate": null
+  "final_candidate": null,
+  "simulator_candidate": {
+    "version": "1.0",
+    "build": 14,
+    "bundle": "ro.wearthis.ios.beta",
+    "configuration": "BetaDebug",
+    "platform": "iPhone 13 Pro simulator, iOS 26.5",
+    "runtime_source": "de5b62b0e2516d23eab7a460f04d54437c0218f9",
+    "tested_source": "63c55e58e24d7aadc06d57900c0d44c8eb1dd49c",
+    "signed_device_build": false,
+    "installed_on_physical_device": false
+  },
+  "prepared_device_build": {
+    "version": "1.0",
+    "build": 14,
+    "bundle": "ro.wearthis.ios.beta",
+    "configuration": "BetaDebug",
+    "minimum_os": "26.0",
+    "build_source": "db89d76340374e258d7b080e316dbcd341df01cf",
+    "runtime_source": "de5b62b0e2516d23eab7a460f04d54437c0218f9",
+    "device_signature_strict_verified": true,
+    "code_directory_hash": "dfc0dad5aa751e041e1f0d8834370c5105158638",
+    "signed_executable_sha256": "ee170fadbad34e00407728da6ca80139a651b69ded92ffa40cbb030f9b4ac63b",
+    "local_model_lock_sha256": "3fda6c032bf1b8aa6e3a6424c1f91b72fad9300ec023a38e51d69b695f416b5e",
+    "experimental_taxonomy_bank_bundled": false,
+    "installed_on_physical_device": false,
+    "hardware_acceptance": false,
+    "distribution": "local development signature only"
+  }
 }

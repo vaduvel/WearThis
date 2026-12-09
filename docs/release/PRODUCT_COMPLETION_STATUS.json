@@ -42,5 +42,100 @@
     "physical": false,
     "all_unit_target_passed": false
   },
-  "physical_deferred_by_owner": true
+  "physical_deferred_by_owner": true,
+  "clean_simulator_run": {
+    "source": "63c55e58e24d7aadc06d57900c0d44c8eb1dd49c",
+    "build": 14,
+    "unit_and_hosted_passed": 221,
+    "unit_and_hosted_failed": 0,
+    "unit_and_hosted_skipped": 0,
+    "ui": {
+      "distinct_passed": 18,
+      "distinct_failed": 0,
+      "latest_result_per_case": {
+        "testExplicitGuidedPreviewRunsWithoutSelectingOrWearing": "passed",
+        "testFavoriteOutfitSavesBrowsesAndRequiresExplicitWear": "passed",
+        "testStyleBuilderCreatesLayeredOutfitFromMultipleWardrobeAnchors": "passed",
+        "testTimelessRefusesSparseWardrobeAndSignatureUsesOwnedGarments": "passed",
+        "testWardrobeCareOverlapAndQuickReady": "passed",
+        "testWearCanBeConfirmedWithoutPhotoThenJournaled": "passed",
+        "testBetaSequentialReviewCanSkipResumeAndSaveExactlyOnce": "passed",
+        "testNewCategoryCanBeSavedWithoutSubtypeAndFilteredInWardrobe": "passed",
+        "testSinglePhotoManualCorrectionAndSaveInLightMode": "passed",
+        "testCompactWearConfirmationStillAllowsUndo": "passed",
+        "testComparisonWithLockedTrousersCannotRecordWear": "passed",
+        "testEditorialWardrobeDetailPreservesEditAndPhotoActions": "passed",
+        "testPackingPreviewReachesExplicitCalendarReview": "passed",
+        "testPersonalizationOffExplainsWhyOutfitFeedbackIsUnavailable": "passed",
+        "testRecommendationFeedbackAndStyleProfile": "passed",
+        "testSmartCollectionCombinesWithSearchAndCanReset": "passed",
+        "testWardrobeLayoutModesRetainGarmentAccess": "passed",
+        "testAccessibilitySizeKeepsCategoryAndSaveReachable": "passed"
+      },
+      "runs": [
+        {
+          "run": "personal-clean-ui",
+          "receipt": "xcresult summary",
+          "test_code_sha": "63c55e58e24d7aadc06d57900c0d44c8eb1dd49c",
+          "passed": 8,
+          "failed": 1,
+          "skipped": 0,
+          "tests": {
+            "testExplicitGuidedPreviewRunsWithoutSelectingOrWearing": "passed",
+            "testFavoriteOutfitSavesBrowsesAndRequiresExplicitWear": "passed",
+            "testStyleBuilderCreatesLayeredOutfitFromMultipleWardrobeAnchors": "passed",
+            "testTimelessRefusesSparseWardrobeAndSignatureUsesOwnedGarments": "passed",
+            "testWardrobeCareOverlapAndQuickReady": "passed",
+            "testWearCanBeConfirmedWithoutPhotoThenJournaled": "passed",
+            "testBetaSequentialReviewCanSkipResumeAndSaveExactlyOnce": "passed",
+            "testNewCategoryCanBeSavedWithoutSubtypeAndFilteredInWardrobe": "passed",
+            "testSinglePhotoManualCorrectionAndSaveInLightMode": "failed"
+          }
+        },
+        {
+          "run": "personal-clean-single-r2",
+          "receipt": "xcresult summary",
+          "test_code_sha": "db89d76340374e258d7b080e316dbcd341df01cf",
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "tests": {
+            "testSinglePhotoManualCorrectionAndSaveInLightMode": "passed"
+          }
+        },
+        {
+          "run": "personal-clean-ui-followup",
+          "receipt": "completed suite log plus per-test results",
+          "test_code_sha": "db89d76340374e258d7b080e316dbcd341df01cf",
+          "passed": 9,
+          "failed": 1,
+          "skipped": 0,
+          "tests": {
+            "testCompactWearConfirmationStillAllowsUndo": "passed",
+            "testComparisonWithLockedTrousersCannotRecordWear": "passed",
+            "testEditorialWardrobeDetailPreservesEditAndPhotoActions": "passed",
+            "testPackingPreviewReachesExplicitCalendarReview": "passed",
+            "testPersonalizationOffExplainsWhyOutfitFeedbackIsUnavailable": "passed",
+            "testRecommendationFeedbackAndStyleProfile": "passed",
+            "testSmartCollectionCombinesWithSearchAndCanReset": "passed",
+            "testWardrobeLayoutModesRetainGarmentAccess": "passed",
+            "testAccessibilitySizeKeepsCategoryAndSaveReachable": "failed",
+            "testSinglePhotoManualCorrectionAndSaveInLightMode": "passed"
+          }
+        },
+        {
+          "run": "personal-clean-dynamic-r2",
+          "receipt": "xcresult summary",
+          "test_code_sha": "d656d6687a3f6a17ffad58ad9d20e1e80493f415",
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "tests": {
+            "testAccessibilitySizeKeepsCategoryAndSaveReachable": "passed"
+          }
+        }
+      ]
+    }
+  },
+  "device_returned_paired": true
 }
