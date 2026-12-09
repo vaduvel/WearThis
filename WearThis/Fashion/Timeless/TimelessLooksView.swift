@@ -16,6 +16,7 @@ struct TimelessLooksView: View {
     @Environment(\.locale) private var locale
     @State private var archive = SignatureLookArchive()
     @State private var showHidden = false
+    @State private var showingFavoriteOutfits = false
     @State private var showError = false
     private var english: Bool { locale.language.languageCode?.identifier == "en" }
     private func local(_ ro: String, _ en: String) -> String { english ? en : ro }
@@ -26,6 +27,17 @@ struct TimelessLooksView: View {
                 WearHeader(title: local("Clasice atemporale", "Timeless Classics"),
                            detail: local("Combinații din hainele tale, verificate în funcție de context.", "Outfits from your own wardrobe, checked for the occasion."),
                            eyebrow: "WearThis")
+                Button {
+                    showingFavoriteOutfits = true
+                } label: {
+                    WearToolRow(title: local("Ținute favorite", "Favorite outfits"),
+                                detail: local("Deschide ținutele complete pe care le-ai salvat.",
+                                              "Open complete outfits you’ve saved."),
+                                symbol: "heart")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("timeless-favorite-outfits")
+
                 if let catalog = TimelessCatalog.bundled {
                     signatureLooks
                     collections(catalog)
@@ -44,6 +56,7 @@ struct TimelessLooksView: View {
             do { archive = try SignatureLookFile(url: store.signatureLookFileURL).read(); showError = false }
             catch { showError = true }
         }
+        .sheet(isPresented: $showingFavoriteOutfits) { FavoriteOutfitsView(english: english) }
         .accessibilityIdentifier("timeless-home")
     }
 
@@ -104,7 +117,7 @@ struct TimelessLooksView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         SignatureLookImages(outfit: look.outfit)
                         Text(look.isPresent(in: store.garments)
-                             ? (look.pinned ? local("Fixată", "Pinned") : local("Favorită", "Favorite"))
+                             ? (look.pinned ? local("Fixată", "Pinned") : local("Arhivată", "Archived"))
                              : local("Arhivată · lipsesc piese", "Archived · garments unavailable"))
                     }
                 }
@@ -294,14 +307,10 @@ private struct TimelessSavedLookView: View {
                     Button(local("Anulează fixarea", "Unpin"), systemImage: "pin.slash") { unpin(retained.id) }
                         .frame(minHeight: 44)
                 } else {
-                    Button(local("Fixează ținuta", "Pin look"), systemImage: "pin") { saveLook(pinned: true, favorite: false) }
+                    Button(local("Fixează ținuta", "Pin look"), systemImage: "pin") { pinLook() }
                         .frame(minHeight: 44)
                 }
-                if retained?.favorite != true {
-                    Button(local("Salvează la favorite", "Save to favorites"), systemImage: "heart") {
-                        saveLook(pinned: false, favorite: true)
-                    }.frame(minHeight: 44)
-                }
+                OutfitFavoriteToggle(outfit: look.outfit, english: english)
                 if look.isPresent(in: store.garments) {
                     Button(local("Deschide în editor", "Open in outfit editor"), systemImage: "slider.horizontal.3") {
                         editable = .init(outfit: look.outfit)
@@ -351,9 +360,10 @@ private struct TimelessSavedLookView: View {
         catch { showError = true }
     }
 
-    private func saveLook(pinned: Bool, favorite: Bool) {
+    private func pinLook() {
         do {
-            try SignatureLookFile(url: store.signatureLookFileURL).update { $0.save(look, pinned: pinned, favorite: favorite) }
+            // Pinning a signature look retains collection context without writing a second favorite.
+            try SignatureLookFile(url: store.signatureLookFileURL).update { $0.save(look, pinned: true, favorite: false) }
             reload()
         } catch { showError = true }
     }

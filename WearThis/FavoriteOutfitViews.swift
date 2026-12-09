@@ -26,6 +26,7 @@ struct OutfitFavoriteToggle: View {
 }
 
 struct FavoriteOutfitsView: View {
+    var english = false
     var openPlan: ((CalendarDay) -> Void)? = nil
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -34,8 +35,9 @@ struct FavoriteOutfitsView: View {
         NavigationStack {
             List {
                 if store.favoriteOutfits.isEmpty {
-                    ContentUnavailableView("Nicio ținută favorită", systemImage: "heart",
-                                           description: Text("Poți salva ținute complete din Azi sau din Calendar."))
+                    ContentUnavailableView(english ? "No favorite outfits" : "Nicio ținută favorită", systemImage: "heart",
+                                           description: Text(english ? "Save complete outfits from Today or Calendar."
+                                                             : "Poți salva ținute complete din Azi sau din Calendar."))
                 }
                 ForEach(store.favoriteOutfits) { favorite in
                     NavigationLink {
@@ -45,7 +47,7 @@ struct FavoriteOutfitsView: View {
                             Text(favorite.outfit.occasion.title).font(.headline)
                             Text(favorite.pieces.map(\.title).joined(separator: " · ")).font(.footnote)
                             if !favorite.outfit.isComplete(in: store.garments) {
-                                Label("Necesită ajustare", systemImage: "exclamationmark.circle").font(.caption)
+                                Label(english ? "Needs adjustment" : "Necesită ajustare", systemImage: "exclamationmark.circle").font(.caption)
                             }
                         }
                     }
@@ -54,9 +56,9 @@ struct FavoriteOutfitsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(WearStyle.canvas)
-            .navigationTitle("Ținute favorite")
+            .navigationTitle(english ? "Favorite outfits" : "Ținute favorite")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Închide") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(english ? "Close" : "Închide") { dismiss() } } }
         }
     }
 }
