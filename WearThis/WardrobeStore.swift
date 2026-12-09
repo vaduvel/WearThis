@@ -131,7 +131,7 @@ final class WardrobeStore: TasteLearning {
         guard garment.isAvailable else {
             return garment.isSold ? "Piesa aleasă este vândută." : "Marchează piesa aleasă ca disponibilă în Dulap."
         }
-        let categories = Set(availableGarments.map(\.fashionRole))
+        let categories = Set(availableGarments.filter { $0.id != garment.id }.map(\.fashionRole) + [garment.fashionRole])
         var missing: [String] = []
         if !categories.contains(.footwear) { missing.append("încălțăminte") }
         switch garment.fashionRole {

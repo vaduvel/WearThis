@@ -26,7 +26,7 @@ struct WearThisApp: App {
             return WardrobeStore(directory: directory,
                                  importProvider: FashionCLIPProvider(enabled: true, reclaimModelWhenIdle: true))
         }
-        if arguments.contains("-wearthis-qa-empty") || arguments.contains("-wearthis-qa-seasonal-fixture") || SmartImportQA.active {
+        if arguments.contains("-wearthis-qa-empty") || arguments.contains("-wearthis-qa-seasonal-fixture") || arguments.contains("-wearthis-qa-anchor-fixture") || arguments.contains("-wearthis-qa-anchor-sparse") || SmartImportQA.active {
             let prefix = "-wearthis-qa-wardrobe="
             let sessionID = arguments.first { $0.hasPrefix(prefix) }
                 .flatMap { UUID(uuidString: String($0.dropFirst(prefix.count))) } ?? UUID()
@@ -44,6 +44,17 @@ struct WearThisApp: App {
                     Garment(name: "Mocasini negri", category: .shoes, color: .black),
                     Garment(name: "Sandale", category: .shoes, color: .brown, seasons: [.summer]),
                 ]
+                for garment in fixture { try? store.save(garment, photo: nil) }
+            }
+            if arguments.contains("-wearthis-qa-anchor-fixture") || arguments.contains("-wearthis-qa-anchor-sparse") {
+                var fixture = [Garment(name: "Fustă roșie fluidă", category: .skirts, color: .red,
+                                        fashionAttributes: FashionAttributes(subtype: .flowySkirt))]
+                if arguments.contains("-wearthis-qa-anchor-fixture") {
+                    fixture += [
+                        Garment(name: "Cămașă albă", category: .shirts, color: .white),
+                        Garment(name: "Mocasini negri", category: .shoes, color: .black)
+                    ]
+                }
                 for garment in fixture { try? store.save(garment, photo: nil) }
             }
             return store

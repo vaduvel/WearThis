@@ -584,6 +584,7 @@ struct GarmentEditor: View {
     @State private var framingSession: PhotoFramingSession?
     @State private var showDetails = false
     @State private var message: String?
+    @State private var outfitBlocker: String?
     @State private var analysisMessage: String?
     @State private var workspace = GarmentPhotoWorkspace()
 
@@ -686,6 +687,14 @@ struct GarmentEditor: View {
             Button("Șterge piesa", role: .destructive, action: delete)
         } message: {
             Text("Piesa va dispărea din dulap și din sugestiile disponibile.")
+        }
+        .alert("Nu putem crea încă o ținută", isPresented: Binding(
+            get: { outfitBlocker != nil },
+            set: { if !$0 { outfitBlocker = nil } }
+        ), presenting: outfitBlocker) { _ in
+            Button("Am înțeles", role: .cancel) {}
+        } message: { explanation in
+            Text(explanation)
         }
         .alert("Renunți la ce nu ai salvat?", isPresented: $confirmClose) {
             Button("Continuă editarea", role: .cancel) {}
@@ -1119,6 +1128,10 @@ struct GarmentEditor: View {
     }
 
     private func buildOutfit() {
+        if let need = store.wardrobeNeed(with: garment) {
+            outfitBlocker = need
+            return
+        }
         if hasUnsavedChanges && !persist() { return }
         dismiss()
         onBuildOutfit(store.garments.first { $0.id == garment.id } ?? garment)

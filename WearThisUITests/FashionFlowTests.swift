@@ -301,6 +301,40 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertTrue(element("garment-photos-picker", in: app).waitForExistence(timeout: 5))
     }
 
+    @MainActor func testWardrobeBuildOutfitKeepsTheRedSkirtOnToday() {
+        let app = launch("-wearthis-qa-anchor-fixture")
+        buildOutfitFromRedSkirt(in: app)
+        let wear = app.buttons["wear-today"]
+        XCTAssertTrue(wear.waitForExistence(timeout: 12))
+        XCTAssertTrue(element("outfit-kept-summary", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'board-piece-'")).matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "Fustă roșie fluidă")).firstMatch.exists)
+    }
+
+    @MainActor func testWardrobeBuildOutfitWithOnlyASkirtExplainsWhatIsMissing() {
+        let app = launch("-wearthis-qa-anchor-sparse")
+        buildOutfitFromRedSkirt(in: app, expectsToday: false)
+        let alert = app.alerts["Nu putem crea încă o ținută"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 8))
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@",
+                                                               "încălțăminte", "o bluză sau o cămașă")).firstMatch.exists)
+        alert.buttons["Am înțeles"].tap()
+        XCTAssertTrue(app.navigationBars["Piesă din dulap"].exists)
+    }
+
+    @MainActor private func buildOutfitFromRedSkirt(in app: XCUIApplication, expectsToday: Bool = true) {
+        app.tabBars.buttons["Dulap"].tap()
+        let garment = app.buttons["garment-Fustă roșie fluidă"]
+        XCTAssertTrue(garment.waitForExistence(timeout: 10))
+        scrollTo(garment, in: app)
+        garment.tap()
+        let build = app.buttons["garment-build-outfit"]
+        scrollTo(build, in: app)
+        XCTAssertTrue(build.isHittable)
+        build.tap()
+        if expectsToday { XCTAssertTrue(app.scrollViews["today-scroll"].waitForExistence(timeout: 8)) }
+    }
+
     @MainActor func testStarterImportOpensDirectlyFromToday() {
         let app = launch("-wearthis-qa-empty")
         let starter = app.buttons["today-starter-import"]
