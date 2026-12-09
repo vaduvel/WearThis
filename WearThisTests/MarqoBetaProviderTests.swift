@@ -4,7 +4,7 @@ import UIKit
 @testable import WearThis
 
 struct MarqoBetaProviderTests {
-    @Test func rawRanksAreManualAlternativesOnlyAndNeverEvidence() {
+    @Test func rankedBetaDraftShowsValidProposalsAndProtectsHumanEdits() {
         let photo = GarmentVisualEvidence(photoRevision: UUID(), digest: "synthetic-rank-contract", vector: nil)
         let raw = MarqoBetaObservation(modelRevision: MarqoBetaProvider.modelRevision, recognitionScores: [
             .init(group: "category", label: "not-in-taxonomy", score: 0.99),
@@ -23,17 +23,28 @@ struct MarqoBetaProviderTests {
         #expect(assessment.betaCategoryAlternatives == [.shirts, .trousers])
         #expect(assessment.betaSubtypeAlternatives(for: .shirts) == [.tee])
         #expect(assessment.betaRawColorAlternatives == [.white, .beige])
-        #expect(assessment.categoryProposal == nil)
-        #expect(assessment.metadata(for: .shirts, confirmedSubtype: nil)[.subtype] == nil)
-        #expect(assessment.metadata(for: .shirts, confirmedSubtype: nil)[.color]?.value == "blue")
-        #expect(assessment.metadata(for: .shirts, confirmedSubtype: nil)[.color]?.source == .colorAnalysis)
+        #expect(assessment.categoryProposal?.value == "shirts")
+        #expect(assessment.metadata(for: .shirts, confirmedSubtype: nil)[.subtype]?.value == "tee")
+        #expect(assessment.metadata(for: .shirts, confirmedSubtype: nil)[.color]?.value == "white")
+        #expect(assessment.metadata(for: .shirts, confirmedSubtype: nil)[.color]?.source == .visionModel)
+        #expect(assessment.betaReviewFields(for: .shirts) == Set([.category, .subtype]))
         #expect(assessment.evidence.vector == nil)
         #expect(assessment.evidence.modelVersion == nil)
 
         var draft = GarmentAttributeDraft(garment: Garment(category: .unknown, color: .other))
         draft.updateAssessment(assessment, apply: true)
-        #expect(draft.garment.category == .unknown)
-        #expect(draft.garment.color == .blue)
+        #expect(draft.garment.category == .shirts)
+        #expect(draft.garment.color == .white)
+        #expect(draft.garment.fashionAttributes?.subtype == .tee)
+        #expect(draft.garment.attributeProvenance?[.category]?.source == .visionModel)
+        #expect(draft.confirmed().attributeProvenance?[.category]?.source == .userConfirmed)
+        var existing = GarmentAttributeDraft(garment: Garment(category: .trousers, color: .green), existing: true)
+        existing.updateAssessment(assessment, apply: false)
+        #expect(existing.garment.category == .trousers)
+        existing.useSuggestion(.category)
+        #expect(existing.garment.category == .shirts)
+        #expect(existing.garment.color == .green)
+        #expect(existing.garment.fashionAttributes?.subtype == nil)
         var manual = draft.garment
         manual.color = .brown
         draft.edit(manual)
@@ -86,10 +97,11 @@ struct MarqoBetaProviderTests {
         let observed = try #require(review.betaObservation, "Valid Beta resources must produce native Core ML output.")
         #expect(observed.modelRevision == MarqoBetaProvider.modelRevision)
         #expect(observed.recognitionScores.count > 30)
-        #expect(observed.semanticColorScores.count == 10)
+        #expect(observed.semanticColorScores.count == 11)
+        #expect(observed.semanticColorScores.contains { $0.label == "yellow" })
         #expect(review.betaCategoryAlternatives.count == 3)
         #expect(review.betaRawColorAlternatives.count == 3)
-        #expect(review.categoryProposal == nil)
+        #expect(review.categoryProposal != nil)
         #expect(review.evidence.vector == nil)
         #expect(!review.modelFailed)
         await provider.unload()

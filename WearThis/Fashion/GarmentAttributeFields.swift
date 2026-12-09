@@ -394,10 +394,11 @@ private extension GarmentColor {
 
 struct GarmentSuggestionComparison: View {
     @Binding var draft: GarmentAttributeDraft
+    var excluding: Set<GarmentAttribute> = []
 
     var body: some View {
         let changes = GarmentAttribute.allCases.filter {
-            guard let proposal = draft.suggestions[$0] else { return false }
+            guard !excluding.contains($0), let proposal = draft.suggestions[$0] else { return false }
             return draft.garment.attributeValue($0) != proposal.value
         }
         SmartImportCard {

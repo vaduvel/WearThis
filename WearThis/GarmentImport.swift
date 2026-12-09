@@ -110,6 +110,9 @@ struct GarmentImportEntry: Identifiable {
     var failed = false
     var processing = false
     var allowDuplicate = false
+    private(set) var betaReviewed = false
+    var requiresBetaReview: Bool { !betaReviewed && !draft.betaReviewFields.isEmpty }
+    fileprivate mutating func setBetaReviewed(_ value: Bool) { betaReviewed = value }
     fileprivate var source: GarmentImportSource?
 
     var image: StagedGarmentPhoto.Image? {
@@ -185,6 +188,7 @@ final class GarmentImportBatch {
     func isReady(_ entry: GarmentImportEntry) -> Bool {
         entry.image != nil && entry.category != .unknown && !entry.failed && !entry.processing
             && (!requiresDuplicateReview || !isDuplicate(entry) || entry.allowDuplicate)
+            && (entries.count == 1 || !entry.requiresBetaReview)
     }
 
     func entry(_ id: UUID) -> GarmentImportEntry? { entries.first { $0.id == id } }
@@ -258,6 +262,7 @@ final class GarmentImportBatch {
             let assessment = await context.assess(photo, cached: entries[index].draft.assessment?.evidence)
             guard isCurrent(current), let index = self.index(of: id) else { return }
             entries[index].draft.updateAssessment(assessment, apply: !compareOnly)
+            entries[index].setBetaReviewed(false)
             entries[index].processing = false
         }
     }
@@ -265,6 +270,13 @@ final class GarmentImportBatch {
     func setDraft(_ draft: GarmentAttributeDraft, for id: UUID) {
         guard let index = index(of: id) else { return }
         entries[index].draft = draft
+        entries[index].setBetaReviewed(false)
+    }
+
+    func markBetaReviewed(_ id: UUID) {
+        guard !isWorking, let index = index(of: id), entries[index].photo != nil,
+              entries[index].category != .unknown, !entries[index].failed, !entries[index].processing else { return }
+        entries[index].setBetaReviewed(true)
     }
 
     func setCategory(_ category: GarmentCategory, for id: UUID) {
@@ -272,6 +284,7 @@ final class GarmentImportBatch {
         var garment = entries[index].draft.garment
         garment.category = category
         entries[index].draft.edit(garment)
+        entries[index].setBetaReviewed(false)
     }
 
     func setCategory(_ category: GarmentCategory, for selected: Set<UUID>) {
@@ -303,7 +316,8 @@ final class GarmentImportBatch {
         if !candidate.imageOnly, let old = entries[index].draft.assessment {
             let updated = GarmentPhotoAssessment(evidence: old.evidence, scores: old.scores, palette: photo.palette,
                 paletteEstimated: photo.paletteEstimated, history: old.history,
-                correctionPredictions: old.correctionPredictions, modelFailed: old.modelFailed)
+                correctionPredictions: old.correctionPredictions, modelFailed: old.modelFailed,
+                betaObservation: old.betaObservation, betaPipeline: old.betaPipeline)
             entries[index].draft.updateAssessment(updated, apply: true)
         }
         entries[index].photo = photo
@@ -439,6 +453,7 @@ final class GarmentImportBatch {
             entries[index].photo = photo
             if photo.cutoutNeedsReview { entries[index].useOriginal = true }
             entries[index].allowDuplicate = false
+            entries[index].setBetaReviewed(false)
             entries[index].source = nil
             entries[index].processing = false
         } catch {

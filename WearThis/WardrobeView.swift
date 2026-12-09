@@ -574,6 +574,8 @@ struct GarmentEditor: View {
     @State private var confirmDeletion = false
     @State private var confirmClose = false
     @State private var showComparison = false
+    @State private var analysisReviewSequence = 0
+    @State private var pendingCategory: GarmentCategory?
     @State private var showPhotoActions = false
     @State private var adaptiveStudio = false
     @State private var pendingStudioColors: AcceptedMaskColors.Proposal?
@@ -599,141 +601,160 @@ struct GarmentEditor: View {
 
     private var hasUnsavedChanges: Bool {
         photo != nil || existing != garment
-            || (store.hasPhotoCutout(for: existing) && original != existing.photoShowsOriginal)
+            || (store.hasPhotoCutout(for: existing) && original != (existing.photoShowsOriginal ?? false))
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    photoSection
-                    WearHeader(title: garment.title, detail: garment.category.title + " · " + garment.style.title, eyebrow: "Piesă din dulap")
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) { detailChips }
-                        VStack(alignment: .leading, spacing: 8) { detailChips }
+            ScrollViewReader { reader in
+                editorContent
+                    .onChange(of: analysisReviewSequence) { _, _ in
+                        reader.scrollTo("garment-photo-analysis-review", anchor: .top)
                     }
-                    if garment.isAvailable {
-                        Button(hasUnsavedChanges ? "Salvează și fă o ținută" : "Creează o ținută cu asta",
-                               systemImage: "sparkles", action: buildOutfit)
-                            .buttonStyle(WearButton())
-                            .disabled(working)
-                            .accessibilityIdentifier("garment-build-outfit")
-                    }
-                    if showComparison {
-                        GarmentSuggestionComparison(draft: $draft)
-                    }
-                    if let analysisMessage {
-                        Text(analysisMessage).font(.subheadline).foregroundStyle(WearStyle.secondary)
-                    }
-                    HStack {
-                        Text("Detalii").font(WearStyle.title).accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        Button(showDetails ? "Restrânge" : "Editează") { showDetails.toggle() }
-                            .font(.subheadline.weight(.semibold))
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("garment-edit-details")
-                    }
-                    if showDetails || showComparison {
-                        GarmentAttributeFields(draft: $draft, importing: false)
-                            .disabled(working)
-                    } else {
-                        detailSummary
-                    }
-                    calendarReview
-                    actions
-                    history
-                    if let message {
-                        Label(message, systemImage: "exclamationmark.circle").foregroundStyle(WearStyle.editorialAccent)
-                    }
-                    Button("Șterge piesa", role: .destructive) { confirmDeletion = true }.frame(minHeight: 44)
-                }
-                .padding(WearStyle.gutter)
-                .frame(maxWidth: 600)
-                .frame(maxWidth: .infinity)
-            }
-            .foregroundStyle(WearStyle.editorialInk)
-            .scrollDismissesKeyboard(.interactively)
-            .background(WearStyle.editorialCanvas.ignoresSafeArea())
-            .navigationTitle("Piesă din dulap")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Închide") {
-                        if hasUnsavedChanges { confirmClose = true } else { dismiss() }
-                    }
-                    .disabled(working)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Salvează", action: save)
-                        .disabled(working || !hasUnsavedChanges)
-                        .accessibilityIdentifier("garment-save")
-                }
-            }
-            .confirmationDialog("Ștergi această piesă?", isPresented: $confirmDeletion, titleVisibility: .visible) {
-                Button("Șterge piesa", role: .destructive, action: delete)
-            } message: {
-                Text("Piesa va dispărea din dulap și din sugestiile disponibile.")
-            }
-            .alert("Renunți la ce nu ai salvat?", isPresented: $confirmClose) {
-                Button("Continuă editarea", role: .cancel) {}
-                Button("Renunță", role: .destructive) { dismiss() }
-            }
-            .task {
-                if startAnalysis {
-                    await reanalyze()
-                } else if let cached = await store.cachedAssessment(for: existing),
-                          !Task.isCancelled, draft.assessment == nil, photo == nil, !working {
-                    draft.updateAssessment(cached, apply: false)
-                }
-            }
-            .onChange(of: selection) { _, selected in
-                guard let selected else { return }
-                selection = nil
-                Task { await loadPhoto(.library(selected)) }
-            }
-            .sheet(isPresented: $adaptiveStudio, onDismiss: {
-                if let pendingStudioColors {
-                    studioColors = pendingStudioColors
-                    self.pendingStudioColors = nil
-                } else if studioRefinementSaved {
-                    dismiss()
-                }
-            }) {
-                if let source = store.exactPhotoSource(for: existing) {
-                    AdaptivePhotoStudioSheet(source: source,
-                        previousCutout: store.hasPhotoCutout(for: existing)
-                            ? store.photoDisplayURL(for: existing, thumbnail: false, showsOriginal: false) : nil,
-                        canPair: existing.category == .shoes) { candidate in
-                            pendingStudioColors = try store.acceptStudioRefinement(candidate, to: existing)
-                            studioRefinementSaved = true
-                        }
-                }
-            }
-            .sheet(item: $studioColors, onDismiss: { dismiss() }) { proposal in
-                AcceptedMaskColorsReview(proposal: proposal) { primary, secondary in
-                    guard studioColors?.id == proposal.id else { return false }
-                    return try store.confirmStudioColors(proposal, for: existing.id, approvePrimary: primary, approveSecondary: secondary)
-                }
-            }
-            .sheet(item: $framingSession) { session in
-                PhotoFramingEditor(session: session) { updated in
-                    var edited = garment
-                    let framing = updated.isIdentity ? nil : updated
-                    if session.isCutout { edited.cutoutPhotoFraming = framing }
-                    else { edited.originalPhotoFraming = framing }
-                    draft.edit(edited)
-                }
-            }
-            .fullScreenCover(isPresented: $camera) {
-                GarmentCamera { captured in
-                    camera = false
-                    if let captured { Task { await loadPhoto(.camera(captured)) } }
-                }
-                .ignoresSafeArea()
             }
         }
         .tint(WearStyle.editorialAccent)
         .interactiveDismissDisabled(working || hasUnsavedChanges)
+    }
+
+    private var editorContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                photoSection
+                if showComparison || analysisMessage != nil {
+                    VStack(alignment: .leading, spacing: 12) { photoAnalysisReview }
+                        .id("garment-photo-analysis-review")
+                }
+                photoControls
+                WearHeader(title: garment.title, detail: garment.category.title + " · " + garment.style.title, eyebrow: "Piesă din dulap")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { detailChips }
+                    VStack(alignment: .leading, spacing: 8) { detailChips }
+                }
+                if garment.isAvailable {
+                    Button(hasUnsavedChanges ? "Salvează și fă o ținută" : "Creează o ținută cu asta",
+                           systemImage: "sparkles", action: buildOutfit)
+                        .buttonStyle(WearButton())
+                        .disabled(working)
+                        .accessibilityIdentifier("garment-build-outfit")
+                }
+                HStack {
+                    Text("Detalii").font(WearStyle.title).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button(showDetails ? "Restrânge" : "Editează") { showDetails.toggle() }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("garment-edit-details")
+                }
+                if showDetails || showComparison {
+                    GarmentAttributeFields(draft: $draft, importing: false)
+                        .disabled(working)
+                } else {
+                    detailSummary
+                }
+                calendarReview
+                actions
+                history
+                if let message {
+                    Label(message, systemImage: "exclamationmark.circle").foregroundStyle(WearStyle.editorialAccent)
+                }
+                Button("Șterge piesa", role: .destructive) { confirmDeletion = true }.frame(minHeight: 44)
+            }
+            .padding(WearStyle.gutter)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(WearStyle.editorialInk)
+        .scrollDismissesKeyboard(.interactively)
+        .background(WearStyle.editorialCanvas.ignoresSafeArea())
+        .navigationTitle("Piesă din dulap")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Închide") {
+                    if hasUnsavedChanges { confirmClose = true } else { dismiss() }
+                }
+                .disabled(working)
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Salvează", action: save)
+                    .disabled(working || !hasUnsavedChanges)
+                    .accessibilityIdentifier("garment-save")
+            }
+        }
+        .confirmationDialog("Ștergi această piesă?", isPresented: $confirmDeletion, titleVisibility: .visible) {
+            Button("Șterge piesa", role: .destructive, action: delete)
+        } message: {
+            Text("Piesa va dispărea din dulap și din sugestiile disponibile.")
+        }
+        .alert("Renunți la ce nu ai salvat?", isPresented: $confirmClose) {
+            Button("Continuă editarea", role: .cancel) {}
+            Button("Renunță", role: .destructive) { dismiss() }
+        }
+        .alert("Schimbi categoria și tipul piesei?", isPresented: Binding(
+            get: { pendingCategory != nil },
+            set: { if !$0 { pendingCategory = nil } }
+        ), presenting: pendingCategory) { category in
+            Button("Schimbă categoria") {
+                selectPhotoAlternative(.category, value: category.rawValue)
+            }
+            Button("Anulează", role: .cancel) {}
+        } message: { category in
+            Text("Tipul actual nu se potrivește cu categoria „\(category.title)”. Va fi eliminat din editare, iar schimbarea se aplică doar când salvezi.")
+        }
+        .task {
+            if startAnalysis {
+                await reanalyze()
+            } else if let cached = await store.cachedAssessment(for: existing),
+                      !Task.isCancelled, draft.assessment == nil, photo == nil, !working {
+                draft.updateAssessment(cached, apply: false)
+            }
+        }
+        .onChange(of: selection) { _, selected in
+            guard let selected else { return }
+            selection = nil
+            Task { await loadPhoto(.library(selected)) }
+        }
+        .sheet(isPresented: $adaptiveStudio, onDismiss: {
+            if let pendingStudioColors {
+                studioColors = pendingStudioColors
+                self.pendingStudioColors = nil
+            } else if studioRefinementSaved {
+                dismiss()
+            }
+        }) {
+            if let source = store.exactPhotoSource(for: existing) {
+                AdaptivePhotoStudioSheet(source: source,
+                    previousCutout: store.hasPhotoCutout(for: existing)
+                        ? store.photoDisplayURL(for: existing, thumbnail: false, showsOriginal: false) : nil,
+                    canPair: existing.category == .shoes) { candidate in
+                        pendingStudioColors = try store.acceptStudioRefinement(candidate, to: existing)
+                        studioRefinementSaved = true
+                    }
+            }
+        }
+        .sheet(item: $studioColors, onDismiss: { dismiss() }) { proposal in
+            AcceptedMaskColorsReview(proposal: proposal) { primary, secondary in
+                guard studioColors?.id == proposal.id else { return false }
+                return try store.confirmStudioColors(proposal, for: existing.id, approvePrimary: primary, approveSecondary: secondary)
+            }
+        }
+        .sheet(item: $framingSession) { session in
+            PhotoFramingEditor(session: session) { updated in
+                var edited = garment
+                let framing = updated.isIdentity ? nil : updated
+                if session.isCutout { edited.cutoutPhotoFraming = framing }
+                else { edited.originalPhotoFraming = framing }
+                draft.edit(edited)
+            }
+        }
+        .fullScreenCover(isPresented: $camera) {
+            GarmentCamera { captured in
+                camera = false
+                if let captured { Task { await loadPhoto(.camera(captured)) } }
+            }
+            .ignoresSafeArea()
+        }
     }
 
     @ViewBuilder private var detailChips: some View {
@@ -792,6 +813,116 @@ struct GarmentEditor: View {
                 .clipShape(RoundedRectangle(cornerRadius: 24))
                 .accessibilityLabel("Piesă fără fotografie")
         }
+    }
+
+    @ViewBuilder private var photoAnalysisReview: some View {
+        if let analysisMessage {
+            Text(analysisMessage)
+                .font(.subheadline)
+                .foregroundStyle(WearStyle.secondary)
+                .accessibilityIdentifier("garment-analysis-message")
+        }
+        if showComparison {
+            if let assessment = draft.assessment, assessment.usesBetaPipeline {
+                rankedPhotoAlternatives(assessment)
+                let rankedFields: Set<GarmentAttribute> = rankedFields(for: assessment)
+                if draft.suggestions.contains(where: {
+                    !rankedFields.contains($0.key) && garment.attributeValue($0.key) != $0.value.value
+                }) {
+                    GarmentSuggestionComparison(draft: $draft, excluding: rankedFields)
+                        .disabled(working)
+                }
+            } else {
+                GarmentSuggestionComparison(draft: $draft)
+                    .disabled(working)
+            }
+        }
+    }
+
+    private func rankedFields(for assessment: GarmentPhotoAssessment) -> Set<GarmentAttribute> {
+        var fields: Set<GarmentAttribute> = []
+        if !assessment.betaCategoryAlternatives.isEmpty { fields.insert(.category) }
+        if !assessment.betaSubtypeAlternatives(for: garment.category).isEmpty { fields.insert(.subtype) }
+        if !assessment.betaRawColorAlternatives.isEmpty { fields.insert(.color) }
+        return fields
+    }
+
+    private func rankedPhotoAlternatives(_ assessment: GarmentPhotoAssessment) -> some View {
+        let categories = assessment.betaCategoryAlternatives.filter { $0 != .unknown }
+        let subtypes = assessment.betaSubtypeAlternatives(for: garment.category)
+        let colors = assessment.betaRawColorAlternatives.filter { $0 != .other }
+        let review = assessment.betaReviewFields(for: garment.category == .unknown ? nil : garment.category)
+        return SmartImportCard {
+            Text("Propuneri AI din fotografie")
+                .font(WearStyle.editorialTitle)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("garment-beta-alternatives")
+            Text("Alege doar ce vrei să schimbi. Detaliile din dulap rămân neschimbate până când salvezi.")
+                .font(.footnote)
+                .foregroundStyle(WearStyle.editorialSecondary)
+            if categories.isEmpty && subtypes.isEmpty && colors.isEmpty {
+                Text("Nu sunt propuneri pentru această fotografie. Poți edita manual.")
+                    .font(.subheadline)
+                    .foregroundStyle(WearStyle.editorialSecondary)
+            }
+            rankedSection(.category, options: categories.map { ($0.rawValue, $0.title) }, needsReview: review.contains(.category))
+            rankedSection(.subtype, options: subtypes.map { ($0.rawValue, $0.definition.title) }, needsReview: review.contains(.subtype))
+            rankedSection(.color, options: colors.map { ($0.rawValue, $0.title) }, needsReview: review.contains(.color))
+        }
+        .disabled(working)
+    }
+
+    @ViewBuilder private func rankedSection(
+        _ field: GarmentAttribute, options: [(String, String)], needsReview: Bool
+    ) -> some View {
+        if !options.isEmpty {
+            Text(field.title)
+                .font(.subheadline.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 6)
+            if needsReview {
+                Text("Sugestii incerte. Verifică fotografia.")
+                    .font(.footnote)
+                    .foregroundStyle(WearStyle.editorialSecondary)
+                    .accessibilityIdentifier("garment-beta-review-\(field.rawValue)")
+            }
+            ForEach(Array(options.enumerated()), id: \.element.0) { index, option in
+                let selected = garment.attributeValue(field) == option.0
+                Button {
+                    if field == .category, let category = GarmentCategory(rawValue: option.0),
+                       let subtype = garment.fashionAttributes?.subtype,
+                       !FashionSubtype.importOptions(for: category).contains(subtype) {
+                        pendingCategory = category
+                    } else {
+                        selectPhotoAlternative(field, value: option.0)
+                    }
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("\(index + 1).").monospacedDigit()
+                        Text(option.1)
+                        if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .disabled(selected)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityLabel("Propunerea \(index + 1) pentru \(field.title.lowercased()): \(option.1)")
+                .accessibilityValue(selected ? "Alegerea actuală" : "")
+                .accessibilityIdentifier("garment-beta-\(field.rawValue)-\(option.0)")
+            }
+        }
+    }
+
+    private func selectPhotoAlternative(_ field: GarmentAttribute, value: String) {
+        guard !working, garment.attributeValue(field) != value else { return }
+        var updated = garment
+        updated.setAttribute(field, value: value)
+        draft.edit(updated)
+    }
+
+    @ViewBuilder private var photoControls: some View {
         Button {
             showPhotoActions.toggle()
         } label: {
@@ -922,14 +1053,20 @@ struct GarmentEditor: View {
             } else {
                 assessment = try await store.assessSavedPhoto(existing)
             }
+            try Task.checkCancellation()
             if let assessment {
                 draft.updateAssessment(assessment, apply: false)
                 showComparison = true
+                if assessment.usesBetaPipeline { analysisReviewSequence += 1 }
                 if assessment.modelFailed { analysisMessage = "Identificarea piesei nu a reușit. Poți edita detaliile." }
+            } else {
+                showComparison = false
+                analysisMessage = "Fotografia nu mai este disponibilă pentru analiză."
             }
         } catch is CancellationError {
             return
         } catch {
+            showComparison = false
             analysisMessage = GarmentImages.ImageError.unreadable.errorDescription
         }
     }
@@ -938,6 +1075,7 @@ struct GarmentEditor: View {
         guard !working else { return }
         working = true
         message = nil
+        analysisMessage = nil
         defer { working = false }
         do {
             let prepared = try await source.prepare()
@@ -956,6 +1094,7 @@ struct GarmentEditor: View {
             draft.edit(reset)
             draft.updateAssessment(assessment, apply: false)
             showComparison = true
+            if assessment.usesBetaPipeline { analysisReviewSequence += 1 }
         } catch {
             message = GarmentImages.ImageError.unreadable.errorDescription
         }

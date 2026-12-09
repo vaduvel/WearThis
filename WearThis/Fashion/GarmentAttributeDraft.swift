@@ -141,9 +141,11 @@ struct GarmentAttributeDraft: Sendable {
     private(set) var assessment: GarmentPhotoAssessment?
     private(set) var suggestions: [GarmentAttribute: GarmentAttributeProposal] = [:]
     private var protectedLegacy: Set<GarmentAttribute> = []
+    private let existingGarment: Bool
 
     init(garment: Garment, existing: Bool = false) {
         self.garment = garment
+        existingGarment = existing
         if existing {
             protectedLegacy = Set(GarmentAttribute.allCases.filter {
                 garment.attributeProvenance?[$0] == nil && garment.attributeValue($0) != nil
@@ -153,6 +155,17 @@ struct GarmentAttributeDraft: Sendable {
 
     var categoryAlternatives: [GarmentCategory] { assessment?.categories ?? [] }
     var subtypeAlternatives: [FashionSubtype] { assessment?.subtypes(for: garment.category) ?? [] }
+
+    var betaReviewFields: Set<GarmentAttribute> {
+        guard let assessment, assessment.usesBetaPipeline else { return [] }
+        let category = garment.category == .unknown ? nil : garment.category
+        var fields = assessment.betaReviewFields(for: category).filter { !protects($0) }
+        if category == nil { fields.insert(.category) }
+        if garment.attributeValue(.color) == nil { fields.insert(.color) }
+        if let category, !FashionSubtype.importOptions(for: category).isEmpty,
+           garment.attributeValue(.subtype) == nil, !protects(.subtype) { fields.insert(.subtype) }
+        return fields
+    }
 
     func protects(_ field: GarmentAttribute) -> Bool {
         garment.attributeProvenance?[field]?.source.isUserValue == true || protectedLegacy.contains(field)
@@ -183,7 +196,8 @@ struct GarmentAttributeDraft: Sendable {
     }
 
     mutating func updateAssessment(_ assessment: GarmentPhotoAssessment, apply: Bool, at date: Date = Date()) {
-        if let prior = self.assessment, prior.evidence.photoRevision != assessment.evidence.photoRevision {
+        if let prior = self.assessment, prior.evidence.photoRevision != assessment.evidence.photoRevision,
+           !(existingGarment && assessment.usesBetaPipeline) {
             replacePhoto()
         }
         self.assessment = assessment
@@ -191,6 +205,12 @@ struct GarmentAttributeDraft: Sendable {
     }
 
     mutating func replacePhoto() {
+        // A saved garment remains unchanged until the user applies and saves a suggestion.
+        if existingGarment && assessment?.usesBetaPipeline == true {
+            assessment = nil
+            suggestions = [:]
+            return
+        }
         for field in GarmentAttribute.allCases {
             guard var record = garment.attributeProvenance?[field], record.original != nil else { continue }
             if protects(field) {
@@ -233,6 +253,7 @@ struct GarmentAttributeDraft: Sendable {
 
     private mutating func refreshSuggestions(compareOnly: Bool, at date: Date) {
         guard let assessment else { return }
+        let compareOnly = compareOnly || (existingGarment && assessment.usesBetaPipeline)
         let category = assessment.categoryProposal
         suggestions = [:]
         if let category {

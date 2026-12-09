@@ -180,13 +180,13 @@ struct PurchasePreview: Sendable {
 
     var imageData: Data { photo.cutout ?? photo.original }
 
-    @MainActor func add(to store: WardrobeStore) throws -> Garment? {
+    @MainActor func add(to store: WardrobeStore, evidence: GarmentVisualEvidence? = nil) throws -> Garment? {
         if let saved = store.garments.first(where: { $0.id == saveID }) { return saved }
         var owned = garment
         owned.id = saveID
         owned.photoID = nil
         try store.save(owned, photo: photo.original, palette: photo.palette, paletteEstimated: photo.paletteEstimated,
-                       cutout: photo.cutout, originalSource: photo.sourceBytes)
+                       evidence: evidence, cutout: photo.cutout, originalSource: photo.sourceBytes)
         return store.garments.first { $0.id == owned.id }
     }
 }

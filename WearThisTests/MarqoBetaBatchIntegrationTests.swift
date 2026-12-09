@@ -37,7 +37,8 @@ struct MarqoBetaBatchIntegrationTests {
         #expect(batch.entries.prefix(23).allSatisfy {
             $0.draft.assessment?.betaObservation != nil && !$0.failed && $0.photo != nil
         })
-        #expect(batch.readyCount == 0, "Ungraded native alternatives must not auto-fill the manual category.")
+        #expect(batch.entries.prefix(23).allSatisfy { $0.category != .unknown })
+        #expect(batch.entries.filter(batch.isReady).allSatisfy { !$0.requiresBetaReview })
         let failure = try #require(batch.entries.last)
         #expect(failure.failed && failure.photo == nil)
         let retry = try Self.jacket(24)
@@ -45,17 +46,17 @@ struct MarqoBetaBatchIntegrationTests {
         bytes.append(retry)
         #expect(batch.entries.count == 24)
         #expect(batch.entries.allSatisfy {
-            $0.draft.assessment?.betaObservation?.semanticColorScores.count == 10 &&
+            $0.draft.assessment?.betaObservation?.semanticColorScores.count == 11 &&
             $0.draft.assessment?.betaCategoryAlternatives.count == 3 &&
             $0.draft.assessment?.evidence.vector == nil &&
-            $0.category == .unknown && !$0.failed && $0.photo != nil
+            $0.category != .unknown && !$0.failed && $0.photo != nil
         })
 
         let duplicate = try #require(batch.entries.dropFirst(22).first)
         #expect(batch.isDuplicate(duplicate))
         #expect(batch.entries.filter(batch.isDuplicate).count == 1)
         let itemIDs = batch.entries.map(\.id)
-        for id in itemIDs { batch.setCategory(.shirts, for: id) }
+        for id in itemIDs { batch.markBetaReviewed(id) }
         #expect(batch.readyCount == 23)
         batch.keepDuplicate(duplicate.id)
         #expect(batch.readyCount == 24)
@@ -67,6 +68,7 @@ struct MarqoBetaBatchIntegrationTests {
         item.color = .yellow
         draft.edit(item)
         batch.setDraft(draft, for: failure.id)
+        batch.markBetaReviewed(failure.id)
         let saved = try batch.save(to: store)
         #expect(saved == 24)
         #expect(batch.entries.isEmpty)

@@ -150,6 +150,10 @@ struct PurchasePreviewView: View {
     @Environment(WardrobeStore.self) private var store
     @State private var picker: PhotosPickerItem?
     @State private var preview: PurchasePreview?
+    #if WEARTHIS_PRIVATE_BETA
+    @State private var purchaseDraft: GarmentAttributeDraft?
+    @State private var activeLoadID: UUID?
+    #endif
     @State private var previewImage: UIImage?
     @State private var capture = false
     @State private var result: FashionToolbox.PurchaseAssessment?
@@ -172,6 +176,12 @@ struct PurchasePreviewView: View {
                         .background(WearStyle.photo, in: RoundedRectangle(cornerRadius: 24))
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                         .accessibilityLabel("Poza piesei pe care o verifici")
+                    #if WEARTHIS_PRIVATE_BETA
+                    if let preview, let purchaseDraft {
+                        betaPhotoDetails(preview: preview, draft: purchaseDraft)
+                            .disabled(added || loading != nil)
+                    }
+                    #endif
                 } else {
                     VStack(spacing: 12) {
                         Image(systemName: "bag").font(.system(size: 42, weight: .light))
@@ -199,17 +209,21 @@ struct PurchasePreviewView: View {
             if let current = preview {
                 let garment = previewBinding(for: current)
                 Section("Detalii") {
+                    #if !WEARTHIS_PRIVATE_BETA
                     Picker("Categorie", selection: garment.category) {
                         ForEach(GarmentCategory.importCategories) { Text($0.title).tag($0) }
                     }
+                    #endif
                     TextField("Denumire (opțional)", text: garment.name)
+                    #if !WEARTHIS_PRIVATE_BETA
                     Picker("Culoare", selection: garment.color) {
                         ForEach(GarmentColor.allCases) { Text($0.title).tag($0) }
                     }
+                    #endif
                     GarmentSeasonLink(title: "Sezoane", suggested: garment.wrappedValue.suggestedSeasons, seasons: garment.seasons)
                     Button("Compară cu dulapul", systemImage: "sparkles", action: compare)
                         .buttonStyle(WearButton())
-                        .disabled(loading != nil || comparing != nil)
+                        .disabled(loading != nil || comparing != nil || needsCategory)
                         .accessibilityIdentifier("purchase-compare")
                 }
                 .disabled(added)
@@ -224,7 +238,7 @@ struct PurchasePreviewView: View {
                     } else {
                         Button("Adaugă în dulap", systemImage: "plus", action: add)
                             .buttonStyle(WearButton())
-                            .disabled(loading != nil || comparing != nil)
+                            .disabled(loading != nil || comparing != nil || needsCategory)
                             .accessibilityIdentifier("purchase-add")
                         Button("Șterge previzualizarea", systemImage: "xmark", action: discard)
                             .frame(minHeight: 44)
@@ -246,6 +260,9 @@ struct PurchasePreviewView: View {
         .onDisappear {
             loading?.cancel()
             loading = nil
+            #if WEARTHIS_PRIVATE_BETA
+            activeLoadID = nil
+            #endif
             comparing?.cancel()
             comparing = nil
         }
@@ -289,18 +306,101 @@ struct PurchasePreviewView: View {
         }
     }
 
+    private var needsCategory: Bool {
+        #if WEARTHIS_PRIVATE_BETA
+        preview?.garment.category == .unknown
+        #else
+        false
+        #endif
+    }
+
+    #if WEARTHIS_PRIVATE_BETA
+    @ViewBuilder private func betaPhotoDetails(preview: PurchasePreview, draft: GarmentAttributeDraft) -> some View {
+        let garment = previewBinding(for: preview)
+        let category = draft.garment.category
+        let fields = draft.betaReviewFields
+        let categories = ordered(draft.categoryAlternatives, allowed: GarmentCategory.importCategories)
+        let colors = ordered(draft.assessment?.betaRawColorAlternatives ?? [], allowed: GarmentColor.allCases)
+        let subtypes = ordered(draft.subtypeAlternatives, allowed: FashionSubtype.importOptions(for: category))
+        let subtype: Binding<FashionSubtype?> = Binding {
+            garment.wrappedValue.fashionAttributes?.subtype
+        } set: { value in
+            var adjusted = garment.wrappedValue
+            adjusted.setAttribute(.subtype, value: value?.rawValue)
+            garment.wrappedValue = adjusted
+        }
+        betaPicker(.category, selected: garment.category, choices: [(.unknown, "Alege categoria")] +
+            categories.map { ($0, $0.title) }, id: "purchase-category", needsReview: fields.contains(.category))
+        betaPicker(.color, selected: garment.color, choices: colors.map { ($0, $0 == .other ? "Necunoscută / altă culoare" : $0.title) },
+            id: "purchase-primary-color", needsReview: fields.contains(.color))
+        if subtypes.isEmpty {
+            LabeledContent("Tipul piesei", value: "Necunoscut")
+                .foregroundStyle(WearStyle.secondary)
+                .accessibilityIdentifier("purchase-subtype")
+        } else {
+            betaPicker(.subtype, selected: subtype, choices: [(nil, "Necunoscut")] + subtypes.map { (Optional($0), $0.definition.title) },
+                id: "purchase-subtype", needsReview: fields.contains(.subtype))
+        }
+    }
+
+    private func ordered<Value: Hashable>(_ preferred: [Value], allowed: [Value]) -> [Value] {
+        var seen = Set<Value>()
+        let allowedSet = Set(allowed)
+        return (preferred + allowed).filter { allowedSet.contains($0) && seen.insert($0).inserted }
+    }
+
+    private func betaPicker<Value: Hashable>(
+        _ field: GarmentAttribute, selected: Binding<Value>, choices: [(Value, String)], id: String, needsReview: Bool
+    ) -> some View {
+        let value = choices.first { $0.0 == selected.wrappedValue }?.1 ?? "Necunoscut"
+        return NavigationLink {
+            WearSingleSelection(title: field.title, choices: choices, selected: selected, proposed: [])
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                ViewThatFits(in: .horizontal) {
+                    HStack { Text(field.title); Spacer(minLength: 8); Text(value).foregroundStyle(WearStyle.secondary) }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading) { Text(field.title); Text(value).foregroundStyle(WearStyle.secondary) }
+                }
+                if needsReview {
+                    Text("De verificat").font(.caption).foregroundStyle(WearStyle.editorialAccent)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(needsReview ? "Verifică valoarea și alege alta dacă este nevoie." : "")
+        .accessibilityIdentifier(id)
+    }
+    #endif
+
     private func previewBinding(for current: PurchasePreview) -> Binding<Garment> {
         Binding {
             guard let preview, preview.saveID == current.saveID else { return current.garment }
             return preview.garment
         } set: { edited in
-            if preview?.saveID == current.saveID { preview?.garment = edited }
+            guard preview?.saveID == current.saveID else { return }
+            #if WEARTHIS_PRIVATE_BETA
+            if var draft = purchaseDraft {
+                draft.edit(edited)
+                purchaseDraft = draft
+                preview?.garment = draft.garment
+                invalidateComparison()
+                return
+            }
+            #endif
+            preview?.garment = edited
         }
     }
 
     private func discard() {
         loading?.cancel()
         loading = nil
+        #if WEARTHIS_PRIVATE_BETA
+        activeLoadID = nil
+        purchaseDraft = nil
+        #endif
         invalidateComparison()
         preview = nil
         previewImage = nil
@@ -312,18 +412,56 @@ struct PurchasePreviewView: View {
         loading?.cancel()
         invalidateComparison()
         message = nil
+        #if WEARTHIS_PRIVATE_BETA
+        let loadID = UUID()
+        activeLoadID = loadID
+        let context = store.smartImportContext
+        #endif
         loading = Task {
             do {
                 let photo = try await source.prepare()
                 guard !Task.isCancelled else { return }
+                #if WEARTHIS_PRIVATE_BETA
+                guard activeLoadID == loadID else { return }
+                var newPreview = PurchasePreview(photo: photo)
+                var manual = newPreview.garment
+                manual.category = .unknown
+                manual.color = .other
+                var draft = GarmentAttributeDraft(garment: manual)
+                let workspace = GarmentPhotoWorkspace()
+                defer { withExtendedLifetime(workspace) {} }
+                if let staged = try? await Task.detached(priority: .userInitiated, operation: {
+                    try StagedGarmentPhoto(photo, in: workspace.directory)
+                }).value, !Task.isCancelled, activeLoadID == loadID {
+                    let assessment = await context.assess(staged)
+                    guard !Task.isCancelled, activeLoadID == loadID else { return }
+                    draft.updateAssessment(assessment, apply: true)
+                    if assessment.modelFailed {
+                        message = "Recunoașterea automată nu e disponibilă pentru această poză. Poți completa detaliile manual."
+                    }
+                } else if !Task.isCancelled, activeLoadID == loadID {
+                    message = "Nu am putut analiza poza. Poți completa detaliile manual."
+                }
+                guard !Task.isCancelled, activeLoadID == loadID else { return }
+                purchaseDraft = draft
+                newPreview.garment = draft.garment
+                #else
                 let newPreview = PurchasePreview(photo: photo)
+                #endif
                 preview = newPreview
                 previewImage = UIImage(data: newPreview.imageData)
                 added = false
             } catch {
                 guard !Task.isCancelled else { return }
+                #if WEARTHIS_PRIVATE_BETA
+                guard activeLoadID == loadID else { return }
+                #endif
                 message = "Poza nu a putut fi deschisă. Alege alta sau încearcă din nou."
             }
+            #if WEARTHIS_PRIVATE_BETA
+            guard activeLoadID == loadID else { return }
+            activeLoadID = nil
+            #endif
             loading = nil
         }
     }
@@ -353,7 +491,13 @@ struct PurchasePreviewView: View {
 
     private func add() {
         do {
+            #if WEARTHIS_PRIVATE_BETA
+            guard var confirmed = preview, !needsCategory, loading == nil, !added else { return }
+            if let purchaseDraft { confirmed.garment = purchaseDraft.confirmed() }
+            added = try confirmed.add(to: store, evidence: purchaseDraft?.assessment?.evidence) != nil
+            #else
             added = try preview?.add(to: store) != nil
+            #endif
             message = nil
         } catch { message = "Piesa nu a putut fi adăugată. Încearcă din nou." }
     }

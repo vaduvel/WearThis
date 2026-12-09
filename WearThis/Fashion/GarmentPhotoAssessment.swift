@@ -8,9 +8,11 @@ struct GarmentPhotoAssessment: Sendable {
     var history = GarmentCorrectionHistory()
     var correctionPredictions = FashionFeatures.importCorrectionPredictionsEnabled
     var modelFailed = false
-    /// Optional raw Beta ranks. They never enter proposal, legacy scoring,
-    /// saved evidence or correction history paths.
+    /// Raw ranks stay separate from the legacy classifier and persisted evidence.
     var betaObservation: MarqoBetaObservation? = nil
+    var betaPipeline = false
+
+    var usesBetaPipeline: Bool { betaPipeline || betaObservation != nil }
 
     var betaCategoryAlternatives: [GarmentCategory] {
         betaAlternatives(.category).compactMap { GarmentCategory(rawValue: $0) }
@@ -25,29 +27,56 @@ struct GarmentPhotoAssessment: Sendable {
     }
 
     private func betaAlternatives(_ field: GarmentAttribute, category: GarmentCategory? = nil) -> [String] {
+        Array(betaRanks(field, category: category).prefix(3).map(\.label))
+    }
+
+    private func betaRanks(_ field: GarmentAttribute, category: GarmentCategory? = nil) -> [SemanticPrototypeScore] {
         guard let betaObservation else { return [] }
         let bank = field == .color ? betaObservation.semanticColorScores : betaObservation.recognitionScores
         let valid = bank.filter { score in
-            guard score.group == field.rawValue, score.score.isFinite else { return false }
+            guard score.group == field.rawValue, score.score.isFinite, abs(score.score) <= 1.001 else { return false }
             if field == .color { return GarmentColor(rawValue: score.label).map { $0 != .other } ?? false }
             return GarmentCorrectionEngine.isValid(score.label, for: field, category: category)
         }
         let ranked = valid.sorted { a, b in a.score == b.score ? a.label < b.label : a.score > b.score }
-        return ranked.prefix(3).map(\.label)
+        var seen = Set<String>()
+        return ranked.filter { seen.insert($0.label).inserted }
     }
 
-    var hasClassification: Bool { betaObservation == nil && scores.contains { $0.group == "category" } }
+    private func betaProposal(_ field: GarmentAttribute, category: GarmentCategory? = nil) -> GarmentAttributeProposal? {
+        guard let observed = betaObservation,
+              let top = betaRanks(field, category: category).first, top.score > 0 else { return nil }
+        return .init(value: top.label, source: .visionModel, photoRevision: evidence.photoRevision,
+                     modelVersion: observed.modelRevision, categoryScope: category)
+    }
+
+    /// Margin is a review flag, not a measured probability or an auto-save policy.
+    /// Tentative top candidates remain visible/editable; a batch never silently saves a review-flagged row.
+    func betaReviewFields(for category: GarmentCategory?) -> Set<GarmentAttribute> {
+        guard usesBetaPipeline else { return [] }
+        let supportedSubtype = category.map { !FashionSubtype.importOptions(for: $0).isEmpty } ?? false
+        let fields: [GarmentAttribute] = supportedSubtype ? [.category, .color, .subtype] : [.category, .color]
+        return Set(fields.filter { field in
+            let ranks = betaRanks(field, category: field == .subtype ? category : nil)
+            guard ranks.count >= 2, ranks[0].score > 0 else { return true }
+            return ranks[0].score - ranks[1].score < 0.015
+        })
+    }
+
+    var hasClassification: Bool {
+        usesBetaPipeline ? categoryProposal != nil : scores.contains { $0.group == "category" }
+    }
 
     private static let minimumScore = 0.16
     private static let minimumMargin = 0.03
 
     var categories: [GarmentCategory] {
-        guard betaObservation == nil else { return [] }
+        if usesBetaPipeline { return betaCategoryAlternatives }
         return Array(ranking(.category).filter { $0.score >= Self.minimumScore }.prefix(3).compactMap { GarmentCategory(rawValue: $0.label) })
     }
 
     func subtypes(for category: GarmentCategory) -> [FashionSubtype] {
-        guard betaObservation == nil else { return [] }
+        if usesBetaPipeline { return betaSubtypeAlternatives(for: category) }
         return Array(ranking(.subtype, category: category).filter { $0.score >= Self.minimumScore }.prefix(3).compactMap { FashionSubtype(rawValue: $0.label) })
     }
 
@@ -67,7 +96,9 @@ struct GarmentPhotoAssessment: Sendable {
                 add(.secondaryColors, Garment.encode(colors.secondary), .colorAnalysis)
             }
         }
-        if betaObservation == nil {
+        if usesBetaPipeline {
+            if let semantic = betaProposal(.color) { result[.color] = semantic }
+        } else {
             let hints = FashionSemanticPolicy.hints(from: scores, category: category ?? .unknown)
             add(.pattern, hints.pattern?.rawValue, .visionModel)
             add(.styles, Garment.encode(hints.styles), .visionModel)
@@ -86,7 +117,7 @@ struct GarmentPhotoAssessment: Sendable {
     }
 
     private func classification(_ field: GarmentAttribute, category: GarmentCategory? = nil) -> GarmentAttributeProposal? {
-        guard betaObservation == nil else { return nil }
+        if usesBetaPipeline { return betaProposal(field, category: category) }
         let original = ranking(field, category: category, allowCorrection: false)
         let ranked = ranking(field, category: category)
         guard let label = Self.decisiveLabel(ranked) else { return nil }
@@ -140,7 +171,7 @@ struct GarmentPhotoAnalysis: Sendable {
             return .init(evidence: .init(photoRevision: revision, digest: digest, vector: nil), scores: [],
                          palette: palette, paletteEstimated: estimated, history: history,
                          correctionPredictions: false, modelFailed: beta == nil && !Task.isCancelled,
-                         betaObservation: beta)
+                         betaObservation: beta, betaPipeline: true)
         }
         let configured = await provider.isConfigured
         #if DEBUG

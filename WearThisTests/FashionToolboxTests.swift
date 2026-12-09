@@ -56,6 +56,42 @@ struct FashionToolboxTests {
         #expect(try Data(contentsOf: full) == jpeg)
     }
 
+    @MainActor @Test func analyzedPurchaseReviewPersistsOnlyExplicitlyAcceptedEditsAndPhotoRevision() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let before = store.data
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { canvas in
+            UIColor.blue.setFill()
+            canvas.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        }
+        let jpeg = try #require(image.jpegData(compressionQuality: 0.9))
+        let photo = PreparedGarmentPhoto(original: jpeg, cutout: nil, palette: FashionColor.labeled(.blue))
+        let evidence = GarmentVisualEvidence(photoRevision: UUID(), digest: GarmentVisualEvidence.fingerprint(jpeg), vector: nil)
+        let assessment = GarmentPhotoAssessment(evidence: evidence, scores: [], palette: photo.palette, paletteEstimated: false)
+        var preview = PurchasePreview(photo: photo)
+        var draft = GarmentAttributeDraft(garment: Garment(category: .unknown, color: .other))
+        draft.updateAssessment(assessment, apply: true)
+        var manual = draft.garment
+        manual.category = .trousers
+        manual.color = .navy
+        manual.setAttribute(.subtype, value: FashionSubtype.jeans.rawValue)
+        draft.edit(manual)
+        #expect(WardrobeStore(directory: directory).data == before)
+        #expect(draft.protects(.category))
+        #expect(draft.protects(.color))
+        #expect(draft.protects(.subtype))
+        preview.garment = draft.confirmed()
+        let added = try #require(try preview.add(to: store, evidence: evidence))
+        #expect(added.photoID == evidence.photoRevision)
+        #expect(added.category == .trousers)
+        #expect(added.color == .navy)
+        #expect(added.fashionAttributes?.subtype == .jeans)
+        #expect(added.attributeProvenance?[.color]?.source == .userEdited)
+        #expect(try preview.add(to: store, evidence: evidence) == added)
+        #expect(WardrobeStore(directory: directory).garments == [added])
+    }
+
     @Test func purchaseCountsDistinctRealCoreSetsAndSimilarOwnedPieces() throws {
         let wardrobe = [
             Garment(name: "Cămașă albă", category: .shirts, color: .white, style: .formal),

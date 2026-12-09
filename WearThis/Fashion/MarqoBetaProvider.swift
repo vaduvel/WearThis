@@ -28,6 +28,10 @@ actor MarqoBetaProvider {
     }
 
     private struct Catalog: Decodable {
+        let schema: String?
+        let referenceSHA256: String?
+        let labels: [String]?
+        let categories: [String]?
         let modelVersion: String
         let preprocessing: String
         let dimension: Int
@@ -60,7 +64,7 @@ actor MarqoBetaProvider {
            bundle.bundleIdentifier == Self.betaBundleIdentifier,
            let model = bundle.url(forResource: "MarqoFashionSigLIP-FP16", withExtension: "mlmodelc"),
            let recognition = bundle.url(forResource: "MarqoFashionSigLIP-prototypes", withExtension: "json"),
-           let colors = bundle.url(forResource: "MarqoColor-v1", withExtension: "json") {
+           let colors = bundle.url(forResource: "MarqoColor-v2-candidate", withExtension: "json") {
             assets = .init(model: model, recognition: recognition, colors: colors)
         } else {
             assets = nil
@@ -158,12 +162,23 @@ actor MarqoBetaProvider {
         if !recognition.isEmpty && !colors.isEmpty { return true }
         guard let recogn = Self.catalog(assets.recognition, count: 67,
                                        digest: "1471fbba213c3d6d073e749b5220de272cdad36b72578f348bc390da99766776"),
-              let semantic = Self.catalog(assets.colors, count: 100,
-                                          digest: "54e87cc3764ac391bdcd8c1ceca9823f324c6480edafe7620f5f20328f7815c8") else { return false }
+              let semantic = Self.catalog(assets.colors, count: 110,
+                                          digest: "2e29e1eae2476c59a6607e4359e96dad6305bb35f589ffe0c0bac3b791a4a610"),
+              semantic.schema == "wearthis-marqo-color-v2-candidate",
+              semantic.referenceSHA256 == "54e87cc3764ac391bdcd8c1ceca9823f324c6480edafe7620f5f20328f7815c8"
+        else { return false }
         let recognized = recogn.entries.filter { ["category", "subtype"].contains($0.group) }
+        let groups: Set<String> = ["garment", "shirts", "sweaters", "trousers", "skirts",
+                                   "dress", "outerwear", "shoes", "accessory", "jeans"]
+        let paint = Set(GarmentColor.allCases.filter { $0 != .other }.map(\.rawValue))
+        // Fail closed rather than silently produce an incomplete semantic
+        // score bank when a new selectable family is added to the wardrobe.
+        guard !recognized.isEmpty, let labels = semantic.labels, labels.count == paint.count,
+              Set(labels) == paint, let categories = semantic.categories, categories.count == groups.count,
+              Set(categories) == groups, semantic.entries.count == groups.count * paint.count,
+              semantic.entries.allSatisfy({ groups.contains($0.group) && paint.contains($0.label) })
+        else { return false }
         let color = semantic.entries.filter { $0.group == "garment" }
-        let paint = Set(["black", "white", "gray", "beige", "navy", "brown", "blue", "green", "red", "pink"])
-        guard !recognized.isEmpty, color.count == paint.count, Set(color.map(\.label)) == paint else { return false }
         recognition = recognized
         colors = color.map { .init(group: "color", label: $0.label, vector: $0.vector) }
         return true

@@ -215,11 +215,21 @@ struct WardrobeImportView: View {
         }
     }
 
+    private var betaImport: Bool { Bundle.main.bundleIdentifier == MarqoBetaProvider.betaBundleIdentifier }
+
     private var batchReview: some View {
         VStack(alignment: .leading, spacing: 16) {
             SmartImportHeading(title: "Verifică pozele",
                                detail: "\(batch.readyCount) din \(batch.entries.count) piese gata de adăugat",
                                identifier: "import-review")
+            if betaImport {
+                let reviewCount = batch.entries.count(where: { $0.requiresBetaReview })
+                if reviewCount > 0 {
+                    Label("\(reviewCount) fotografii de verificat", systemImage: "exclamationmark.circle")
+                        .font(.subheadline)
+                        .accessibilityIdentifier("import-batch-needs-review")
+                }
+            }
             if batch.isWorking {
                 ProgressView(value: Double(batch.entries.filter { !$0.processing && ($0.photo != nil || $0.failed) }.count),
                              total: Double(max(1, batch.entries.count))) {
@@ -233,7 +243,14 @@ struct WardrobeImportView: View {
             }
             batchActions
             LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(Array(batch.entries.enumerated()), id: \.element.id) { index, entry in
+                ForEach(betaImport && !selectingRows && !batch.isWorking
+                        ? Array(batch.entries.enumerated()).sorted {
+                            if $0.element.requiresBetaReview != $1.element.requiresBetaReview {
+                                return $0.element.requiresBetaReview
+                            }
+                            return $0.offset < $1.offset
+                        }
+                        : Array(batch.entries.enumerated()), id: \.element.id) { index, entry in
                     Button {
                         if selectingRows {
                             if marked.remove(entry.id) == nil { marked.insert(entry.id) }
@@ -245,7 +262,7 @@ struct WardrobeImportView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Poza \(index + 1), \(entry.category.title)")
-                    .accessibilityValue(status(entry))
+                    .accessibilityValue(batchAccessibilityValue(entry))
                     .accessibilityHint(selectingRows ? "Selectează această piesă pentru lot" : "Editează detaliile piesei")
                     .accessibilityAddTraits(marked.contains(entry.id) ? .isSelected : [])
                     .accessibilityIdentifier("import-item-\(index + 1)")
@@ -305,7 +322,18 @@ struct WardrobeImportView: View {
                 Text(entry.draft.garment.title)
                     .font(WearStyle.editorialTitle)
                     .foregroundStyle(WearStyle.editorialInk)
-                if let subtype = entry.draft.garment.fashionAttributes?.subtype, subtype.definition.title != entry.draft.garment.title {
+                if betaImport && entry.photo != nil {
+                    let garment = entry.draft.garment
+                    Text(garment.category == .unknown ? "Categorie de ales" : garment.category.title)
+                        .font(.caption)
+                    if !FashionSubtype.importOptions(for: garment.category).isEmpty {
+                        Text(garment.fashionAttributes?.subtype?.definition.title ?? "Tip necompletat")
+                            .font(.caption)
+                    }
+                    Text(garment.color == .other ? "Culoare necompletată" : garment.color.title)
+                        .font(.caption)
+                } else if let subtype = entry.draft.garment.fashionAttributes?.subtype,
+                          subtype.definition.title != entry.draft.garment.title {
                     Text(subtype.definition.title).font(.caption)
                 }
                 Text(status(entry)).font(.caption).foregroundStyle(WearStyle.editorialAccent)
@@ -318,12 +346,24 @@ struct WardrobeImportView: View {
         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(WearStyle.editorialBorder).allowsHitTesting(false) }
     }
 
+    private func batchAccessibilityValue(_ entry: GarmentImportEntry) -> String {
+        guard betaImport, entry.photo != nil else { return status(entry) }
+        let garment = entry.draft.garment
+        var labels = [status(entry)]
+        if !FashionSubtype.importOptions(for: garment.category).isEmpty {
+            labels.append(garment.fashionAttributes?.subtype?.definition.title ?? "Tip necompletat")
+        }
+        labels.append(garment.color == .other ? "Culoare necompletată" : garment.color.title)
+        return labels.joined(separator: ", ")
+    }
+
     private func status(_ entry: GarmentImportEntry) -> String {
         if entry.processing { return "Se analizează" }
         if entry.failed { return "Poza necesită reîncercare" }
         if entry.photo == nil { return "În așteptare" }
         if batch.isDuplicate(entry) && !entry.allowDuplicate { return "Posibil duplicat" }
         if entry.category == .unknown { return "Alege categoria" }
+        if betaImport && entry.requiresBetaReview { return "Verifică detaliile" }
         return "Gata de adăugat"
     }
 
@@ -595,6 +635,9 @@ private struct SmartImportEntryReview: View {
                         .frame(height: typeSize.isAccessibilitySize ? 184 : 288)
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                         .accessibilityIdentifier("import-garment-photo")
+                    if Bundle.main.bundleIdentifier == MarqoBetaProvider.betaBundleIdentifier {
+                        betaDraft(entry)
+                    }
                     if let captureQuality {
                         Label(captureQuality.advice, systemImage: "info.circle")
                             .font(.footnote)
@@ -660,9 +703,16 @@ private struct SmartImportEntryReview: View {
                     if showComparison {
                         GarmentSuggestionComparison(draft: draftBinding(entry))
                     }
-                    Text("Detaliile piesei").font(WearStyle.editorialTitle).accessibilityAddTraits(.isHeader)
-                    GarmentAttributeFields(draft: draftBinding(entry))
-                    betaAlternatives(entry)
+                    if Bundle.main.bundleIdentifier == MarqoBetaProvider.betaBundleIdentifier {
+                        betaAlternatives(entry)
+                        DisclosureGroup("Detaliile piesei") {
+                            GarmentAttributeFields(draft: draftBinding(entry))
+                        }
+                    } else {
+                        Text("Detaliile piesei").font(WearStyle.editorialTitle).accessibilityAddTraits(.isHeader)
+                        GarmentAttributeFields(draft: draftBinding(entry))
+                        betaAlternatives(entry)
+                    }
                 }
                 photoActions(entry)
             }
@@ -705,6 +755,89 @@ private struct SmartImportEntryReview: View {
         }
     }
 
+    private func betaDraft(_ entry: GarmentImportEntry) -> some View {
+        let garment = entry.draft.garment
+        let review = entry.draft.betaReviewFields
+        let subtypes = FashionSubtype.importOptions(for: garment.category)
+        return SmartImportCard {
+            Text("Verifică piesa")
+                .font(WearStyle.editorialTitle)
+                .accessibilityAddTraits(.isHeader)
+            betaDraftField(.category, garment: garment, needsReview: review.contains(.category),
+                           choices: GarmentCategory.importCategories.map { (Optional($0.rawValue), $0.title) })
+            betaDraftField(.color, garment: garment, needsReview: review.contains(.color),
+                           choices: GarmentColor.allCases.map { (Optional($0.rawValue), $0 == .other ? "Necunoscută" : $0.title) })
+            if !subtypes.isEmpty {
+                betaDraftField(.subtype, garment: garment, needsReview: review.contains(.subtype),
+                               choices: [(nil, "Necunoscut")] + subtypes.map { (Optional($0.rawValue), $0.definition.title) })
+            }
+            Text("Poți edita acum. Adaugă în dulap salvează valorile afișate.")
+                .font(.footnote)
+                .foregroundStyle(WearStyle.editorialSecondary)
+            if batch.entries.count > 1, garment.category != .unknown, entry.requiresBetaReview {
+                Button("Am verificat piesa") { batch.markBetaReviewed(id) }
+                    .frame(minHeight: 44, alignment: .leading)
+                    .accessibilityIdentifier("import-beta-mark-reviewed")
+                    .disabled(batch.isWorking)
+            }
+        }
+        .accessibilityIdentifier("import-beta-draft")
+    }
+
+    private func betaDraftField(_ field: GarmentAttribute, garment: Garment, needsReview: Bool,
+                                choices: [(String?, String)]) -> some View {
+        let current = garment.attributeValue(field)
+        let missing = current == nil || (field == .category && garment.category == .unknown)
+            || (field == .color && garment.color == .other)
+        let title = missing ? "Alege" : (choices.first(where: { $0.0 == current })?.1 ?? current ?? "Alege")
+        let assessment = batch.entry(id)?.draft.assessment
+        let ranked: [String]
+        switch field {
+        case .category: ranked = assessment?.betaCategoryAlternatives.map(\.rawValue) ?? []
+        case .subtype: ranked = assessment?.betaSubtypeAlternatives(for: garment.category).map(\.rawValue) ?? []
+        case .color: ranked = assessment?.betaRawColorAlternatives.map(\.rawValue) ?? []
+        default: ranked = []
+        }
+        let sorted = ranked.compactMap { key in choices.first { $0.0 == key } }
+            + choices.filter { choice in !ranked.contains(choice.0 ?? "") }
+        return NavigationLink {
+            WearSingleSelection(title: field.title, choices: sorted, selected: Binding(
+                get: { batch.entry(id)?.draft.garment.attributeValue(field) },
+                set: { updateDraftField(field, value: $0) }
+            ), proposed: Set(ranked.map(Optional.some)))
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(field.title)
+                    .foregroundStyle(WearStyle.editorialInk)
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(title).multilineTextAlignment(.trailing)
+                    if needsReview && !missing {
+                        Text("De verificat").font(.caption)
+                    }
+                }
+                .foregroundStyle(WearStyle.editorialSecondary)
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+        }
+        .accessibilityLabel(field.title)
+        .accessibilityValue(needsReview && !missing ? "\(title), de verificat" : title)
+        .accessibilityIdentifier("import-beta-draft-\(field.rawValue)")
+        .disabled(batch.isWorking)
+    }
+
+    private func updateDraftField(_ field: GarmentAttribute, value: String?) {
+        guard !batch.isWorking, var draft = batch.entry(id)?.draft else { return }
+        var garment = draft.garment
+        garment.setAttribute(field, value: value)
+        if field == .color, let choice = value.flatMap(GarmentColor.init(rawValue:)) {
+            garment.fashionAttributes?.secondaryColors?.remove(choice)
+        }
+        draft.edit(garment)
+        batch.setDraft(draft, for: id)
+    }
+
     @ViewBuilder private func betaAlternatives(_ entry: GarmentImportEntry) -> some View {
         if let assessment = entry.draft.assessment {
             let garment = entry.draft.garment
@@ -742,11 +875,7 @@ private struct SmartImportEntryReview: View {
 
     private func alternative(_ title: String, field: GarmentAttribute, value: String) -> some View {
         Button(title) {
-            guard !batch.isWorking, var draft = batch.entry(id)?.draft else { return }
-            var garment = draft.garment
-            garment.setAttribute(field, value: value)
-            draft.edit(garment)
-            batch.setDraft(draft, for: id)
+            updateDraftField(field, value: value)
         }
         .frame(minHeight: 44, alignment: .leading)
         .accessibilityIdentifier("import-beta-\(field.rawValue)-\(value)")
