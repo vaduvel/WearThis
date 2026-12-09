@@ -116,7 +116,7 @@ def replay(args):
     if args.csv.exists() or args.summary.exists():
         raise ValueError("Output exists; preserve evidence and run in a new directory")
     with args.csv.open("x", encoding="utf-8", newline="") as f:
-        writer=csv.DictWriter(f, fieldnames=list(cases[0]));writer.writeheader();writer.writerows(cases)
+        writer=csv.DictWriter(f, fieldnames=list(cases[0]), lineterminator="\n");writer.writeheader();writer.writerows(cases)
     report = {"scope":"cached measured original Marqo embeddings on Mac, raw rank replay only",
               "counts":{"historical_vinted":99,"guided_existing":14,"independent_new_guided":0},
               "accuracy":by_cohort,"candidate_confusions":confusions,
