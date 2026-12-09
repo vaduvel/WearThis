@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {"id":"office_winter_commute_replay","source":"protected seven-garment snapshot","context":{"occasion":"office","season":"winter","exposure":"mixed","celsius":2},"locked_roles":[],"legacy_count":5,"full_count":4,"removed":"optional cardigan","remaining_finding":"officeFootwear","basis":"actual local garment photographs and saved legacy metadata"},
+    {"id":"office_winter_indoor","source":"same snapshot","context":{"occasion":"office","season":"winter","exposure":"indoor"},"expected":"winter alone does not require the heavy layer"},
+    {"id":"both_knits_locked","source":"same snapshot plus deterministic unit fixture","expected":"both locks preserved; duplicate role disclosed, not removed"},
+    {"id":"red_cardigan_white_blouse","source":"controlled regression, historical exact inputs unavailable","expected":"red cardigan lock retained and competing blazer not auto-added"},
+    {"id":"explicit_layering","source":"controlled test fixture","expected":"compatible explicitly staged layers preserve validated placement"}
+  ]
+}

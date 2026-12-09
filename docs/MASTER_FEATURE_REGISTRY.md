@@ -235,3 +235,7 @@ All 93 original table IDs and the subsequent Taxonomy/PFIE IDs above remain stab
 | WT-PER-10 | Editorial shared photo composer | Implemented and captured with real reference photos in Light and Dark | WearOutfitBoard; common native artwork reused across outfit surfaces | Shared composer, dedicated one-piece/layer/footwear rendering, real-photo evidence in light/dark |
 | WT-PER-11 | Restore, interruptions and personal release acceptance | Archive logic and physical pre/post data preservation passed; interactive restore and full acceptance pending | Existing WardrobeStore/protected artifacts; final physical run pending | Consolidated iPhone 13 Pro, offline, zero data-loss, measured native behavior and owner acceptance |
 | WT-PER-12 | Apple Intelligence experiments | Deferred separate lane | Existing availability-guarded option; requires independently supported hardware/API | Never needed for baseline; no unverified try-on claims |
+
+## PFIE 2.1 holistic recommendation (development)
+
+Experimental local arms, isolated from the default PFIE; see [runtime coverage](pfie/pfie21/PFIE21_RUNTIME_COVERAGE.md). Simulator evidence is available. Blinded preference and iPhone acceptance remain open. No recognition or wardrobe change.

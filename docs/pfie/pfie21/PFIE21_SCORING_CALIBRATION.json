@@ -1,0 +1,9 @@
+{
+  "status": "experimental_unaccepted",
+  "weights": {"coherence": 0.25, "silhouette_and_proportion": 0.15, "color_harmony": 0.15, "occasion": 0.15, "layering_construction": 0.10, "visual_hierarchy": 0.10, "materials_textures": 0.05, "footwear_accessories": 0.05},
+  "independent_human_calibration": "pending blinded preferences",
+  "human_quality_claim": false,
+  "default_arm": "baseline",
+  "experimental_arm_requires_debug_opt_in": true,
+  "sources_of_uncertainty": ["wearer fit not measured", "some wardrobe fields are incorrect or missing", "footwear may be a scarcity compromise", "internal gain is not a human preference"]
+}

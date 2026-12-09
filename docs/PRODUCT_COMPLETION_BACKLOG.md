@@ -187,3 +187,10 @@ Use the stable WT-PER-01–12 IDs in the [Master Feature Registry](MASTER_FEATUR
 **Build 14 simulator checkpoint:** WT-PER-03–10 are integrated with scoped simulator evidence; see [native receipts](release/NATIVE_REGRESSION.md). WT-PER-11 archive/recovery logic passed; interactive file picking and restore, physical QA, broader accessibility, notification delivery, and owner acceptance remain open. No automatic prototype promotion, live cloud test, billing change, or device install in this round.
 
 **Physical Beta 14 checkpoint:** 37/37 protected file digests matched after signed update and isolated native QA. 14-photo selective save/resume, 24-photo analysis, layering, comparison, journal, care, favorites, and Timeless/Signature passed within the reported scope. See the [device report](release/PHYSICAL_BETA14_EVIDENCE.md) for untested gates.
+
+## PFIE 2.1 acceptance gates
+
+- Complete blinded preference review independently of engine score; retain default until accepted.
+- Complete isolated iPhone 13 Pro performance, memory, thermal, offline and wardrobe-integrity checks once there is a free development slot.
+- Verify individual entry points beyond native Today, Style Builder and Compare smoke; investigate photo-vs-metadata disagreements without altering confirmed labels automatically.
+- See [root-cause analysis and evidence](pfie/pfie21/PFIE21_ROOT_CAUSE_ANALYSIS.md).
