@@ -773,7 +773,8 @@ final class WardrobeStore: TasteLearning {
               !updated.garments[index].isSold else { throw SelectionError.incomplete }
         guard !updated.garments[index].isAvailable else { return }
         updated.garments[index].markReadyToWear()
-        updated.plan = recurringPlan(for: updated, today: .today)
+        // The existing plan now reads the ready garment; no need to rebuild
+        // unrelated recurring dates just to perform the quick status change.
         try commit(updated)
     }
 
