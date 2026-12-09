@@ -10,6 +10,7 @@ struct WearThisEnhancedImportTests {
         var flashes = 0
         var decisions = 0
         var released = false
+        var lastOptions: [String: [String]] = [:]
         let result: WearThisCloudPrediction?
         let delay: Bool
         init(result: WearThisCloudPrediction?, delay: Bool = false) { self.result = result; self.delay = delay }
@@ -22,6 +23,7 @@ struct WearThisEnhancedImportTests {
         }
         func decide(image: Data, options: [String: [String]]) async -> [String: WearThisCloudDecision] {
             decisions += 1
+            lastOptions = options
             return ["category": .init(value: "shirts", confidence: 0.94)]
         }
         func release() { released = true }
@@ -95,7 +97,8 @@ struct WearThisEnhancedImportTests {
         #expect(piece.texture == .knit)
         _ = OutfitRecommender(wardrobe: reopened.garments).suggestions(for: .office)
         #expect(await probe.flashes == 2)
-        #expect(await probe.decisions == 0)
+        #expect(await probe.decisions == 2)
+        #expect(await probe.lastOptions.keys.sorted() == ["piece_count"])
     }
 
     @Test func pendingCloudNeverBlocksSingleSaveOrAppliesToASavedItem() async throws {
@@ -124,6 +127,29 @@ struct WearThisEnhancedImportTests {
         #expect(batch.readyCount == 1)
         #expect(batch.entries.first?.draft.garment.category == .shirts)
         #expect(await probe.decisions == 0)
+    }
+
+    @Test func flashUnavailableStillRunsIndependentDecisionWhenAllowed() async throws {
+        let probe = Probe(result: nil)
+        let batch = GarmentImportBatch()
+        let x = try photos(.blue)
+        await batch.add([.init { x }], category: .shirts, context: context(probe))
+        try await eventually { await probe.decisions == 1 }
+        #expect(await probe.lastOptions.keys.sorted() == ["piece_count"])
+        #expect(batch.readyCount == 1)
+    }
+
+    @Test func decisionCanDetectMultiplePiecesWhenFlashProposesOne() {
+        let draft = GarmentAttributeDraft(garment: Garment(category: .shirts, color: .blue))
+        let flash = ["piece_count": "1", "category": "shirts", "material": "knit"]
+        let certain = WearThisEnhancedProposal.fuse(flash, decisions: [
+            "piece_count": .init(value: "two", confidence: 0.94)
+        ], local: draft)
+        #expect(certain.multiple && certain.values.isEmpty)
+        let uncertain = WearThisEnhancedProposal.fuse(flash, decisions: [
+            "piece_count": .init(value: "two", confidence: 0.64)
+        ], local: draft)
+        #expect(!uncertain.multiple && uncertain.values[.material] == "knit")
     }
 
     @Test func categoryConflictUsesOnlyAnOfferedConfidentChoiceAndProtectsManualValues() async throws {

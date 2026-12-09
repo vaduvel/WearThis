@@ -14,7 +14,7 @@ enum WearThisEnhancedSettings {
     static let bundleID = "ro.wearthis.ios.beta"
     static let issuerInfoKey = "WearThisEnhancedEligibilityIssuerPublicKey"
     static let receiptInfoKey = "WearThisEnhancedEligibilityReceipt"
-    static let consentVersion = 1
+    static let consentVersion = 2
 
     struct Authorization: Sendable, CustomDebugStringConvertible {
         let apiKey: String
@@ -318,7 +318,7 @@ struct WearThisEnhancedSettingsCard: View {
             }
             Button("Rămân în modul Local", role: .cancel) {}
         } message: {
-            Text("În modul Îmbunătățit, WearThis poate trimite doar decupajul pregătit al hainei către Google Gemini, pentru sugestii. Fotografia completă, istoricul și garderoba nu se trimit. Google prelucrează imaginea conform condițiilor sale. Poți reveni oricând la modul Local.")
+            Text("În modul Îmbunătățit, WearThis trimite decupajul fiecărei piese eligibile la două modele Google Gemini pentru sugestii și verificarea numărului de piese. Fotografia completă, istoricul și garderoba nu se trimit. Google prelucrează imaginea conform condițiilor sale. Poți reveni oricând la modul Local.")
         }
     }
 

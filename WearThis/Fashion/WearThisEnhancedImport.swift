@@ -14,7 +14,7 @@ struct WearThisEnhancedImport: Sendable {
                      authorizationIsCurrent: { WearThisEnhancedSettings.isCurrent(authorization) },
                      reserve: { decision in
                          await WearThisEnhancedBudget.shared.reserve(project: authorization.projectID, decision: decision,
-                             limit: decision ? min(12, authorization.decisionRequestsPerDay) : min(24, authorization.flashRequestsPerDay))
+                             limit: decision ? min(24, authorization.decisionRequestsPerDay) : min(24, authorization.flashRequestsPerDay))
                      }, quotaExhausted: { await WearThisEnhancedBudget.shared.stop(project: authorization.projectID) })
     }
 
@@ -39,13 +39,14 @@ struct WearThisEnhancedImport: Sendable {
         guard !Task.isCancelled, authorizationIsCurrent(), await reserve(false),
               !Task.isCancelled, authorizationIsCurrent() else { return nil }
         guard let result = await recognizer.flash(image: image) else { return nil }
-        if result.rateLimited { await quotaExhausted(); return nil }
+        if result.rateLimited { await quotaExhausted(); return result }
         return !Task.isCancelled && authorizationIsCurrent() ? result : nil
     }
 
-    func resolve(_ flash: WearThisCloudPrediction, image: Data, local: GarmentAttributeDraft) async -> WearThisEnhancedProposal? {
-        guard !Task.isCancelled, authorizationIsCurrent(), !flash.rateLimited else { return nil }
-        let candidates = WearThisEnhancedProposal.questions(flash.fields, local: local)
+    func resolve(_ flash: WearThisCloudPrediction?, image: Data, local: GarmentAttributeDraft) async -> WearThisEnhancedProposal? {
+        guard !Task.isCancelled, authorizationIsCurrent(), flash?.rateLimited != true else { return nil }
+        let fields = flash?.fields ?? [:]
+        let candidates = WearThisEnhancedProposal.questions(fields, local: local)
         var verdicts: [String: WearThisCloudDecision] = [:]
         if !candidates.isEmpty, await reserve(true), !Task.isCancelled, authorizationIsCurrent() {
             verdicts = await recognizer.decide(image: image, options: candidates)
@@ -55,7 +56,7 @@ struct WearThisEnhancedImport: Sendable {
             }
         }
         guard !Task.isCancelled, authorizationIsCurrent() else { return nil }
-        return WearThisEnhancedProposal.fuse(flash.fields, decisions: verdicts, local: local)
+        return WearThisEnhancedProposal.fuse(fields, decisions: verdicts, local: local)
     }
 }
 
@@ -66,7 +67,7 @@ actor WearThisEnhancedLane {
     private var active = 0
 
     func enter() async -> Bool {
-        for _ in 0..<120 {
+        for _ in 0..<600 {
             guard !Task.isCancelled else { return false }
             if active < 2 { active += 1; return true }
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return false }
@@ -126,10 +127,10 @@ struct WearThisEnhancedProposal: Sendable {
 
     static func questions(_ flash: [String: String], local draft: GarmentAttributeDraft) -> [String: [String]] {
         let garment = draft.garment
-        guard let count = count(flash) else { return [:] }
-        if count > 1 { return ["piece_count": ["one", "two", "three_plus", "unknown"]] }
-        guard count == 1 else { return [:] }
-        var result: [String: [String]] = [:]
+        // Independent, image-only multiplicity check on every eligible garment.
+        // Never send the user's corrections or expand the arbitration vocabulary.
+        var result = ["piece_count": ["none", "one", "two", "three_plus", "unknown"]]
+        guard count(flash) == 1 else { return result }
         if let proposed = category(flash), !draft.protects(.category),
            proposed != garment.category || draft.betaReviewFields.contains(.category) {
             result["category"] = choices(garment.category == .unknown ? "" : garment.category.rawValue, proposed.rawValue)
@@ -158,12 +159,13 @@ struct WearThisEnhancedProposal: Sendable {
                   let value = answer.value, value != "unknown", allowed[field]?.contains(value) == true else { return nil }
             return value
         }
-        guard let itemCount = count(flash) else { return output }
-        if itemCount > 1 {
-            output.multiple = ["two", "three_plus"].contains(accepted("piece_count") ?? "")
+        if ["two", "three_plus"].contains(accepted("piece_count") ?? "") {
+            output.multiple = true
             return output
         }
-        guard itemCount == 1, let flashCategory = category(flash) else { return output }
+        // Unavailable/uncertain Decision never blocks a sound Flash + local result.
+        // A contradictory zero does not classify an otherwise valid cutout.
+        guard count(flash) == 1, let flashCategory = category(flash) else { return output }
         if let chosen = accepted("category") {
             output.values[.category] = chosen
             output.resolvedCategory = true

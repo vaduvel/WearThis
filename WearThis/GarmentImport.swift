@@ -684,8 +684,9 @@ final class GarmentImportBatch {
             let worker = Task.detached(priority: .utility) {
                 (try? Data(contentsOf: cutout, options: .mappedIfSafe)).flatMap(WearThisEnhancedImport.sanitizedImage)
             }
-            guard let image = await worker.value, !Task.isCancelled,
-                  let flash = await runtime.flash(image), !Task.isCancelled else { return }
+            guard let image = await worker.value, !Task.isCancelled else { return }
+            let flash = await runtime.flash(image)
+            guard !Task.isCancelled, flash?.rateLimited != true else { return }
             // Flash started in parallel with Marqo. A quick cloud response waits
             // outside the import path for the exact local draft to be published.
             for _ in 0..<120 {
