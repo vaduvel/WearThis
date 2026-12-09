@@ -107,18 +107,20 @@ final class SmartImportFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons[review].isEnabled)
         snapshot("Beta Smart Review Light – actionable overview")
         app.buttons[review].tap()
-        let next = app.buttons["import-sequential-next"]
-        XCTAssertTrue(next.waitForExistence(timeout: 8))
-        next.tap()
+        assertSequentialReview(in: app)
         let position = app.staticTexts["import-sequential-position"]
-        XCTAssertTrue(position.label.contains("2"))
+        XCTAssertEqual(position.label, "Poza 1 din 3")
+        app.buttons["import-sequential-next"].tap()
+        XCTAssertEqual(position.label, "Poza 2 din 3")
 
         let category = NSPredicate(format: "label == %@ AND identifier == %@", "Bluze și cămăși", "import-beta-draft")
         let first = app.buttons.matching(category).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 8))
         reveal(first, in: app, above: app.buttons["import-sequential-confirm"])
         first.tap()
-        app.buttons["import-sequential-confirm"].tap()
+        let confirm = app.buttons["import-sequential-confirm"]
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.tap()
         XCTAssertEqual(position.label, "Poza 2 din 2")
         app.buttons["Înapoi la lot"].tap()
         XCTAssertTrue(element("import-batch-saved", in: app).waitForExistence(timeout: 8))
@@ -131,7 +133,8 @@ final class SmartImportFlowTests: XCTestCase {
         XCTAssertTrue(element("import-batch-saved", in: app).label.contains("1"))
         snapshot("Beta Smart Review Dark – resumed partial batch")
         app.buttons[review].tap()
-        XCTAssertTrue(app.staticTexts["import-sequential-position"].waitForExistence(timeout: 8))
+        assertSequentialReview(in: app)
+        XCTAssertEqual(app.staticTexts["import-sequential-position"].label, "Poza 1 din 2")
         for _ in 0..<2 {
             let option = app.buttons.matching(category).firstMatch
             XCTAssertTrue(option.waitForExistence(timeout: 8))
@@ -142,7 +145,22 @@ final class SmartImportFlowTests: XCTestCase {
         let summary = element("import-batch-final-summary", in: app)
         XCTAssertTrue(summary.waitForExistence(timeout: 10))
         XCTAssertTrue(summary.label.contains("3 salvate"))
+        XCTAssertTrue(summary.label.contains("0 rămase"))
         snapshot("Beta Smart Review Dark – final import counts")
+    }
+
+    @MainActor private func assertSequentialReview(in app: XCUIApplication) {
+        XCTAssertTrue(app.navigationBars["Verifică piesa"].waitForExistence(timeout: 8),
+                      "The review CTA must not present the edit-only sheet.")
+        XCTAssertFalse(app.navigationBars["Editează piesa"].exists)
+        let skip = app.buttons["import-sequential-next"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 8))
+        XCTAssertEqual(skip.label, "Verific mai târziu")
+        XCTAssertTrue(skip.isEnabled)
+        let confirm = app.buttons["import-sequential-confirm"]
+        XCTAssertTrue(confirm.exists)
+        XCTAssertEqual(confirm.label, "Confirmă și adaugă")
+        XCTAssertFalse(app.buttons["import-entry-return-to-batch"].exists)
     }
 
     private enum Field: String {

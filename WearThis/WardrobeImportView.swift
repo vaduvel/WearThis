@@ -14,8 +14,19 @@ struct WardrobeImportView: View {
     @State private var category: GarmentCategory?
     @State private var seasons: Set<WearSeason>?
     @State private var photos: [PhotosPickerItem] = []
-    @State private var editing: GarmentImportEntry?
-    @State private var reviewingBetaBatch = false
+    // Present the selected entry and its mode atomically. Reading a separate
+    // @State mode from the sheet closure can capture the previous presentation.
+    private struct EntryPresentation: Identifiable {
+        enum Mode {
+            case edit
+            case sequentialReview
+        }
+
+        let id: UUID
+        let mode: Mode
+    }
+
+    @State private var entryPresentation: EntryPresentation?
     @State private var takingPhoto = false
     @State private var confirmClose = false
     @State private var showingBatchSummary = false
@@ -123,11 +134,15 @@ struct WardrobeImportView: View {
                 }
                 .ignoresSafeArea()
             }
-            .sheet(item: $editing) { entry in
+            .sheet(item: $entryPresentation) { presentation in
                 if betaImport {
-                    BetaBatchReviewSheet(batch: batch, startingID: entry.id, reviewRemaining: reviewingBetaBatch)
+                    BetaBatchReviewSheet(
+                        batch: batch,
+                        startingID: presentation.id,
+                        reviewRemaining: presentation.mode == .sequentialReview
+                    )
                 } else {
-                    SmartImportEntrySheet(batch: batch, id: entry.id)
+                    SmartImportEntrySheet(batch: batch, id: presentation.id)
                 }
             }
             .onAppear {
@@ -328,8 +343,10 @@ struct WardrobeImportView: View {
                     if selectingRows {
                         if marked.remove(entry.id) == nil { marked.insert(entry.id) }
                     } else {
-                        reviewingBetaBatch = !batch.reviewReasons(entry).isEmpty
-                        editing = entry
+                        entryPresentation = EntryPresentation(
+                            id: entry.id,
+                            mode: batch.reviewReasons(entry).isEmpty ? .edit : .sequentialReview
+                        )
                     }
                 } label: {
                     entryTile(entry)
@@ -381,7 +398,7 @@ struct WardrobeImportView: View {
                         if selectingRows {
                             if marked.remove(entry.id) == nil { marked.insert(entry.id) }
                         } else {
-                            editing = entry
+                            entryPresentation = EntryPresentation(id: entry.id, mode: .edit)
                         }
                     } label: {
                         entryTile(entry)
@@ -585,16 +602,14 @@ struct WardrobeImportView: View {
                               let first = batch.entries.first(where: { !batch.reviewReasons($0).isEmpty }) {
                         let count = batch.entries.count(where: { !batch.reviewReasons($0).isEmpty })
                         Button(count == 1 ? "Verifică o piesă" : "Verifică cele \(count) piese") {
-                            reviewingBetaBatch = true
-                            editing = first
+                            entryPresentation = EntryPresentation(id: first.id, mode: .sequentialReview)
                         }
                         .buttonStyle(WearButton(editorial: true))
                         .accessibilityIdentifier("import-batch-primary-review")
                     } else if betaImport && batch.isBatchSession && !batch.isWorking && !selectingRows,
                               batch.readyCount == 0, let failed = batch.entries.first(where: \.failed) {
                         Button("Rezolvă fotografiile nereușite") {
-                            reviewingBetaBatch = false
-                            editing = failed
+                            entryPresentation = EntryPresentation(id: failed.id, mode: .edit)
                         }
                         .buttonStyle(WearButton(editorial: true))
                         .accessibilityIdentifier("import-batch-primary-recover")
@@ -812,7 +827,7 @@ private struct BetaBatchReviewSheet: View {
                     } else {
                         Button("Înapoi la lot") { dismiss() }
                             .buttonStyle(WearButton(editorial: true))
-                            .accessibilityIdentifier("import-sequential-next")
+                            .accessibilityIdentifier("import-entry-return-to-batch")
                     }
                 }
                 .padding(.horizontal, WearStyle.gutter)
