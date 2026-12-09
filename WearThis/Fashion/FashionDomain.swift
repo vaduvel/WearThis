@@ -454,6 +454,10 @@ extension Garment {
     var fashionRole: FashionRole { fashionRole(subtype: fashionSubtype) }
 
     func fashionRole(subtype: FashionSubtype?) -> FashionRole {
+        PFIETaxonomyBridge.primary(self, legacy: legacyFashionRole(subtype: subtype))
+    }
+
+    private func legacyFashionRole(subtype: FashionSubtype?) -> FashionRole {
         if let subtype {
             if subtype == .cardigan && category.outfitCategory == .top && fashionAttributes?.subtype == nil { return .top }
             return subtype.definition.role
@@ -505,5 +509,85 @@ struct SeasonalReplacementChoices {
         }
         suitable = candidates.filter { $0.wearableSeasons.contains(season) }
         otherSeason = candidates.filter { !$0.wearableSeasons.contains(season) }
+    }
+}
+
+/// Boundary from canonical Wardrobe vocabulary into PFIE. The canonical ID is
+/// not inferred from freeform names here and never changes the legacy subtype.
+enum PFIETaxonomyBridge {
+    private static let ordinary: [String: FashionRole] = [
+        "primary_top": .top, "lower_body": .bottom, "one_piece": .onePiece,
+        "footwear": .footwear, "mid_layer": .midLayer, "structured_mid_layer": .midLayer,
+        "outerwear": .outerwear, "functional_accessory": .accessory, "decorative_accessory": .accessory
+    ]
+
+    private static func roleIDs(_ item: Garment) -> [String] {
+        guard let id = item.resolvedOntology?.typeID,
+              let registry = CanonicalGarmentTaxonomy.shared else { return [] }
+        return registry.roles(for: id).map(\.rawValue)
+    }
+
+    private static func isVerified(_ evidence: OntologyAttributeEvidence) -> Bool {
+        evidence.source == .userConfirmed || evidence.source == .measured
+    }
+
+    static func fact(_ key: String, on item: Garment) -> OntologyAttributeEvidence? {
+        // Legacy migration does not make a visual hypothesis a verified fact.
+        guard let e = item.ontology?.attributes[key], isVerified(e),
+              let typeID = item.resolvedOntology?.typeID else { return nil }
+        return CanonicalGarmentTaxonomy.shared?.validatedAttribute(id: key, evidence: e, for: typeID)
+    }
+
+    static func excludedFromOrdinaryOutfits(_ item: Garment) -> Bool {
+        // A stored specialist/reference identity protects against accidental exposure;
+        // it does not depend on source quality or a guessed old category.
+        roleIDs(item).contains(where: { $0 == "restricted" || $0 == "reference_only" })
+    }
+
+    static func primary(_ item: Garment, legacy: FashionRole) -> FashionRole {
+        guard item.ontology?.typeID != nil else { return legacy }
+        if excludedFromOrdinaryOutfits(item) { return .unknown }
+        // Never reinterpret migrated or suggested legacy identities. A newer
+        // explicitly confirmed identity can supply the primary role when old
+        // metadata has no valid explicit subtype.
+        guard item.fashionAttributes?.subtype == nil,
+              let source = item.ontology?.typeSource,
+              source == .userConfirmed || source == .measured
+        else { return legacy }
+        return roleIDs(item).compactMap { ordinary[$0] }.first ?? legacy
+    }
+
+    static func layerInput(_ piece: FashionPiece) -> PFIETaxonomyLayerPlanner.Item {
+        let item = piece.garment
+        guard !excludedFromOrdinaryOutfits(item) else {
+            return .init(id: item.id, roles: [], cannotFitUnderlyingLayer: false)
+        }
+        let role = piece.role
+        // The ordinary result may use a manually set legacy role. Preserve it;
+        // allow a second role only when the relevant construction is explicit.
+        var roles: [FashionRole] = role == .unknown ? [] : [role]
+        let opening = fact("opening", on: item)?.value
+        let closure = fact("closure", on: item)?.value
+        let layering = fact("layering_capacity", on: item)?.value
+        let front = opening == .choice("front")
+        let canProposeOpen = front && (closure.map { [.choice("buttons"), .choice("zip"), .choice("open"), .choice("snap")].contains($0) } ?? false)
+        let hasCapacity: Bool
+        if case let .level(n)? = layering { hasCapacity = (1...3).contains(n) } else { hasCapacity = false }
+
+        for candidate in roleIDs(item).compactMap({ ordinary[$0] }) where !roles.contains(candidate) {
+            switch candidate {
+            case .top:
+                // A cardigan doesn't become a stand-alone top just because the
+                // front can be zipped. Require known front + coverage.
+                if front && closure == .choice("buttons"),
+                   case let .level(level)? = fact("coverage", on: item)?.value,
+                   (2...3).contains(level) { roles.append(candidate) }
+            case .midLayer, .outerwear:
+                if hasCapacity || canProposeOpen { roles.append(candidate) }
+            default:
+                break
+            }
+        }
+        return .init(id: item.id, roles: roles, cannotFitUnderlyingLayer: layering == .level(0))
     }
 }

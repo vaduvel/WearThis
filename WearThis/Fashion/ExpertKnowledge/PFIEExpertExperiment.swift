@@ -28,6 +28,7 @@ struct ExpertOutfitShadow: Equatable, Sendable {
     var diagnostics: [ExpertDiagnostic] = []
     var allowedActions: [String] = []
     var measuredPalette: ExpertPaletteObservation?
+    var layeringPlan: PFIETaxonomyLayerPlanner.Plan?
 }
 
 struct PFIEExpertShadow: Equatable, Sendable {
@@ -92,6 +93,9 @@ struct PFIEExpertExperiment {
                                         matchedRecipeIDs: (baseline?.matchedRecipeIDs ?? []) + research)
             out.measuredPalette = ExpertColorEvidence.describe(items, profiles: profiles)
             if mode == .criticRefinerShadow {
+                if items.contains(where: { $0.garment.ontology != nil }) {
+                    out.layeringPlan = PFIETaxonomyLayerPlanner.plan(items.map(PFIETaxonomyBridge.layerInput))
+                }
                 out.diagnostics = diagnostics(items, request: request)
                 let facts = ExpertFeatureAdapter.evidence(items, request: request)
                 out.allowedActions = Array(Set(items.flatMap { item in

@@ -210,6 +210,35 @@ enum ExpertFeatureAdapter {
         if let warmth = detail?.warmth, (0...3).contains(warmth) { result["warmth"] = warmth }
         if let rain = detail?.rainSuitable { result["rainSuitable"] = rain }
         if let formality = detail?.formality { result["formality"] = (5 * formality.value).rounded() }
+
+        // Separate canonical identity and strictly verified enrichment from old
+        // recipe subtype keys. No need to conflate construction with fit/fiber.
+        if let ontology = piece.garment.ontology, let source = ontology.typeSource,
+           source == .userConfirmed || source == .measured, let id = ontology.typeID {
+            result["canonicalType"] = id
+        }
+        let garment = piece.garment
+        func verifiedChoice(_ key: String, matching valid: Set<String>) -> String? {
+            guard case let .choice(value)? = PFIETaxonomyBridge.fact(key, on: garment)?.value,
+                  valid.contains(value) else { return nil }
+            return value
+        }
+        func reconcile(_ key: String, _ new: String?) {
+            guard let new else { return }
+            if let old = result[key] as? String, old != new {
+                result.removeValue(forKey: key)
+            } else {
+                result[key] = new
+            }
+        }
+        reconcile("pattern", verifiedChoice("pattern", matching: Set(FashionPattern.allCases.map(\.rawValue))))
+        reconcile("silhouette", verifiedChoice("silhouette", matching: Set(FashionSilhouette.allCases.map(\.rawValue))))
+        reconcile("length", verifiedChoice("length", matching: Set(FashionLength.allCases.map(\.rawValue))))
+        if case let .level(level)? = PFIETaxonomyBridge.fact("warmth", on: garment)?.value,
+           (0...3).contains(level) {
+            if let old = result["warmth"] as? Int, old != level { result.removeValue(forKey: "warmth") }
+            else { result["warmth"] = level }
+        }
         return result
     }
 
@@ -236,6 +265,16 @@ enum ExpertFeatureAdapter {
         let outer = pieces.first { $0.role == .outerwear }
         if outer == nil { f.record("rain_protection_verified", .boolean(false)) }
         if let known = outer?.garment.fashionAttributes?.rainSuitable { f.record("rain_protection_verified", .boolean(known)) }
+        // Only the endpoints are definitive. A windbreaker or model guess is
+        // not verified rain protection.
+        if let outer, case let .level(level)? = PFIETaxonomyBridge.fact("rain_protection", on: outer.garment)?.value {
+            if level == 0 { f.record("rain_protection_verified", .boolean(false)) }
+            if level == 3 { f.record("rain_protection_verified", .boolean(true)) }
+        }
+        if pieces.contains(where: { $0.garment.ontology != nil }),
+           PFIETaxonomyLayerPlanner.plan(pieces.map(PFIETaxonomyBridge.layerInput))?.evidence == .verifiedConflict {
+            f.record("layer_fit_conflict_verified", .boolean(true))
+        }
 
         for role in [FashionRole.top, .bottom] {
             guard let piece = pieces.first(where: { $0.role == role }) else { continue }

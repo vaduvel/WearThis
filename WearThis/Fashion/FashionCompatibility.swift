@@ -135,3 +135,71 @@ enum FashionCompatibility {
         }
     }
 }
+
+/// Bounded, deterministic role assignment for the expert shadow. A feasible
+/// assignment is a styling hypothesis; it does not certify fit on a wearer.
+enum PFIETaxonomyLayerPlanner {
+    enum Evidence: String, Equatable, Sendable {
+        case unverifiedClearance, verifiedConflict
+    }
+
+    struct Item: Equatable, Sendable {
+        let id: UUID
+        let roles: [FashionRole]
+        let cannotFitUnderlyingLayer: Bool
+    }
+
+    struct Placement: Equatable, Sendable {
+        let garmentID: UUID
+        let role: FashionRole
+    }
+
+    struct Plan: Equatable, Sendable {
+        let placements: [Placement]
+        let evidence: Evidence
+    }
+
+    static func plan(_ items: [Item]) -> Plan? {
+        // PFIE has four upper-body positions in all, and no more than six
+        // pieces overall. Cap work even if corrupted data supplies more.
+        guard (2...6).contains(items.count), Set(items.map(\.id)).count == items.count,
+              items.allSatisfy({ !$0.roles.isEmpty && $0.roles.count <= 3 })
+        else { return nil }
+
+        let roles = items.map { item in item.roles.reduce(into: [FashionRole]()) {
+            if $1 != .unknown, !$0.contains($1) { $0.append($1) }
+        } }
+        var assigned: [FashionRole] = []
+        var counts: [FashionRole: Int] = [:]
+        var firstConflict: Plan?
+        func visit(_ index: Int) -> Plan? {
+            if index == items.count {
+                let set = Set(assigned)
+                guard FashionTemplate.bases.contains(where: { Set($0).isSubset(of: set) }),
+                      !(set.contains(.onePiece) && (set.contains(.top) || set.contains(.bottom))) else { return nil }
+                let levels: [FashionRole: Int] = [.onePiece: 0, .top: 0, .midLayer: 1, .outerwear: 2]
+                let positions = zip(items, assigned).compactMap { item, role in levels[role].map { (item, $0) } }
+                let conflict = positions.contains { item, level in
+                    item.cannotFitUnderlyingLayer && positions.contains { $0.1 < level }
+                }
+                let result = Plan(placements: zip(items, assigned).map { Placement(garmentID: $0.0.id, role: $0.1) },
+                                  evidence: conflict ? .verifiedConflict : .unverifiedClearance)
+                if conflict {
+                    if firstConflict == nil { firstConflict = result }
+                    return nil
+                }
+                return result
+            }
+            for role in roles[index] where (counts[role] ?? 0) < (role == .accessory ? 2 : 1) {
+                counts[role, default: 0] += 1
+                assigned.append(role)
+                if let result = visit(index + 1) { return result }
+                assigned.removeLast()
+                counts[role, default: 0] -= 1
+            }
+            return nil
+        }
+        let feasible = visit(0)
+        return feasible ?? firstConflict
+    }
+}
