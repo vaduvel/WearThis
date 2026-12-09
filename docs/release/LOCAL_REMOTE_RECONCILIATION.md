@@ -22,3 +22,8 @@ New isolated branch: `codex/wearthis-1-0-personal-release`. Existing repository 
 
 ## Reproducible staging
 The 11 existing Beta asset files were copied from the verified local staging store into the new checkout's ignored staging directory, then verified with the committed SHA/size lock. No binary or credential is needed in Git. A new clone without the locally staged assets is expected to fail closed. Keep originals and the experimental expanded prototype bank separate; ordinary boot uses original Marqo FP16 and Semantic Color.
+
+## Phase 1 baseline verification
+- Exact checkpoint built and tested from detached `b52d1a8143b757146946e9d0aa831dc03840f103`, iPhone 13 Pro simulator, BetaDebug. Focused on the app's complete unit/host integration target, not UI-only acceptance: result summary 189 passed, 0 failed, 0 skipped. The exact Core ML smoke and 24-image hosted native Marqo batch both executed and passed.
+- A comparison run with model files but no compiled native decode shim failed two hosted Marqo tests, as intended. The correct rerun reused the previous approved simulator shim byte-for-byte, checked its public header against the unchanged source and rechecked the 11 locked assets. The new source branch contains no compiled shim or model payload.
+- Experimental feature changes following this checkpoint require their own tests. The device was not updated in Phase 1. The published baseline is on the isolated private branch; the remote main ref was verified unchanged.
