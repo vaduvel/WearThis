@@ -298,29 +298,23 @@ struct WardrobeImportView: View {
                     .frame(minHeight: 44)
             }
             batchActions
-            if !attention.isEmpty {
-                Label("\(attention.count) fotografii de verificat", systemImage: "exclamationmark.circle")
-                    .font(WearStyle.editorialTitle)
-                    .accessibilityAddTraits(.isHeader)
+            if !batch.isWorking, !attention.isEmpty || !failed.isEmpty {
+                let pending = attention.count(where: { !batch.reviewReasons($0).isEmpty })
+                Text(batchStatusSummary(ready: ready.count, pending: pending, failed: failed.count))
+                    .font(.subheadline)
+                    .foregroundStyle(WearStyle.editorialSecondary)
                     .accessibilityIdentifier("import-batch-needs-review")
-                betaRows(attention)
             }
-            if !failed.isEmpty {
-                Label("\(failed.count) fotografii nereușite", systemImage: "exclamationmark.triangle")
-                    .font(WearStyle.editorialTitle)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("import-batch-failed")
-                betaRows(failed)
-            }
-            if !ready.isEmpty {
-                Label("\(ready.count) piese gata de adăugat", systemImage: "checkmark.circle")
-                    .font(WearStyle.editorialTitle)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("import-batch-ready")
-                betaRows(ready)
-            }
+            betaRows(batch.entries)
             if !batch.isWorking && batch.entries.count < GarmentImportBatch.maximumPhotos { sourceButtons }
         }
+    }
+
+    private func batchStatusSummary(ready: Int, pending: Int, failed: Int) -> String {
+        var parts = ["\(ready) gata de adăugat"]
+        if pending > 0 { parts.append("\(pending) de verificat") }
+        if failed > 0 { parts.append("\(failed) nereușite") }
+        return parts.joined(separator: " · ")
     }
 
     private func betaRows(_ entries: [GarmentImportEntry]) -> some View {
@@ -331,7 +325,7 @@ struct WardrobeImportView: View {
                     if selectingRows {
                         if marked.remove(entry.id) == nil { marked.insert(entry.id) }
                     } else {
-                        reviewingBetaBatch = false
+                        reviewingBetaBatch = !batch.reviewReasons(entry).isEmpty
                         editing = entry
                     }
                 } label: {
@@ -451,8 +445,18 @@ struct WardrobeImportView: View {
                 Text(entry.draft.garment.title)
                     .font(WearStyle.editorialTitle)
                     .foregroundStyle(WearStyle.editorialInk)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 if betaImport {
+                    if entry.photo != nil {
+                        let garment = entry.draft.garment
+                        Text(garment.category == .unknown ? "Categorie de ales" : garment.category.title)
+                            .font(.caption)
+                        if !FashionSubtype.importOptions(for: garment.category).isEmpty {
+                            Text(garment.fashionAttributes?.subtype?.definition.title ?? "Tip necompletat")
+                                .font(.caption)
+                        }
+                        Text(garment.color == .other ? "Culoare necompletată" : garment.color.title)
+                            .font(.caption)
+                    }
                     let reasons = reviewLabels(entry)
                     if reasons.isEmpty {
                         Text(status(entry)).font(.caption).foregroundStyle(WearStyle.editorialSecondary)
@@ -480,10 +484,12 @@ struct WardrobeImportView: View {
         let garment = entry.draft.garment
         return batch.reviewReasons(entry).map { reason in
             switch reason {
-            case .category: garment.category == .unknown ? "Lipsește categoria" : "Verifică categoria"
-            case .primaryColor: garment.color == .other ? "Lipsește culoarea" : "Culoare nesigură"
-            case .subtype: garment.fashionAttributes?.subtype == nil ? "Tip necompletat" : "Verifică tipul"
-            case .duplicate: reason.label
+            case .category:
+                if garment.category == .unknown { return "Lipsește categoria" }
+                return "Categorie incertă"
+            case .primaryColor: return garment.color == .other ? "Lipsește culoarea" : "Culoare nesigură"
+            case .subtype: return garment.fashionAttributes?.subtype == nil ? "Tip necompletat" : "Verifică tipul"
+            case .duplicate: return reason.label
             }
         }
     }
@@ -568,18 +574,18 @@ struct WardrobeImportView: View {
                             .foregroundStyle(WearStyle.editorialSecondary)
                     }
                     if betaImport && batch.isBatchSession && !batch.isWorking && !selectingRows,
-                       let first = batch.entries.first(where: { !$0.failed && $0.photo != nil && !batch.reviewReasons($0).isEmpty }) {
-                        let count = batch.entries.count(where: { !$0.failed && $0.photo != nil && !batch.reviewReasons($0).isEmpty })
-                        if batch.readyCount > 0 {
-                            Button(confirmTitle, action: save)
-                                .buttonStyle(WearButton(editorial: true))
-                                .accessibilityIdentifier("import-confirm")
-                        }
+                       batch.readyCount > 0 {
+                        Button(confirmTitle, action: save)
+                            .buttonStyle(WearButton(editorial: true))
+                            .accessibilityIdentifier("import-confirm")
+                    } else if betaImport && batch.isBatchSession && !batch.isWorking && !selectingRows,
+                              let first = batch.entries.first(where: { !batch.reviewReasons($0).isEmpty }) {
+                        let count = batch.entries.count(where: { !batch.reviewReasons($0).isEmpty })
                         Button(count == 1 ? "Verifică o piesă" : "Verifică cele \(count) piese") {
                             reviewingBetaBatch = true
                             editing = first
                         }
-                        .buttonStyle(WearButton(primary: batch.readyCount == 0, editorial: true))
+                        .buttonStyle(WearButton(editorial: true))
                         .accessibilityIdentifier("import-batch-primary-review")
                     } else if betaImport && batch.isBatchSession && !batch.isWorking && !selectingRows,
                               batch.readyCount == 0, let failed = batch.entries.first(where: \.failed) {
@@ -738,18 +744,19 @@ struct SmartImportPreview: View {
 
 private struct BetaBatchReviewSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(WardrobeStore.self) private var store
     let batch: GarmentImportBatch
     let reviewRemaining: Bool
     @State private var currentID: UUID
+    @State private var initialReasons: [GarmentImportReviewReason]
+    @State private var showAll = false
+    @State private var saveError: String?
 
     init(batch: GarmentImportBatch, startingID: UUID, reviewRemaining: Bool) {
         self.batch = batch
         self.reviewRemaining = reviewRemaining
         self._currentID = State(initialValue: startingID)
-    }
-
-    private var remaining: [GarmentImportEntry] {
-        batch.entries.filter { !$0.failed && $0.photo != nil && !batch.isReady($0) && !batch.reviewReasons($0).isEmpty }
+        self._initialReasons = State(initialValue: batch.entry(startingID).map(batch.reviewReasons) ?? [])
     }
 
     var body: some View {
@@ -761,35 +768,45 @@ private struct BetaBatchReviewSheet: View {
                         .accessibilityIdentifier("import-sequential-position")
                         .padding(.top, 8)
                 }
-                SmartImportEntryReview(batch: batch, id: currentID, focusedBatchReview: reviewRemaining) {
-                    let removed = currentID
-                    batch.remove(removed)
-                    if reviewRemaining { advance() } else { dismiss() }
+                SmartImportEntryReview(batch: batch, id: currentID,
+                                       focusedBatchReview: reviewRemaining && !showAll,
+                                       initialFocus: initialReasons) {
+                    let later = laterIDs
+                    batch.remove(currentID)
+                    advance(in: later)
                 }
                 .id(currentID)
                 .padding(WearStyle.gutter)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(WearStyle.editorialCanvas.ignoresSafeArea())
-            .navigationTitle("Verifică piesa")
+            .navigationTitle(reviewRemaining ? "Verifică piesa" : "Editează piesa")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(WearStyle.editorialCanvas, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Înapoi la lot") { dismiss() } }
+                if reviewRemaining {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(showAll ? "Doar de verificat" : "Toate detaliile") { showAll.toggle() }
+                    }
+                }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 4) {
                     if reviewRemaining, let entry = batch.entry(currentID) {
-                        Button("Confirmă și continuă") {
-                            if batch.completeReview(currentID) { advance() }
+                        if let saveError {
+                            Text(saveError).font(.footnote).foregroundStyle(WearStyle.editorialSecondary)
                         }
-                        .buttonStyle(WearButton(editorial: true))
-                        .accessibilityIdentifier("import-sequential-confirm")
-                        .disabled(batch.isWorking || entry.category == .unknown || (batch.isDuplicate(entry) && !entry.allowDuplicate))
-                        Button("Verific mai târziu", action: advance)
+                        Button("Confirmă și adaugă", action: save)
+                            .buttonStyle(WearButton(editorial: true))
+                            .accessibilityIdentifier("import-sequential-confirm")
+                            .disabled(!batch.canSaveAfterReview(entry))
+                        Button("Verific mai târziu") { advance(in: laterIDs) }
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("import-sequential-next")
                     } else {
-                        Button("Înapoi la lot", action: advance)
+                        Button("Înapoi la lot") { dismiss() }
                             .buttonStyle(WearButton(editorial: true))
                             .accessibilityIdentifier("import-sequential-next")
                     }
@@ -801,13 +818,35 @@ private struct BetaBatchReviewSheet: View {
         }
     }
 
-    private func advance() {
-        guard reviewRemaining else { dismiss(); return }
-        let ordered = batch.entries.map(\.id)
-        let next = if let index = ordered.firstIndex(of: currentID) {
-            remaining.first { (ordered.firstIndex(of: $0.id) ?? -1) > index }
-        } else { remaining.first }
-        if let next { currentID = next.id } else { dismiss() }
+    private var laterIDs: [UUID] {
+        let ids = batch.entries.map(\.id)
+        guard let current = ids.firstIndex(of: currentID) else { return [] }
+        return Array(ids.dropFirst(current + 1))
+    }
+
+    private func save() {
+        let later = laterIDs
+        do {
+            let count = try batch.saveReviewed(currentID, to: store)
+            guard count > 0 || batch.entry(currentID) == nil else {
+                saveError = "Verifică detaliile sau posibilul duplicat."
+                return
+            }
+            AccessibilityNotification.Announcement("Piesa a fost adăugată în dulap.").post()
+            advance(in: later)
+        } catch {
+            saveError = "Piesa nu s-a putut salva. Modificările sunt păstrate. Încearcă din nou."
+        }
+    }
+
+    private func advance(in later: [UUID]) {
+        guard reviewRemaining,
+              let next = later.lazy.compactMap({ self.batch.entry($0) }).first(where: { !self.batch.reviewReasons($0).isEmpty })
+        else { dismiss(); return }
+        currentID = next.id
+        initialReasons = batch.reviewReasons(next)
+        showAll = false
+        saveError = nil
     }
 }
 
@@ -876,6 +915,7 @@ private struct SmartImportEntryReview: View {
     let batch: GarmentImportBatch
     let id: UUID
     var focusedBatchReview = false
+    var initialFocus: [GarmentImportReviewReason] = []
     let remove: () -> Void
     @State private var replacement: PhotosPickerItem?
     @State private var takingPhoto = false
@@ -1026,16 +1066,18 @@ private struct SmartImportEntryReview: View {
         let assessment = entry.draft.assessment
         let categories = orderedChoices(assessment?.betaCategoryAlternatives ?? [], available: GarmentCategory.importCategories)
         let subtypes = orderedChoices(assessment?.betaSubtypeAlternatives(for: garment.category) ?? [], available: allSubtypes)
-        let colors = orderedChoices(assessment?.betaRawColorAlternatives ?? [], available: GarmentColor.allCases)
+        let colors = orderedChoices(assessment?.betaRawColorAlternatives ?? [],
+                                    available: GarmentColor.allCases.filter { !focusedBatchReview || $0 != .other })
+        let focus = Set(reasons + initialFocus)
         return SmartImportCard {
             Text("Verifică piesa")
                 .font(WearStyle.editorialTitle)
                 .accessibilityAddTraits(.isHeader)
-            if !focusedBatchReview || reasons.contains(.category) {
+            if !focusedBatchReview || focus.contains(.category) {
                 betaDraftField(.category, garment: garment, needsReview: review.contains(.category),
                                choices: categories.map { (Optional($0.rawValue), $0.title) })
             }
-            if !focusedBatchReview || reasons.contains(.primaryColor) {
+            if !focusedBatchReview || focus.contains(.primaryColor) {
                 betaDraftField(.color, garment: garment, needsReview: review.contains(.color),
                                choices: colors.map { (Optional($0.rawValue), $0 == .other ? "Necunoscută" : $0.title) })
             }
@@ -1044,16 +1086,10 @@ private struct SmartImportEntryReview: View {
                                choices: [(nil, "Necunoscut")] + subtypes.map { (Optional($0.rawValue), $0.definition.title) })
             }
             Text(focusedBatchReview
-                 ? "Corectează doar ce e necesar. Culoarea și tipul pot rămâne necompletate."
+                 ? "Confirmă valorile afișate ca să adaugi piesa. Restul detaliilor se păstrează."
                  : "Poți edita acum. Adaugă în dulap salvează valorile afișate.")
                 .font(.footnote)
                 .foregroundStyle(WearStyle.editorialSecondary)
-            if !focusedBatchReview, batch.isBatchSession, garment.category != .unknown, !reasons.isEmpty {
-                Button("Am verificat piesa") { _ = batch.completeReview(id) }
-                    .frame(minHeight: 44, alignment: .leading)
-                    .accessibilityIdentifier("import-beta-mark-reviewed")
-                    .disabled(batch.isWorking)
-            }
         }
         .accessibilityIdentifier("import-beta-draft")
     }
@@ -1150,7 +1186,11 @@ private struct SmartImportEntryReview: View {
         if field == .color, let choice = value.flatMap(GarmentColor.init(rawValue:)) {
             garment.fashionAttributes?.secondaryColors?.remove(choice)
         }
-        draft.edit(garment)
+        if batch.isBatchSession {
+            draft.editDuringBatchReview(garment, field: field)
+        } else {
+            draft.edit(garment)
+        }
         batch.setDraft(draft, for: id)
     }
 

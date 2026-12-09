@@ -119,9 +119,8 @@ final class SmartImportFlowTests: XCTestCase {
         reveal(first, in: app, above: app.buttons["import-sequential-confirm"])
         first.tap()
         app.buttons["import-sequential-confirm"].tap()
-        XCTAssertTrue(position.label.contains("3"))
+        XCTAssertEqual(position.label, "Poza 2 din 2")
         app.buttons["Înapoi la lot"].tap()
-        app.buttons["import-confirm"].tap()
         XCTAssertTrue(element("import-batch-saved", in: app).waitForExistence(timeout: 8))
         app.terminate()
 
@@ -140,7 +139,6 @@ final class SmartImportFlowTests: XCTestCase {
             option.tap()
             app.buttons["import-sequential-confirm"].tap()
         }
-        app.buttons["import-confirm"].tap()
         let summary = element("import-batch-final-summary", in: app)
         XCTAssertTrue(summary.waitForExistence(timeout: 10))
         XCTAssertTrue(summary.label.contains("3 salvate"))

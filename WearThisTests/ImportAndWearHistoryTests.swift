@@ -238,6 +238,33 @@ struct ImportAndWearHistoryTests {
     }
 
     @MainActor
+    @Test func smartReviewCommitsOnlyTheSelectedGarmentAndProtectsUnresolvedDrafts() async throws {
+        let folder = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let drafts = folder.appending(path: "pending")
+        let wardrobe = WardrobeStore(directory: folder.appending(path: "wardrobe"))
+        let batch = GarmentImportBatch(requiresDuplicateReview: true, persistent: true, draftDirectory: drafts)
+        let blue = try makePhoto(.blue)
+        let brown = try makePhoto(.brown)
+        let green = try makePhoto(.green)
+        await batch.add([.init { blue }, .init { brown }, .init { green }])
+        let ids = batch.entries.map(\.id)
+        batch.setCategory(.shirts, for: ids[0])
+        batch.setCategory(.trousers, for: ids[1])
+        #expect(try batch.saveReviewed(ids[2], to: wardrobe) == 0)
+        #expect(try batch.saveReviewed(ids[1], to: wardrobe) == 1)
+        #expect(batch.entries.map(\.id) == [ids[0], ids[2]])
+        #expect(wardrobe.garments.map(\.id) == [ids[1]])
+        #expect(try batch.saveReviewed(ids[1], to: wardrobe) == 0)
+        let resumed = GarmentImportBatch(requiresDuplicateReview: true, persistent: true, draftDirectory: drafts)
+        #expect(resumed.savedCount == 1)
+        #expect(resumed.entries.map(\.id) == [ids[0], ids[2]])
+        #expect(try resumed.save(to: wardrobe) == 1)
+        #expect(resumed.entries.map(\.id) == [ids[2]])
+        #expect(Set(wardrobe.garments.map(\.id)) == Set(ids.prefix(2)))
+    }
+
+    @MainActor
     @Test func smartReviewReconcilesACommittedWardrobeWriteBeforeTheReceipt() async throws {
         let folder = temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

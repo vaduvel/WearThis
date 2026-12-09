@@ -198,6 +198,29 @@ struct GarmentAttributeDraft: Codable, Sendable {
         }
     }
 
+    /// Recompute alternative suggestions after a focused edit, without letting that
+    /// edit implicitly replace any other compatible garment attribute.
+    mutating func editDuringBatchReview(_ updated: Garment, field: GarmentAttribute) {
+        let prior = garment
+        guard prior != updated else { return }
+        edit(updated)
+        let category = garment.category
+        for other in GarmentAttribute.allCases where other != field {
+            if field == .color && other == .secondaryColors { continue }
+            if field == .category && other == .subtype,
+               let priorSubtype = prior.fashionAttributes?.subtype,
+               !FashionSubtype.importOptions(for: category).contains(priorSubtype) {
+                garment.setAttribute(.subtype, value: nil)
+                garment.attributeProvenance?.removeValue(forKey: .subtype)
+                continue
+            }
+            if garment.attributeValue(other) != prior.attributeValue(other) {
+                garment.setAttribute(other, value: prior.attributeValue(other))
+            }
+            garment.attributeProvenance?[other] = prior.attributeProvenance?[other]
+        }
+    }
+
     // The accepted-mask policy already validated identity, provenance and field selection.
     mutating func acceptRefinedColorResult(_ result: Garment) {
         garment = result

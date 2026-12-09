@@ -575,10 +575,33 @@ final class GarmentImportBatch {
     }
 
     func save(to store: WardrobeStore) throws -> Int {
+        try commit(to: store, reviewedID: nil)
+    }
+
+    /// The explicit review action writes one garment, never the rest of the batch.
+    /// A failed transaction leaves the user's edits and review state available to retry.
+    func saveReviewed(_ id: UUID, to store: WardrobeStore) throws -> Int {
+        try commit(to: store, reviewedID: id)
+    }
+
+    func canSaveAfterReview(_ row: GarmentImportEntry) -> Bool {
+        guard !isWorking, row.image != nil, !row.failed, !row.processing, row.category != .unknown,
+              !requiresDuplicateReview || !isDuplicate(row) || row.allowDuplicate else { return false }
+        return !row.requiredBetaReviewFields.contains(.color)
+    }
+
+    private func commit(to store: WardrobeStore, reviewedID: UUID?) throws -> Int {
         guard !isWorking else { return 0 }
         reconcile(with: store)
         existingDigests = store.smartImportContext.existingDigests
-        let ready = entries.filter(isReady).compactMap { entry -> GarmentFileImport? in
+        let candidates: [GarmentImportEntry]
+        if let reviewedID {
+            guard let row = entry(reviewedID), canSaveAfterReview(row) else { return 0 }
+            candidates = [row]
+        } else {
+            candidates = entries.filter(isReady)
+        }
+        let ready = candidates.compactMap { entry -> GarmentFileImport? in
             guard let photo = entry.photo else { return nil }
             let evidence = entry.draft.assessment?.evidence
                 ?? GarmentVisualEvidence(photoRevision: photo.revision, digest: photo.digest, vector: nil)
