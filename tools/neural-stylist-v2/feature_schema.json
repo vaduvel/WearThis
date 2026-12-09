@@ -1,5 +1,5 @@
 {
-  "version": "wearthis-neural-stylist/features-v2.0.1",
+  "version": "wearthis-neural-stylist/features-v2.0.2",
   "slots": 12,
   "visual_dim": 768,
   "marqo": {
@@ -1085,6 +1085,38 @@
         "neutral",
         "statement",
         "smart_casual"
+      ]
+    },
+    {
+      "key": "style_goals",
+      "kind": "multi",
+      "values": [
+        "defined_silhouette",
+        "relaxed_silhouette",
+        "defined_waist",
+        "clean_lines",
+        "restrained_focal_point",
+        "statement_accent",
+        "open_layers",
+        "color_echo",
+        "warm_palette",
+        "light_palette",
+        "dark_palette",
+        "tonal_palette",
+        "monochrome",
+        "denim_focus",
+        "soft_feminine",
+        "edgy_contrast",
+        "sporty_contrast",
+        "intentional_contrast",
+        "comfort",
+        "practical",
+        "floral_focus",
+        "polished",
+        "simple",
+        "structured_silhouette",
+        "wide_leg_focus",
+        "straight_denim"
       ]
     }
   ],

@@ -33,7 +33,7 @@ ALIASES = {
                         "sporty_chic": "sporty"},
     "season": {"fall": "autumn"},
     "occasion": {"business_meeting": "client_meeting", "office_work": "office",
-                 "family_gathering": "event", "city_break": "travel"},
+                 "family_gathering": "event", "city_break": "travel", "coffee": "casual"},
 }
 LEVELS = {"warmth", "coverage", "breathability", "layering_capacity",
           "wind_protection", "rain_protection", "stretch", "mobility"}
@@ -173,6 +173,13 @@ def normalize_context(raw, fields):
         raw["dress_code"] = "casual"  # coarse alias, original retained in audit
     if raw.get("aesthetic_intent") is None:
         raw["aesthetic_intent"] = raw.get("style_intent")
+    from style_intent import intent_features
+    brief = raw.get("style_intent") or raw.get("aesthetic_intent")
+    aesthetic, goals = intent_features(brief)
+    if aesthetic and key(raw.get("aesthetic_intent")) not in fields["aesthetic_intent"]["values"]:
+        raw["aesthetic_intent"] = aesthetic
+    if raw.get("style_goals") is None and goals:
+        raw["style_goals"] = goals
     prefs = raw.get("preferences", raw.get("personal_preferences"))
     if isinstance(prefs, dict):
         raw["preferences"] = prefs.get("preferred_aesthetics", prefs.get("preferred_styles"))
@@ -199,7 +206,8 @@ def normalize_state(item, fields):
     if item.get("layer_index") is not None:
         raw.setdefault("layer_position", item["layer_index"])
     actions = {
-        "full_tuck": ("tuck", "tucked"), "tucked": ("tuck", "tucked"),
+        "full_tuck": ("tuck", "tucked"), "tucked": ("tuck", "tucked"), "tuck": ("tuck", "tucked"),
+        "untuck": ("tuck", "untucked"),
         "top_tucked": ("tuck", "tucked"), "half_tuck": ("tuck", "half_tucked"),
         "half_tucked": ("tuck", "half_tucked"), "untucked": ("tuck", "untucked"),
         "open_front": ("closure", "open"), "open": ("closure", "open"),

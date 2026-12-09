@@ -1,5 +1,6 @@
 """Generate the shared contract from the checked-in canonical WearThis assets."""
 import json, hashlib
+from style_intent import STYLE_GOALS
 from pathlib import Path
 here=Path(__file__).resolve().parent
 assets=here.parents[1]/'WearThis/Fashion/TaxonomyAssets'
@@ -26,9 +27,10 @@ for a in get('GARMENT_ATTRIBUTE_ONTOLOGY.json')['attributes']:
 items += [num('state.layer_position',0,12),cat('state.closure','open','closed'),cat('state.tuck','tucked','half_tucked','untucked'),flag('state.sleeves_rolled'),flag('state.trouser_cuffs'),flag('state.belted')]
 style=['minimalist','classic','tailored','streetwear','romantic','preppy','sporty','bohemian','neutral','statement','smart_casual']
 context=[cat('occasion','casual','office','smart_casual','event','errands','autumn','mixed','weekend','client_meeting','commute','dinner','gallery_opening','outdoor','travel','ceremony','city_leisure','work','everyday','cold_weather'),cat('season','spring','summer','autumn','winter','all_season'),num('temperature_c',-30,55),cat('exposure','indoor','outdoor','mixed'),flag('rain'),cat('activity','walking','office','commute','errands','travel','dinner','ceremony','activewear','home','shopping','office_work'),cat('dress_code','casual','smart_casual','business_casual','business_formal','business_professional','creative_smart_casual','creative_casual','formal','dressy','creative_cocktail','athletic','cocktail'),cat('aesthetic_intent',*style),multi('preferences',*style),multi('dislikes',*style)]
+context.append(multi('style_goals',*STYLE_GOALS))
 rel=[num('waist_y'),num('hem_y'),num('torso_fraction'),num('ankle_gap'),num('focal_count',0,6),flag('collar_visible'),flag('cuff_visible'),num('top_volume'),num('bottom_volume'),num('shoe_mass'),num('accent_area'),num('accent_repeat_count',0,6),num('texture_contrast_observed'),flag('layer_edges_visible')]
 assets_names=('COLOR_ONTOLOGY_V2.json','GARMENT_TAXONOMY_V2.json','GARMENT_ATTRIBUTE_ONTOLOGY.json','GARMENT_ROLE_MAPPING.json','LEGACY_TAXONOMY_MIGRATION_MAP.json')
-out=dict(version='wearthis-neural-stylist/features-v2.0.1',slots=12,visual_dim=768,
+out=dict(version='wearthis-neural-stylist/features-v2.0.2',slots=12,visual_dim=768,
   marqo=dict(revision='c56244cc94f92419e8369fa71efdaf403b124ce8',coreml_weight_sha256='bb462328dbeaf8d162fb62b7ced120548ada28e2e3ee34269d7e0376280e1d6c',normalization='L2',preproc_contract='pinned_wearthis_fp16_native_224'),
   dimensions=dims,item_fields=items,context_fields=context,relation_fields=rel,
   assets_sha256={s:hashlib.sha256((assets/s).read_bytes()).hexdigest() for s in assets_names})

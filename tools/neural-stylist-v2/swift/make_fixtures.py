@@ -45,7 +45,7 @@ for i in range(12):
                   "context": {"occasion": "smart_casual", "temperature_c": -45, "rain": False, "exposure": "mixed"},
                   "targets": {"overall": 1 if i % 2 else 0}, "split": "technical_fixture"})
 cases.append({"id": "one-piece-and-multi-accessories", "a": [dress, boots, bag, scarf], "b": [dress, boots],
-              "context": {"preferences": ["minimalist", "not-known"], "dislikes": [], "rain": True, "temperature_c": 12.35}})
+              "context": {"preferences": ["minimalist", "not-known"], "dislikes": [], "rain": True, "temperature_c": 12.35, "style_goals": ["defined_waist", "clean_lines"]}})
 cases.append({"id": "absent-vs-explicit-unknown", "a": [{"id": "t1", "role": "top", "attrs": {"neckline": "unknown"}}],
               "b": [{"id": "t2", "role": "top", "attrs": {"neckline": None}}]})
 p = Path(sys.argv[1])

@@ -6,7 +6,7 @@ from pathlib import Path
 from copy import deepcopy
 
 from migrate import attrs, SCHEMA, FIELDS, TYPES, COLORS, pair, vote
-from data_contract import normalize_attrs, normalize_state, normalize_evidence
+from data_contract import normalize_attrs, normalize_state, normalize_evidence, normalize_context
 from library_import import import_library
 from dataset_audit import audit_records
 from corpus_review import review_training
@@ -45,6 +45,18 @@ class DataPipelineTests(unittest.TestCase):
         self.assertEqual(a, {"layer_position": 1, "tuck": "half_tucked", "closure": "open", "belted": False})
         self.assertIsNone(vote("uncertain"))
         self.assertEqual(vote({"preferred":"B"}), 0)
+
+    def test_context_and_legacy_actions(self):
+        a, _ = normalize_context({"style_intent":"defined_tailoring"}, FIELDS)
+        b, _ = normalize_context({"style_intent":"relaxed_tailoring"}, FIELDS)
+        self.assertEqual(a["aesthetic_intent"], b["aesthetic_intent"])
+        self.assertIn("defined_silhouette", a["style_goals"])
+        self.assertIn("relaxed_silhouette", b["style_goals"])
+        self.assertNotEqual(a,b)
+        a, _ = normalize_state({"styling_actions":["tuck"]}, FIELDS)
+        b, _ = normalize_state({"styling_actions":["untuck"]}, FIELDS)
+        self.assertEqual(a["tuck"], "tucked")
+        self.assertEqual(b["tuck"], "untucked")
 
     def test_evidence_requires_source_and_scope(self):
         values = {"waist_y": .4, "top_volume": .8, "preference": 1}

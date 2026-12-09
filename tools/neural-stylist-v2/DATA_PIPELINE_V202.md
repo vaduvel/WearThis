@@ -1,6 +1,6 @@
 # Neural Stylist v2.0.2 data-pipeline correction
 
-Experimental only. The existing model, tensor schema and Swift encoder are unchanged.
+Experimental only. The model architecture and visual encoder are unchanged. The feature schema is now v2.0.2: 26 controlled context style goals were added after a real corpus audit exposed context collisions. The generic Swift encoder accepts the new version. Old v2.0.1 checkpoints must not be used with this schema; retrain and export anew.
 No private images, embeddings, weights or datasets are checked in.
 
 ## Run locally (Codex on Mac)
@@ -88,3 +88,37 @@ Run actual local datasets through migration, verify coverage, inspect conflicts,
 create a larger source-disjoint evaluation cohort, perform baseline/staged training,
 export Core ML and check real-device performance. Existing PFIE runtime remains
 experimental and default-off; no new iOS deployment is included.
+
+## Executed independent host checks (2026-12-09)
+
+Tested against owner-provided W03 Visual Library (57 comparisons, 16 garments)
+and WT04 Synthetic Styling Pilot (60 comparisons, 52 referenced garments).
+Both were imported without Marqo embeddings. This verifies migration and the
+metadata training path, not visual generalization.
+
+- 8/8 data pipeline unit tests passed.
+- 12/12 mechanical dimension traces had nonzero input gradients.
+- Python–Swift trace parity: 13 records, 449748 numeric values, maximum
+  absolute delta 2.1475982658891724e-08 (tolerance 1e-06).
+- Additional Swift parity: 14 records, 484344 numeric values, maximum
+  absolute delta 2.384185793236071e-08 (tolerance 1e-06).
+- Diagnostic training on CPU (PyTorch 2.10.0+cpu): four model arms, two epochs,
+  one seed, 56 supervised W03 rows, three applicable arms pretrained on 57
+  WT04 metadata rows for two epochs. No validation cohort, no selected checkpoint.
+  All four runs completed. No improvement or independent quality claim.
+- Before adding context goals and legacy tuck/untuck aliases, corpus review
+  retained only 54 W03 and 45 WT04 rows. After this correction, it retained
+  56 and 57 respectively. The four remaining rows have no supervised target.
+  The original apparent contradictions were caused by distinct declared style
+  briefs collapsing to the same encoded context; two WT04 styling-action pairs
+  were also previously indistinguishable.
+
+Style goals are controlled descriptions of the requested outfit, not teacher
+verdicts. At runtime the future PFIE caller must provide only actual user or
+request goals; otherwise the field remains unknown. Do not copy an outfit's
+desired training label into its inference context.
+
+The full 3132-row Academy02 archive and historical real-photo challenge were
+not available to the independent host smoke test. Mac/Core ML export and
+physical device evaluation remain to be executed. Existing historical results
+apply to the old schema only.
