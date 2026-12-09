@@ -1212,8 +1212,9 @@ struct GarmentEditor: View {
             let cutout = try photo?.cutout.map { try Data(contentsOf: $0.full) }
             let source = try photo?.originalSourceURL.map { try Data(contentsOf: $0, options: .mappedIfSafe) }
             var confirmed = draft.confirmed()
-            if let links = confirmed.ontology?.setMemberIDs, links != existing.ontology?.setMemberIDs {
-                confirmed.ontology?.setMemberIDs = GarmentSetLinks.validated(links, for: confirmed, in: store.garments)
+            if var ontology = confirmed.ontology, ontology.setMemberIDs != existing.ontology?.setMemberIDs {
+                ontology.setMemberIDs = GarmentSetLinks.validated(ontology.setMemberIDs, for: confirmed, in: store.garments)
+                confirmed.ontology = ontology
             }
             try store.save(confirmed, photo: bytes, palette: photo?.palette, paletteEstimated: photo?.paletteEstimated ?? false,
                            evidence: draft.assessment?.evidence, cutout: cutout, originalSource: source, showsOriginal: original)
