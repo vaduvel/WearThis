@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "reviewedOn": "2026-12-09",
+  "policy": "Design references only. WearThis canonical IDs, definitions, relationships, rules and localized labels are independently authored. No source images, annotations, dataset taxonomies or model weights were imported from these references.",
+  "sources": [
+    {
+      "id": "fashionpedia", "title": "Fashionpedia: Ontology, Segmentation, and an Attribute Localization Dataset",
+      "url": "https://fashionpedia.github.io/home/", "role": "method_reference",
+      "observed": "27 main apparel categories, 19 garment parts and 294 attributes demonstrate the utility of separately scoped apparel identities, parts and attributes.",
+      "decision": "Keep construction attributes separate from identity; do not copy the ontology tables, annotations or image corpus."
+    },
+    {
+      "id": "deep_fashion", "title": "DeepFashion attribute prediction benchmark, CUHK",
+      "url": "https://mmlab.ie.cuhk.edu.hk/projects/DeepFashion/AttributePrediction.html", "role": "method_reference",
+      "observed": "Published categories and descriptive attributes are separate outputs.",
+      "decision": "Separate coverage, recognition and attribute accuracy. No records acquired or bundled."
+    },
+    {
+      "id": "deep_fashion_2", "title": "DeepFashion2 official repository",
+      "url": "https://github.com/switchablenorms/DeepFashion2", "role": "method_reference",
+      "observed": "The dataset's 13 detection classes distinguish dominant visible shapes; some classes encode sleeve variants.",
+      "decision": "For a personal closet, keep sleeves as selected construction evidence rather than separate compulsory identities. No data copied."
+    },
+    {
+      "id": "google_product_taxonomy", "title": "Google Merchant Center: Google product category",
+      "url": "https://support.google.com/merchants/answer/6324436?hl=en", "role": "catalog_reference",
+      "observed": "Category hierarchy and product type can be recorded separately.",
+      "decision": "Do not import merchant paths or use Google category IDs as garment persistence IDs."
+    },
+    {
+      "id": "gs1_gpc", "title": "GS1 Global Product Classification",
+      "url": "https://gpc-browser.gs1.org/?lang=en", "role": "catalog_reference",
+      "observed": "GPC separates segment, family, class, brick and attribute.",
+      "decision": "Use stable WearThis identifiers, independent of labels and UI grouping. Do not copy GPC lists."
+    },
+    {
+      "id": "hm_category_navigation", "title": "H&M cardigans and knitwear product navigation",
+      "url": "https://www2.hm.com/en_eur/men/shop-by-product/cardigans-and-jumpers/cardigans.html", "role": "catalog_reference",
+      "observed": "Shopping navigation elevates fit and neckline facets to links useful for discovery.",
+      "decision": "Allow aliases and facets in search without persisting duplicate canonical identities."
+    },
+    {
+      "id": "fashionstylist", "title": "FashionStylist official repository",
+      "url": "https://github.com/recsys-benchmark/FashionStylist/blob/main/README.md", "role": "research_reference_only",
+      "observed": "Garment- and outfit-level annotations are separate; the preexisting internal license manifest flags external annotations as noncommercial.",
+      "decision": "Do not import annotation content or train on it. Use the high-level distinction between garment facts and outfit judgments."
+    },
+    {
+      "id": "garments2look", "title": "Garments2Look pinned dataset revision",
+      "url": "https://huggingface.co/datasets/ArtmeScienceLab/Garments2Look/tree/72cf57a956afead8ed71733277de691c2b756c66", "role": "blocked_external_data",
+      "observed": "Access to metadata required authentication and account authorization in the previous local audit. Derived rights for underlying sources are not established for WearThis.",
+      "decision": "No gated records, images, annotations or derived rules included."
+    },
+    {
+      "id": "wearthis_expert_v02", "title": "Owner-supplied WearThis PFIE Expert Intelligence package",
+      "url": null, "role": "internal_private_experiment",
+      "observed": "Existing bounded evaluator, roles and diagnostics provide integration probes. Research-only files remain excluded.",
+      "decision": "Reuse existing offline consumer and its safe input contracts, not third-party records within the supplied archive."
+    }
+  ]
+}
