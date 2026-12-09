@@ -110,3 +110,6 @@ This is the next Private Beta source integration, not proof of Enhanced activati
 
 ## Personal consolidated branch
 The baseline reproducibility run lives in the Phase 1 reconciliation record; do not inherit labeled physical status from the older Beta binary. WT-PER-02–11 require actual feature-level tests, then native populated flows using an isolated data store. Distinguish algorithm replay, simulator entry point, device entry point, subjective outfit usefulness, and release acceptance. Pending exact Timeless archive or compatible Apple Intelligence device is not scored as a successful test.
+
+- **WT-PER-01:** exact baseline `b52d1a8` native hosted test target, 189 passed including real Marqo and 24-image isolated batch. The previous missing native linkage failure was corrected by byte-identical verified staging; no model change.
+- **WT-PER-02:** 10 focused Swift checks with a valid recipe, lock/availability checks and schema guards; independent XCUITest passed through Today → Compare → explicit guided preview → result → dismissal, without choosing or recording wear. Paired replay: 36 new recipe alternatives / 15 historical scenarios plus 10 / 4 garment-disjoint holdout scenarios, with unchanged normal PFIE order/score and no constraint violations. No refiner edit qualified for exposure. No physical deployment yet.
