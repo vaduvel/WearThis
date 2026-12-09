@@ -26,6 +26,12 @@ struct SmartGarmentLabelTests {
         draft.composition = "95% bumbac"
         #expect(draft.hasInvalidComposition)
         #expect(draft.confirmed() == nil)
+        #expect(GarmentLabelParser.parse(lines: ["100% cotton not a complete label"]).composition.isEmpty)
+        draft.composition = "Composition: 100% cotton"
+        #expect(draft.confirmed()?.fibers == [.init(id: "cotton", percent: 100)])
+        draft.size = String(repeating: "X", count: 25)
+        #expect(draft.hasInvalidText)
+        #expect(draft.confirmed() == nil)
     }
 
     @Test func identifiersAndURLsAreConservativeAndDoNotAssertProductMatch() {

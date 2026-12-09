@@ -62,9 +62,22 @@ struct GarmentLabelDraft: Equatable, Sendable {
             && GarmentLabelParser.verifiedProductURL(productURL) == nil
     }
 
+    var hasInvalidText: Bool {
+        let single = [(brand, 80), (size, 24), (reference, 64)]
+        let invalidSingle = single.contains { value, limit in
+            !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && GarmentLabelParser.clean(value, limit: limit) == nil
+        }
+        let lines = care.split(whereSeparator: \.isNewline).filter {
+            !$0.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+        return invalidSingle || lines.count > 12
+            || lines.contains { GarmentLabelParser.clean(String($0), limit: 160) == nil }
+    }
+
     /// The caller invokes this only on explicit draft confirmation.
     func confirmed() -> GarmentLabelEvidence? {
-        guard !hasInvalidComposition, !hasInvalidURL else { return nil }
+        guard !hasInvalidComposition, !hasInvalidURL, !hasInvalidText else { return nil }
         return GarmentLabelEvidence(
             brand: GarmentLabelParser.clean(brand, limit: 80),
             size: GarmentLabelParser.clean(size, limit: 24),
@@ -175,6 +188,14 @@ enum GarmentLabelParser {
         // Decimal OCR must not be reinterpreted as a different integer.
         guard text.range(of: #"[0-9][.,][0-9]+\s*%"#, options: .regularExpression) == nil,
               matches.count == text.filter({ $0 == "%" }).count, !matches.isEmpty else { return nil }
+        // A percent pair embedded in unrelated prose is not proof of a complete blend.
+        let remainder = NSMutableString(string: text)
+        for match in matches.reversed() { remainder.replaceCharacters(in: match.range, with: "") }
+        let unexplained = (remainder as String).replacingOccurrences(
+            of: #"(?m)^\s*(?:composition|compozitie|material|fibres|fiber content)\s*:"#,
+            with: "", options: .regularExpression)
+        guard unexplained.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(
+            CharacterSet(charactersIn: ",;/+·-"))).isEmpty else { return nil }
         func capture(_ match: NSTextCheckingResult, _ i: Int) -> String? {
             Range(match.range(at: i), in: text).map { String(text[$0]) }
         }

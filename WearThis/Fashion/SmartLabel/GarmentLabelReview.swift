@@ -67,6 +67,12 @@ struct GarmentLabelReview: View {
                 } footer: {
                     Text("Dacă un simbol sau un cuvânt nu este clar, nu îl confirma. Instrucțiunile nu schimbă disponibilitatea piesei.")
                 }
+                if draft.hasInvalidText {
+                    Section {
+                        Text("Scurtează marca, mărimea sau referința. Pentru îngrijire folosește cel mult 12 rânduri a câte 160 de caractere.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
                 Section {
                     ForEach(Array(draft.identifiers.enumerated()), id: \.offset) { index, id in
                         HStack {
@@ -106,7 +112,7 @@ struct GarmentLabelReview: View {
                         apply(evidence.isEmpty ? nil : evidence)
                         dismiss()
                     }
-                    .disabled(busy || draft.hasInvalidComposition || draft.hasInvalidURL)
+                    .disabled(busy || draft.hasInvalidComposition || draft.hasInvalidURL || draft.hasInvalidText)
                     .accessibilityIdentifier("garment-label-confirm")
                 }
             }
