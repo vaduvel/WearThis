@@ -46,8 +46,9 @@
     "signed_executable_sha256": "ee170fadbad34e00407728da6ca80139a651b69ded92ffa40cbb030f9b4ac63b",
     "local_model_lock_sha256": "3fda6c032bf1b8aa6e3a6424c1f91b72fad9300ec023a38e51d69b695f416b5e",
     "experimental_taxonomy_bank_bundled": false,
-    "installed_on_physical_device": false,
+    "installed_on_physical_device": true,
     "hardware_acceptance": false,
-    "distribution": "local development signature only"
+    "distribution": "local development signature only",
+    "physical_scope": "targeted iPhone 13 Pro, iOS 27.2.1; not full acceptance"
   }
 }

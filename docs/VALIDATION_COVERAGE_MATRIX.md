@@ -126,3 +126,6 @@ The exact runtime source is `de5b62b`. The app was exercised through real native
 | Composer and appearance | Deterministic role/scale unit cases; populated Light/Dark simulator captures from actual reference photos. | Estate-wide VoiceOver/Reduce Motion and physical photo rendering. |
 
 The manual owner and physical acceptance gates remain open. See the [native regression receipts](release/NATIVE_REGRESSION.md) for per-run results.
+
+### Physical Beta 14 update
+The signed candidate was later installed and tested on the iPhone 13 Pro. The [device report](release/PHYSICAL_BETA14_EVIDENCE.md) supersedes this section’s earlier “not installed” status while preserving the original simulator scope. The upgrade, batch analysis, selective review, layering, compare, favorites, journal, care and Timeless/Signature results are verified as scoped. Full acceptance remains open.

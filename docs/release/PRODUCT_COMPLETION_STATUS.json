@@ -24,7 +24,32 @@
     "adaptations": 91,
     "candidate_seasonal_variants": 97
   },
-  "combined_device_run": null,
+  "combined_device_run": {
+    "status": "targeted_acceptance_runs_only",
+    "model": "iPhone 13 Pro",
+    "os": "27.2.1",
+    "build": 14,
+    "protected_user_files_equal_before_after": 37,
+    "ordinary_app_relaunched": true,
+    "photos14": {
+      "seconds": 4.969351792,
+      "peak_bytes": 278431944,
+      "ready_initially": 11,
+      "review_initially": 3,
+      "distinct_saved_in_scratch": 14,
+      "thermal": "nominal to nominal"
+    },
+    "photos24": {
+      "seconds": 8.747240833,
+      "peak_bytes": 273057944,
+      "ready": 20,
+      "review": 4,
+      "saved_in_scratch": 0,
+      "thermal": "nominal to nominal"
+    },
+    "enhanced_invoked": false,
+    "full_acceptance": false
+  },
   "consolidated_features": [
     "style_builder",
     "timeless_classics",
@@ -42,7 +67,6 @@
     "physical": false,
     "all_unit_target_passed": false
   },
-  "physical_deferred_by_owner": true,
   "clean_simulator_run": {
     "source": "63c55e58e24d7aadc06d57900c0d44c8eb1dd49c",
     "build": 14,
@@ -137,5 +161,6 @@
       ]
     }
   },
-  "device_returned_paired": true
+  "device_returned_paired": true,
+  "initial_physical_deferred_by_owner": true
 }
