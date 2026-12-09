@@ -319,9 +319,19 @@ struct TodayView: View {
                 }
                 if let calendarLook, !calendarLook.selection.outfit.isComplete(in: store.garments) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Ținuta din plan are piese care nu mai sunt disponibile.")
-                            .font(.subheadline)
-                            .foregroundStyle(WearStyle.secondary)
+                        let blockers = store.careBlockedGarments(in: calendarLook.selection.outfit)
+                        if blockers.isEmpty {
+                            Text("Ținuta din plan are piese care nu mai sunt disponibile.")
+                                .font(.subheadline)
+                                .foregroundStyle(WearStyle.secondary)
+                        } else {
+                            ForEach(blockers) { garment in
+                                Text("\(garment.title) · \(garment.availabilityTitle())")
+                                    .font(.subheadline)
+                                    .foregroundStyle(WearStyle.secondary)
+                                    .accessibilityIdentifier("today-care-issue-\(garment.id.uuidString)")
+                            }
+                        }
                         Button("Ajustează planul", systemImage: "calendar.badge.exclamationmark") {
                             openPlan(date)
                         }

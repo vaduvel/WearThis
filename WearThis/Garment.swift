@@ -145,6 +145,39 @@ struct GarmentPhotoArchive: Codable, Equatable, Sendable {
     var cutoutRevision: UUID? = nil
 }
 
+/// Laundry progression and ironing are independent: a clean garment can
+/// still need ironing, including after a wash/dry cycle.
+struct GarmentCare: Codable, Equatable, Sendable {
+    enum Laundry: String, Codable, CaseIterable, Identifiable, Sendable {
+        case ready, needsWashing, washing, drying
+        var id: String { rawValue }
+        func title(english: Bool = false) -> String {
+            switch self {
+            case .ready: english ? "Clean" : "Curată"
+            case .needsWashing: english ? "Needs washing" : "De spălat"
+            case .washing: english ? "Washing" : "La spălat"
+            case .drying: english ? "Drying" : "La uscat"
+            }
+        }
+    }
+
+    var laundry: Laundry = .ready
+    var needsIroning = false
+    var isReady: Bool { laundry == .ready && !needsIroning }
+}
+
+enum GarmentCareBlocker: Equatable, Sendable {
+    case laundry(GarmentCare.Laundry), ironing, temporarilyUnavailable
+
+    func title(english: Bool = false) -> String {
+        switch self {
+        case let .laundry(state): state.title(english: english)
+        case .ironing: english ? "Needs ironing" : "De călcat"
+        case .temporarilyUnavailable: english ? "Temporarily unavailable" : "Temporar indisponibilă"
+        }
+    }
+}
+
 struct Garment: Codable, Equatable, Identifiable, Sendable {
     var id = UUID()
     var name = ""
@@ -153,6 +186,7 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
     var style: GarmentStyle = .versatile
     var photoID: UUID?
     var unavailable: Bool?
+    var care: GarmentCare?
     var addedOn: CalendarDay?
     var sold: Bool?
     var seasons: Set<WearSeason>?
@@ -221,7 +255,32 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
     }
 
     var isSold: Bool { sold == true }
-    var isAvailable: Bool { unavailable != true && !isSold }
+    var careBlockers: [GarmentCareBlocker] {
+        guard !isSold else { return [] }
+        var result: [GarmentCareBlocker] = []
+        if let care {
+            if care.laundry != .ready { result.append(.laundry(care.laundry)) }
+            if care.needsIroning { result.append(.ironing) }
+        }
+        if unavailable == true { result.append(.temporarilyUnavailable) }
+        return result
+    }
+
+    var isAvailable: Bool { !isSold && unavailable != true && care?.isReady != false }
+
+    mutating func setCare(_ state: GarmentCare) { care = state.isReady ? nil : state }
+
+    mutating func markReadyToWear() {
+        care = nil
+        unavailable = nil
+    }
+
+    func availabilityTitle(english: Bool = false) -> String {
+        if isSold { return english ? "Sold" : "Vândută" }
+        let blockers = careBlockers
+        return blockers.isEmpty ? (english ? "Ready to wear" : "Gata de purtat")
+            : blockers.map { $0.title(english: english) }.joined(separator: " · ")
+    }
 
     var title: String {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -254,6 +313,14 @@ extension Garment {
         style = try values.decode(GarmentStyle.self, forKey: .style)
         photoID = try values.decodeIfPresent(UUID.self, forKey: .photoID)
         unavailable = try values.decodeIfPresent(Bool.self, forKey: .unavailable)
+        do {
+            care = try values.decodeIfPresent(GarmentCare.self, forKey: .care)
+        } catch {
+            // A malformed optional extension cannot erase the old wardrobe
+            // or mark the item ready without an explicit user correction.
+            care = nil
+            unavailable = true
+        }
         addedOn = try values.decodeIfPresent(CalendarDay.self, forKey: .addedOn)
         sold = try values.decodeIfPresent(Bool.self, forKey: .sold)
         seasons = try values.decodeIfPresent(Set<WearSeason>.self, forKey: .seasons)

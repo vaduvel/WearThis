@@ -6,34 +6,62 @@ struct OfficeReminder: Equatable, Sendable {
     let fireDate: Date
     let clothes: String
     var needsRepair = false
+    var needsCare = false
 
     static let idPrefix = "wearthis.office."
     static let dayKey = "officeDay"
+    private static let careKey = "careWarning"
 
     var id: String { Self.idPrefix + day.id }
 
     static func upcoming(
         plan: [PlannedLook], wardrobe: [Garment], schedule: OfficeSchedule, now: Date = Date()
     ) -> [OfficeReminder] {
-        let reminders = plan.filter { $0.selection.outfit.occasion == .office }.sorted { $0.day < $1.day }.compactMap { look -> OfficeReminder? in
-            let fireDate = look.day.time(hour: schedule.hour, minute: schedule.minute)
+        let reminders = plan.compactMap { look -> OfficeReminder? in
             let outfit = look.selection.outfit
-            guard fireDate > now else { return nil }
+            let garments = outfit.garments(in: wardrobe)
+            let needsCare = garments.contains { !$0.careBlockers.isEmpty }
+            guard outfit.occasion == .office || needsCare else { return nil }
+            let planned = look.day.time(hour: schedule.hour, minute: schedule.minute)
+            guard planned > now else { return nil }
+            var fireDate = planned
+            if needsCare {
+                // There is no per-look hour. Reuse the configured Plan time;
+                // aim for the evening before, then one hour before when still possible.
+                let eve = look.day.adding(-1).time(hour: 18, minute: 0)
+                let oneHourBefore = planned.addingTimeInterval(-3600)
+                if eve > now && eve < planned { fireDate = eve }
+                else if oneHourBefore > now { fireDate = oneHourBefore }
+                else {
+                    let nextMinute = CalendarDay.calendar.nextDate(after: now, matching: DateComponents(second: 0),
+                                                                   matchingPolicy: .nextTime) ?? planned
+                    fireDate = min(planned, nextMinute)
+                }
+            }
             return OfficeReminder(
                 day: look.day, fireDate: fireDate,
-                clothes: outfit.garments(in: wardrobe).map(\.title).joined(separator: " · "),
-                needsRepair: !outfit.isComplete(in: wardrobe)
+                clothes: garments.map(\.title).joined(separator: " · "),
+                needsRepair: !outfit.isComplete(in: wardrobe),
+                needsCare: needsCare
             )
-        }
+        }.sorted { $0.fireDate == $1.fireDate ? $0.day < $1.day : $0.fireDate < $1.fireDate }
         return Array(reminders.prefix(48))
+    }
+
+    /// The request retains the existing calendar routing and stable per-date
+    /// identity, including when a care notice replaces the normal reminder.
+    static func isCareWarning(_ request: UNNotificationRequest) -> Bool {
+        request.content.userInfo[careKey] as? Bool == true
     }
 
     func request() -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        content.title = needsRepair ? "Ajustează ținuta de birou" : "Ținuta ta de birou"
-        content.body = needsRepair ? "Deschide planul pentru a înlocui piesele indisponibile." : clothes
+        content.title = needsCare ? "Pregătește ținuta planificată"
+            : needsRepair ? "Ajustează ținuta de birou" : "Ținuta ta de birou"
+        content.body = needsCare ? "O piesă nu e gata de purtat. Vezi în Plan ce trebuie făcut sau caută o alternativă."
+            : needsRepair ? "Deschide planul pentru a înlocui piesele indisponibile." : clothes
         content.sound = .default
-        content.userInfo = [Self.dayKey: day.id]
+        content.userInfo = [Self.dayKey: day.id, Self.careKey: needsCare]
         let components = CalendarDay.calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate)
         return UNNotificationRequest(
             identifier: id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
@@ -48,6 +76,7 @@ final class OfficeReminders {
     private(set) var scheduledCount = 0
     private(set) var schedulingFailed = false
     @ObservationIgnored private var queuedUpdate: Task<Void, Never>?
+    @ObservationIgnored private var deliveredCareDates: Set<String> = []
     private let center = UNUserNotificationCenter.current()
 
     func update(
@@ -72,7 +101,14 @@ final class OfficeReminders {
             $0.identifier.hasPrefix(OfficeReminder.idPrefix)
         }
         let allowed = permission == .authorized || permission == .provisional || permission == .ephemeral
-        let wanted = allowed ? reminders.filter { $0.fireDate > Date() } : []
+        if allowed {
+            let delivered = await center.deliveredNotifications().map(\.request)
+            deliveredCareDates.formUnion(delivered.filter(OfficeReminder.isCareWarning).map(\.identifier))
+            deliveredCareDates.formIntersection(reminders.filter(\.needsCare).map(\.id))
+        }
+        let wanted = allowed ? reminders.filter {
+            $0.fireDate > Date() && (!$0.needsCare || !deliveredCareDates.contains($0.id))
+        } : []
         let ids = Set(wanted.map(\.id))
         let stale = requests.filter { !ids.contains($0.identifier) }.map(\.identifier)
         if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }

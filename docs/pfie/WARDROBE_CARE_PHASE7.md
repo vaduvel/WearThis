@@ -1,0 +1,14 @@
+# Wardrobe Care — Phase 7
+
+## Contract
+
+- A garment has a single laundry stage (clean, needs washing, washing or drying) and an independent ironing requirement. The existing temporary-unavailability flag remains independent; a sold garment is a separate historical state. Missing `care` means old data still works with its old temporary hold. A malformed or newer unsupported care payload is conservatively unavailable, not silently wearable. “Mark ready” explicitly clears preparation and temporary hold but never reverses a sale.
+- Garment details show/edit each requirement and offer quick ready. With no other draft edits, quick ready saves only readiness in the same manifest and closes the editor. If unrelated edits are pending, it updates only the draft; the normal save gives the user control. This action never touches photos or classifications.
+- Existing `isAvailable` gates remain the authority for ordinary PFIE, Style Builder, outfit completeness, replacement pools, calendar, packing and optimizer. Favoriting a historical look may keep its identity when it is not wearable, rather than changing the readiness gate.
+- Care-blocked scheduled outfits remain intact after garment save, schedule refresh, reopening, or wearing an alternate from Today. Sold/deleted handling remains separate (the existing policy retains sold references for manual review and can repair missing garments for a recurring date). The original Plan outfit changes only through an explicit Plan save. The Plan preview can seek an available replacement; it will not silently remove locks, and its explicit unlock action targets the blocked care pieces only.
+- Existing Plan explanations show whether a garment is drying, needs ironing, is on temporary hold, etc. Today uses the same descriptions when presenting the existing planned-look warning.
+- Existing local notification infrastructure retains the per-date ID/deep link and installed permissions. A care-blocked look in any occasion can get a reminder the prior evening, or nearer the scheduled time if that window passed. It reuses the configured planner time; individual looks do not have a new time field. A late state change is announced at the earliest available minute before/at its planned time. Notifications do not name garments in the care warning; open Plan for the concrete reason. Becoming ready removes the care warning or restores the ordinary office notice. Delivered care warnings are not rescheduled while system delivery is known. No new permissions prompt on garment editing, external APIs, or imagery transfer.
+
+## Integration limits
+
+No automatic change of a personal plan, category/fiber inference, care-label ingestion, or invented washing instructions. Label evidence is a separate phase and must not set an owner's readiness. Physical notification presentation and device OS permissions require separate validation. Attachment/forecast/network state is not used.

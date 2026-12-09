@@ -135,7 +135,8 @@ final class WardrobeStore: TasteLearning {
 
     func wardrobeNeed(with garment: Garment) -> String? {
         guard garment.isAvailable else {
-            return garment.isSold ? "Piesa aleasă este vândută." : "Marchează piesa aleasă ca disponibilă în Dulap."
+            return garment.isSold ? "Piesa aleasă este vândută."
+                : "\(garment.title) · \(garment.availabilityTitle()). O poți marca gata de purtat în Dulap."
         }
         let categories = Set(availableGarments.filter { $0.id != garment.id }.map(\.fashionRole) + [garment.fashionRole])
         var missing: [String] = []
@@ -204,7 +205,8 @@ final class WardrobeStore: TasteLearning {
             }
         }
         if selection.outfit.occasion == .office,
-           let index = updated.plan.firstIndex(where: { $0.day == day }) {
+           let index = updated.plan.firstIndex(where: { $0.day == day }),
+           careBlockedGarments(in: updated.plan[index].selection.outfit).isEmpty {
             let conditions = updated.plan[index].conditions
             updated.plan[index] = PlannedLook(day: day, selection: selection, conditions: conditions)
         }
@@ -744,6 +746,37 @@ final class WardrobeStore: TasteLearning {
         }
     }
 
+    func careBlockedGarments(in outfit: Outfit) -> [Garment] {
+        outfit.garments(in: garments).filter { !$0.careBlockers.isEmpty }
+    }
+
+    /// Preview only. Care is not consent to remove a user's lock. After the
+    /// caller explicitly unlocks the blocked items, retain every other lock.
+    func previewCareRepair(_ selection: OutfitSelection, context: RecommendationContext, avoiding: [Outfit],
+                           allowingCareBlockedLocks: Bool = false) -> OutfitSelection? {
+        let blocked = Set(careBlockedGarments(in: selection.outfit).map(\.id))
+        guard !blocked.isEmpty else { return nil }
+        var permitted = selection
+        if allowingCareBlockedLocks { permitted.keptIDs.subtract(blocked) }
+        guard permitted.keptIDs.isDisjoint(with: blocked),
+              let repaired = recommender.repair(permitted, context: context, avoiding: avoiding),
+              repaired.keptIDs == permitted.keptIDs,
+              repaired.outfit.isComplete(in: garments) else { return nil }
+        return repaired
+    }
+
+    /// Care edits update the same wardrobe manifest and recommendation
+    /// revision as garment editing, never photo files or classification.
+    func markGarmentReady(_ id: UUID) throws {
+        var updated = data
+        guard let index = updated.garments.firstIndex(where: { $0.id == id }),
+              !updated.garments[index].isSold else { throw SelectionError.incomplete }
+        guard !updated.garments[index].isAvailable else { return }
+        updated.garments[index].markReadyToWear()
+        updated.plan = recurringPlan(for: updated, today: .today)
+        try commit(updated)
+    }
+
     func remove(_ garment: Garment) throws {
         var updated = data
         let retiredGarment = updated.garments.first { $0.id == garment.id }
@@ -958,6 +991,7 @@ final class WardrobeStore: TasteLearning {
         let draftDays = Set(updated.drafts.map(\.day))
         var history = updated.recentOutfits
         let soldIDs = Set(updated.garments.filter(\.isSold).map(\.id))
+        let careBlockedIDs = Set(updated.garments.filter { !$0.careBlockers.isEmpty }.map(\.id))
         for offset in 0..<28 {
             let day = today.adding(offset)
             if let manual = manualByDay[day] {
@@ -969,6 +1003,7 @@ final class WardrobeStore: TasteLearning {
             if var existing = automatic[day] {
                 if existing.requiresCategoryReview != true, !existing.selection.outfit.isComplete(in: updated.garments),
                    soldIDs.isDisjoint(with: existing.selection.outfit.pieces),
+                   careBlockedIDs.isDisjoint(with: existing.selection.outfit.pieces),
                    let repaired = generator.repair(
                        existing.selection, context: RecommendationContext(day: day, occasion: .office,
                                                                            conditions: existing.conditions ?? .init()), avoiding: history

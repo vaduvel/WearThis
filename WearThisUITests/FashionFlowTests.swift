@@ -194,6 +194,42 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertTrue(wear.waitForExistence(timeout: 5))
     }
 
+    @MainActor func testWardrobeCareOverlapAndQuickReady() {
+        let app = launch("-wearthis-qa-anchor-fixture", extra: ["-AppleLanguages", "(ro)", "-AppleLocale", "ro_RO"])
+        app.tabBars.buttons["Dulap"].tap()
+        let shirt = app.buttons["garment-Cămașă albă"]
+        XCTAssertTrue(shirt.waitForExistence(timeout: 8))
+        shirt.tap()
+        let laundry = element("garment-laundry", in: app)
+        scrollTo(laundry, in: app)
+        XCTAssertTrue(laundry.isHittable)
+        laundry.tap()
+        let drying = app.buttons["La uscat"]
+        XCTAssertTrue(drying.waitForExistence(timeout: 5))
+        drying.tap()
+        let iron = app.switches["garment-ironing"]
+        scrollTo(iron, in: app)
+        XCTAssertTrue(iron.isHittable)
+        iron.tap()
+        let save = app.buttons["garment-save"]
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+
+        XCTAssertTrue(shirt.waitForExistence(timeout: 7))
+        shirt.tap()
+        XCTAssertTrue(app.staticTexts["La uscat · De călcat"].waitForExistence(timeout: 7))
+        XCTAssertFalse(app.buttons["garment-build-outfit"].exists)
+        let ready = app.buttons["garment-care-ready"]
+        scrollTo(ready, in: app)
+        XCTAssertTrue(ready.isHittable)
+        ready.tap()
+
+        XCTAssertTrue(shirt.waitForExistence(timeout: 7))
+        shirt.tap()
+        XCTAssertTrue(app.buttons["garment-build-outfit"].waitForExistence(timeout: 7))
+        XCTAssertFalse(app.staticTexts["La uscat · De călcat"].exists)
+    }
+
     @MainActor func testEmptyWardrobeAndAccessibleMultiseasonImport() {
         let app = launch("-wearthis-qa-empty")
         XCTAssertTrue(element("today-wardrobe-need", in: app).waitForExistence(timeout: 10))

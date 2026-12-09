@@ -639,7 +639,7 @@ struct WardrobeView: View {
                     .font(.caption)
                     .foregroundStyle(WearStyle.secondary)
             } else if !garment.isAvailable {
-                Label("Indisponibilă", systemImage: "pause.circle")
+                Label(garment.availabilityTitle(english: wardrobeEnglish), systemImage: "pause.circle")
                     .font(.caption)
                     .foregroundStyle(WearStyle.secondary)
             }
@@ -864,7 +864,7 @@ struct GarmentEditor: View {
     }
 
     @ViewBuilder private var detailChips: some View {
-        WearChipLabel(title: garment.isAvailable ? "Disponibilă" : (garment.isSold ? "Vândută" : "Indisponibilă"),
+        WearChipLabel(title: garment.availabilityTitle(english: editorLocale.language.languageCode?.identifier == "en"),
                       symbol: garment.isAvailable ? "checkmark" : nil, selected: garment.isAvailable)
         WearChipLabel(title: garment.seasonLabel)
     }
@@ -1112,18 +1112,44 @@ struct GarmentEditor: View {
     }
 
     private var actions: some View {
-        SmartImportCard {
+        let english = editorLocale.language.languageCode?.identifier == "en"
+        return SmartImportCard {
             if !garment.isSold {
-                Toggle("Disponibilă pentru ținute", isOn: Binding(
-                    get: { garment.isAvailable },
-                    set: { available in
+                Text(english ? "Garment care" : "Îngrijirea piesei")
+                    .font(WearStyle.editorialTitle).accessibilityAddTraits(.isHeader)
+                Picker(english ? "Laundry" : "Spălare", selection: Binding(
+                    get: { (garment.care ?? GarmentCare()).laundry },
+                    set: { changeCare(laundry: $0) }
+                )) {
+                    ForEach(GarmentCare.Laundry.allCases) { state in
+                        Text(state.title(english: english)).tag(state)
+                    }
+                }
+                .pickerStyle(.menu)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("garment-laundry")
+                Toggle(english ? "Needs ironing" : "De călcat", isOn: Binding(
+                    get: { garment.care?.needsIroning == true },
+                    set: { changeCare(ironing: $0) }
+                ))
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("garment-ironing")
+                Toggle(english ? "Temporarily unavailable" : "Temporar indisponibilă", isOn: Binding(
+                    get: { garment.unavailable == true },
+                    set: { hold in
                         var updated = garment
-                        updated.unavailable = available ? nil : true
+                        updated.unavailable = hold ? true : nil
                         draft.edit(updated)
                     }
                 ))
                 .frame(minHeight: 44)
-                .accessibilityIdentifier("garment-available")
+                .accessibilityIdentifier("garment-care-hold")
+                if !garment.isAvailable {
+                    Button(english ? "Mark ready to wear" : "Marchează gata de purtat", systemImage: "checkmark",
+                           action: markReady)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("garment-care-ready")
+                }
             }
             Toggle("Vândută", isOn: Binding(
                 get: { garment.isSold },
@@ -1138,6 +1164,30 @@ struct GarmentEditor: View {
             if garment.isSold { Text("Piesa va rămâne în istoricul de purtare.").foregroundStyle(WearStyle.secondary) }
         }
         .disabled(working)
+    }
+
+    private func changeCare(laundry: GarmentCare.Laundry? = nil, ironing: Bool? = nil) {
+        var garment = self.garment
+        var state = garment.care ?? GarmentCare()
+        if let laundry { state.laundry = laundry }
+        if let ironing { state.needsIroning = ironing }
+        garment.setCare(state)
+        draft.edit(garment)
+    }
+
+    private func markReady() {
+        if hasUnsavedChanges {
+            var updated = garment
+            updated.markReadyToWear()
+            draft.edit(updated)
+            return
+        }
+        do {
+            try store.markGarmentReady(garment.id)
+            dismiss()
+        } catch {
+            message = "Starea piesei nu a putut fi salvată. Încearcă din nou."
+        }
     }
 
     private var history: some View {

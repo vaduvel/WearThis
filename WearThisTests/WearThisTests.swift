@@ -360,3 +360,132 @@ struct PersonalCollectionsTests {
         #expect(try Data(contentsOf: file) == unknown)
     }
 }
+
+struct WardrobeCareTests {
+    private func wardrobe() -> [Garment] {
+        [Garment(name: "Oxford", category: .shirts, color: .white),
+         Garment(name: "Pantaloni", category: .trousers, color: .navy),
+         Garment(name: "Mocasini", category: .shoes, color: .black),
+         Garment(name: "Pantofi de rezervă", category: .shoes, color: .brown)]
+    }
+
+    @Test func careStatesOverlapPersistAndOldTemporaryHoldsStillBlock() throws {
+        var item = wardrobe()[0]
+        item.unavailable = true
+        let legacy = try JSONDecoder().decode(Garment.self, from: JSONEncoder().encode(item))
+        #expect(legacy.care == nil)
+        #expect(legacy.careBlockers == [.temporarilyUnavailable])
+        item.setCare(.init(laundry: .drying, needsIroning: true))
+        let restored = try JSONDecoder().decode(Garment.self, from: JSONEncoder().encode(item))
+        #expect(restored == item)
+        #expect(restored.careBlockers == [.laundry(.drying), .ironing, .temporarilyUnavailable])
+        #expect(!restored.isAvailable)
+        item.setCare(.init(needsIroning: true))
+        #expect(item.careBlockers == [.ironing, .temporarilyUnavailable])
+        item.markReadyToWear()
+        #expect(item.care == nil && item.unavailable == nil && item.isAvailable)
+        item.sold = true
+        #expect(!item.isAvailable && item.careBlockers.isEmpty)
+
+        var corrupt = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(item)) as? [String: Any])
+        corrupt["sold"] = nil
+        corrupt["care"] = ["laundry": "new_cycle_unknown_to_this_version", "needsIroning": true]
+        let recovered = try JSONDecoder().decode(Garment.self, from: JSONSerialization.data(withJSONObject: corrupt))
+        #expect(!recovered.isAvailable)
+        #expect(recovered.careBlockers == [.temporarilyUnavailable])
+    }
+
+    @MainActor
+    @Test func recurringCareOriginalSurvivesRefreshAndReadyWithReplacementAvailable() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = WardrobeStore(directory: dir)
+        let items = wardrobe()
+        for item in items { try store.save(item, photo: nil) }
+        let day = CalendarDay.today.adding(2)
+        try store.updateSchedule(.init(weekdays: [day.weekday]))
+        let original = try #require(store.plannedLook(on: day))
+        let shoe = try #require(items.first { $0.category == .shoes && original.selection.outfit.pieces.contains($0.id) })
+        var drying = shoe
+        drying.setCare(.init(laundry: .drying, needsIroning: true))
+        try store.save(drying, photo: nil)
+        #expect(store.plannedLook(on: day) == original)
+        #expect(!store.availableGarments.contains { $0.id == shoe.id })
+        #expect(store.recommender.suggestions(for: .office, keeping: [shoe.id]).isEmpty)
+
+        let reopened = WardrobeStore(directory: dir)
+        try reopened.refreshSchedule()
+        #expect(reopened.plannedLook(on: day) == original)
+        let care = reopened.careBlockedGarments(in: original.selection.outfit)
+        #expect(care.map(\.id) == [shoe.id])
+        #expect(care.first?.careBlockers == [.laundry(.drying), .ironing])
+        var locked = original.selection
+        locked.keptIDs = [items[0].id, shoe.id]
+        let request = RecommendationContext(day: day, occasion: .office)
+        #expect(reopened.previewCareRepair(locked, context: request, avoiding: []) == nil)
+        let proposal = try #require(reopened.previewCareRepair(locked, context: request, avoiding: [],
+                                                               allowingCareBlockedLocks: true))
+        #expect(proposal.keptIDs == [items[0].id])
+        #expect(!proposal.outfit.pieces.contains(shoe.id))
+        #expect(reopened.plannedLook(on: day) == original)
+
+        // Wearing a valid alternate is a journal event, not approval to silently
+        // rewrite a saved care-blocked office outfit.
+        try reopened.chooseToday(proposal, on: day)
+        #expect(reopened.plannedLook(on: day) == original)
+        #expect(reopened.isWearing(proposal, on: day))
+        try reopened.markGarmentReady(shoe.id)
+        #expect(reopened.availableGarments.contains { $0.id == shoe.id })
+        #expect(reopened.plannedLook(on: day) == original)
+    }
+
+    @MainActor
+    @Test func careAndPermanentRemovalUseDifferentPlanPaths() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = WardrobeStore(directory: dir)
+        let items = wardrobe()
+        for item in items { try store.save(item, photo: nil) }
+        let day = CalendarDay.today.adding(2)
+        try store.updateSchedule(.init(weekdays: [day.weekday]))
+        let original = try #require(store.plannedLook(on: day))
+        let shoe = try #require(items.first { $0.category == .shoes && original.selection.outfit.pieces.contains($0.id) })
+        var sold = shoe
+        sold.sold = true
+        try store.save(sold, photo: nil)
+        #expect(store.plannedLook(on: day) == original)
+        #expect(store.careBlockedGarments(in: original.selection.outfit).isEmpty)
+        try store.remove(sold)
+        let repaired = try #require(store.plannedLook(on: day))
+        #expect(repaired != original && repaired.selection.outfit.isComplete(in: store.garments))
+        #expect(!repaired.selection.outfit.pieces.contains(shoe.id))
+    }
+
+    @Test func schedulesEarlyCareWarningAndRestoresOrdinaryOfficeReminderWhenReady() throws {
+        var items = wardrobe()
+        let day = CalendarDay.today.adding(3)
+        let morning = day.adding(-1).time(hour: 10, minute: 0)
+        let schedule = OfficeSchedule(weekdays: [], hour: 8, minute: 30)
+        let ids = Array(items.prefix(3)).map(\.id)
+        let office = PlannedLook(day: day, selection: .init(outfit: .init(occasion: .office, garmentIDs: ids)))
+        let weekend = PlannedLook(day: day, selection: .init(outfit: .init(occasion: .goingOut, garmentIDs: ids)))
+        items[2].setCare(.init(laundry: .needsWashing))
+        let care = try #require(OfficeReminder.upcoming(plan: [weekend], wardrobe: items, schedule: schedule, now: morning).first)
+        #expect(care.needsRepair && care.needsCare)
+        #expect(care.fireDate == day.adding(-1).time(hour: 18, minute: 0))
+        #expect(OfficeReminder.isCareWarning(care.request()))
+        #expect(care.request().content.userInfo[OfficeReminder.dayKey] as? String == day.id)
+        #expect(!care.request().content.body.contains(items[2].title))
+
+        let late = day.adding(-1).time(hour: 22, minute: 0)
+        let soon = try #require(OfficeReminder.upcoming(plan: [office], wardrobe: items, schedule: schedule, now: late).first)
+        #expect(soon.id == care.id)
+        #expect(soon.fireDate == day.time(hour: 7, minute: 30))
+
+        items[2].markReadyToWear()
+        #expect(OfficeReminder.upcoming(plan: [weekend], wardrobe: items, schedule: schedule, now: morning).isEmpty)
+        let regular = try #require(OfficeReminder.upcoming(plan: [office], wardrobe: items, schedule: schedule, now: morning).first)
+        #expect(regular.id == care.id)
+        #expect(regular.fireDate == day.time(hour: 8, minute: 30) && !regular.needsCare)
+    }
+}

@@ -725,25 +725,49 @@ private struct PlannedLookEditor: View {
     }
 
     private var repairActions: some View {
-        let unavailable = selection.outfit.garments(in: store.garments).filter { !$0.isAvailable }.map(\.title)
+        let garments = selection.outfit.garments(in: store.garments)
+        let care = store.careBlockedGarments(in: selection.outfit)
+        let blockedLocks = selection.keptIDs.intersection(care.map(\.id))
+        let sold = garments.filter(\.isSold)
+        let missing = garments.count != selection.outfit.garmentIDs.count
         return VStack(alignment: .leading, spacing: 12) {
-            if unavailable.isEmpty {
-                Text("Ținuta are piese șterse sau recategorizate.")
+            ForEach(care) { garment in
+                Label("\(garment.title) · \(garment.availabilityTitle())", systemImage: "exclamationmark.circle")
                     .foregroundStyle(WearStyle.secondary)
-            } else {
-                Text("Piese indisponibile · \(unavailable.joined(separator: ", "))")
+                    .accessibilityIdentifier("plan-care-issue-\(garment.id.uuidString)")
+            }
+            if !sold.isEmpty {
+                Text("Piese vândute · \(sold.map(\.title).joined(separator: ", "))")
                     .foregroundStyle(WearStyle.secondary)
             }
-            Button("Refă ținuta", systemImage: "arrow.trianglehead.clockwise", action: repair)
-                .buttonStyle(WearButton(primary: false))
-                .accessibilityIdentifier("plan-repair")
-            if repairBlocked {
-                Button("Eliberează piesele și refă") {
-                    selection.keptIDs.removeAll()
-                    repair()
+            if missing || (care.isEmpty && sold.isEmpty) {
+                Text("Ținuta are piese șterse sau recategorizate.")
+                    .foregroundStyle(WearStyle.secondary)
+            }
+            if !care.isEmpty {
+                Text("Ținuta din plan rămâne neschimbată până salvezi o alternativă.")
+                    .foregroundStyle(WearStyle.secondary)
+                if blockedLocks.isEmpty {
+                    Button("Caută o alternativă", systemImage: "arrow.trianglehead.clockwise") { repair() }
+                        .buttonStyle(WearButton(primary: false))
+                        .accessibilityIdentifier("plan-repair")
+                } else {
+                    Button("Deblochează piesele de pregătit și caută") { repair(allowingCareBlockedLocks: true) }
+                        .buttonStyle(WearButton(primary: false))
+                        .accessibilityIdentifier("plan-care-unlock-preview")
                 }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
+            } else {
+                Button("Refă ținuta", systemImage: "arrow.trianglehead.clockwise") { repair() }
+                    .buttonStyle(WearButton(primary: false))
+                    .accessibilityIdentifier("plan-repair")
+                if repairBlocked {
+                    Button("Eliberează piesele și refă") {
+                        selection.keptIDs.removeAll()
+                        repair()
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                }
             }
         }
     }
@@ -821,8 +845,12 @@ private struct PlannedLookEditor: View {
         }
     }
 
-    private func repair() {
-        guard let repaired = store.recommender.repair(selection, context: context, avoiding: avoiding) else {
+    private func repair(allowingCareBlockedLocks: Bool = false) {
+        let care = store.careBlockedGarments(in: selection.outfit)
+        let candidate = care.isEmpty ? store.recommender.repair(selection, context: context, avoiding: avoiding)
+            : store.previewCareRepair(selection, context: context, avoiding: avoiding,
+                                      allowingCareBlockedLocks: allowingCareBlockedLocks)
+        guard let repaired = candidate else {
             repairBlocked = store.canDress && !selection.keptIDs.isEmpty
             message = store.wardrobeNeed ?? "Combinația nu poate fi completată cu piesele păstrate."
             return
