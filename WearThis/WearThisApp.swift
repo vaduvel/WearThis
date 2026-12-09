@@ -33,7 +33,17 @@ struct WearThisApp: App {
             let directory = URL.temporaryDirectory.appending(path: "wearthis-ui-test-\(sessionID.uuidString)", directoryHint: .isDirectory)
             let importProvider = FashionCLIPProvider(enabled: arguments.contains("-wearthis-smart-import-model"),
                                                      reclaimModelWhenIdle: true)
-            let store = WardrobeStore(directory: directory, importProvider: importProvider)
+            // Measure the real Beta recognizer in an isolated QA sandbox. Normal
+            // model-free UI fixtures and the owner's stored wardrobe are unchanged.
+            #if WEARTHIS_PRIVATE_BETA
+            let qaBetaProvider: MarqoBetaProvider? = SmartImportQA.active
+                && arguments.contains("-wearthis-taxonomy-qa-native-marqo")
+                && Bundle.main.bundleIdentifier == MarqoBetaProvider.betaBundleIdentifier
+                ? MarqoBetaProvider(expectedBundleIdentifier: MarqoBetaProvider.betaBundleIdentifier) : nil
+            #else
+            let qaBetaProvider: MarqoBetaProvider? = nil
+            #endif
+            let store = WardrobeStore(directory: directory, importProvider: importProvider, betaProvider: qaBetaProvider)
             if arguments.contains("-wearthis-qa-seasonal-fixture") {
                 let fixture: [Garment] = [
                     Garment(name: "Pulover bleumarin", category: .sweaters, color: .navy, seasons: [.autumn, .winter, .spring]),
