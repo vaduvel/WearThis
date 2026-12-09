@@ -110,6 +110,7 @@ private struct FavoriteOutfitDetail: View {
             }
             .padding(20)
         }
+        .accessibilityIdentifier("favorite-outfit-detail-scroll")
         .background(WearStyle.canvas)
         .navigationTitle(favorite.outfit.occasion.title)
         .navigationBarTitleDisplayMode(.inline)

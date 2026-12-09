@@ -163,15 +163,22 @@ final class FashionFlowTests: XCTestCase {
         let favorite = app.buttons.matching(identifier: "favorite-outfit-row").firstMatch
         XCTAssertTrue(favorite.waitForExistence(timeout: 5))
         favorite.tap()
-        let wear = app.buttons["wear-today"]
-        scrollTo(wear, in: app)
-        XCTAssertTrue(wear.isHittable)
-        wear.tap()
-        XCTAssertTrue(element("wear-confirmed", in: app).waitForExistence(timeout: 5))
+        let detail = app.scrollViews["favorite-outfit-detail-scroll"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 8), app.debugDescription)
 
-        let remove = app.buttons["favorite-outfit-remove"]
-        scrollTo(remove, in: app)
-        XCTAssertTrue(remove.isHittable)
+        // Today also hosts OutfitWearControl underneath the favorite sheet.
+        // Scope the shared accessibility identifiers to the visible detail.
+        let wear = detail.buttons["wear-today"]
+        XCTAssertTrue(wear.waitForExistence(timeout: 5), detail.debugDescription)
+        for _ in 0..<8 where !wear.isHittable { detail.swipeUp(velocity: .slow) }
+        XCTAssertTrue(wear.isHittable && wear.isEnabled, detail.debugDescription)
+        wear.tap()
+        XCTAssertTrue(detail.descendants(matching: .any)["wear-confirmed"].firstMatch.waitForExistence(timeout: 5),
+                      detail.debugDescription)
+
+        let remove = detail.buttons["favorite-outfit-remove"]
+        for _ in 0..<8 where !remove.isHittable { detail.swipeUp(velocity: .slow) }
+        XCTAssertTrue(remove.isHittable, detail.debugDescription)
         remove.tap()
         let confirmRemove = app.sheets.buttons["Scoate de la favorite"]
         XCTAssertTrue(confirmRemove.waitForExistence(timeout: 5))
