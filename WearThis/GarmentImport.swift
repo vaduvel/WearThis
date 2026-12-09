@@ -369,7 +369,8 @@ final class GarmentImportBatch {
 
     func entry(_ id: UUID) -> GarmentImportEntry? { entries.first { $0.id == id } }
 
-    func add(_ sources: [GarmentImportSource], category: GarmentCategory = .unknown, seasons: Set<WearSeason>? = nil,
+    func add(_ sources: [GarmentImportSource], category: GarmentCategory = .unknown, familyID: String? = nil,
+             seasons: Set<WearSeason>? = nil,
              context: GarmentImportContext = .init(analyzer: .init(provider: FashionCLIPProvider(enabled: false)))) async {
         guard !isWorking, !sources.isEmpty, entries.count < Self.maximumPhotos else { return }
         let current = begin(context)
@@ -379,6 +380,9 @@ final class GarmentImportBatch {
             var garment = draft.garment
             garment.category = category
             garment.seasons = seasons
+            if let familyID, let taxonomy = CanonicalGarmentTaxonomy.shared {
+                _ = garment.setCanonicalFamily(familyID, registry: taxonomy)
+            }
             draft.edit(garment)
             return GarmentImportEntry(draft: draft, source: source)
         }
@@ -477,6 +481,20 @@ final class GarmentImportBatch {
 
     func setCategory(_ category: GarmentCategory, for selected: Set<UUID>) {
         for id in selected { setCategory(category, for: id) }
+    }
+
+    func setFamily(_ familyID: String, for selected: Set<UUID>) {
+        guard !isWorking, let taxonomy = CanonicalGarmentTaxonomy.shared else { return }
+        var changed = false
+        for id in selected {
+            guard let index = index(of: id) else { continue }
+            var garment = entries[index].draft.garment
+            guard garment.setCanonicalFamily(familyID, registry: taxonomy) else { continue }
+            entries[index].draft.editDuringBatchReview(garment, field: .category)
+            entries[index].setBetaReviewed(false)
+            changed = true
+        }
+        if changed { persist() }
     }
 
     func setSeasons(_ seasons: Set<WearSeason>?, for id: UUID) {

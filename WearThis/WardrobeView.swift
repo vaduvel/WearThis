@@ -13,6 +13,7 @@ struct WardrobeView: View {
     @State private var adding = false
     @State private var category: GarmentCategory?
     @State private var canonicalTypeFilter: String?
+    @State private var canonicalFamilyFilter: String?
     @State private var choosingCanonicalTypeFilter = false
     @State private var collection: SmartCollection = .all
     @State private var personalCollections = PersonalCollectionsStore()
@@ -79,7 +80,7 @@ struct WardrobeView: View {
     }
     private var isFiltering: Bool {
         category != nil || collection != .all || selectedPersonalCollection != nil ||
-        wearFilter != .all || seasonFilter != nil || canonicalTypeFilter != nil || !searchTerms.isEmpty
+        wearFilter != .all || seasonFilter != nil || canonicalTypeFilter != nil || canonicalFamilyFilter != nil || !searchTerms.isEmpty
     }
 
     private var displayedGarments: [Garment] {
@@ -92,6 +93,7 @@ struct WardrobeView: View {
                 && collection.includes(garment, day: today)
                 && (personalIDs?.contains(garment.id) ?? true)
                 && wearFilter.includes(garment, summary: summaries[garment.id] ?? WearSummary(), today: today)
+                && (canonicalFamilyFilter == nil || garment.resolvedOntology?.familyID == canonicalFamilyFilter)
                 && (canonicalTypeFilter == nil || garment.resolvedOntology?.typeID == canonicalTypeFilter)
                 && matchesWardrobeSearch(garment, terms: terms)
                 && (seasonFilter.map(garment.wearableSeasons.contains) ?? true)
@@ -105,19 +107,25 @@ struct WardrobeView: View {
     private var wardrobeEnglish: Bool { wardrobeLocale.language.languageCode?.identifier == "en" }
 
     private func matchesWardrobeSearch(_ garment: Garment, terms: [Substring]) -> Bool {
-        guard let id = garment.resolvedOntology?.typeID,
-              let type = CanonicalGarmentTaxonomy.shared?.type(id: id) else {
+        guard !terms.isEmpty, let taxonomy = CanonicalGarmentTaxonomy.shared,
+              let ontology = garment.resolvedOntology,
+              let family = ontology.familyID.flatMap(taxonomy.family(for:)) else {
             return garment.matchesSearch(terms)
         }
-        let text = "\(garment.title) \(garment.category.title) \(garment.color.title) \(type.labels.ro) \(type.labels.en)"
+        let type = ontology.typeID.flatMap(taxonomy.type(id:))
+        let canonicalTerms = [family.labels.ro, family.labels.en, type?.labels.ro, type?.labels.en].compactMap { $0 }
+            .joined(separator: " ")
         return terms.allSatisfy {
-            text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            garment.matchesSearch([$0]) || canonicalTerms.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
         }
     }
 
     private var ownedCanonicalTypes: [CanonicalGarmentType] {
         let ids = Set(store.garments.compactMap { garment in
-            (category == nil || category == garment.category) ? garment.resolvedOntology?.typeID : nil
+            guard category == nil || category == garment.category else { return nil as String? }
+            let ontology = garment.resolvedOntology
+            guard canonicalFamilyFilter == nil || canonicalFamilyFilter == ontology?.familyID else { return nil }
+            return ontology?.typeID
         })
         return CanonicalGarmentTaxonomy.shared?.types.filter { ids.contains($0.id) } ?? []
     }
@@ -180,6 +188,7 @@ struct WardrobeView: View {
             .tint(WearStyle.editorialAccent)
         }
         .onChange(of: category) { _, value in
+            if value != nil { canonicalFamilyFilter = nil }
             if let value, let id = canonicalTypeFilter,
                CanonicalGarmentTaxonomy.shared?.type(id: id)?.displayCategory != value {
                 canonicalTypeFilter = nil
@@ -289,15 +298,37 @@ struct WardrobeView: View {
     private var categoryChips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                categoryChip("Toate", option: nil)
-                ForEach(GarmentCategory.allCases.filter { option in
-                    store.garments.contains { $0.category == option }
-                }) { option in
-                    categoryChip(option.title, option: option)
+                if let taxonomy = CanonicalGarmentTaxonomy.shared {
+                    familyChip(wardrobeEnglish ? "All" : "Toate", id: nil)
+                    ForEach(taxonomy.families) { family in
+                        familyChip(wardrobeEnglish ? family.labels.en : family.labels.ro, id: family.id)
+                    }
+                } else {
+                    categoryChip("Toate", option: nil)
+                    ForEach(GarmentCategory.allCases.filter { option in
+                        store.garments.contains { $0.category == option }
+                    }) { option in
+                        categoryChip(option.title, option: option)
+                    }
                 }
             }
         }
         .scrollIndicators(.hidden)
+        .accessibilityIdentifier("wardrobe-category-rail")
+    }
+
+    private func familyChip(_ title: String, id: String?) -> some View {
+        let selected = canonicalFamilyFilter == id && category == nil
+        return Button {
+            category = nil
+            canonicalFamilyFilter = id
+            canonicalTypeFilter = nil
+        } label: {
+            WearChipLabel(title: title, selected: selected)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("wardrobe-family-\(id ?? "all")")
     }
 
     private func categoryChip(_ title: String, option: GarmentCategory?) -> some View {
@@ -442,6 +473,7 @@ struct WardrobeView: View {
             wearFilter = .all
             seasonFilter = nil
             canonicalTypeFilter = nil
+            canonicalFamilyFilter = nil
             searching = false
         } label: {
             Text("Arată toate")
@@ -594,7 +626,7 @@ struct WardrobeView: View {
                 .foregroundStyle(WearStyle.ink)
                 .lineLimit(effectiveLayout == .compact ? 2 : nil)
             Text(GarmentOntologyUI.confirmedTypeLabel(for: garment, english: wardrobeEnglish)
-                 ?? GarmentOntologyUI.categoryLabel(garment.category, english: wardrobeEnglish))
+                 ?? GarmentOntologyUI.garmentCategoryLabel(garment, english: wardrobeEnglish))
                 .font(.caption)
                 .foregroundStyle(WearStyle.secondary)
             if effectiveLayout != .compact, garment.seasons != nil || garment.wearableSeasons != WearSeason.all {
@@ -1251,8 +1283,7 @@ struct GarmentEditor: View {
 
 enum GarmentSetLinks {
     static func isSet(_ item: Garment) -> Bool {
-        guard let id = item.resolvedOntology?.typeID else { return false }
-        return CanonicalGarmentTaxonomy.shared?.type(id: id)?.familyID == "sets"
+        item.resolvedOntology?.familyID == "sets"
     }
 
     static func eligible(_ item: Garment, parent: Garment) -> Bool {

@@ -27,6 +27,28 @@ struct OntologySmartImportUXTests {
         #expect(shirt.isAvailable && skirt.isAvailable)
     }
 
+    @Test func focusedFamilyCorrectionDoesNotRequireOrInventSubtype() throws {
+        let taxonomy = try #require(CanonicalGarmentTaxonomy.shared)
+        let assessment = GarmentPhotoAssessment(
+            evidence: .init(photoRevision: UUID(), digest: "ontology-ux-family", vector: nil),
+            scores: [], palette: [], paletteEstimated: false, betaPipeline: true
+        )
+        var draft = GarmentAttributeDraft(garment: Garment(category: .unknown, color: .black))
+        draft.updateAssessment(assessment, apply: false)
+        #expect(GarmentImportEntry(draft: draft).requiredBetaReviewFields.contains(.category))
+
+        var item = draft.garment
+        #expect(item.setCanonicalFamily("bags", registry: taxonomy))
+        draft.editDuringBatchReview(item, field: .category)
+        let entry = GarmentImportEntry(draft: draft)
+        #expect(!entry.requiredBetaReviewFields.contains(.category))
+        #expect(!entry.requiredBetaReviewFields.contains(.subtype))
+        #expect(draft.garment.resolvedOntology?.familyID == "bags")
+        #expect(draft.garment.resolvedOntology?.typeID == nil)
+        #expect(draft.garment.fashionAttributes?.subtype == nil)
+        #expect(draft.confirmed().resolvedOntology?.familySource == .userConfirmed)
+    }
+
     @Test func onlyValidExplicitColorFamilyResolvesLegacyOther() throws {
         let taxonomy = try #require(CanonicalGarmentTaxonomy.shared)
         #expect(taxonomy.legacyColor(for: "purple") == .other)

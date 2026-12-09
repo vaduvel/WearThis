@@ -374,3 +374,96 @@ enum GarmentOntologyUI {
         "zip": "Fermoar",
     ]
 }
+
+/// Families are directly selectable. Section headings are only visual groupings;
+/// no additional tap or subtype selection is required to save a family.
+struct GarmentFamilyPicker: View {
+    let title: String
+    let selectedID: String?
+    var preferredCategories: [GarmentCategory] = []
+    var clearLabel: String?
+    let choose: (CanonicalGarmentFamily?) -> Void
+
+    @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        let english = locale.language.languageCode?.identifier == "en"
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        let families = CanonicalGarmentTaxonomy.shared?.families.filter { family in
+            let labels = family.labels.ro + " " + family.labels.en
+            return terms.allSatisfy { labels.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        } ?? []
+        let groups = Dictionary(grouping: families, by: \.displayCategory)
+        var used = Set<GarmentCategory>()
+        let categories = (preferredCategories + families.map(\.displayCategory)).filter {
+            groups[$0] != nil && used.insert($0).inserted
+        }
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if let clearLabel {
+                    SmartImportCard {
+                        Button(clearLabel) { select(nil) }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .accessibilityAddTraits(selectedID == nil ? .isSelected : [])
+                            .accessibilityIdentifier("import-family-clear")
+                    }
+                }
+                ForEach(categories) { category in
+                    SmartImportCard {
+                        Text(GarmentOntologyUI.categoryLabel(category, english: english))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(WearStyle.editorialSecondary)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(groups[category] ?? []) { family in
+                            let selected = family.id == selectedID
+                            Button { select(family) } label: {
+                                HStack {
+                                    Text(english ? family.labels.en : family.labels.ro)
+                                    Spacer(minLength: 4)
+                                    if selected {
+                                        Image(systemName: "checkmark")
+                                            .foregroundStyle(WearStyle.editorialAccent)
+                                            .accessibilityHidden(true)
+                                    }
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                            .accessibilityIdentifier("import-family-\(family.id)")
+                        }
+                    }
+                }
+                if families.isEmpty {
+                    Text(english ? "No matching categories." : "Nicio categorie găsită.")
+                        .foregroundStyle(WearStyle.editorialSecondary)
+                }
+            }
+            .padding(WearStyle.gutter)
+        }
+        .background(WearStyle.editorialCanvas)
+        .foregroundStyle(WearStyle.editorialInk)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: english ? "Search categories" : "Caută categorii")
+    }
+
+    private func select(_ family: CanonicalGarmentFamily?) {
+        choose(family)
+        dismiss()
+    }
+}
+
+extension GarmentOntologyUI {
+    static func garmentCategoryLabel(_ garment: Garment, english: Bool) -> String {
+        if let id = garment.resolvedOntology?.familyID {
+            return familyLabel(id, english: english)
+        }
+        return categoryLabel(garment.category, english: english)
+    }
+}

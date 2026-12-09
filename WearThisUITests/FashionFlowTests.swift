@@ -126,10 +126,13 @@ final class FashionFlowTests: XCTestCase {
         wardrobe.tap()
         XCTAssertTrue(app.buttons["wardrobe-add"].waitForExistence(timeout: 5))
         app.buttons["wardrobe-add"].tap()
-        XCTAssertTrue(app.buttons["import-category-shirts"].waitForExistence(timeout: 5))
-        let category = app.buttons["import-category-shirts"]
-        scrollTo(category, in: app)
-        XCTAssertTrue(category.isHittable)
+        let chooser = app.buttons["import-category-family-preset"]
+        XCTAssertTrue(chooser.waitForExistence(timeout: 5))
+        scrollTo(chooser, in: app)
+        XCTAssertTrue(chooser.isHittable)
+        chooser.tap()
+        let category = app.buttons["import-preset-family-shirts"]
+        XCTAssertTrue(category.waitForExistence(timeout: 5))
         category.tap()
         let seasons = app.buttons["garment-seasons"]
         scrollTo(seasons, in: app)

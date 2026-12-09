@@ -7,11 +7,13 @@ struct WardrobeImportView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var importLocale
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(WardrobeStore.self) private var store
     @State private var batch: GarmentImportBatch
     @State private var category: GarmentCategory?
+    @State private var presetFamilyID: String?
     @State private var seasons: Set<WearSeason>?
     @State private var photos: [PhotosPickerItem] = []
     // Present the selected entry and its mode atomically. Reading a separate
@@ -201,7 +203,7 @@ struct WardrobeImportView: View {
             }
             #endif
             VStack(alignment: .leading, spacing: 12) {
-                Text("Categorie opțională")
+                Text(importLocale.language.languageCode?.identifier == "en" ? "Optional category" : "Categorie opțională")
                     .font(WearStyle.editorialTitle)
                     .accessibilityAddTraits(.isHeader)
                 categoryPicker
@@ -240,7 +242,50 @@ struct WardrobeImportView: View {
     }
 
 
-    private var categoryPicker: some View {
+    @ViewBuilder private var categoryPicker: some View {
+        if let taxonomy = CanonicalGarmentTaxonomy.shared {
+            let english = importLocale.language.languageCode?.identifier == "en"
+            let selected = presetFamilyID.flatMap(taxonomy.family(for:))
+            let title = english ? "Category" : "Categorie"
+            Menu {
+                Button(english ? "Automatic" : "Automată") {
+                    presetFamilyID = nil
+                    category = nil
+                    seasons = nil
+                }
+                ForEach(GarmentCategory.importCategories) { bucket in
+                    let options = taxonomy.families.filter { $0.displayCategory == bucket }
+                    if !options.isEmpty {
+                        Section(GarmentOntologyUI.categoryLabel(bucket, english: english)) {
+                            ForEach(options) { family in
+                                Button {
+                                    presetFamilyID = family.id
+                                    category = family.displayCategory
+                                    seasons = nil
+                                } label: {
+                                    if selected?.id == family.id {
+                                        Label(english ? family.labels.en : family.labels.ro, systemImage: "checkmark")
+                                    } else {
+                                        Text(english ? family.labels.en : family.labels.ro)
+                                    }
+                                }
+                                .accessibilityIdentifier("import-preset-family-\(family.id)")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                SmartAttributeRow(title: title,
+                                  value: selected.map { english ? $0.labels.en : $0.labels.ro } ?? (english ? "Automatic" : "Automată"))
+            }
+            .accessibilityLabel(title)
+            .accessibilityIdentifier("import-category-family-preset")
+        } else {
+            legacyCategoryPicker
+        }
+    }
+
+    private var legacyCategoryPicker: some View {
         ImportChipLayout() {
             ForEach(GarmentCategory.importCategories) { option in
                 let selected = option == category
@@ -432,11 +477,29 @@ struct WardrobeImportView: View {
         .accessibilityIdentifier("import-select-rows")
         if selectingRows {
             Menu("Categorie pentru \(marked.count) piese") {
-                ForEach(GarmentCategory.importCategories) { option in
-                    Button(option.title) {
-                        batch.setCategory(option, for: marked)
-                        selectingRows = false
-                        marked = []
+                if let taxonomy = CanonicalGarmentTaxonomy.shared {
+                    let english = importLocale.language.languageCode?.identifier == "en"
+                    ForEach(GarmentCategory.importCategories) { bucket in
+                        let options = taxonomy.families.filter { $0.displayCategory == bucket }
+                        if !options.isEmpty {
+                            Section(GarmentOntologyUI.categoryLabel(bucket, english: english)) {
+                                ForEach(options) { family in
+                                    Button(english ? family.labels.en : family.labels.ro) {
+                                        batch.setFamily(family.id, for: marked)
+                                        selectingRows = false
+                                        marked = []
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    ForEach(GarmentCategory.importCategories) { option in
+                        Button(option.title) {
+                            batch.setCategory(option, for: marked)
+                            selectingRows = false
+                            marked = []
+                        }
                     }
                 }
             }
@@ -468,7 +531,8 @@ struct WardrobeImportView: View {
                 if betaImport {
                     if entry.photo != nil {
                         let garment = entry.draft.garment
-                        Text(garment.category == .unknown ? "Categorie de ales" : garment.category.title)
+                        Text(garment.category == .unknown ? "Categorie de ales" : GarmentOntologyUI.garmentCategoryLabel(
+                            garment, english: importLocale.language.languageCode?.identifier == "en"))
                             .font(.caption)
                         if !FashionSubtype.importOptions(for: garment.category).isEmpty {
                             Text(garment.fashionAttributes?.subtype?.definition.title ?? "Tip necompletat")
@@ -560,6 +624,7 @@ struct WardrobeImportView: View {
                         if betaImport { batch.finishSession() }
                         savedCount = 0
                         category = nil
+                        presetFamilyID = nil
                         seasons = nil
                         storageMessage = nil
                     }
@@ -648,15 +713,16 @@ struct WardrobeImportView: View {
     private func load(_ sources: [GarmentImportSource]) {
         let selectedCategory = category ?? .unknown
         let selectedSeasons = seasons
+        let family = presetFamilyID
         let context = store.smartImportContext
         work = Task {
             #if DEBUG
             await SmartImportQA.measureImport {
-                await batch.add(sources, category: selectedCategory, seasons: selectedSeasons, context: context)
+                await batch.add(sources, category: selectedCategory, familyID: family, seasons: selectedSeasons, context: context)
                 return batch.entries.count(where: { $0.photo != nil })
             }
             #else
-            await batch.add(sources, category: selectedCategory, seasons: selectedSeasons, context: context)
+            await batch.add(sources, category: selectedCategory, familyID: family, seasons: selectedSeasons, context: context)
             #endif
         }
     }
@@ -1103,8 +1169,13 @@ private struct SmartImportEntryReview: View {
                 .font(WearStyle.editorialTitle)
                 .accessibilityAddTraits(.isHeader)
             if !focusedBatchReview || focus.contains(.category) {
-                betaDraftField(.category, garment: garment, needsReview: review.contains(.category),
-                               choices: categories.map { (Optional($0.rawValue), $0.title) })
+                if CanonicalGarmentTaxonomy.shared != nil {
+                    familyDraftField(garment: garment, categories: assessment?.betaCategoryAlternatives ?? [],
+                                     needsReview: review.contains(.category))
+                } else {
+                    betaDraftField(.category, garment: garment, needsReview: review.contains(.category),
+                                   choices: categories.map { (Optional($0.rawValue), $0.title) })
+                }
             }
             if !focusedBatchReview || focus.contains(.primaryColor) {
                 betaDraftField(.color, garment: garment, needsReview: review.contains(.color),
@@ -1114,9 +1185,15 @@ private struct SmartImportEntryReview: View {
                         .disabled(batch.isWorking)
                 }
             }
-            if !subtypes.isEmpty && (!focusedBatchReview || reasons.contains(.subtype)) {
-                betaDraftField(.subtype, garment: garment, needsReview: review.contains(.subtype),
-                               choices: [(nil, "Necunoscut")] + subtypes.map { (Optional($0.rawValue), $0.definition.title) })
+            if !focusedBatchReview || focus.contains(.subtype) {
+                if let familyID = garment.resolvedOntology?.familyID,
+                   let taxonomy = CanonicalGarmentTaxonomy.shared,
+                   !taxonomy.types(inFamily: familyID).isEmpty {
+                    familyTypeDraftField(entry, familyID: familyID, taxonomy: taxonomy)
+                } else if !subtypes.isEmpty {
+                    betaDraftField(.subtype, garment: garment, needsReview: review.contains(.subtype),
+                                   choices: [(nil, "Necunoscut")] + subtypes.map { (Optional($0.rawValue), $0.definition.title) })
+                }
             }
             Text(focusedBatchReview
                  ? "Confirmă valorile afișate ca să adaugi piesa. Restul detaliilor se păstrează."
@@ -1125,6 +1202,69 @@ private struct SmartImportEntryReview: View {
                 .foregroundStyle(WearStyle.editorialSecondary)
         }
         .accessibilityIdentifier("import-beta-draft")
+    }
+
+    private func familyDraftField(garment: Garment, categories: [GarmentCategory], needsReview: Bool) -> some View {
+        let english = taxonomyLocale.language.languageCode?.identifier == "en"
+        let title = english ? "Category" : "Categorie"
+        let name = garment.category == .unknown ? (english ? "Choose" : "Alege")
+            : GarmentOntologyUI.garmentCategoryLabel(garment, english: english)
+        let label = needsReview && garment.category != .unknown ? name + (english ? " · Review" : " · De verificat") : name
+        return NavigationLink {
+            GarmentFamilyPicker(title: title, selectedID: garment.resolvedOntology?.familyID,
+                                preferredCategories: categories) { family in
+                guard let family, let taxonomy = CanonicalGarmentTaxonomy.shared,
+                      !batch.isWorking, var draft = batch.entry(id)?.draft else { return }
+                var item = draft.garment
+                guard item.setCanonicalFamily(family.id, registry: taxonomy) else { return }
+                if batch.isBatchSession { draft.editDuringBatchReview(item, field: .category) }
+                else { draft.edit(item) }
+                batch.setDraft(draft, for: id)
+            }
+        } label: {
+            SmartAttributeRow(title: title, value: label)
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(label)
+        .accessibilityIdentifier(focusedBatchReview ? "import-sequential-field-category" : "import-beta-draft-category")
+        .disabled(batch.isWorking)
+    }
+
+    private func familyTypeDraftField(_ entry: GarmentImportEntry, familyID: String,
+                                      taxonomy: CanonicalGarmentTaxonomy) -> some View {
+        let english = taxonomyLocale.language.languageCode?.identifier == "en"
+        let title = english ? "Garment type" : "Tipul piesei"
+        let selected = entry.draft.garment.resolvedOntology?.typeID
+        let label = selected.flatMap(taxonomy.type(id:)).map { english ? $0.labels.en : $0.labels.ro }
+            ?? (entry.draft.garment.fashionAttributes?.subtype?.definition.title ?? (english ? "Optional" : "Opțional"))
+        return NavigationLink {
+            GarmentOntologyPicker(
+                title: title, types: taxonomy.types(inFamily: familyID),
+                familyTitle: { GarmentOntologyUI.familyLabel($0, english: english) },
+                selectedID: selected, suggestionIDs: Set(entry.draft.taxonomySuggestedTypeIDs),
+                clearLabel: english ? "Skip garment type" : "Lasă tipul necompletat"
+            ) { choice in
+                guard !batch.isWorking, var draft = batch.entry(id)?.draft else { return }
+                var item = draft.garment
+                if let choice {
+                    guard item.setCanonicalType(choice.id, registry: taxonomy) else { return }
+                } else {
+                    item.ontology?.typeID = nil
+                    item.ontology?.typeSource = nil
+                    item.ontology?.setMemberIDs = []
+                    item.setAttribute(.subtype, value: nil)
+                }
+                if batch.isBatchSession { draft.editDuringBatchReview(item, field: .subtype) }
+                else { draft.edit(item) }
+                batch.setDraft(draft, for: id)
+            }
+        } label: {
+            SmartAttributeRow(title: title, value: label)
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(label)
+        .accessibilityIdentifier(focusedBatchReview ? "import-sequential-field-subtype" : "import-beta-draft-subtype")
+        .disabled(batch.isWorking)
     }
 
     @ViewBuilder private func betaDraftField(_ field: GarmentAttribute, garment: Garment, needsReview: Bool,

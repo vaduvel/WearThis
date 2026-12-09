@@ -16,11 +16,11 @@ final class SmartImportFlowTests: XCTestCase {
         let confirm = app.buttons["import-confirm"]
         XCTAssertFalse(confirm.isEnabled)
         snapshot("Smart Import Light – single review")
-        choose(.category, "Pantaloni și blugi", in: app)
+        choose(.category, "Pantaloni", in: app)
         choose(.subtype, "Blugi", in: app)
-        choose(.category, "Bluze și cămăși", in: app)
+        choose(.category, "Cămăși și bluze", in: app)
         let type = app.buttons["garment-subtype"]
-        XCTAssertEqual(type.value as? String, "Necunoscut")
+        XCTAssertEqual(type.value as? String, "Opțional")
         choose(.subtype, "Cămașă elegantă", in: app)
         let name = app.textFields["garment-name"]
         reveal(name, in: app)
@@ -35,6 +35,32 @@ final class SmartImportFlowTests: XCTestCase {
         app.buttons["import-done"].tap()
         XCTAssertTrue(element("wardrobe-add", in: app).waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Test Smart Import")).firstMatch.exists)
+    }
+
+    @MainActor func testNewCategoryCanBeSavedWithoutSubtypeAndFilteredInWardrobe() {
+        let app = launch(style: "Light")
+        openImport(app)
+        let samples = app.buttons["smart-import-qa-photos"]
+        reveal(samples, in: app)
+        samples.tap()
+
+        XCTAssertTrue(element("smart-import-missing-category", in: app).waitForExistence(timeout: 12))
+        choose(.category, "Genți", in: app)
+        let confirm = app.buttons["import-confirm"]
+        reveal(confirm, in: app)
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.tap()
+        XCTAssertTrue(element("import-saved-confirmation", in: app).waitForExistence(timeout: 8))
+        app.buttons["import-done"].tap()
+        let family = app.buttons["wardrobe-family-bags"]
+        // The category rail scrolls horizontally; reach Bags without navigating into a menu.
+        let rail = app.scrollViews["wardrobe-category-rail"]
+        XCTAssertTrue(rail.waitForExistence(timeout: 8))
+        for _ in 0..<8 where !family.isHittable { rail.swipeLeft() }
+        XCTAssertTrue(family.isHittable)
+        family.tap()
+        XCTAssertTrue(family.isSelected)
+        XCTAssertTrue(app.staticTexts["Genți"].exists)
     }
 
     @MainActor func testMixedBatchBulkSelectionAndDarkAppearance() {
@@ -113,11 +139,9 @@ final class SmartImportFlowTests: XCTestCase {
         app.buttons["import-sequential-next"].tap()
         XCTAssertEqual(position.label, "Poza 2 din 3")
 
-        let category = NSPredicate(format: "label == %@ AND identifier == %@", "Bluze și cămăși", "import-beta-draft")
-        let first = app.buttons.matching(category).firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 8))
-        reveal(first, in: app, above: app.buttons["import-sequential-confirm"])
-        first.tap()
+        chooseFocusedFamily("bags", in: app)
+        XCTAssertFalse(app.buttons["import-sequential-field-subtype"].exists,
+                       "Category-only correction must not require a separate subtype choice.")
         let confirm = app.buttons["import-sequential-confirm"]
         XCTAssertTrue(confirm.isEnabled)
         confirm.tap()
@@ -136,10 +160,7 @@ final class SmartImportFlowTests: XCTestCase {
         assertSequentialReview(in: app)
         XCTAssertEqual(app.staticTexts["import-sequential-position"].label, "Poza 1 din 2")
         for _ in 0..<2 {
-            let option = app.buttons.matching(category).firstMatch
-            XCTAssertTrue(option.waitForExistence(timeout: 8))
-            reveal(option, in: app, above: app.buttons["import-sequential-confirm"])
-            option.tap()
+            chooseFocusedFamily("shirts", in: app)
             app.buttons["import-sequential-confirm"].tap()
         }
         let summary = element("import-batch-final-summary", in: app)
@@ -147,6 +168,27 @@ final class SmartImportFlowTests: XCTestCase {
         XCTAssertTrue(summary.label.contains("3 salvate"))
         XCTAssertTrue(summary.label.contains("0 rămase"))
         snapshot("Beta Smart Review Dark – final import counts")
+    }
+
+    @MainActor private func chooseFocusedFamily(_ id: String, in app: XCUIApplication) {
+        let control = app.buttons["import-sequential-field-category"]
+        XCTAssertTrue(control.waitForExistence(timeout: 8))
+        reveal(control, in: app, above: app.buttons["import-sequential-confirm"])
+        control.tap()
+        let picker = app.navigationBars["Categorie"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        let option = app.buttons["import-family-\(id)"]
+        if !option.isHittable {
+            let search = app.searchFields.firstMatch
+            if search.isHittable {
+                search.tap()
+                search.typeText(id == "bags" ? "Genți" : "Cămăși")
+            }
+        }
+        reveal(option, in: app)
+        XCTAssertTrue(option.isHittable)
+        option.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
     }
 
     @MainActor private func assertSequentialReview(in app: XCUIApplication) {

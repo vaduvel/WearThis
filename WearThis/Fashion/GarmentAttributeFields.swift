@@ -22,7 +22,7 @@ struct GarmentAttributeFields: View {
         VStack(alignment: .leading, spacing: 16) {
             SmartImportCard {
                 category
-                subtype
+                if garment.resolvedOntology?.familyID == nil { subtype }
                 ontologyTypePicker
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
@@ -66,17 +66,37 @@ struct GarmentAttributeFields: View {
         .foregroundStyle(WearStyle.editorialInk)
     }
 
-    private var category: some View {
-        let categories = GarmentCategory.importCategories
+    @ViewBuilder private var category: some View {
+        let title = localized("Categorie", "Category")
         let current = garment.category
         let alternatives = draft.categoryAlternatives
-        var choices = alternatives + categories.filter { !alternatives.contains($0) }
-        if !choices.contains(current) { choices.insert(current, at: 0) }
-        return VStack(alignment: .leading, spacing: 0) {
-            fieldPicker(.category, selection: garmentValue(\.category), choices: choices.map { ($0, GarmentOntologyUI.categoryLabel($0, english: english)) },
-                        id: importing ? "import-item-category" : "garment-category",
-                        proposed: Set(alternatives))
-            sourceLabel(for: .category)
+        if let taxonomy = CanonicalGarmentTaxonomy.shared {
+            let value = current == .unknown ? localized("Alege", "Choose")
+                : GarmentOntologyUI.garmentCategoryLabel(garment, english: english)
+            VStack(alignment: .leading, spacing: 0) {
+                NavigationLink {
+                    GarmentFamilyPicker(title: title, selectedID: garment.resolvedOntology?.familyID,
+                                        preferredCategories: alternatives) { family in
+                        guard let family else { return }
+                        change { _ = $0.setCanonicalFamily(family.id, registry: taxonomy) }
+                    }
+                } label: {
+                    SmartAttributeRow(title: title, value: value)
+                }
+                .accessibilityLabel(title)
+                .accessibilityValue(value)
+                .accessibilityIdentifier(importing ? "import-item-category" : "garment-category")
+                sourceLabel(for: .category)
+            }
+        } else {
+            let categories = GarmentCategory.importCategories
+            let ranked = alternatives + categories.filter { !alternatives.contains($0) }
+            let choices = ranked.contains(current) ? ranked : [current] + ranked
+            VStack(alignment: .leading, spacing: 0) {
+                fieldPicker(.category, selection: garmentValue(\.category), choices: choices.map { ($0, GarmentOntologyUI.categoryLabel($0, english: english)) },
+                            id: importing ? "import-item-category" : "garment-category", proposed: Set(alternatives))
+                sourceLabel(for: .category)
+            }
         }
     }
 
@@ -96,13 +116,14 @@ struct GarmentAttributeFields: View {
 
     @ViewBuilder private var ontologyTypePicker: some View {
         if let taxonomy = CanonicalGarmentTaxonomy.shared, garment.category != .unknown {
-            let options = taxonomy.types(for: garment.category)
+            let family = garment.resolvedOntology?.familyID
+            let options = taxonomy.types(for: garment.category).filter { family == nil || $0.familyID == family }
             if !options.isEmpty {
                 let rankedSubtypes = Set(draft.subtypeAlternatives)
                 let localIDs = options.filter { $0.legacySubtype.map { rankedSubtypes.contains($0) } ?? false }.map(\.id)
                 let suggested = Set(localIDs + draft.taxonomySuggestedTypeIDs)
                 let value = canonicalType.map { english ? $0.labels.en : $0.labels.ro } ?? localized("Opțional", "Optional")
-                let title = localized("Tip detaliat", "Detailed type")
+                let title = family == nil ? localized("Tip detaliat", "Detailed type") : localized("Tipul piesei", "Garment type")
                 NavigationLink {
                     GarmentOntologyPicker(
                         title: title, types: options,
@@ -113,18 +134,14 @@ struct GarmentAttributeFields: View {
                         change { item in
                             guard (item.ontology?.version ?? 2) == 2,
                                   choice.map({ taxonomy.isCompatible($0, category: item.category) }) != false else { return }
-                            var details = item.ontology ?? GarmentOntologyMetadata()
-                            details.typeID = choice?.id
-                            details.typeSource = choice == nil ? nil : .userConfirmed
-                            item.ontology = details.hasContent ? details : nil
                             if let choice {
-                                // Keep the existing recommendation vocabulary when there is a compatible projection.
-                                let allowed = FashionSubtype.importOptions(for: item.category)
-                                let projected = choice.legacySubtype.flatMap { allowed.contains($0) ? $0 : nil }
-                                if projected != nil || item.fashionAttributes?.subtype != nil {
-                                    item.fashionAttributes = item.fashionAttributes ?? FashionAttributes()
-                                    item.fashionAttributes?.subtype = projected
-                                }
+                                _ = item.setCanonicalType(choice.id, registry: taxonomy)
+                            } else if var details = item.ontology {
+                                details.typeID = nil
+                                details.typeSource = nil
+                                details.setMemberIDs = []
+                                if family != nil { item.setAttribute(.subtype, value: nil) }
+                                item.ontology = details.hasContent ? details : nil
                             }
                         }
                     }
@@ -133,7 +150,7 @@ struct GarmentAttributeFields: View {
                 }
                 .accessibilityLabel(title)
                 .accessibilityValue(value)
-                .accessibilityIdentifier("garment-ontology-type")
+                .accessibilityIdentifier(family == nil ? "garment-ontology-type" : "garment-subtype")
             }
         }
     }
