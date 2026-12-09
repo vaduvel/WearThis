@@ -77,6 +77,15 @@ struct MarqoBetaProviderTests {
         #expect(!usable.requiresBetaReview)
         #expect(usable.draft.garment.color == .white)
         #expect(usable.draft.garment.fashionAttributes?.subtype == .blouse)
+        var focusedDraft = usable.draft
+        let acceptedWhite = focusedDraft.garment.attributeProvenance?[.color]
+        var correction = focusedDraft.garment
+        correction.category = .outerwear
+        focusedDraft.editDuringBatchReview(correction, field: .category)
+        #expect(focusedDraft.garment.category == .outerwear)
+        #expect(focusedDraft.garment.color == .white)
+        #expect(focusedDraft.garment.attributeProvenance?[.color] == acceptedWhite)
+        #expect(focusedDraft.garment.fashionAttributes?.subtype == nil)
         let ambiguous = entry([.init(group: "category", label: "trousers", score: 0.066),
                               .init(group: "category", label: "dress", score: 0.061)], colors: colors)
         #expect(ambiguous.requiredBetaReviewFields == Set([.category]))
