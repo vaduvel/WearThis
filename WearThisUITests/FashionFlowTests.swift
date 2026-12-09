@@ -9,8 +9,16 @@ final class FashionFlowTests: XCTestCase {
         let compare = app.buttons.matching(NSPredicate(format: "identifier IN %@",
             ["today-alternatives", "today-find-alternatives"])).firstMatch
         XCTAssertTrue(compare.waitForExistence(timeout: 7))
-        revealTodayAction(compare, in: app)
-        compare.tap()
+        let sheet = app.navigationBars["Combinații"]
+        // Initial recommendation refresh can exchange the preloaded and the
+        // generate-then-compare controls during their first tap.
+        for _ in 0..<2 where !sheet.exists {
+            revealTodayAction(compare, in: app)
+            XCTAssertTrue(compare.isEnabled)
+            compare.tap()
+            if sheet.waitForExistence(timeout: 4) { break }
+        }
+        XCTAssertTrue(sheet.waitForExistence(timeout: 7), app.debugDescription)
         let preview = app.buttons["today-guided-load"]
         XCTAssertTrue(preview.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["today-guided-result"].exists)
@@ -374,6 +382,33 @@ final class FashionFlowTests: XCTestCase {
                                                                "încălțăminte", "o bluză sau o cămașă")).firstMatch.exists)
         alert.buttons["Am înțeles"].tap()
         XCTAssertTrue(app.navigationBars["Piesă din dulap"].exists)
+    }
+
+    @MainActor func testStyleBuilderCreatesLayeredOutfitFromMultipleWardrobeAnchors() {
+        let app = launch("-wearthis-qa-anchor-fixture", extra: ["-wearthis-qa-layering-fixture"])
+        let anchor = app.buttons["outfit-anchor"]
+        XCTAssertTrue(anchor.waitForExistence(timeout: 10))
+        revealTodayAction(anchor, in: app)
+        anchor.tap()
+        let builder = app.navigationBars["Pornește de la piese"]
+        XCTAssertTrue(builder.waitForExistence(timeout: 8))
+        let layer = app.switches["style-builder-layering"]
+        XCTAssertTrue(layer.waitForExistence(timeout: 8))
+        layer.tap()
+        for title in ["Cămașă albă", "Pulover de probă"] {
+            let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'style-builder-garment-' AND label CONTAINS[c] %@", title)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 8))
+            if !row.isHittable { app.swipeUp() }
+            row.tap()
+        }
+        let build = app.buttons["style-builder-generate"]
+        XCTAssertTrue(build.isEnabled)
+        build.tap()
+        let order = element("outfit-layer-order", in: app)
+        XCTAssertTrue(order.waitForExistence(timeout: 12))
+        XCTAssertTrue(order.label.contains("Cămașă albă → Pulover de probă"))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'board-piece-' AND label CONTAINS[c] %@",
+                                                         "Fustă roșie fluidă")).firstMatch.exists)
     }
 
     @MainActor private func buildOutfitFromRedSkirt(in app: XCUIApplication, expectsToday: Bool = true) {
