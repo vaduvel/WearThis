@@ -1,7 +1,7 @@
 """Conservative duplicate/conflict audit for training rows only.
 
 Comparisons that become identical after encoding provide no preference gradient.
-Keep raw corpora unchanged. Group identical ordered inputs (including IDs) and
+Keep raw corpora unchanged. Group identical model-visible inputs (not IDs) and
 normalize A/B orientation; mask conflicting heads instead of deciding who is right.
 """
 from collections import defaultdict
@@ -15,7 +15,7 @@ def canon(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
-def review_training(records, schema, encode):
+def review_training(records, schema, encode, ignored_metadata_indices=()):
     dims = ["overall", *schema["dimensions"]]
     groups = defaultdict(list)
     result = []
@@ -32,8 +32,14 @@ def review_training(records, schema, encode):
         def side_key(side):
             # Canonicalize occupied slots so item order alone cannot distinguish outfits.
             s = data[side]
-            occupied = sorted(canon([i["id"], s["metadata"][j], s["visual"][j], s["visual_present"][j]])
-                              for j, i in enumerate(r[side]))
+            def model_metadata(values):
+                values = list(values)
+                for index in ignored_metadata_indices:
+                    values[index] = 0.0
+                return values
+            # IDs are audit/partition identities, not features of OutfitRanker.
+            occupied = sorted(canon([model_metadata(s["metadata"][j]), s["visual"][j], s["visual_present"][j]])
+                              for j, _ in enumerate(r[side]))
             return hashlib.sha256(canon([occupied, s["context"], s["relation"]]).encode()).hexdigest()
 
         a, b = side_key("a"), side_key("b")

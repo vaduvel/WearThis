@@ -89,11 +89,11 @@ def check_partitions(records):
             for item in items(r):
                 identifier = item.get("id")
                 visual = item.get("photo_sha256", item.get("sha256"))
-                if (garments.get(identifier) == "train" or hashes.get(visual) == "train"
-                        or hashes.get(item.get("embedding_input_sha256")) == "train"):
+                if (groups.get(r.get("group")) in FIT_SPLITS or garments.get(identifier) in FIT_SPLITS
+                        or hashes.get(visual) in FIT_SPLITS or hashes.get(item.get("embedding_input_sha256")) in FIT_SPLITS):
                     historical_overlap.add(r["id"])
     if historical_overlap:
-        raise ValueError(f"historical assessment overlaps training: {sorted(historical_overlap)[:8]}")
+        raise ValueError(f"historical assessment overlaps training or validation: {sorted(historical_overlap)[:8]}")
     return {"guarded_groups": len(groups), "guarded_garments": len(garments), "guarded_hashes": len(hashes)}
 
 
@@ -212,11 +212,18 @@ def evaluate(model, batch, names, auxiliary_weight):
     return output
 
 
-def config_for(arm, built, schema):
+def source_feature_indices(schema):
+    from features import feature_names
+    return tuple(i for i, n in enumerate(feature_names(schema["item_fields"]))
+                 if n.startswith(("provenance_kind=", "provenance_kind@", "reliability@")) or n == "reliability")
+
+
+def config_for(arm, built, schema, mask_source_features=True):
     vis, meta, mask, ctx, rel, pre = built.a
     return dict(arm=arm, metadata_width=meta.shape[-1], context_width=ctx.shape[-1],
                 relation_width=rel.shape[-1], output_width=1 + len(parse_dimensions(schema)),
-                visual_width=vis.shape[-1], role_indices=role_indices(schema))
+                visual_width=vis.shape[-1], role_indices=role_indices(schema),
+                ignored_metadata_indices=source_feature_indices(schema) if mask_source_features else ())
 
 
 def training_sizes(total, fractions):
@@ -345,6 +352,7 @@ def main():
     parser.add_argument("--benchmark-devices", action="store_true")
     parser.add_argument("--pretrain-dataset", type=Path, action="append", default=[], help="Explicit metadata-only training corpus; separate from visual fitting and evaluation.")
     parser.add_argument("--pretrain-epochs", type=int, default=20)
+    parser.add_argument("--include-source-features", action="store_true", help="Diagnostic ablation only; allow source/reliability tokens in the scoring model.")
     args = parser.parse_args()
     if args.epochs < 1 or args.batch_size < 1 or args.patience < 1 or not all(0 < v <= 1 for v in args.fractions):
         parser.error("epochs, patience and batch size must be positive; fractions must lie in (0, 1]")
@@ -378,8 +386,9 @@ def main():
     if pre_ids & fit_ids:
         parser.error("Pretraining garment identities overlap the main corpus")
     from corpus_review import review_training
-    pretrain, pre_receipt = review_training(pretrain, schema, encode)
-    records, fit_receipt = review_training(records, schema, encode)
+    ignored = () if args.include_source_features else source_feature_indices(schema)
+    pretrain, pre_receipt = review_training(pretrain, schema, encode, ignored_metadata_indices=ignored)
+    records, fit_receipt = review_training(records, schema, encode, ignored_metadata_indices=ignored)
     pre_batches, _ = build_batches(pretrain, schema, encode)
     if pretrain and "train" not in pre_batches:
         parser.error("No supervised pretraining rows")
@@ -398,6 +407,7 @@ def main():
         "partitions": dict(Counter(r["split"] for r in records)),
         "supervised_partitions": {k: len(v) for k, v in data.items()}, "split_guard": split_guard,
         "role_feature_indices": list(role_indices(schema)),
+        "ignored_metadata_indices": list(ignored),
         "presence": {k: dict(Counter(r["modality"] for r in v)) for k, v in details.items()},
         "fully_visual_rows": {k: sum(r["visual_complete"] for r in v) for k, v in details.items()},
         "selection": "validation overall BCE, full train size only; no assessments consulted" if validation else "no checkpoint selected; last epoch diagnostic only",
@@ -411,7 +421,7 @@ def main():
     complete = []
     sizes = training_sizes(len(data["train"]), args.fractions)
     for arm in args.arms:
-        config = config_for(arm, data["train"], schema)
+        config = config_for(arm, data["train"], schema, mask_source_features=not args.include_source_features)
         for seed in args.seeds:
             indices = list(range(len(data["train"])))
             random.Random(seed).shuffle(indices)

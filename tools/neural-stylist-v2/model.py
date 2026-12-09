@@ -25,6 +25,7 @@ class OutfitRanker(nn.Module):
         self, arm: str, *, metadata_width: int, context_width: int,
         relation_width: int, output_width: int = 13, visual_width: int = 768,
         role_indices: tuple[int, ...] = (), hidden: int = 24,
+        ignored_metadata_indices: tuple[int, ...] = (),
     ):
         super().__init__()
         if arm not in ARMS:
@@ -39,6 +40,13 @@ class OutfitRanker(nn.Module):
         self.role_indices = tuple(role_indices)
         if any(not 0 <= j < metadata_width for j in self.role_indices):
             raise ValueError("Invalid role feature index")
+        self.ignored_metadata_indices = tuple(sorted(set(ignored_metadata_indices)))
+        if any(not 0 <= j < metadata_width for j in self.ignored_metadata_indices):
+            raise ValueError("Invalid ignored metadata feature index")
+        keep = torch.ones(metadata_width)
+        if self.ignored_metadata_indices:
+            keep[list(self.ignored_metadata_indices)] = 0
+        self.register_buffer("metadata_keep", keep, persistent=False)
         self.uses_visual = arm in ("marqo_relational", "hybrid_relational")
         self.uses_metadata = arm != "marqo_relational"
         self.relational = arm != "metadata_linear"
@@ -70,9 +78,12 @@ class OutfitRanker(nn.Module):
             "context_width": self.context_width, "relation_width": self.relation_width,
             "output_width": self.output_width, "visual_width": self.visual_width,
             "role_indices": list(self.role_indices), "hidden": self.hidden,
+            "ignored_metadata_indices": list(self.ignored_metadata_indices),
         }
 
     def forward(self, visual, metadata, mask, context, relation, visual_present=None):
+        if self.ignored_metadata_indices:
+            metadata = metadata * self.metadata_keep.to(metadata.dtype)
         mask = mask.to(metadata.dtype)
         count = mask.sum(1, keepdim=True)
         if not self.relational:
