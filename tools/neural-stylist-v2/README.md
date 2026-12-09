@@ -19,3 +19,6 @@ If no independent validation partition exists, only a deliberate `--allow-unvali
 
 ## Before integration
 The native cache/reranking adapter is a development proof. PFIE still owns hard search constraints. Any future UI or service integration must continue to apply the actual PFIE eligibility and strict constraints to every candidate before reranking, retain a baseline fallback, and separately report candidate recall and learned ranking. Preserve confirmed edits, taste, and rotation, and avoid counting the same quality signal twice. Use a fresh cohort with blinded judgments before making any claim that this model styles better.
+
+## v2.0.2 data pipeline
+See [DATA_PIPELINE_V202.md](DATA_PIPELINE_V202.md) for generic library import, canonical attribute retention, context goals, duplicate/conflict audit, staged metadata pretraining, exact commands and independently executed host checks. Retrain against the new schema; old checkpoints are not interchangeable. The app remains unchanged and the runtime is still experimental.

@@ -100,7 +100,7 @@ struct NeuralStylistFeatureEncoder {
         }
 
         func validated() throws {
-            let supported = ["wearthis-neural-stylist/features-v2.0.0", "wearthis-neural-stylist/features-v2.0.1"]
+            let supported = ["wearthis-neural-stylist/features-v2.0.0", "wearthis-neural-stylist/features-v2.0.1", "wearthis-neural-stylist/features-v2.0.2"]
             guard supported.contains(version), slots == 12, visualDimensions == 768 else {
                 throw ContractError.malformed("unsupported version, slot capacity, or visual dimension")
             }

@@ -83,12 +83,14 @@ def check_partitions(records):
         for item in items(r):
             claim(garments, item.get("id"), split, "garment")
             claim(hashes, item.get("photo_sha256", item.get("sha256")), split, "image SHA-256")
+            claim(hashes, item.get("embedding_input_sha256"), split, "encoder input SHA-256")
     for r in records:
         if r["split"] in skipped:
             for item in items(r):
                 identifier = item.get("id")
                 visual = item.get("photo_sha256", item.get("sha256"))
-                if garments.get(identifier) == "train" or hashes.get(visual) == "train":
+                if (garments.get(identifier) == "train" or hashes.get(visual) == "train"
+                        or hashes.get(item.get("embedding_input_sha256")) == "train"):
                     historical_overlap.add(r["id"])
     if historical_overlap:
         raise ValueError(f"historical assessment overlaps training: {sorted(historical_overlap)[:8]}")
@@ -221,9 +223,11 @@ def training_sizes(total, fractions):
     return sorted({max(1, min(total, int(round(total * f)))) for f in fractions} | {total})
 
 
-def fit(config, data, validation, names, args, device, seed):
+def fit(config, data, validation, names, args, device, seed, initial_state=None):
     torch.manual_seed(seed)
     model = OutfitRanker(**config).to(device)
+    if initial_state is not None:
+        model.load_state_dict(initial_state, strict=True)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     scores, best_state, best = [], None, float("inf")
     data = data.to(device)
@@ -339,6 +343,8 @@ def main():
     parser.add_argument("--allow-unvalidated-training", action="store_true")
     parser.add_argument("--validation-group", action="append", default=[], help="predeclared whole training source cohort to reserve solely for validation")
     parser.add_argument("--benchmark-devices", action="store_true")
+    parser.add_argument("--pretrain-dataset", type=Path, action="append", default=[], help="Explicit metadata-only training corpus; separate from visual fitting and evaluation.")
+    parser.add_argument("--pretrain-epochs", type=int, default=20)
     args = parser.parse_args()
     if args.epochs < 1 or args.batch_size < 1 or args.patience < 1 or not all(0 < v <= 1 for v in args.fractions):
         parser.error("epochs, patience and batch size must be positive; fractions must lie in (0, 1]")
@@ -355,7 +361,28 @@ def main():
             parser.error(f"validation cohort {group!r} must be a nonempty whole training source")
         for r in matches:
             r["split"] = "validation"
-    split_guard = check_partitions(records)
+    pretrain = [r for f in args.pretrain_dataset for r in read_rows(f)]
+    for r in pretrain:
+        if r["split"] not in ("train", "diagnostic") or r["modality"] != "metadata_only":
+            parser.error("Pretraining accepts only explicit metadata-only train/diagnostic rows")
+        if any("embedding" in i for i in r["a"] + r["b"]):
+            parser.error("Metadata pretraining cannot contain visual vectors")
+        r["split"] = "train"
+    if args.pretrain_epochs < 1:
+        parser.error("pretrain-epochs must be positive")
+    split_guard = check_partitions(records + pretrain)
+    # Keep staged cohorts disjoint, including garment IDs, even though both are fit data.
+    from itertools import chain
+    pre_ids = {i["id"] for r in pretrain for i in chain(r["a"], r["b"])}
+    fit_ids = {i["id"] for r in records for i in chain(r["a"], r["b"])}
+    if pre_ids & fit_ids:
+        parser.error("Pretraining garment identities overlap the main corpus")
+    from corpus_review import review_training
+    pretrain, pre_receipt = review_training(pretrain, schema, encode)
+    records, fit_receipt = review_training(records, schema, encode)
+    pre_batches, _ = build_batches(pretrain, schema, encode)
+    if pretrain and "train" not in pre_batches:
+        parser.error("No supervised pretraining rows")
     data, details = build_batches(records, schema, encode)
     if "train" not in data:
         parser.error("no actual supervised training rows")
@@ -375,7 +402,10 @@ def main():
         "fully_visual_rows": {k: sum(r["visual_complete"] for r in v) for k, v in details.items()},
         "selection": "validation overall BCE, full train size only; no assessments consulted" if validation else "no checkpoint selected; last epoch diagnostic only",
         "learning_size_note": "Nested train-row prefixes with fixed partitions; correlated rows do not constitute independent new data.",
-        "hyperparameters": {k: v for k, v in vars(args).items() if k not in ("dataset", "schema", "out")},
+        "hyperparameters": {k: v for k, v in vars(args).items() if k not in ("dataset", "pretrain_dataset", "schema", "out")},
+        "corpus_review": {"main": fit_receipt, "pretraining": pre_receipt},
+        "pretraining": [],
+        "pretraining_input_sha256": {str(f): hashlib.sha256(f.read_bytes()).hexdigest() for f in args.pretrain_dataset},
         "runs": [],
     }
     complete = []
@@ -385,8 +415,16 @@ def main():
         for seed in args.seeds:
             indices = list(range(len(data["train"])))
             random.Random(seed).shuffle(indices)
+            initial_state = None
+            if pretrain and arm != "marqo_relational":
+                from copy import copy
+                pre_args = copy(args)
+                pre_args.epochs = args.pretrain_epochs
+                # No selection using the downstream holdout during pretraining.
+                _, initial_state, pre_stats = fit(config, pre_batches["train"], None, names, pre_args, args.device, seed)
+                report["pretraining"].append(dict(arm=arm, seed=seed, **pre_stats))
             for size in sizes:
-                model, state, stats = fit(config, data["train"].select(indices[:size]), validation, names, args, args.device, seed)
+                model, state, stats = fit(config, data["train"].select(indices[:size]), validation, names, args, args.device, seed, initial_state)
                 key = f"{arm}-n{size}-s{seed}"
                 row = dict(id=key, arm=arm, seed=seed, **stats)
                 report["runs"].append(row)
