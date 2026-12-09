@@ -48,10 +48,12 @@ struct TimelessSignatureTests {
         let unknown = await engine.discover(collectionID: "TL-all_black",
             recommender: OutfitRecommender(wardrobe: garments), request: request)
         #expect(unknown.status == .uncertain && unknown.matches.isEmpty)
+        #expect(!unknown.uncertainMatches.isEmpty)
+        #expect(unknown.uncertainMatches.first?.candidate.outfit.pieces == Set(garments.map(\.id)))
         garments[0].fashionAttributes?.secondaryColors = [.red]
         let conflicting = await engine.discover(collectionID: "TL-all_black",
             recommender: OutfitRecommender(wardrobe: garments), request: request)
-        #expect(conflicting.matches.isEmpty)
+        #expect(conflicting.matches.isEmpty && conflicting.uncertainMatches.isEmpty)
     }
 
     @MainActor @Test func persistedPinnedLookSurvivesUnavailableGarmentsAndRelaunch() throws {
@@ -70,6 +72,21 @@ struct TimelessSignatureTests {
         #expect(loaded.looks.count == 1 && loaded.looks[0].pinned)
         #expect(loaded.looks[0].outfit == outfit && !loaded.looks[0].isPresent(in: wardrobe))
         #expect(loaded.looks[0].createdContext == context)
+    }
+
+    @Test func differentLayerAssignmentsDoNotCollapseIntoOneSignature() {
+        let garments = reference()
+        let upper = garments[0].id
+        let outer = UUID()
+        let ids = garments.map(\.id) + [outer]
+        let first = Outfit(occasion: .errands, garmentIDs: ids,
+            layering: [.init(garmentID: upper, role: .top), .init(garmentID: outer, role: .midLayer)])
+        let second = Outfit(occasion: .errands, garmentIDs: ids,
+            layering: [.init(garmentID: upper, role: .midLayer), .init(garmentID: outer, role: .top)])
+        #expect(SignatureLook.combination(first) != SignatureLook.combination(second))
+        let day = CalendarDay.today
+        #expect(SignatureLookArchive.recurring(from: [.init(day: day, outfit: first),
+            .init(day: day.adding(-1), outfit: second), .init(day: day.adding(-2), outfit: first)]).isEmpty)
     }
 
     @Test func recurrenceCountsDistinctDaysAndFingerprintIgnoresOrder() {

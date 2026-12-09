@@ -16,7 +16,10 @@ struct SignatureLook: Codable, Equatable, Identifiable, Sendable {
     var fingerprint: String
 
     static func combination(_ outfit: Outfit) -> String {
-        outfit.pieces.map(\.uuidString).sorted().joined(separator: "|")
+        let base = outfit.pieces.map(\.uuidString).sorted().joined(separator: "|")
+        guard let placements = outfit.layering else { return base }
+        let arrangement = placements.map { "\($0.role.rawValue):\($0.garmentID.uuidString)" }.sorted()
+        return base + "#layers:" + arrangement.joined(separator: "|")
     }
 
     var combination: String { Self.combination(outfit) }
@@ -93,7 +96,7 @@ enum SignatureLookFingerprint {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         // Season, not launch day, drives this identity. Ordinary PFIE can still
         // use the actual date for a wear action after revalidation.
-        var payload: [[String]] = [[version, context.occasion?.rawValue ?? "", context.timeZoneID,
+        var payload: [[String]] = [[version, String(FashionRules.version), context.occasion?.rawValue ?? "", context.timeZoneID,
                                     context.season?.rawValue ?? "", context.requiredSeason?.rawValue ?? "",
                                     context.conditions.currentTemperature.map { String($0) } ?? "",
                                     (try? encoder.encode(context.conditions)).flatMap { String(data: $0, encoding: .utf8) } ?? ""]]
