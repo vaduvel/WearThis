@@ -53,3 +53,16 @@ The old critic shadow mapped a structurally restricted zero-capacity layer place
 | A16 add focal accessory | Owned qualified accessory is not automatically a statement item | `statement_accessory_available` (W/M intended focal role plus eligible owned item); `focal_piece_count_zero_verified` (M/W verified worn prominence or explicit outfit focal plan). |
 
 These observations do not make unsupported rules or actions fire. No fitting recommendation, experiential claim, or substitute user preference is invented.
+
+## Measured validation
+
+The actual Swift path loaded the same taxonomy and FKE resources in a native macOS build under an OS network-denial sandbox. Three configurations (ordinary, existing critic shadow, verified-ontology shadow) ran on each unchanged frozen enriched corpus, without tuning any inputs. The garment-disjoint CC0 holdout is independent of the historical 80-garment scenarios; its metadata is an enriched proxy and is not a fresh annotation of canonical construction. A separate three-case synthetic contract check used new fixtures tagged verified, suggested, and excluded. Native iPhone 13 Pro simulator tests exercised the actual recommendation path as well.
+
+| Cohort | Completed / cases, each mode | Rank, score, outcome or search-operation changes vs ordinary | Hard / shadow violations | Existing and new critic decisions, each |
+|---|---:|---:|---:|---|
+| Historical 80 garments | 30 / 30 | 0 | 0 / 0 | 2 hit; 351 no-hit; 1,087 unknown |
+| Disjoint CC0 holdout 40 garments | 14 / 17 (3 expected negative cases) | 0 | 0 / 0 | 0 hit; 147 no-hit; 525 unknown |
+
+Score delta from either shadow was zero. Historical actions: zero. Holdout actions: A15 twice in each shadow, no other action. Neither frozen wardrobe contained the new verified canonical construction observations, so their unchanged critic rate is not a measurement of whether visually compelling outfits improve. The three enriched contract cases each produced one valid outfit. Verified coverage included recorded visual volume, front opening, fastening, capacity and qualified belt ownership; downgrading the evidence to model suggestions removed those facts, and excluding the belt removed only the scoped availability fact. No physical-fit diagnosis or new styling action fired in those cases. The negative behaviors are deliberate. The experiment is not a validation of body fit or independent aesthetic preference.
+
+Simulator: 17/17 targeted tests passed across `PFIEExpertTests` and `PFIETaxonomyLayerPlannerTests`, including the verified-evidence case, outcome equality, scoped inventory and abstention. No physical installation or user-facing enablement was performed. Timing on the macOS replay is not iPhone latency evidence.
