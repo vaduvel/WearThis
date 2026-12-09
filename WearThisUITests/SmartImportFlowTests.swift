@@ -22,8 +22,17 @@ final class SmartImportFlowTests: XCTestCase {
         let type = app.buttons["garment-subtype"]
         XCTAssertEqual(type.value as? String, "Opțional")
         choose(.subtype, "Cămașă elegantă", in: app)
+        // The Beta keeps core predictions visible and groups the optional
+        // name and other edits behind progressive disclosure.
+        let details = app.buttons["Detaliile piesei"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        reveal(details, in: app, above: confirm)
+        XCTAssertTrue(details.isHittable)
+        details.tap()
         let name = app.textFields["garment-name"]
-        reveal(name, in: app)
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        reveal(name, in: app, above: confirm)
+        XCTAssertTrue(name.isHittable)
         name.tap()
         name.typeText("Test Smart Import")
         app.keyboards.buttons["Done"].firstMatch.tapIfHittable()
