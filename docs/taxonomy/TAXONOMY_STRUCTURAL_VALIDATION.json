@@ -1,0 +1,38 @@
+{
+  "attributes": 40,
+  "canonical_types": 152,
+  "category_conditioned_ambiguous_aliases": {},
+  "color_families": 16,
+  "exact_migration_entries": 30,
+  "families": 16,
+  "legacy_retained_without_canonical": 12,
+  "restricted_or_linked_only": 15,
+  "roles": {
+    "base_layer": 4,
+    "decorative_accessory": 18,
+    "footwear": 23,
+    "functional_accessory": 20,
+    "lower_body": 21,
+    "mid_layer": 8,
+    "one_piece": 14,
+    "outerwear": 24,
+    "primary_top": 26,
+    "reference_only": 3,
+    "restricted": 12,
+    "structured_mid_layer": 4
+  },
+  "scope": "Structural only. Runtime, recognition and physical-device tests are separate.",
+  "shades": 34,
+  "types_by_display_category": {
+    "accessory": 31,
+    "dress": 20,
+    "outerwear": 24,
+    "shirts": 22,
+    "shoes": 24,
+    "skirts": 10,
+    "sweaters": 7,
+    "trousers": 14
+  },
+  "validated": true,
+  "version": 2
+}
