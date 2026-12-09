@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 import UIKit
@@ -44,6 +45,33 @@ struct WearThisEnhancedImportTests {
             try await Task.sleep(for: .milliseconds(20))
         }
         Issue.record("Timed out waiting for the local test condition")
+    }
+
+    @Test func eligibilityReceiptBindsTheExactCredentialAndExpires() throws {
+        let issuer = Curve25519.Signing.PrivateKey()
+        let key = "test-only-google-credential"
+        let fingerprint = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        let timestamp = Int64(1_800_000_000)
+        let payload = try JSONSerialization.data(withJSONObject: [
+            "version":1, "purpose":"google-gemini-free-tier", "audience":"ro.wearthis.ios.beta",
+            "projectID":"gen-lang-client-123456", "region":"RO", "keySHA256":fingerprint,
+            "freeTierVerified":true, "billingDisabledVerified":true, "imageProcessingPermitted":true,
+            "flashRequestsPerDay":500, "decisionRequestsPerDay":10000,
+            "verifiedAt":timestamp, "expiresAt":timestamp+3600
+        ])
+        let envelope = try JSONSerialization.data(withJSONObject: [
+            "payload":payload.base64EncodedString(), "signature":try issuer.signature(for: payload).base64EncodedString()
+        ])
+        let encoded = String(decoding: envelope, as: UTF8.self)
+        let pub = issuer.publicKey.rawRepresentation
+        let now = Date(timeIntervalSince1970: Double(timestamp + 1))
+        #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key, issuer: pub, now: now)?.flashRequestsPerDay == 500)
+        #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key + "-wrong", issuer: pub, now: now) == nil)
+        #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key, issuer: pub,
+                                               now: Date(timeIntervalSince1970: Double(timestamp + 3600))) == nil)
+        #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key,
+                                               issuer: Curve25519.Signing.PrivateKey().publicKey.rawRepresentation,
+                                               now: now) == nil)
     }
 
     @Test func batchStoresEnrichmentFromCloudAndFeedsLocalPFIEWithoutOutfitAPICalls() async throws {

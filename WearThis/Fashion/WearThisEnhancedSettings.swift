@@ -13,6 +13,7 @@ import SwiftUI
 enum WearThisEnhancedSettings {
     static let bundleID = "ro.wearthis.ios.beta"
     static let issuerInfoKey = "WearThisEnhancedEligibilityIssuerPublicKey"
+    static let receiptInfoKey = "WearThisEnhancedEligibilityReceipt"
     static let consentVersion = 1
 
     struct Authorization: Sendable, CustomDebugStringConvertible {
@@ -58,7 +59,7 @@ enum WearThisEnhancedSettings {
     }
 
     enum Failure: Error {
-        case ineligible, locked, storage
+        case ineligible, keyMismatch, locked, storage
     }
 
     private static let service = "ro.wearthis.ios.beta.enhanced"
@@ -96,7 +97,12 @@ enum WearThisEnhancedSettings {
         return latest.generation == authorization.generation && latest.projectID == authorization.projectID
     }
 
+    private static var bundledReceipt: String? {
+        guard isBeta else { return nil }
+        return Bundle.main.object(forInfoDictionaryKey: receiptInfoKey) as? String
+    }
     static var hasTrustedIssuer: Bool { trustedIssuer != nil }
+    static var hasBundledReceipt: Bool { bundledReceipt != nil }
     static var hasSavedConsent: Bool { load()?.consent == consentVersion }
 
     static func state() -> State {
@@ -110,9 +116,18 @@ enum WearThisEnhancedSettings {
     /// exact compiled Beta bundle, never from imported receipt data or the UI.
     static func verify(_ envelope: String, apiKey: String, issuer: Data,
                        now: Date = Date()) -> Eligibility? {
-        guard (1...256).contains(apiKey.utf8.count),
-              apiKey.utf8.allSatisfy({ (33...126).contains($0) }),
-              envelope.utf8.count <= 16_384,
+        guard let eligibility = verifiedEligibility(envelope, issuer: issuer, now: now),
+              matchesKey(apiKey, eligibility: eligibility) else { return nil }
+        return eligibility
+    }
+
+    private static func matchesKey(_ apiKey: String, eligibility: Eligibility) -> Bool {
+        (1...256).contains(apiKey.utf8.count) && apiKey.utf8.allSatisfy({ (33...126).contains($0) })
+            && eligibility.keySHA256 == SHA256.hash(data: Data(apiKey.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func verifiedEligibility(_ envelope: String, issuer: Data, now: Date = Date()) -> Eligibility? {
+        guard envelope.utf8.count <= 16_384,
               let data = envelope.data(using: .utf8),
               let signed = try? JSONDecoder().decode(SignedReceipt.self, from: data),
               let payload = Data(base64Encoded: signed.payload), payload.count <= 4_096,
@@ -126,7 +141,7 @@ enum WearThisEnhancedSettings {
               (1...10_000).contains(result.flashRequestsPerDay),
               (1...10_000).contains(result.decisionRequestsPerDay),
               result.freeTierVerified, result.billingDisabledVerified, result.imageProcessingPermitted,
-              result.keySHA256 == SHA256.hash(data: Data(apiKey.utf8)).map({ String(format: "%02x", $0) }).joined()
+              result.keySHA256.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil
         else { return nil }
         let issued = TimeInterval(result.verifiedAt), expires = TimeInterval(result.expiresAt)
         let current = now.timeIntervalSince1970
@@ -143,15 +158,14 @@ enum WearThisEnhancedSettings {
                                        localizedReason: "Deblochează configurarea privată WearThis.")) == true
     }
 
-    @MainActor fileprivate static func saveCredentials(key: String, receipt: String) async throws {
+    /// Reachable only from the foreground setup unlocked by device-owner authentication.
+    /// The private build supplies its project receipt directly; the user never copies it.
+    @MainActor fileprivate static func saveCredentials(key: String, receipt: String) throws {
         let candidateKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        let candidateReceipt = receipt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidateReceipt = bundledReceipt ?? receipt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let issuer = trustedIssuer,
-              verify(candidateReceipt, apiKey: candidateKey, issuer: issuer) != nil else { throw Failure.ineligible }
-        guard await authenticateOwner() else { throw Failure.locked }
-        // Verify again after the asynchronous authentication prompt. A setup
-        // change never implies consent or enables Enhanced mode.
-        guard verify(candidateReceipt, apiKey: candidateKey, issuer: issuer) != nil else { throw Failure.ineligible }
+              let verified = verifiedEligibility(candidateReceipt, issuer: issuer) else { throw Failure.ineligible }
+        guard matchesKey(candidateKey, eligibility: verified) else { throw Failure.keyMismatch }
         try store(.init(key: candidateKey, signedReceipt: candidateReceipt, consent: nil, generation: UUID()))
     }
 
@@ -237,28 +251,34 @@ struct WearThisEnhancedSettingsCard: View {
                     }
                     if WearThisEnhancedSettings.hasTrustedIssuer {
                         DisclosureGroup("Configurarea proprietarului") {
-                            Text("O cheie API nu confirmă accesul gratuit. Este necesară și o dovadă semnată, verificată pentru proiect și regiune.")
+                            Text(WearThisEnhancedSettings.hasBundledReceipt
+                                 ? "Proiectul WearThis este verificat. Introdu doar cheia API."
+                                 : "Este necesară o dovadă semnată pentru proiectul verificat.")
                                 .font(.subheadline)
                                 .foregroundStyle(WearStyle.secondary)
                             SecureField("Cheie API Google", text: $key)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .accessibilityIdentifier("enhanced-key")
-                            TextField("Dovadă semnată", text: $signedReceipt, axis: .vertical)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .lineLimit(1...4)
-                                .accessibilityIdentifier("enhanced-receipt")
-                            Button("Salvează configurarea în modul Local") {
+                            if !WearThisEnhancedSettings.hasBundledReceipt {
+                                TextField("Dovadă semnată", text: $signedReceipt, axis: .vertical)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .lineLimit(1...4)
+                                    .accessibilityIdentifier("enhanced-receipt")
+                            }
+                            Button("Salvează cheia") {
                                 let candidateKey = key, candidateReceipt = signedReceipt
                                 perform {
-                                    try await WearThisEnhancedSettings.saveCredentials(key: candidateKey, receipt: candidateReceipt)
+                                    guard unlocked, scenePhase == .active else { throw WearThisEnhancedSettings.Failure.locked }
+                                    try WearThisEnhancedSettings.saveCredentials(key: candidateKey, receipt: candidateReceipt)
                                     key = ""
                                     signedReceipt = ""
+                                    message = "Cheia este salvată. Modul Local rămâne activ până alegi Îmbunătățit."
                                 }
                             }
                             .frame(minHeight: 44)
-                            .disabled(key.isEmpty || signedReceipt.isEmpty)
+                            .disabled(key.isEmpty || (!WearThisEnhancedSettings.hasBundledReceipt && signedReceipt.isEmpty))
                             .accessibilityIdentifier("enhanced-configure")
                         }
                     }
@@ -313,7 +333,15 @@ struct WearThisEnhancedSettingsCard: View {
             message = nil
             defer { refresh(); busy = false }
             do { try await action() }
-            catch { message = "Configurarea nu a fost verificată sau salvată. Nu s-a activat analiza îmbunătățită." }
+            catch WearThisEnhancedSettings.Failure.keyMismatch {
+                message = "Cheia nu se potrivește cu cea verificată pentru WearThis. Nu a fost salvată."
+            } catch WearThisEnhancedSettings.Failure.ineligible {
+                message = "Verificarea proiectului lipsește, nu e validă sau a expirat. Modul Local rămâne activ."
+            } catch WearThisEnhancedSettings.Failure.locked {
+                message = "Deblochează configurarea pe iPhone și încearcă din nou."
+            } catch {
+                message = "iPhone-ul nu a putut salva cheia în Keychain. Modul Local rămâne activ."
+            }
         }
     }
 }
