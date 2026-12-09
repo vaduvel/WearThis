@@ -113,9 +113,10 @@ final class SmartImportFlowTests: XCTestCase {
         let position = app.staticTexts["import-sequential-position"]
         XCTAssertTrue(position.label.contains("2"))
 
-        let category = "import-sequential-choice-category-shirts"
+        let category = "Bluze și cămăși"
         let first = app.buttons[category]
-        reveal(first, in: app)
+        XCTAssertTrue(first.waitForExistence(timeout: 8))
+        reveal(first, in: app, above: app.buttons["import-sequential-confirm"])
         first.tap()
         app.buttons["import-sequential-confirm"].tap()
         XCTAssertTrue(position.label.contains("3"))
@@ -134,7 +135,8 @@ final class SmartImportFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["import-sequential-position"].waitForExistence(timeout: 8))
         for _ in 0..<2 {
             let option = app.buttons[category]
-            reveal(option, in: app)
+            XCTAssertTrue(option.waitForExistence(timeout: 8))
+            reveal(option, in: app, above: app.buttons["import-sequential-confirm"])
             option.tap()
             app.buttons["import-sequential-confirm"].tap()
         }
