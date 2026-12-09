@@ -41,6 +41,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("revision")
     cli.add_argument("output", type=Path)
+    cli.add_argument("--screenshots", type=Path, help="directory with individually reviewed synthetic-store QA captures")
     opt = cli.parse_args()
     sha = git("rev-parse", "--verify", opt.revision + "^{commit}").decode().strip()
     files = set(git("ls-tree", "-r", "--name-only", sha).decode().splitlines())
@@ -49,6 +50,19 @@ def main():
     for path, content in evidence.items():
         if len(content) > 400_000 or SENSITIVE.search(content):
             raise SystemExit("Evidence requires manual sanitation: " + path)
+    if opt.screenshots:
+        names = {"01-Today-Light.png", "02-Today-Dark.png", "03-Compare-Dark.png",
+                 "04-Wardrobe-Light.png", "05-Wear-Journal-Light.png"}
+        for name in sorted(names):
+            candidate = opt.screenshots / name
+            if not candidate.exists():
+                continue
+            if candidate.is_symlink() or not candidate.is_file() or candidate.stat().st_size > 8_000_000:
+                raise SystemExit("Invalid screenshot candidate: " + name)
+            data = candidate.read_bytes()
+            if not data.startswith(bytes.fromhex("89504e470d0a1a0a")):
+                raise SystemExit("Expected PNG: " + name)
+            evidence["screenshots/" + name] = data
     checksums = {path: hashlib.sha256(value).hexdigest() for path, value in evidence.items()}
     manifest = json.dumps({"source_commit": sha, "files_sha256": checksums,
                            "scope": "tracked allowlisted reports only, not a build or a user backup"},
