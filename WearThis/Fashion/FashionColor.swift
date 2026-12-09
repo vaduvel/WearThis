@@ -220,22 +220,52 @@ enum FashionColor {
         return [main] + accents.map { FashionSwatch(rgb: $0.rgb, fraction: portion, color: $0.color) }
     }
 
-    /// Use the actual measured shade only where the accepted color came from
-    /// that photo and agrees with a current, non-estimated profile. Preserve
-    /// the existing primary/secondary weights; manual color choices retain
-    /// canonical swatches rather than being silently reinterpreted.
+    /// Return actual normalized surface measurements only when the current photo
+    /// and every represented color agree with the accepted measured labels.
+    /// No label-only percentages, unknown colors, or stale photo evidence.
+    static func acceptedMeasuredPalette(for garment: Garment, profile: FashionImageProfile?) -> [FashionSwatch] {
+        guard let photo = garment.photoID, let profile, profile.photoID == photo,
+              profile.schemaVersion == FashionImageProfile.version, profile.status == .ready,
+              let primary = garment.attributeProvenance?[.color],
+              primary.source == .userConfirmed, primary.original?.source == .colorAnalysis,
+              primary.original?.photoRevision == photo, primary.original?.value == garment.color.rawValue,
+              garment.color != .other, !profile.palette.isEmpty,
+              profile.palette.allSatisfy({ $0.color != .other && $0.fraction.isFinite && $0.fraction > 0 })
+        else { return [] }
+        let secondary = garment.fashionAttributes?.secondaryColors ?? []
+        let expected = secondary.union([garment.color])
+        let coverage = labelCoverage(profile.palette)
+        guard coverage.first?.color == garment.color, Set(coverage.map(\.color)) == expected else { return [] }
+        if !secondary.isEmpty {
+            guard let accepted = garment.attributeProvenance?[.secondaryColors],
+                  accepted.source == .userConfirmed, accepted.original?.source == .colorAnalysis,
+                  accepted.original?.photoRevision == photo,
+                  accepted.original?.value == garment.attributeValue(.secondaryColors) else { return [] }
+        }
+        let total = profile.palette.reduce(0) { $0 + $1.fraction }
+        guard total.isFinite, total > 0 else { return [] }
+        return profile.palette.map { .init(rgb: $0.rgb, fraction: $0.fraction / total, color: $0.color) }
+    }
+
+    /// Measured fractions are distinct from label-only conventional weights.
+    /// Manual or conflicting labels retain canonical swatches. Partial measured
+    /// evidence may refine only a currently accepted shade, never its fraction.
     static func resolvedPalette(for garment: Garment, profile: FashionImageProfile?) -> [FashionSwatch] {
+        let measured = acceptedMeasuredPalette(for: garment, profile: profile)
+        if !measured.isEmpty { return measured }
         let canonical = labeled(garment.color, secondaryColors: garment.fashionAttributes?.secondaryColors ?? [])
         guard !canonical.isEmpty, let profile, profile.photoID == garment.photoID,
               profile.schemaVersion == FashionImageProfile.version, profile.status == .ready,
               labelCoverage(profile.palette).first?.color == garment.color,
               let primary = garment.attributeProvenance?[.color],
               primary.source == .userConfirmed, primary.original?.source == .colorAnalysis,
+              primary.original?.photoRevision == garment.photoID,
               primary.original?.value == garment.color.rawValue else { return canonical }
 
         let secondary = garment.attributeProvenance?[.secondaryColors]
         let allowMeasuredAccents = secondary?.source == .userConfirmed
             && secondary?.original?.source == .colorAnalysis
+            && secondary?.original?.photoRevision == garment.photoID
             && secondary?.original?.value == garment.attributeValue(.secondaryColors)
         return canonical.enumerated().map { index, fallback in
             guard index == 0 || allowMeasuredAccents else { return fallback }

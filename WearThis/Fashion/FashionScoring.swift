@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum FashionRules {
-    static let version = 7 // Expanded garment priors and provenance-aware color shades.
+    static let version = 8 // Verified canonical facts and measured color coverage.
     static let beamWidth = 40
     static let poolLimit = 20
     static let completeLimit = 120
@@ -12,7 +12,52 @@ enum FashionRules {
     static func clamp(_ value: Double) -> Double { max(0, min(1, value)) }
 }
 
+/// Shared read-only garment evidence. Do not copy model guesses into confirmed facts,
+/// or treat a garment's photographed surface as its worn visible area.
+struct GarmentIntelligence: Sendable {
+    let canonicalType: String?
+    let canonicalFamily: String?
+    let facts: [String: OntologyAttributeEvidence]
+    let colors: OntologyColors?
+    let label: GarmentLabelEvidence?
+    let measuredPalette: [FashionSwatch]
+
+    init(_ garment: Garment, profile: FashionImageProfile?) {
+        let ontology = garment.resolvedOntology
+        canonicalType = ontology?.typeSource?.isVerified == true ? ontology?.typeID : nil
+        canonicalFamily = ontology?.familySource?.isVerified == true ? ontology?.familyID : nil
+        facts = (ontology?.attributes ?? [:]).filter { $0.value.isVerified }
+        if let source = ontology?.colors {
+            let verified = OntologyColors(primary: source.primary.flatMap { $0.source.isVerified ? $0 : nil },
+                secondary: source.secondary.filter { $0.source.isVerified },
+                accent: source.accent.filter { $0.source.isVerified },
+                pattern: source.pattern.filter { $0.source.isVerified })
+            colors = verified
+        } else { colors = nil }
+        label = garment.labelEvidence
+        measuredPalette = FashionColor.acceptedMeasuredPalette(for: garment, profile: profile)
+    }
+
+    func choice(_ key: String) -> String? {
+        guard case let .choice(value)? = facts[key]?.value else { return nil }
+        return value
+    }
+
+    func level(_ key: String) -> Int? {
+        guard case let .level(value)? = facts[key]?.value else { return nil }
+        return value
+    }
+
+    /// When both representations exist but disagree, do not assert either
+    /// value as a resolved styling fact. Preserve both stored sources.
+    static func reconcile<T: Equatable>(_ legacy: T?, _ canonical: T?) -> T? {
+        if let legacy, let canonical, legacy != canonical { return nil }
+        return legacy ?? canonical
+    }
+}
+
 struct FashionPiece: Sendable {
+    let intelligence: GarmentIntelligence
     let garment: Garment
     let role: FashionRole
     let subtype: FashionSubtype?
@@ -32,6 +77,8 @@ struct FashionPiece: Sendable {
 
     init(_ garment: Garment, profile: FashionImageProfile? = nil) {
         self.garment = garment
+        let evidence = GarmentIntelligence(garment, profile: profile)
+        intelligence = evidence
         let subtype = garment.fashionSubtype
         self.subtype = subtype
         let definition = subtype?.definition
@@ -47,7 +94,9 @@ struct FashionPiece: Sendable {
             }
         }
         let manualWarmth = garment.fashionAttributes?.warmth.flatMap { (0...3).contains($0) ? $0 : nil }
-        warmth = manualWarmth ?? definition?.warmth
+        let canonicalWarmth = evidence.level("warmth")
+        warmth = (manualWarmth != nil || canonicalWarmth != nil)
+            ? GarmentIntelligence.reconcile(manualWarmth, canonicalWarmth) : definition?.warmth
         if let chosenStyles = garment.fashionAttributes?.styles {
             styles = chosenStyles
         } else if garment.style != .versatile {
@@ -55,12 +104,27 @@ struct FashionPiece: Sendable {
         } else {
             styles = definition?.styles ?? []
         }
-        pattern = garment.fashionAttributes?.pattern
-        let material = FashionMaterial.confirmed(by: garment.fashionAttributes?.material)
+        let canonicalPattern = evidence.choice("pattern").flatMap(FashionPattern.init(rawValue:))
+        pattern = GarmentIntelligence.reconcile(garment.fashionAttributes?.pattern, canonicalPattern)
+        // Fabric construction and fiber composition are distinct. Only exact
+        // legacy-compatible fabrics are projected; a blend is never guessed.
+        let fabric = evidence.choice("fabric")
+        let canonicalMaterial = (fabric == "denim" || fabric == "satin" || fabric == "knit")
+            ? FashionMaterial.confirmed(by: fabric) : nil
+        let legacyMaterial = FashionMaterial.confirmed(by: garment.fashionAttributes?.material)
+        let material = GarmentIntelligence.reconcile(legacyMaterial, canonicalMaterial)
         self.material = material
-        silhouette = garment.fashionAttributes?.silhouette ?? FashionSilhouette.confirmed(by: garment.fashionAttributes?.fit)
-        length = garment.fashionAttributes?.length
-        texture = garment.fashionAttributes?.texture ?? material?.texture
+        let legacyShape = garment.fashionAttributes?.silhouette ?? FashionSilhouette.confirmed(by: garment.fashionAttributes?.fit)
+        let canonicalShape = evidence.choice("silhouette").flatMap(FashionSilhouette.init(rawValue:))
+            ?? FashionSilhouette.confirmed(by: evidence.choice("fit"))
+        silhouette = GarmentIntelligence.reconcile(legacyShape, canonicalShape)
+        length = GarmentIntelligence.reconcile(garment.fashionAttributes?.length,
+            evidence.choice("length").flatMap(FashionLength.init(rawValue:)))
+        let surface = evidence.choice("surface_texture")
+        let canonicalTexture = (surface == "glossy" ? FashionTexture.sheen : surface.flatMap(FashionTexture.init(rawValue:)))
+        let legacyTexture = garment.fashionAttributes?.texture
+        texture = (legacyTexture != nil || canonicalTexture != nil)
+            ? GarmentIntelligence.reconcile(legacyTexture, canonicalTexture) : material?.texture
         let knownColor = FashionColor.resolvedPalette(for: garment, profile: profile)
         if !knownColor.isEmpty {
             palette = knownColor
@@ -78,6 +142,7 @@ struct FashionPiece: Sendable {
 
     private init(copying item: FashionPiece, role: FashionRole) {
         garment = item.garment
+        intelligence = item.intelligence
         self.role = role
         subtype = item.subtype
         seasons = item.seasons
