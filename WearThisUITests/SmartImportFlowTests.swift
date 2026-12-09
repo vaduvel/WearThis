@@ -118,7 +118,7 @@ final class SmartImportFlowTests: XCTestCase {
         reveal(sample, in: app)
         sample.tap()
         XCTAssertTrue(element("import-garment-photo", in: app).waitForExistence(timeout: 12))
-        choose(.category, "Accesorii", in: app)
+        choose(.category, "Accesorii", in: app, usingSearch: true)
         let confirm = app.buttons["import-confirm"]
         XCTAssertTrue(confirm.isHittable)
         XCTAssertTrue(confirm.isEnabled)
@@ -226,7 +226,7 @@ final class SmartImportFlowTests: XCTestCase {
         }
     }
 
-    @MainActor private func choose(_ field: Field, _ value: String, in app: XCUIApplication) {
+    @MainActor private func choose(_ field: Field, _ value: String, in app: XCUIApplication, usingSearch: Bool = false) {
         let control = app.buttons[field.rawValue]
         XCTAssertTrue(control.waitForExistence(timeout: 5), "Missing \(field.title) after the previous selection")
         reveal(control, in: app, above: app.buttons["import-confirm"])
@@ -235,6 +235,15 @@ final class SmartImportFlowTests: XCTestCase {
         control.tap()
         let picker = app.navigationBars[field.title]
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        if usingSearch {
+            // At Accessibility XXXL, use the built-in search rather than a
+            // fixed set of small drags through sixteen multi-line families.
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            XCTAssertTrue(search.isHittable)
+            search.tap()
+            search.typeText(value)
+        }
         let choice = app.buttons[value]
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
         if !choice.isHittable { reveal(choice, in: app) }
