@@ -70,3 +70,8 @@ The owner selected **Marqo FashionSigLIP FP16 original + Semantic Color** as the
 ## PFIE 2.0 experimental diagnostics
 
 `-wearthis-pfie2-knowledge-shadow` and `-wearthis-pfie2-refiner-shadow` are debug-only launch arguments. Refiner shadow includes knowledge diagnostics. Off by default; neither flag applies a score or alters visible results. See [shadow pilot](pfie/EXPERT_SHADOW_PILOT.md).
+
+## Personal completion guardrails
+- Retain original Marqo FP16 / Semantic Color and Apple Vision; the expanded canonical prototype bank is still off for ordinary builds, optional for BetaDebug with integrity-locked staging. Manual canonical selectors remain available. No research runner or expanded weights required in a shipping build.
+- Existing consent/eligibility, authorization checks and API budget bound Enhanced; neither setup nor provider failure may interrupt local import. Beta 13 has an independent multiple-piece Decision check on eligible Enhanced imports in addition to selective field conflict handling. Do not silently mislabel network behavior as conflict-only.
+- The additional verified ontology diagnostics remain default-off at reconciliation. No network during ordinary outfit creation, no experimental rank promotion without results, no production dependency on Apple Intelligence.
