@@ -37,6 +37,18 @@ Stable IDs map to the master registry. P0 = core behavior, data integrity, regre
 | WT-IMP-10 | P0 | WT-IMP-09 | Native batch confirm only ready entries, retain failed/duplicate rows, retry and confirm without copies Thermal pause, cancel and retry implemented; keep interrupted native/batch admission QA open. |
 | WT-IMP-11 | P1 | WT-IMP-01, WT-IMP-02, WT-IMP-09 | Observe chronology and privacy with local real corrections, verify undo/reset isolation and freeze-off unless holdout shows measurable value |
 
+
+### P0 Triple Intelligence closure (Configuration C)
+
+| Existing IDs | Priority | Action and acceptance |
+| --- | --- | --- |
+| `WT-IMP-01/02/04`, `WT-PHOTO-01`, `WT-REL-01` | P0 | Keep Local default, Apple Vision unchanged, and the original signed Marqo FP16 + Semantic Color local path. Prove single/batch and airplane-mode local review, unchanged primary-color ownership and no outbound transport in Local. |
+| `WT-IMP-06/07/09/10`, `WT-WARD-02/12`, `WT-UX-05` | P0 | Wire actual Flash-Lite enrichment and selective Decision 1 arbitration to the same draft path with deterministic field fusion. Pass single, batch, skipped arbitration, unsupported fields, malformed answer, stale/cancelled completion, late corrections and explicit partial save. Compare saved UIDs and assets; preserve grid, user edits and existing data. |
+| `WT-REL-05/06/08`, `WT-PFIE-01/12/14` | P0 | Add explicit, revocable photo-processing consent, Keychain storage, and fail-closed signed eligibility/free-quota verification without activating billing. Exercise missing/invalid/expired receipt, missing/revoked key, timeout and 429. Assert no network from Local/PFIE. Rotate the exposed credential before any new live test; use only private, authorized test media. A historic standalone benchmark is not an integrated app pass. |
+| `WT-REL-03/04/06/07`, `WT-IMP-10` | P0 | Build/sign the exact isolated Beta; record SHA, model and artifact identity. Do physical Local import/review/offline PFIE and lifecycle QA; mark Enhanced live/physical tests blocked until credential rotation and verified permitted no-billing use. Preserve protected applications and files. |
+
+Source work may proceed with injected transports and anonymized fixtures. No additional model comparison, live traffic, credential reuse, or provider billing activation as part of this backlog.
+
 ## Photo Studio
 
 | ID | Priority | Dependencies | Action and acceptance |

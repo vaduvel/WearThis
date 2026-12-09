@@ -33,8 +33,9 @@ targets:
         BetaDebug:
           PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.beta
           MARKETING_VERSION: "1.0"
-          CURRENT_PROJECT_VERSION: "5"
+          CURRENT_PROJECT_VERSION: "6"
           INFOPLIST_KEY_CFBundleDisplayName: WearThis Beta
+          INFOPLIST_KEY_NSFaceIDUsageDescription: WearThis folosește Face ID pentru a proteja configurarea privată a inteligenței extinse.
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG WEARTHIS_PRIVATE_BETA"
           SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"
           LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)"
@@ -42,8 +43,9 @@ targets:
         Beta:
           PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.beta
           MARKETING_VERSION: "1.0"
-          CURRENT_PROJECT_VERSION: "5"
+          CURRENT_PROJECT_VERSION: "6"
           INFOPLIST_KEY_CFBundleDisplayName: WearThis Beta
+          INFOPLIST_KEY_NSFaceIDUsageDescription: WearThis folosește Face ID pentru a proteja configurarea privată a inteligenței extinse.
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: WEARTHIS_PRIVATE_BETA
           SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"
           LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)"

@@ -549,7 +549,8 @@ final class WardrobeStore: TasteLearning {
 
     var smartImportContext: GarmentImportContext {
         let digests = Set(data.garments.compactMap { $0.photoDigest ?? data.fashionProfiles[$0.id]?.fingerprint })
-        return .init(analyzer: .init(provider: importProvider, betaProvider: betaProvider), history: data.classification, existingDigests: digests)
+        return .init(analyzer: .init(provider: importProvider, betaProvider: betaProvider), history: data.classification, existingDigests: digests,
+                     enhanced: WearThisEnhancedImport.configured())
     }
 
     var classificationHistory: GarmentCorrectionHistory { data.classification }

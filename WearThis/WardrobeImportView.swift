@@ -139,9 +139,12 @@ struct WardrobeImportView: View {
                 load(selected.map(GarmentImportSource.library))
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .background && batch.isWorking {
-                    work?.cancel()
-                    batch.interrupt()
+                if phase == .background {
+                    batch.stopEnhanced()
+                    if batch.isWorking {
+                        work?.cancel()
+                        batch.interrupt()
+                    }
                 }
             }
         }
@@ -489,7 +492,7 @@ struct WardrobeImportView: View {
                 return "Categorie incertă"
             case .primaryColor: return garment.color == .other ? "Lipsește culoarea" : "Culoare nesigură"
             case .subtype: return garment.fashionAttributes?.subtype == nil ? "Tip necompletat" : "Verifică tipul"
-            case .duplicate: return reason.label
+            case .duplicate, .multipleGarments: return reason.label
             }
         }
     }
@@ -645,6 +648,7 @@ struct WardrobeImportView: View {
 
     private func close() {
         if batch.entries.isEmpty {
+            batch.stopEnhanced()
             work?.cancel()
             dismiss()
         } else {
@@ -991,6 +995,15 @@ private struct SmartImportEntryReview: View {
                         Text("Alege categoria ca să poți adăuga piesa.")
                             .foregroundStyle(WearStyle.editorialAccent)
                             .accessibilityIdentifier("smart-import-missing-category")
+                    }
+                    if entry.draft.enhancedMultiple == true {
+                        SmartImportCard {
+                            Text("În fotografie par să fie mai multe piese.")
+                            Button("Confirmă că fotografia arată o singură piesă") {
+                                batch.confirmSingleForeground(id)
+                            }
+                            .frame(minHeight: 44)
+                        }
                     }
                     if batch.isDuplicate(entry) && !entry.allowDuplicate {
                         SmartImportCard {

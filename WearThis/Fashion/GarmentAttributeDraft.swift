@@ -33,7 +33,7 @@ enum GarmentAttribute: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 enum GarmentAttributeSource: String, Codable, Sendable {
-    case visionModel, colorAnalysis, ruleInference, localCorrectionModel, userConfirmed, userEdited
+    case visionModel, colorAnalysis, ruleInference, localCorrectionModel, enhancedModel, userConfirmed, userEdited
 
     var isUserValue: Bool { self == .userConfirmed || self == .userEdited }
 
@@ -42,6 +42,7 @@ enum GarmentAttributeSource: String, Codable, Sendable {
         case .visionModel, .colorAnalysis: "Din fotografie"
         case .ruleInference: "Sugestie din tipul piesei"
         case .localCorrectionModel: "Din fotografie și corecturile tale"
+        case .enhancedModel: "Inteligență extinsă"
         case .userConfirmed: "Confirmat"
         case .userEdited: "Ales de tine"
         }
@@ -142,6 +143,8 @@ struct GarmentAttributeDraft: Codable, Sendable {
     private(set) var suggestions: [GarmentAttribute: GarmentAttributeProposal] = [:]
     private var protectedLegacy: Set<GarmentAttribute> = []
     private let existingGarment: Bool
+    private(set) var enhancedCategoryResolved: Bool?
+    private(set) var enhancedMultiple: Bool?
 
     init(garment: Garment, existing: Bool = false) {
         self.garment = garment
@@ -170,6 +173,7 @@ struct GarmentAttributeDraft: Codable, Sendable {
         guard let assessment, assessment.usesBetaPipeline else { return [] }
         let category = garment.category == .unknown ? nil : garment.category
         var fields = assessment.betaReviewFields(for: category).filter { !protects($0) }
+        if enhancedCategoryResolved == true, category != nil { fields.remove(.category) }
         if category == nil { fields.insert(.category) }
         if garment.attributeValue(.color) == nil { fields.insert(.color) }
         if let category, !FashionSubtype.importOptions(for: category).isEmpty,
@@ -221,6 +225,55 @@ struct GarmentAttributeDraft: Codable, Sendable {
         }
     }
 
+    mutating func applyEnhanced(_ proposal: WearThisEnhancedProposal, revision: UUID, at date: Date = Date()) {
+        guard !existingGarment, assessment?.evidence.photoRevision == revision,
+              garment.category == proposal.baseCategory else { return }
+        if proposal.multiple {
+            if enhancedMultiple == nil { enhancedMultiple = true }
+            return
+        }
+        let categoryBefore = garment.category
+        if let value = proposal.values[.category], !protects(.category),
+           let category = GarmentCategory(rawValue: value), GarmentCategory.importCategories.contains(category),
+           !(protects(.subtype) && garment.fashionAttributes?.subtype.map {
+               !FashionSubtype.importOptions(for: category).contains($0)
+           } == true) {
+            if category != garment.category {
+                garment.setAttribute(.category, value: category.rawValue)
+                clearIncompatibleSubtype()
+                record(.category, source: .enhancedModel, proposal: .init(value: value, source: .enhancedModel,
+                    photoRevision: revision, modelVersion: "wearthis-enhanced-v1"), at: date)
+            }
+            if proposal.resolvedCategory { enhancedCategoryResolved = true }
+        }
+        // A manual category selection made while cloud review was pending must
+        // not inherit metadata produced for a different category.
+        if let intended = proposal.values[.category].flatMap(GarmentCategory.init(rawValue:)),
+           garment.category != intended && intended != categoryBefore { return }
+
+        for field in [GarmentAttribute.color, .subtype, .secondaryColors, .pattern, .silhouette, .length, .material] {
+            guard var value = proposal.values[field], !protects(field) else { continue }
+            if field == .color && garment.color != .other { continue }
+            if field == .subtype, let subtype = FashionSubtype(rawValue: value),
+               !FashionSubtype.importOptions(for: garment.category).contains(subtype) { continue }
+            if field == .subtype && FashionSubtype(rawValue: value) == nil { continue }
+            if field == .secondaryColors {
+                value = value.split(separator: ",").map(String.init).filter { $0 != garment.color.rawValue }.joined(separator: ",")
+            }
+            if field == .secondaryColors && value.isEmpty {
+                var details = garment.fashionAttributes ?? FashionAttributes()
+                details.secondaryColors = []
+                garment.fashionAttributes = details
+            } else {
+                garment.setAttribute(field, value: value)
+            }
+            record(field, source: .enhancedModel, proposal: .init(value: value, source: .enhancedModel,
+                photoRevision: revision, modelVersion: "wearthis-enhanced-v1", categoryScope: garment.category), at: date)
+        }
+    }
+
+    mutating func confirmSingleForeground() { enhancedMultiple = false }
+
     // The accepted-mask policy already validated identity, provenance and field selection.
     mutating func acceptRefinedColorResult(_ result: Garment) {
         garment = result
@@ -238,6 +291,8 @@ struct GarmentAttributeDraft: Codable, Sendable {
     }
 
     mutating func replacePhoto() {
+        enhancedCategoryResolved = nil
+        enhancedMultiple = nil
         // A saved garment remains unchanged until the user applies and saves a suggestion.
         if existingGarment && assessment?.usesBetaPipeline == true {
             assessment = nil

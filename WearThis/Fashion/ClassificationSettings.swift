@@ -13,6 +13,7 @@ struct ClassificationSettings: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SmartImportHeading(title: "Clasificare inteligentă")
+                if WearThisEnhancedSettings.isBeta { WearThisEnhancedSettingsCard() }
                 SmartImportCard {
                     Toggle("Înregistrează corecturile", isOn: Binding {
                         store.classificationHistory.enabled

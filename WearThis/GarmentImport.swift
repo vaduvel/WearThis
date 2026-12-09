@@ -119,7 +119,7 @@ struct StagedGarmentPhoto: Codable, Sendable {
 }
 
 enum GarmentImportReviewReason: String, CaseIterable, Identifiable {
-    case category, primaryColor, subtype, duplicate
+    case category, primaryColor, subtype, duplicate, multipleGarments
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -127,6 +127,7 @@ enum GarmentImportReviewReason: String, CaseIterable, Identifiable {
         case .primaryColor: "Culoare"
         case .subtype: "Tipul piesei"
         case .duplicate: "Posibil duplicat"
+        case .multipleGarments: "Posibil mai multe piese"
         }
     }
 }
@@ -165,6 +166,7 @@ struct GarmentImportContext: Sendable {
     let analyzer: GarmentPhotoAnalysis
     var history = GarmentCorrectionHistory()
     var existingDigests: Set<String> = []
+    var enhanced: WearThisEnhancedImport? = nil
 
     func assess(_ photo: StagedGarmentPhoto, cached: GarmentVisualEvidence? = nil) async -> GarmentPhotoAssessment {
         await analyzer.assess(at: photo.original.full, revision: photo.revision, digest: photo.digest,
@@ -200,6 +202,7 @@ final class GarmentImportBatch {
     private(set) var isCooling = false
     private var deferredThermalIDs: Set<UUID> = []
     private var acceptedStudioColorTokens: [UUID: UUID] = [:]
+    private var enhancedTasks: [UUID: (UUID, Task<Void, Never>)] = [:]
     private let backpressure: ImportThermalBackpressure
     var canResumeQueuedPhotos: Bool {
         !isWorking && entries.contains { $0.source != nil && deferredThermalIDs.contains($0.id) }
@@ -340,6 +343,7 @@ final class GarmentImportBatch {
         if entry.category == .unknown || fields.contains(.category) { reasons.append(.category) }
         if fields.contains(.color) { reasons.append(.primaryColor) }
         if requiresDuplicateReview && !entry.allowDuplicate && isDuplicate(entry) { reasons.append(.duplicate) }
+        if entry.draft.enhancedMultiple == true { reasons.append(.multipleGarments) }
         return reasons
     }
 
@@ -356,6 +360,7 @@ final class GarmentImportBatch {
 
     func isReady(_ entry: GarmentImportEntry) -> Bool {
         entry.image != nil && entry.category != .unknown && !entry.failed && !entry.processing
+            && entry.draft.enhancedMultiple != true
             && (!requiresDuplicateReview || !isDuplicate(entry) || entry.allowDuplicate)
             && (!(entries.count > 1 || (persistent && isBatchSession)) || !entry.requiresBetaReview)
     }
@@ -427,6 +432,7 @@ final class GarmentImportBatch {
                context: GarmentImportContext = .init(analyzer: .init(provider: FashionCLIPProvider(enabled: false))),
                compareOnly: Bool = false) async {
         guard !isWorking, let index = index(of: id) else { return }
+        cancelEnhanced(id)
         if let source { entries[index].source = source }
         else if entries[index].betaReviewed && entries[index].source == nil && !entries[index].failed { return }
         let current = begin(context)
@@ -482,6 +488,7 @@ final class GarmentImportBatch {
     func applyCutout(_ candidate: AdaptivePhotoStudio.Candidate, to id: UUID) throws {
         guard AdaptivePhotoStudio.enabled, !isWorking, let index = index(of: id),
               let prior = entries[index].photo else { throw CocoaError(.fileReadNoSuchFile) }
+        cancelEnhanced(id)
         let original = try Data(contentsOf: prior.original.full, options: .mappedIfSafe)
         let source = try prior.originalSourceURL.map { try Data(contentsOf: $0, options: .mappedIfSafe) }
         let prepared = PreparedGarmentPhoto(original: original, cutout: candidate.png,
@@ -553,6 +560,7 @@ final class GarmentImportBatch {
 
     private func drop(_ id: UUID, removed: Bool) {
         guard let index = index(of: id) else { return }
+        cancelEnhanced(id)
         let entry = entries.remove(at: index)
         deferredThermalIDs.remove(id)
         acceptedStudioColorTokens[id] = nil
@@ -561,6 +569,7 @@ final class GarmentImportBatch {
     }
 
     func interrupt() {
+        stopEnhanced()
         operation = UUID()
         isWorking = false
         isCooling = false
@@ -586,6 +595,7 @@ final class GarmentImportBatch {
 
     func canSaveAfterReview(_ row: GarmentImportEntry) -> Bool {
         guard !isWorking, row.image != nil, !row.failed, !row.processing, row.category != .unknown,
+              row.draft.enhancedMultiple != true,
               !requiresDuplicateReview || !isDuplicate(row) || row.allowDuplicate else { return false }
         return !row.requiredBetaReviewFields.contains(.color)
     }
@@ -646,6 +656,63 @@ final class GarmentImportBatch {
 
     private func isCurrent(_ current: UUID) -> Bool { operation == current && !Task.isCancelled }
 
+    func confirmSingleForeground(_ id: UUID) {
+        guard !isWorking, let index = index(of: id) else { return }
+        entries[index].draft.confirmSingleForeground()
+        persist()
+    }
+
+    func stopEnhanced() {
+        for (_, task) in enhancedTasks.values { task.cancel() }
+        enhancedTasks.removeAll()
+    }
+
+    private func cancelEnhanced(_ id: UUID) {
+        enhancedTasks.removeValue(forKey: id)?.1.cancel()
+    }
+
+    private func launchEnhanced(_ runtime: WearThisEnhancedImport, cutout: URL, photo: StagedGarmentPhoto, id: UUID) {
+        guard enhancedTasks.count < Self.maximumPhotos, runtime.authorizationIsCurrent() else { return }
+        let stamp = UUID()
+        let revision = photo.revision
+        let task = Task { [weak self] in
+            defer { if self?.enhancedTasks[id]?.0 == stamp { self?.enhancedTasks[id] = nil } }
+            let lane = WearThisEnhancedLane.shared
+            guard await lane.enter() else { return }
+            defer { Task { await lane.leave() } }
+            guard !Task.isCancelled, self?.enhancedTasks[id]?.0 == stamp, runtime.authorizationIsCurrent() else { return }
+            let worker = Task.detached(priority: .utility) {
+                (try? Data(contentsOf: cutout, options: .mappedIfSafe)).flatMap(WearThisEnhancedImport.sanitizedImage)
+            }
+            guard let image = await worker.value, !Task.isCancelled,
+                  let flash = await runtime.flash(image), !Task.isCancelled else { return }
+            // Flash started in parallel with Marqo. A quick cloud response waits
+            // outside the import path for the exact local draft to be published.
+            for _ in 0..<120 {
+                guard !Task.isCancelled, self?.enhancedTasks[id]?.0 == stamp, runtime.authorizationIsCurrent(),
+                      let observed = self?.entry(id) else { return }
+                if observed.photo?.revision == revision, !observed.processing {
+                    guard !observed.betaReviewed, !observed.failed,
+                          !(self?.isDuplicate(observed) ?? true),
+                          let result = await runtime.resolve(flash, image: image, local: observed.draft),
+                          !Task.isCancelled, self?.enhancedTasks[id]?.0 == stamp, runtime.authorizationIsCurrent()
+                    else { return }
+                    self?.applyEnhanced(result, revision: revision, id: id)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(25))
+            }
+        }
+        enhancedTasks[id] = (stamp, task)
+    }
+
+    private func applyEnhanced(_ proposal: WearThisEnhancedProposal, revision: UUID, id: UUID) {
+        guard let index = index(of: id), entries[index].photo?.revision == revision,
+              !entries[index].processing, !entries[index].failed, !entries[index].betaReviewed else { return }
+        entries[index].draft.applyEnhanced(proposal, revision: revision)
+        persist()
+    }
+
     private func load(_ id: UUID, operation: UUID, context: GarmentImportContext) async {
         guard let index = index(of: id), let source = entries[index].source else { return }
         entries[index].failed = false
@@ -657,6 +724,12 @@ final class GarmentImportBatch {
             let photo = try await Task.detached(priority: .userInitiated) {
                 try StagedGarmentPhoto(data, in: workspace)
             }.value
+            if let runtime = context.enhanced, let cutout = photo.cutout?.full, !photo.cutoutNeedsReview,
+               !existingDigests.contains(photo.digest),
+               !entries.prefix(while: { $0.id != id }).contains(where: { $0.photo?.digest == photo.digest }),
+               isCurrent(operation) {
+                launchEnhanced(runtime, cutout: cutout, photo: photo, id: id)
+            }
             let assessment = await context.assess(photo)
             guard isCurrent(operation), let index = self.index(of: id) else {
                 try? FileManager.default.removeItem(at: photo.directory)

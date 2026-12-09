@@ -1,0 +1,319 @@
+import CryptoKit
+import Foundation
+import LocalAuthentication
+import Security
+import SwiftUI
+
+/// The app cannot infer Google project billing, quota, jurisdiction or eligibility
+/// from an API key, iOS region, or the user's consent. Only a short-lived receipt
+/// from a provisioner the Beta build explicitly trusts can authorize this path.
+/// Eligibility refers to the exact internal owner/developer deployment, not
+/// availability to app customers. An ISO country field identifies the review;
+/// locale and country alone are not authorization or categorical rejection.
+enum WearThisEnhancedSettings {
+    static let bundleID = "ro.wearthis.ios.beta"
+    static let issuerInfoKey = "WearThisEnhancedEligibilityIssuerPublicKey"
+    static let consentVersion = 1
+
+    struct Authorization: Sendable, CustomDebugStringConvertible {
+        let apiKey: String
+        let projectID: String
+        let flashRequestsPerDay: Int
+        let decisionRequestsPerDay: Int
+        fileprivate let generation: UUID
+
+        var debugDescription: String { "WearThis Enhanced authorization (redacted)" }
+    }
+
+    struct Eligibility: Decodable, Sendable {
+        let version: Int
+        let purpose: String
+        let audience: String
+        let projectID: String
+        let region: String
+        let keySHA256: String
+        let freeTierVerified: Bool
+        let billingDisabledVerified: Bool
+        let imageProcessingPermitted: Bool
+        let flashRequestsPerDay: Int
+        let decisionRequestsPerDay: Int
+        let verifiedAt: Int64
+        let expiresAt: Int64
+    }
+
+    private struct SignedReceipt: Decodable {
+        let payload: String
+        let signature: String
+    }
+
+    private struct Configuration: Codable {
+        let key: String
+        let signedReceipt: String
+        var consent: Int?
+        var generation: UUID
+    }
+
+    enum State: Equatable {
+        case local, ready, enhanced, unavailable
+    }
+
+    enum Failure: Error {
+        case ineligible, locked, storage
+    }
+
+    private static let service = "ro.wearthis.ios.beta.enhanced"
+    private static let account = "google-config-v1"
+
+    static var isBeta: Bool {
+        #if WEARTHIS_PRIVATE_BETA
+        Bundle.main.bundleIdentifier == bundleID
+        #else
+        false
+        #endif
+    }
+
+    private static var trustedIssuer: Data? {
+        guard isBeta,
+              let value = Bundle.main.object(forInfoDictionaryKey: issuerInfoKey) as? String,
+              let bytes = Data(base64Encoded: value), bytes.count == 32 else { return nil }
+        return bytes
+    }
+
+    /// The caller must take a snapshot immediately before a single permitted
+    /// request, and recheck it before submitting and before using a late reply.
+    /// No API key is returned in Local mode or on any eligibility failure.
+    static func snapshot() -> Authorization? {
+        guard let issuer = trustedIssuer, let config = load(),
+              config.consent == consentVersion,
+              let receipt = verify(config.signedReceipt, apiKey: config.key, issuer: issuer) else { return nil }
+        return .init(apiKey: config.key, projectID: receipt.projectID,
+                     flashRequestsPerDay: receipt.flashRequestsPerDay,
+                     decisionRequestsPerDay: receipt.decisionRequestsPerDay, generation: config.generation)
+    }
+
+    static func isCurrent(_ authorization: Authorization) -> Bool {
+        guard let latest = snapshot() else { return false }
+        return latest.generation == authorization.generation && latest.projectID == authorization.projectID
+    }
+
+    static var hasTrustedIssuer: Bool { trustedIssuer != nil }
+    static var hasSavedConsent: Bool { load()?.consent == consentVersion }
+
+    static func state() -> State {
+        guard let issuer = trustedIssuer else { return .unavailable }
+        guard let config = load() else { return .local }
+        guard verify(config.signedReceipt, apiKey: config.key, issuer: issuer) != nil else { return .unavailable }
+        return config.consent == consentVersion ? .enhanced : .ready
+    }
+
+    /// Pure verifier test seam. The runtime always gets its trust anchor from the
+    /// exact compiled Beta bundle, never from imported receipt data or the UI.
+    static func verify(_ envelope: String, apiKey: String, issuer: Data,
+                       now: Date = Date()) -> Eligibility? {
+        guard (1...256).contains(apiKey.utf8.count),
+              apiKey.utf8.allSatisfy({ (33...126).contains($0) }),
+              envelope.utf8.count <= 16_384,
+              let data = envelope.data(using: .utf8),
+              let signed = try? JSONDecoder().decode(SignedReceipt.self, from: data),
+              let payload = Data(base64Encoded: signed.payload), payload.count <= 4_096,
+              let signature = Data(base64Encoded: signed.signature), signature.count == 64,
+              let key = try? Curve25519.Signing.PublicKey(rawRepresentation: issuer),
+              key.isValidSignature(signature, for: payload),
+              let result = try? JSONDecoder().decode(Eligibility.self, from: payload),
+              result.version == 1, result.purpose == "google-gemini-free-tier", result.audience == bundleID,
+              result.projectID.range(of: #"^[a-z][a-z0-9-]{4,28}[a-z0-9]$"#, options: .regularExpression) != nil,
+              result.region.range(of: #"^[A-Z]{2}$"#, options: .regularExpression) != nil,
+              (1...10_000).contains(result.flashRequestsPerDay),
+              (1...10_000).contains(result.decisionRequestsPerDay),
+              result.freeTierVerified, result.billingDisabledVerified, result.imageProcessingPermitted,
+              result.keySHA256 == SHA256.hash(data: Data(apiKey.utf8)).map({ String(format: "%02x", $0) }).joined()
+        else { return nil }
+        let issued = TimeInterval(result.verifiedAt), expires = TimeInterval(result.expiresAt)
+        let current = now.timeIntervalSince1970
+        guard issued <= current + 60, expires > current, expires > issued, expires - issued <= 7 * 86_400 else { return nil }
+        return result
+    }
+
+    @MainActor static func authenticateOwner() async -> Bool {
+        guard isBeta else { return false }
+        let context = LAContext()
+        context.localizedCancelTitle = "Renunță"
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return false }
+        return (try? await context.evaluatePolicy(.deviceOwnerAuthentication,
+                                       localizedReason: "Deblochează configurarea privată WearThis.")) == true
+    }
+
+    @MainActor fileprivate static func saveCredentials(key: String, receipt: String) async throws {
+        let candidateKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidateReceipt = receipt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let issuer = trustedIssuer,
+              verify(candidateReceipt, apiKey: candidateKey, issuer: issuer) != nil else { throw Failure.ineligible }
+        guard await authenticateOwner() else { throw Failure.locked }
+        // Verify again after the asynchronous authentication prompt. A setup
+        // change never implies consent or enables Enhanced mode.
+        guard verify(candidateReceipt, apiKey: candidateKey, issuer: issuer) != nil else { throw Failure.ineligible }
+        try store(.init(key: candidateKey, signedReceipt: candidateReceipt, consent: nil, generation: UUID()))
+    }
+
+    @MainActor fileprivate static func setEnhanced(_ enable: Bool) async throws {
+        guard isBeta, await authenticateOwner() else { throw Failure.locked }
+        guard var config = load() else {
+            if enable { throw Failure.ineligible }
+            return
+        }
+        if enable {
+            guard let issuer = trustedIssuer, verify(config.signedReceipt, apiKey: config.key, issuer: issuer) != nil
+            else { throw Failure.ineligible }
+        }
+        config.consent = enable ? consentVersion : nil
+        config.generation = UUID()
+        try store(config)
+    }
+
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account,
+         kSecAttrSynchronizable as String: false]
+    }
+
+    private static func load() -> Configuration? {
+        guard isBeta else { return nil }
+        var copy = query
+        copy[kSecReturnData as String] = true
+        copy[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(copy as CFDictionary, &result) == errSecSuccess,
+              let bytes = result as? Data, bytes.count <= 20_000 else { return nil }
+        return try? JSONDecoder().decode(Configuration.self, from: bytes)
+    }
+
+    private static func store(_ config: Configuration) throws {
+        guard isBeta else { throw Failure.ineligible }
+        let bytes = try JSONEncoder().encode(config)
+        let update = [kSecValueData as String: bytes]
+        let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+        if status == errSecSuccess { return }
+        guard status == errSecItemNotFound else { throw Failure.storage }
+        var create = query
+        create[kSecValueData as String] = bytes
+        create[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        guard SecItemAdd(create as CFDictionary, nil) == errSecSuccess else { throw Failure.storage }
+    }
+}
+
+struct WearThisEnhancedSettingsCard: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var unlocked = false
+    @State private var state: WearThisEnhancedSettings.State = .local
+    @State private var hasSavedConsent = false
+    @State private var key = ""
+    @State private var signedReceipt = ""
+    @State private var consent = false
+    @State private var busy = false
+    @State private var message: String?
+
+    var body: some View {
+        SmartImportCard {
+            Label("Analiză foto privată", systemImage: "lock")
+                .font(.headline)
+            Text("Modul Local este implicit. Funcțiile de bază nu au nevoie de internet.")
+                .font(.subheadline)
+                .foregroundStyle(WearStyle.secondary)
+            if unlocked {
+                LabeledContent("Mod", value: state == .enhanced ? "Îmbunătățit" : "Local")
+                    .accessibilityIdentifier("enhanced-current-mode")
+                if hasSavedConsent {
+                    Button("Revino la Local", systemImage: "iphone") {
+                        perform { try await WearThisEnhancedSettings.setEnhanced(false) }
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("enhanced-return-local")
+                } else {
+                    if state == .ready {
+                        Button("Activează modul Îmbunătățit", systemImage: "sparkles") { consent = true }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("enhanced-consent-open")
+                    }
+                    if WearThisEnhancedSettings.hasTrustedIssuer {
+                        DisclosureGroup("Configurarea proprietarului") {
+                            Text("O cheie API nu confirmă accesul gratuit. Este necesară și o dovadă semnată, verificată pentru proiect și regiune.")
+                                .font(.subheadline)
+                                .foregroundStyle(WearStyle.secondary)
+                            SecureField("Cheie API Google", text: $key)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .accessibilityIdentifier("enhanced-key")
+                            TextField("Dovadă semnată", text: $signedReceipt, axis: .vertical)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .lineLimit(1...4)
+                                .accessibilityIdentifier("enhanced-receipt")
+                            Button("Salvează configurarea în modul Local") {
+                                let candidateKey = key, candidateReceipt = signedReceipt
+                                perform {
+                                    try await WearThisEnhancedSettings.saveCredentials(key: candidateKey, receipt: candidateReceipt)
+                                    key = ""
+                                    signedReceipt = ""
+                                }
+                            }
+                            .frame(minHeight: 44)
+                            .disabled(key.isEmpty || signedReceipt.isEmpty)
+                            .accessibilityIdentifier("enhanced-configure")
+                        }
+                    }
+                }
+                if state == .unavailable {
+                    Text("Analiza îmbunătățită nu este disponibilă cu această configurare. Analiza locală rămâne activă.")
+                        .font(.subheadline)
+                        .foregroundStyle(WearStyle.secondary)
+                }
+            } else {
+                Button("Deblochează configurarea", systemImage: "lock.open") {
+                    Task {
+                        busy = true
+                        unlocked = await WearThisEnhancedSettings.authenticateOwner()
+                        refresh()
+                        busy = false
+                    }
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("enhanced-owner-unlock")
+            }
+            if let message { Text(message).font(.footnote).foregroundStyle(WearStyle.secondary) }
+        }
+        .disabled(busy)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refresh() }
+            if phase == .background {
+                unlocked = false
+                consent = false
+                key = ""
+                signedReceipt = ""
+            }
+        }
+        .confirmationDialog("Trimiți decupajele hainelor către Google?", isPresented: $consent, titleVisibility: .visible) {
+            Button("Sunt de acord și activez") {
+                perform { try await WearThisEnhancedSettings.setEnhanced(true) }
+            }
+            Button("Rămân în modul Local", role: .cancel) {}
+        } message: {
+            Text("În modul Îmbunătățit, WearThis poate trimite doar decupajul pregătit al hainei către Google Gemini, pentru sugestii. Fotografia completă, istoricul și garderoba nu se trimit. Google prelucrează imaginea conform condițiilor sale. Poți reveni oricând la modul Local.")
+        }
+    }
+
+    private func refresh() {
+        state = WearThisEnhancedSettings.state()
+        hasSavedConsent = WearThisEnhancedSettings.hasSavedConsent
+    }
+
+    private func perform(_ action: @escaping @MainActor () async throws -> Void) {
+        Task { @MainActor in
+            busy = true
+            message = nil
+            defer { refresh(); busy = false }
+            do { try await action() }
+            catch { message = "Configurarea nu a fost verificată sau salvată. Nu s-a activat analiza îmbunătățită." }
+        }
+    }
+}
