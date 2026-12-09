@@ -14,7 +14,7 @@ Source baseline: the consolidated Taxonomy Beta 13 source at `384c939`. See [exa
 | Garment Substitution | Existing role, occasion and availability replacement. | Counterfactuals propose substitutions only for unlocked slots and pass full validation; no automatic changes. | A heuristic gain with no confirmed finding does not appear here. |
 | Styling Actions | No styling action from the knowledge pack automatically applied. | Debug shows only actions with known matching predicates. No garment-manipulation UI or inferred body fit. | 15 of 16 actions lack verified context or feasibility; see exact field inventory. |
 | Style DNA / Fashion Taste | Existing Editorial style profile and local taste, contextual feedback storage/migration and user-specific rank. | Existing PFIE quality/taste gates are used; preview itself records neither wear nor feedback. | No fabricated style intent or preference. |
-| Timeless Intelligence | No claimed path. | None in this phase. | Exact consolidated package not available for this phase; no older archive substituted for Timeless. |
+| Timeless Intelligence | No claimed path. | None in this phase. | Exact consolidated package was located separately for Phase 4; no older archive substituted and no Timeless module integrated in Phase 2. |
 
 ## Opt-in contract and rollback
 
