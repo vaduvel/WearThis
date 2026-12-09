@@ -6,12 +6,12 @@ final class FashionFlowTests: XCTestCase {
         let app = launch("-wearthis-qa-seasonal-fixture")
         let wear = app.buttons["wear-today"]
         XCTAssertTrue(wear.waitForExistence(timeout: 12))
-        revealTodayAction(wear, in: app)
+        XCTAssertTrue(wear.isHittable && wear.isEnabled)
         wear.tap()
         let journal = app.buttons["wear-today-journal"]
         XCTAssertTrue(journal.waitForExistence(timeout: 10))
         XCTAssertFalse(app.navigationBars["Cum arăt"].exists)
-        revealTodayAction(journal, in: app)
+        XCTAssertTrue(journal.isHittable && journal.isEnabled)
         journal.tap()
         XCTAssertTrue(app.navigationBars["Cum arăt"].waitForExistence(timeout: 8))
         app.buttons["wear-journal-save"].tap()
