@@ -123,6 +123,8 @@ struct FashionQuality: Equatable, Sendable {
 }
 
 enum FashionReason: Equatable, Sendable {
+    case styling(String)
+    case stylingCompromise(String)
     case seasonal(WearSeason)
     case includesOtherSeason
     case coordinatedColors
@@ -144,6 +146,7 @@ enum FashionReason: Equatable, Sendable {
 
     var title: String {
         switch self {
+        case .styling(let text), .stylingCompromise(let text): text
         case .seasonal(let season): "Piese potrivite pentru sezonul ales (\(season.title.lowercased()))."
         case .includesOtherSeason: "Ținuta include piese din alt sezon."
         case .coordinatedColors: "Culorile cunoscute ale pieselor se potrivesc între ele."

@@ -218,7 +218,7 @@ struct PFIEExpertExperiment {
         return (quality, rank)
     }
 
-    private func recipeCandidates(_ available: [FashionPiece], context: [String: Any], request: RecommendationRequest,
+    func recipeCandidates(_ available: [FashionPiece], context: [String: Any], request: RecommendationRequest,
                                   taste: TasteSnapshot, verifiedOntology: Bool, validate: ([FashionPiece]) -> Bool) -> [ExpertRecipeCandidate] {
         let byID = Dictionary(available.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         let locked = available.filter { request.requiredIDs.contains($0.id) }

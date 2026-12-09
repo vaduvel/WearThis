@@ -148,7 +148,7 @@ struct OutfitEditor: View {
 
     private func isCaution(_ reason: FashionReason) -> Bool {
         switch reason {
-        case .includesOtherSeason, .unknownWeatherAttributes, .unknownDressCodeAttributes,
+        case .stylingCompromise, .includesOtherSeason, .unknownWeatherAttributes, .unknownDressCodeAttributes,
              .missingColdLayer, .limitedMatch, .missingRainLayer:
             return true
         default:

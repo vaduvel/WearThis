@@ -108,7 +108,7 @@ enum FashionCompatibility {
         return adjustment
     }
 
-    private static func proportions(_ first: FashionPiece, _ second: FashionPiece) -> Double? {
+    static func proportions(_ first: FashionPiece, _ second: FashionPiece) -> Double? {
         guard (first.role == .top && second.role == .bottom) || (first.role == .bottom && second.role == .top),
               let a = first.silhouette, let b = second.silhouette else { return nil }
         return switch (a, b) {
@@ -119,7 +119,7 @@ enum FashionCompatibility {
         }
     }
 
-    private static func materials(_ first: FashionPiece, _ second: FashionPiece) -> Double? {
+    static func materials(_ first: FashionPiece, _ second: FashionPiece) -> Double? {
         if let a = first.material, let b = second.material {
             switch (a, b) {
             case (.linen, .cotton), (.cotton, .linen), (.denim, .cotton), (.cotton, .denim),

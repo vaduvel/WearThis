@@ -7,17 +7,19 @@ struct OutfitRecommender: OutfitRecommending {
     let taste: TasteSnapshot
     var cache: RecommendationCache?
     var revision: UInt64 = 0
+    let stylistArm: StylistArm
     let expertMode: PFIEExpertMode
     let expertPack: ExpertKnowledgePack?
 
     init(wardrobe: [Garment], profiles: [UUID: FashionImageProfile] = [:], wear: [WearRecord] = [], taste: TasteSnapshot = .empty,
-         cache: RecommendationCache? = nil, revision: UInt64 = 0, expertMode: PFIEExpertMode = .launchMode, expertPack: ExpertKnowledgePack? = nil) {
+         cache: RecommendationCache? = nil, revision: UInt64 = 0, expertMode: PFIEExpertMode = .launchMode, expertPack: ExpertKnowledgePack? = nil, stylistArm: StylistArm = .launch) {
         self.wardrobe = wardrobe
         self.profiles = profiles
         self.wear = wear
         self.taste = taste
         self.cache = cache
         self.revision = revision
+        self.stylistArm = stylistArm
         self.expertMode = expertMode
         self.expertPack = expertPack
     }
@@ -27,7 +29,8 @@ struct OutfitRecommender: OutfitRecommending {
     func recommend(_ request: RecommendationRequest) async -> RecommendationResult {
         guard !Task.isCancelled else { return .init(issue: .cancelled) }
         let baseKey = request.fingerprint(revision: revision)
-        let fingerprint = expertMode == .off ? baseKey : baseKey + ":" + expertMode.rawValue
+        let legacyKey = expertMode == .off ? baseKey : baseKey + ":" + expertMode.rawValue
+        let fingerprint = stylistArm == .baseline ? legacyKey : legacyKey + ":pfie21:" + stylistArm.rawValue
         if expertPack == nil, let result = await cache?.value(for: fingerprint), !Task.isCancelled { return result }
         let worker = Task.detached(priority: .userInitiated) { self.result(for: request) }
         var result = await withTaskCancellationHandler {
@@ -43,6 +46,10 @@ struct OutfitRecommender: OutfitRecommending {
 
     func result(for request: RecommendationRequest) -> RecommendationResult {
         let wardrobePieces = pieces
+        if stylistArm != .baseline, let pack = expertPack ?? ExpertKnowledgePack.bundled {
+            return HolisticStylist(arm: stylistArm, pack: pack, request: request, inventory: wardrobePieces,
+                                   taste: taste, wear: wear).run()
+        }
         var result = FashionSearch(pieces: wardrobePieces, wear: wear, taste: taste, request: request).run()
         if !request.intentionalLayering, expertMode != .off, let pack = expertPack ?? ExpertKnowledgePack.bundled, !Task.isCancelled {
             result.expertShadow = PFIEExpertExperiment(pack: pack).run(expertMode, result: result, pieces: wardrobePieces, profiles: profiles, taste: taste, request: request)
@@ -140,6 +147,14 @@ struct OutfitRecommender: OutfitRecommending {
             let estimate = taste.estimate(TasteFeatures(pieces: selected), in: context)
             if estimate.previousChoices { reasons.insert(.personalPreference, at: 0) }
             if estimate.conditionsFeedback { reasons.insert(.personalConditions, at: 0) }
+        }
+        if (stylistArm == .full || stylistArm == .holistic), let pack = expertPack ?? ExpertKnowledgePack.bundled,
+           outfit.layering == nil {
+            let request = RecommendationRequest(context: context, requiredIDs: keeping)
+            let intent = StylingIntent(request: request, available: self.pieces.filter { $0.garment.isAvailable }, taste: taste)
+            let assessment = StylistAssessment(selected, quality: quality, intent: intent, request: request,
+                                               pack: pack, critique: stylistArm == .full)
+            reasons.insert(contentsOf: assessment.reasons, at: 0)
         }
         return reasons
     }
