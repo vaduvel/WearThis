@@ -1,0 +1,46 @@
+# WearThis maximum capability repair — first implementation checkpoint
+
+Base: 5d3ac2f3bc77fc4b5edcd02197dc30d3cd63173e (Neural Stylist v2.0.2 data pipeline).
+This branch is an isolated review candidate, not an accepted product build. No change to main, existing app IDs, real wardrobes, model weights, paid services or experimental activation flags.
+
+## Changes implemented
+
+| Area | Source-level changes | Verification still required |
+| --- | --- | --- |
+| Smart Label / persistence | Garment decoder reads labelEvidence; malformed label, ontology and attribute provenance throw instead of silently dropping confirmed data. Search includes reviewed brand, size, reference and fiber terms. | Native round trip, backup/restore and migration of populated historical stores. Corrupt evidence now fails closed; user-facing recovery must be verified before release. |
+| Unified garment evidence | GarmentIntelligence projects applicable verified canonical attributes, full accepted measured palette and reviewed fiber evidence. Exact compatible pattern, silhouette, fit, length, fabric/texture and warmth reach FashionPiece. Conflicting projections are unknown; no stored fields overwritten. | Run exact native regressions and independent outfit evaluation. More canonical dimensions are retained than are currently scored. |
+| Color | Preserve accepted measurements if Marqo agrees; require exact photo/proposal identity, non-estimated profile and agreement of all represented colors for measured coverage. Aggregate measured fractions by color family in ordinary scoring, retain raw measurements in shared evidence. | Independent color/shade/segmentation holdout, profile freshness and conflicting semantic/measurement review UX. Canonical hues outside the legacy color vocabulary remain a separate scoring limitation. |
+| Candidate generation / replacement | Contextual refiner preselection replaces UUID prefixes; admit baseline candidates before recipe seeds. Intentional layer search respects requested result limit; replacement rejects ineligible companions and uses holistic evaluation when selected. Wardrobe tools preserve the selected stylist arm. | Native regression for locks, multi-unavailable repair, strict constraints; measure preselection work separately (new trace count), latency and thermal behavior. Default engine remains baseline. |
+| Timeless / Signature | Distinguish exact layer arrangements; show a separate possible-but-unverified preview, never save it as a verified collection result. Include rules version in cached signature fingerprint. | Native collection/preview and archive regression, exact stable identity, missing-detail remediation and accessibility. |
+| Neural dataset | Preserve exact Academy02 objective labels plus scoped footwear alias; conflicting aliases abstain. Review duplicate inputs without ID shortcuts; zeroed source dimensions also zeroed in duplicate audit. Historical assessment may not overlap train or validation. | Run on all actual owner datasets and independent visual holdouts; broad labels still not force-mapped. |
+| Neural training | Mask nine source/reliability input features by default inside the model, retain provenance in audit. Explicit --include-source-features is diagnostic only. Visual-only arm requires fully visual training rows with overall supervision; visual model selection requires a shared fully visual validation cohort. Mixed/hybrid and visual-only training cohorts are reported separately. | Retrain on actual pinned Marqo vectors, compare on common independent validation and test cohorts. No production checkpoint selected. |
+| Neural runtime | Host-only NeuralPFIEInput now uses actual FashionPiece, canonical attributes, color coverage, assigned roles, context and matching photo-revision visual evidence. Unobserved actions and worn geometry stay unknown. | Mac host compilation with actual assets, Core ML export and parity, iOS integration and physical profiling. Caller still owns verified Marqo extraction/cache and priority bands. |
+
+## Executed independent tests (Linux host, 2026-12-09)
+
+- Python `python -m unittest -v test_data_pipeline.py`: 13/13 passed. New tests include source invariance and zero source-feature gradient, same-tensor/different-ID exclusion, historical/validation overlap rejection, Academy label mapping and visual cohort gate. The five edited Python source files were compared to the exact Git blobs after publishing.
+- `run_contract_checks.sh`: 12/12 dimensions with nonzero input gradients on mechanical fixtures; 13 Python–Swift encoder parity records, 449748 numeric values, maximum absolute delta 2.1475982658891724e-08 (tolerance 1e-06). This is the portable feature encoder, not the native app or Core ML runtime.
+- Metadata-only diagnostic training using owner W03 (56 supervised comparisons) and WT04 (57 pretraining comparisons), two epochs, one seed, all requested arms. Earlier smoke ran four arms, including visual-only without vectors. Final runner correctly skipped marqo_relational; metadata_linear, metadata_relational and hybrid_relational completed. No validation cohort, no selected checkpoint, no independent quality claim. Synthetic vector in a unit fixture only tests the gate, not visual generalization.
+- No Xcode/iOS SDK or physical device was available to this host. New Swift tests and runtime bridge were authored but not executed or claimed as passing. No hosted CI or paid service invoked.
+
+## Remaining work — not closed
+
+1. **Native gate first:** fetch this exact branch in a separate Mac worktree. Run the existing WearThis and WearThis Private Beta schemes, with the appropriate pinned resources for model-gated tests. Run all native unit/UI suites, including new SmartGarmentLabelTests, CanonicalGarmentTaxonomyTests, FashionEngineTests, HolisticStylistTests, MarqoBetaProviderTests and TimelessSignatureTests. Fix compile or test failures on this branch before any merge. Confirm recovery of malformed optional evidence without data destruction and backup/restore on an isolated store.
+2. **Finish real garment attribute intelligence:** evaluate extraction of visible pattern, shape, neckline, waist, texture, footwear properties and other applicable fields with pinned Marqo. No body fit, fiber composition or comfort guesses. Populate missing data on existing garments via explicit reviewed suggestions; never overwrite manual choices. Full visual taxonomy remains opt-in because prior evaluation regressed.
+3. **Complete styling-state and shared scoring:** add explicit native wear-state representation/UI (tuck, cuff, closure, belt, sleeve actions), persistence and versioned identity. Map actual wearer intent and action feasibility, preserve locks and care gates. Extend TasteFeatures with versioned replay/migration and common style scoring for Today/Replace/Compare/Timeless/Before You Buy/Optimizer/packing/calendar. Validate independent stylist benefit before activating PFIE 2.1 or neural ranking. Recipe/critic diagnostics should not be confused with ordinary rank.
+4. **Search/packing/purchase:** measure candidate recall versus exhaustive oracle on small closets and adaptive latency on large ones. Improve optional-piece preselection, approximate-search receipts, packing diversity and purchase similarity with verified embeddings; do not inflate combination counts.
+5. **Capture and photos:** validate blur/framing, near-duplicate perceptual detection with manual review, multi-object footwear mask selection, exact mask color provenance and physical thermal behavior; do not enable unvalidated Lab segmentation gates.
+6. **Neural learning:** import full Academy02 and all available synthetic/real data, run field coverage, source disjoint and perceptual-near-duplicate audit; support direct positive suitability supervision only with valid objective labels and suitable loss; independent real worn-outfit pairs. Run common visual validation and heldout evaluation, source-feature ablation, role/context/visual-only baselines, checkpoint export and actual iPhone latency. Full application Marqo cache and model integration still pending.
+7. **Product QA:** preserve user-approved offline-first/no required external AI. WeatherKit, cloud, commercial rights and optional integrations remain owner decisions; not auto-activated. Validate camera and Photos permission, real import, 24-photo retry/interruption/resume, label persistence, full backup/restore, notifications, accessibility, and exact saved wardrobe digests. Native and subjective quality evidence required before release.
+
+## Mac execution
+
+From the repository root in an isolated worktree:
+```bash
+python3 -m unittest discover -s tools/neural-stylist-v2 -p test_data_pipeline.py
+bash tools/neural-stylist-v2/run_contract_checks.sh /tmp/wearthis-capability-contract
+bash tools/neural-stylist-v2/runtime/test_pfie_bridge.sh
+xcodebuild -list -project WearThis.xcodeproj
+```
+
+Use a supported simulator/device and the correct local model assets for the full native tests. Run the bridge again with the newly exported experimental checkpoint after actual training. Never use a diagnostic checkpoint as evidence of product quality or enable it by default. Update the master registry and validation matrix with **actual** evidence and exact revision as tests complete.
