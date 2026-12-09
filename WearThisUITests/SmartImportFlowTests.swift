@@ -239,6 +239,11 @@ final class SmartImportFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments += ["-wearthis-qa-smart-import", "-wearthis-qa-import-\(style.lowercased())"] + extra
+        // Every test defaults to an isolated wardrobe AND import draft.
+        // Explicit matching IDs are reserved for the relaunch workflow.
+        if !extra.contains(where: { $0.hasPrefix("-wearthis-qa-wardrobe=") }) {
+            app.launchArguments.append("-wearthis-qa-wardrobe=\(UUID().uuidString)")
+        }
         app.launch()
         return app
     }
