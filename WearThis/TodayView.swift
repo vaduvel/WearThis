@@ -167,7 +167,7 @@ struct TodayView: View {
                 }
             }, conditions: conditions)
         }
-        .sheet(isPresented: $showingAlternatives, onDismiss: clearGuidedPreview) {
+        .sheet(isPresented: $showingAlternatives, onDismiss: dismissComparisonPreview) {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
@@ -190,7 +190,10 @@ struct TodayView: View {
                                     .accessibilityIdentifier("today-guided-result")
                             }
                         }
-                        if comparisonAlternatives.isEmpty {
+                        if pendingAction?.previewOnly == true {
+                            ProgressView("Căutăm alte combinații…")
+                                .accessibilityIdentifier("today-comparison-loading")
+                        } else if comparisonAlternatives.isEmpty {
                             Text("Nu mai sunt alte variante pentru selecția actuală.")
                                 .foregroundStyle(WearStyle.secondary)
                         }
@@ -261,6 +264,15 @@ struct TodayView: View {
         guard let guidedPreview, guidedPreview.revision == store.recommendationRevision,
               guidedPreview.selection == selection, guidedPreview.context == context else { return nil }
         return guidedPreview
+    }
+
+    private func dismissComparisonPreview() {
+        clearGuidedPreview()
+        if pendingAction?.previewOnly == true {
+            pendingRequest?.cancel()
+            pendingRequest = nil
+            pendingAction = nil
+        }
     }
 
     private func clearGuidedPreview() {
@@ -382,20 +394,19 @@ struct TodayView: View {
     }
 
     @ViewBuilder private var comparisonAction: some View {
-        if !comparisonAlternatives.isEmpty, pendingRequest == nil {
-            Button("Compară variantele", systemImage: "rectangle.stack") { showingAlternatives = true }
-                .font(.subheadline.weight(.medium))
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("today-alternatives")
-        } else if pendingRequest == nil, let selection,
-                  !selection.outfit.pieces.isSubset(of: selection.keptIDs) {
+        if let current = selection,
+           !comparisonAlternatives.isEmpty || !current.outfit.pieces.isSubset(of: current.keptIDs) {
             Button("Compară variantele", systemImage: "rectangle.stack") {
-                suggest(SuggestionAction(kept: selection.keptIDs, preserveOnFailure: true,
-                                         intentionalLayering: selection.outfit.layering != nil, previewOnly: true))
+                showingAlternatives = true
+                if comparisonAlternatives.isEmpty {
+                    suggest(SuggestionAction(kept: current.keptIDs, preserveOnFailure: true,
+                                             intentionalLayering: current.outfit.layering != nil, previewOnly: true))
+                }
             }
             .font(.subheadline.weight(.medium))
             .frame(minHeight: 44)
-            .accessibilityIdentifier("today-find-alternatives")
+            .disabled(pendingRequest != nil)
+            .accessibilityIdentifier("today-alternatives")
         }
     }
 
@@ -620,9 +631,7 @@ struct TodayView: View {
             }
             if let outfit = available.first?.outfit {
                 alternatives = available
-                if action.previewOnly {
-                    showingAlternatives = true
-                } else {
+                if !action.previewOnly {
                     selection = OutfitSelection(outfit: outfit, keptIDs: action.kept)
                     comparison = nil
                     editorID = UUID()
