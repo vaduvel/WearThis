@@ -161,6 +161,12 @@ struct FashionToolsHome: View {
                             .foregroundStyle(WearStyle.ink)
                             .accessibilityAddTraits(.isHeader)
                             .padding(.bottom, 8)
+                        NavigationLink(destination: TimelessLooksView()) {
+                            TimelessToolEntry()
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("fashion-timeless")
+                        Divider()
                         NavigationLink(destination: WardrobeOptimizerView(styleGarment: styleGarment)) {
                             WearToolRow(title: "Redescoperă piese", detail: "Mai multe idei din dulapul tău.", symbol: "hanger")
                         }

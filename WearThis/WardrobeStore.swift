@@ -90,6 +90,8 @@ final class WardrobeStore: TasteLearning {
         }
     }
 
+    var signatureLookFileURL: URL { directory.appending(path: "signature-looks-v1.json") }
+
     var garments: [Garment] { data.garments }
     var availableGarments: [Garment] { garments.filter(\.isAvailable) }
     var plan: [PlannedLook] { data.plan }

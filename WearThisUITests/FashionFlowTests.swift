@@ -493,6 +493,43 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertEqual(search.value as? String, "Caută în dulap")
     }
 
+    @MainActor func testTimelessRefusesSparseWardrobeAndSignatureUsesOwnedGarments() {
+        let sparse = launch("-wearthis-qa-anchor-sparse", extra: ["-wearthis-qa-wardrobe=\(UUID().uuidString)"])
+        sparse.tabBars.buttons["Stilul meu"].tap()
+        sparse.buttons["fashion-timeless"].tap()
+        let black = sparse.buttons["timeless-collection-TL-all_black"]
+        scrollTo(black, in: sparse)
+        XCTAssertTrue(black.isHittable)
+        black.tap()
+        let find = sparse.buttons["timeless-discover"]
+        scrollTo(find, in: sparse)
+        find.tap()
+        let blocked = element("timeless-result-status", in: sparse)
+        XCTAssertTrue(blocked.waitForExistence(timeout: 10))
+        XCTAssertTrue(blocked.label.contains("Dulapul") || blocked.label.contains("Nicio combinație"))
+        sparse.terminate()
+
+        let complete = launch("-wearthis-qa-seasonal-fixture", extra: ["-wearthis-qa-wardrobe=\(UUID().uuidString)"])
+        complete.tabBars.buttons["Stilul meu"].tap()
+        complete.buttons["fashion-timeless"].tap()
+        let signature = complete.buttons["signature-generate-link"]
+        XCTAssertTrue(signature.waitForExistence(timeout: 8))
+        scrollTo(signature, in: complete)
+        signature.tap()
+        let generate = complete.buttons["signature-generate"]
+        scrollTo(generate, in: complete)
+        generate.tap()
+        let look = complete.buttons["signature-personal-look"]
+        XCTAssertTrue(look.waitForExistence(timeout: 20))
+        scrollTo(look, in: complete)
+        look.tap()
+        XCTAssertTrue(complete.buttons["Deschide în editor"].waitForExistence(timeout: 8))
+        let proof = XCTAttachment(screenshot: complete.screenshot())
+        proof.name = "Phase4 Signature native verified fixture"
+        proof.lifetime = .keepAlways
+        add(proof)
+    }
+
     @MainActor private func openAdjustments(in app: XCUIApplication) {
         let adjust = app.buttons["outfit-adjust"]
         XCTAssertTrue(adjust.waitForExistence(timeout: 10))
