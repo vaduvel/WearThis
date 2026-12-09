@@ -8,7 +8,7 @@ import CoreML
 
 /// Deliberately separate from accepted garment proposals and the FashionCLIP
 /// evidence store. These uncalibrated ranks are ephemeral alternatives only.
-struct MarqoBetaObservation: Sendable {
+struct MarqoBetaObservation: Codable, Sendable {
     let modelRevision: String
     let recognitionScores: [SemanticPrototypeScore]
     let semanticColorScores: [SemanticPrototypeScore]

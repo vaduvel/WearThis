@@ -93,6 +93,58 @@ final class SmartImportFlowTests: XCTestCase {
         XCTAssertTrue(element("import-saved-confirmation", in: app).waitForExistence(timeout: 8))
     }
 
+    @MainActor func testBetaSequentialReviewCanSkipResumeAndSaveExactlyOnce() {
+        let session = UUID().uuidString
+        let args = ["-wearthis-qa-import-three", "-wearthis-qa-wardrobe=\(session)"]
+        var app = launch(style: "Light", extra: args)
+        openImport(app)
+        let samples = app.buttons["smart-import-qa-photos"]
+        reveal(samples, in: app)
+        samples.tap()
+
+        let review = "import-batch-primary-review"
+        XCTAssertTrue(app.buttons[review].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons[review].isEnabled)
+        snapshot("Beta Smart Review Light – actionable overview")
+        app.buttons[review].tap()
+        let next = app.buttons["import-sequential-next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 8))
+        next.tap()
+        let position = app.staticTexts["import-sequential-position"]
+        XCTAssertTrue(position.label.contains("2"))
+
+        let category = "import-sequential-choice-category-shirts"
+        let first = app.buttons[category]
+        reveal(first, in: app)
+        first.tap()
+        app.buttons["import-sequential-confirm"].tap()
+        XCTAssertTrue(position.label.contains("3"))
+        app.buttons["Înapoi la lot"].tap()
+        app.buttons["import-confirm"].tap()
+        XCTAssertTrue(element("import-batch-saved", in: app).waitForExistence(timeout: 8))
+        app.terminate()
+
+        app = launch(style: "Dark", extra: args)
+        app.tabBars.buttons["Dulap"].tap()
+        app.buttons["wardrobe-add"].tap()
+        XCTAssertTrue(app.buttons[review].waitForExistence(timeout: 12))
+        XCTAssertTrue(element("import-batch-saved", in: app).label.contains("1"))
+        snapshot("Beta Smart Review Dark – resumed partial batch")
+        app.buttons[review].tap()
+        XCTAssertTrue(app.staticTexts["import-sequential-position"].waitForExistence(timeout: 8))
+        for _ in 0..<2 {
+            let option = app.buttons[category]
+            reveal(option, in: app)
+            option.tap()
+            app.buttons["import-sequential-confirm"].tap()
+        }
+        app.buttons["import-confirm"].tap()
+        let summary = element("import-batch-final-summary", in: app)
+        XCTAssertTrue(summary.waitForExistence(timeout: 10))
+        XCTAssertTrue(summary.label.contains("3 salvate"))
+        snapshot("Beta Smart Review Dark – final import counts")
+    }
+
     private enum Field: String {
         case category = "import-item-category"
         case subtype = "garment-subtype"

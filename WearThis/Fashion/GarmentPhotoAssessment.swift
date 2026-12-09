@@ -1,6 +1,6 @@
 import Foundation
 
-struct GarmentPhotoAssessment: Sendable {
+struct GarmentPhotoAssessment: Codable, Sendable {
     let evidence: GarmentVisualEvidence
     let scores: [SemanticPrototypeScore]
     let palette: [FashionSwatch]

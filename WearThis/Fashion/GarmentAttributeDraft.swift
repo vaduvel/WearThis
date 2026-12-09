@@ -136,7 +136,7 @@ extension FashionSubtype {
     }
 }
 
-struct GarmentAttributeDraft: Sendable {
+struct GarmentAttributeDraft: Codable, Sendable {
     private(set) var garment: Garment
     private(set) var assessment: GarmentPhotoAssessment?
     private(set) var suggestions: [GarmentAttribute: GarmentAttributeProposal] = [:]
@@ -151,6 +151,16 @@ struct GarmentAttributeDraft: Sendable {
                 garment.attributeProvenance?[$0] == nil && garment.attributeValue($0) != nil
             })
         }
+    }
+
+    /// Resume with the exact ranks, evidence and user choices, without duplicating
+    /// the user's wardrobe-wide correction history into every pending row.
+    func batchSnapshot() -> Self {
+        var copy = self
+        if copy.assessment?.usesBetaPipeline == true {
+            copy.assessment?.history = GarmentCorrectionHistory()
+        }
+        return copy
     }
 
     var categoryAlternatives: [GarmentCategory] { assessment?.categories ?? [] }

@@ -47,10 +47,15 @@ final class GarmentPhotoWorkspace: Sendable {
     deinit { try? FileManager.default.removeItem(at: directory) }
 }
 
-struct StagedGarmentPhoto: Sendable {
-    struct Image: Sendable {
+struct StagedGarmentPhoto: Codable, Sendable {
+    struct Image: Codable, Sendable {
         let full: URL
         let thumbnail: URL
+
+        fileprivate init(relocating image: Self, to folder: URL) {
+            full = folder.appending(path: image.full.lastPathComponent)
+            thumbnail = folder.appending(path: image.thumbnail.lastPathComponent)
+        }
 
         init(data: Data, name: String, directory: URL, transparent: Bool = false) throws {
             let suffix = transparent ? "png" : "jpg"
@@ -70,6 +75,19 @@ struct StagedGarmentPhoto: Sendable {
     let cutoutNeedsReview: Bool
     let revision: UUID
     let digest: String
+
+    fileprivate init(relocating photo: Self, to workspace: URL) {
+        let folder = workspace.appending(path: photo.directory.lastPathComponent, directoryHint: .isDirectory)
+        directory = folder
+        original = Image(relocating: photo.original, to: folder)
+        cutout = photo.cutout.map { Image(relocating: $0, to: folder) }
+        originalSourceURL = photo.originalSourceURL.map { folder.appending(path: $0.lastPathComponent) }
+        palette = photo.palette
+        paletteEstimated = photo.paletteEstimated
+        cutoutNeedsReview = photo.cutoutNeedsReview
+        revision = photo.revision
+        digest = photo.digest
+    }
 
     init(_ prepared: PreparedGarmentPhoto, in workspace: URL, revision: UUID = UUID()) throws {
         self.revision = revision
@@ -96,6 +114,19 @@ struct StagedGarmentPhoto: Sendable {
         } catch {
             try? FileManager.default.removeItem(at: directory)
             throw error
+        }
+    }
+}
+
+enum GarmentImportReviewReason: String, CaseIterable, Identifiable {
+    case category, primaryColor, subtype, duplicate
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .category: "Categorie"
+        case .primaryColor: "Culoare"
+        case .subtype: "Tipul piesei"
+        case .duplicate: "Posibil duplicat"
         }
     }
 }
@@ -167,15 +198,123 @@ final class GarmentImportBatch {
     private var operation = UUID()
     private var existingDigests: Set<String> = []
     private let requiresDuplicateReview: Bool
-    private let directory = FileManager.default.temporaryDirectory
-        .appending(path: "wearthis-import-\(UUID().uuidString)", directoryHint: .isDirectory)
+    private let directory: URL
+    private let persistent: Bool
+    private(set) var persistenceError = false
+    private(set) var savedEntries: [SavedEntry] = []
+    private(set) var removedCount = 0
+    private(set) var isBatchSession = false
+    var savedCount: Int { savedEntries.count }
 
-    init(requiresDuplicateReview: Bool = false, backpressure: ImportThermalBackpressure = .device) {
-        self.requiresDuplicateReview = requiresDuplicateReview
-        self.backpressure = backpressure
+    struct SavedEntry: Codable, Identifiable {
+        let id: UUID
+        let category: GarmentCategory
+        let subtype: FashionSubtype?
     }
 
-    deinit { try? FileManager.default.removeItem(at: directory) }
+    private struct Snapshot: Codable {
+        struct Row: Codable {
+            let draft: GarmentAttributeDraft
+            let photo: StagedGarmentPhoto?
+            let useOriginal: Bool
+            let failed: Bool
+            let allowDuplicate: Bool
+            let reviewed: Bool
+        }
+        let rows: [Row]
+        let saved: [SavedEntry]
+        let removed: Int
+        let isBatch: Bool
+        let digests: Set<String>
+    }
+
+    init(requiresDuplicateReview: Bool = false, backpressure: ImportThermalBackpressure = .device,
+         persistent: Bool = false, draftDirectory: URL? = nil) {
+        self.requiresDuplicateReview = requiresDuplicateReview
+        self.backpressure = backpressure
+        self.persistent = persistent
+        directory = persistent
+            ? draftDirectory ?? URL.applicationSupportDirectory.appending(path: "WearThisPrivateBetaImport", directoryHint: .isDirectory)
+            : FileManager.default.temporaryDirectory.appending(path: "wearthis-import-\(UUID().uuidString)", directoryHint: .isDirectory)
+        if persistent { restore() }
+    }
+
+    deinit { if !persistent { try? FileManager.default.removeItem(at: directory) } }
+
+    private var manifest: URL { directory.appending(path: "draft-v1.json") }
+
+    @discardableResult
+    func persist() -> Bool {
+        guard persistent else { return true }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            var folder = directory
+            var resourceValues = URLResourceValues()
+            resourceValues.isExcludedFromBackup = true
+            try? folder.setResourceValues(resourceValues)
+            let snapshot = Snapshot(rows: entries.map {
+                .init(draft: $0.draft.batchSnapshot(), photo: $0.photo, useOriginal: $0.useOriginal,
+                      failed: $0.failed || $0.processing || ($0.photo == nil && $0.source != nil),
+                      allowDuplicate: $0.allowDuplicate, reviewed: $0.betaReviewed)
+            }, saved: savedEntries, removed: removedCount, isBatch: isBatchSession, digests: existingDigests)
+            let encoder = JSONEncoder()
+            encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "+inf", negativeInfinity: "-inf", nan: "nan")
+            try encoder.encode(snapshot).write(to: manifest, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            persistenceError = false
+            return true
+        } catch {
+            persistenceError = true
+            return false
+        }
+    }
+
+    private func restore() {
+        guard FileManager.default.fileExists(atPath: manifest.path) else { return }
+        do {
+            let decoder = JSONDecoder()
+            decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "+inf", negativeInfinity: "-inf", nan: "nan")
+            let snapshot = try decoder.decode(Snapshot.self, from: Data(contentsOf: manifest))
+            entries = snapshot.rows.map { row in
+                let stored = row.photo.map { StagedGarmentPhoto(relocating: $0, to: directory) }
+                let photo = stored.flatMap { FileManager.default.isReadableFile(atPath: $0.original.full.path) ? $0 : nil }
+                return GarmentImportEntry(draft: row.draft, photo: photo, useOriginal: row.useOriginal,
+                    failed: row.failed || photo == nil, allowDuplicate: row.allowDuplicate, betaReviewed: row.reviewed)
+            }
+            savedEntries = snapshot.saved
+            removedCount = snapshot.removed
+            isBatchSession = snapshot.isBatch
+            existingDigests = snapshot.digests
+        } catch {
+            persistenceError = true
+        }
+    }
+
+    /// Reconcile a crash after the Wardrobe transaction but before the draft receipt.
+    func reconcile(with store: WardrobeStore) {
+        guard persistent else { return }
+        let committed = Set(store.garments.map(\.id))
+        let recovered = entries.filter { committed.contains($0.id) }
+        guard !recovered.isEmpty else { return }
+        recordSaved(recovered)
+        existingDigests = store.smartImportContext.existingDigests
+    }
+
+    private func recordSaved(_ rows: [GarmentImportEntry]) {
+        let previous = Set(savedEntries.map(\.id))
+        savedEntries += rows.filter { !previous.contains($0.id) }.map {
+            .init(id: $0.id, category: $0.category, subtype: $0.draft.garment.fashionAttributes?.subtype)
+        }
+        for row in rows { drop(row.id, removed: false) }
+        persist()
+    }
+
+    func finishSession() {
+        guard entries.isEmpty else { return }
+        savedEntries = []
+        removedCount = 0
+        isBatchSession = false
+        persist()
+    }
 
     var readyCount: Int { entries.count(where: isReady) }
 
@@ -185,10 +324,32 @@ final class GarmentImportBatch {
         return entries.prefix(while: { $0.id != entry.id }).contains { $0.photo?.digest == digest }
     }
 
+    func reviewReasons(_ entry: GarmentImportEntry) -> [GarmentImportReviewReason] {
+        guard entry.photo != nil, !entry.failed, !entry.processing else { return [] }
+        let fields = entry.betaReviewed ? [] : entry.draft.betaReviewFields
+        var reasons: [GarmentImportReviewReason] = []
+        if entry.category == .unknown || fields.contains(.category) { reasons.append(.category) }
+        if fields.contains(.color) { reasons.append(.primaryColor) }
+        if fields.contains(.subtype) { reasons.append(.subtype) }
+        if requiresDuplicateReview && !entry.allowDuplicate && isDuplicate(entry) { reasons.append(.duplicate) }
+        return reasons
+    }
+
+    @discardableResult
+    func completeReview(_ id: UUID) -> Bool {
+        guard !isWorking, let index = index(of: id) else { return false }
+        let row = entries[index]
+        guard row.photo != nil, !row.failed, !row.processing, row.category != .unknown,
+              !requiresDuplicateReview || !isDuplicate(row) || row.allowDuplicate else { return false }
+        entries[index].setBetaReviewed(true)
+        persist()
+        return true
+    }
+
     func isReady(_ entry: GarmentImportEntry) -> Bool {
         entry.image != nil && entry.category != .unknown && !entry.failed && !entry.processing
             && (!requiresDuplicateReview || !isDuplicate(entry) || entry.allowDuplicate)
-            && (entries.count == 1 || !entry.requiresBetaReview)
+            && (!(entries.count > 1 || (persistent && isBatchSession)) || !entry.requiresBetaReview)
     }
 
     func entry(_ id: UUID) -> GarmentImportEntry? { entries.first { $0.id == id } }
@@ -207,6 +368,8 @@ final class GarmentImportBatch {
             return GarmentImportEntry(draft: draft, source: source)
         }
         entries += additions
+        if entries.count > 1 { isBatchSession = true }
+        persist()
         await process(additions.map(\.id), operation: current, context: context)
     }
 
@@ -247,11 +410,17 @@ final class GarmentImportBatch {
         return false
     }
 
+    func canRetryPhoto(_ id: UUID) -> Bool {
+        guard let row = entry(id) else { return false }
+        return row.source != nil || (row.photo != nil && !row.failed && !row.betaReviewed)
+    }
+
     func retry(_ id: UUID, replacingWith source: GarmentImportSource? = nil,
                context: GarmentImportContext = .init(analyzer: .init(provider: FashionCLIPProvider(enabled: false))),
                compareOnly: Bool = false) async {
         guard !isWorking, let index = index(of: id) else { return }
         if let source { entries[index].source = source }
+        else if entries[index].betaReviewed && entries[index].source == nil && !entries[index].failed { return }
         let current = begin(context)
         defer { finish(current) }
         if entries[index].source != nil {
@@ -271,12 +440,14 @@ final class GarmentImportBatch {
         guard let index = index(of: id) else { return }
         entries[index].draft = draft
         entries[index].setBetaReviewed(false)
+        persist()
     }
 
     func markBetaReviewed(_ id: UUID) {
         guard !isWorking, let index = index(of: id), entries[index].photo != nil,
               entries[index].category != .unknown, !entries[index].failed, !entries[index].processing else { return }
         entries[index].setBetaReviewed(true)
+        persist()
     }
 
     func setCategory(_ category: GarmentCategory, for id: UUID) {
@@ -285,6 +456,7 @@ final class GarmentImportBatch {
         garment.category = category
         entries[index].draft.edit(garment)
         entries[index].setBetaReviewed(false)
+        persist()
     }
 
     func setCategory(_ category: GarmentCategory, for selected: Set<UUID>) {
@@ -296,6 +468,7 @@ final class GarmentImportBatch {
         var garment = entries[index].draft.garment
         garment.seasons = seasons
         entries[index].draft.edit(garment)
+        persist()
     }
 
     func applyCutout(_ candidate: AdaptivePhotoStudio.Candidate, to id: UUID) throws {
@@ -322,7 +495,7 @@ final class GarmentImportBatch {
         }
         entries[index].photo = photo
         entries[index].useOriginal = false
-        try? FileManager.default.removeItem(at: prior.directory)
+        if persist() { try? FileManager.default.removeItem(at: prior.directory) }
     }
 
     func acceptStudioCutout(_ candidate: AdaptivePhotoStudio.Candidate, to id: UUID) throws -> AcceptedMaskColors.Proposal? {
@@ -344,17 +517,20 @@ final class GarmentImportBatch {
         else { return false }
         acceptedStudioColorTokens[id] = nil
         entries[i].draft.acceptRefinedColorResult(resulting)
+        persist()
         return true
     }
 
     func setOriginal(_ original: Bool, for id: UUID) {
         guard let index = index(of: id) else { return }
         entries[index].useOriginal = original
+        persist()
     }
 
     func keepDuplicate(_ id: UUID) {
         guard let index = index(of: id) else { return }
         entries[index].allowDuplicate = true
+        persist()
     }
 
     func keepPriorPhoto(_ id: UUID) {
@@ -362,14 +538,18 @@ final class GarmentImportBatch {
         entries[index].source = nil
         entries[index].failed = false
         deferredThermalIDs.remove(id)
+        persist()
     }
 
-    func remove(_ id: UUID) {
+    func remove(_ id: UUID) { drop(id, removed: true) }
+
+    private func drop(_ id: UUID, removed: Bool) {
         guard let index = index(of: id) else { return }
         let entry = entries.remove(at: index)
         deferredThermalIDs.remove(id)
         acceptedStudioColorTokens[id] = nil
-        if let photo = entry.photo { try? FileManager.default.removeItem(at: photo.directory) }
+        if removed { removedCount += 1 }
+        if persist(), let photo = entry.photo { try? FileManager.default.removeItem(at: photo.directory) }
     }
 
     func interrupt() {
@@ -377,15 +557,18 @@ final class GarmentImportBatch {
         isWorking = false
         isCooling = false
         markInterrupted()
+        persist()
     }
 
     func discard() {
         interrupt()
-        for id in entries.map(\.id) { remove(id) }
+        for id in entries.map(\.id) { drop(id, removed: false) }
+        finishSession()
     }
 
     func save(to store: WardrobeStore) throws -> Int {
         guard !isWorking else { return 0 }
+        reconcile(with: store)
         existingDigests = store.smartImportContext.existingDigests
         let ready = entries.filter(isReady).compactMap { entry -> GarmentFileImport? in
             guard let photo = entry.photo else { return nil }
@@ -399,7 +582,9 @@ final class GarmentImportBatch {
             )
         }
         let saved = try store.importGarments(ready)
-        for item in ready { remove(item.id) }
+        let committed = Set(store.garments.map(\.id))
+        existingDigests = store.smartImportContext.existingDigests
+        recordSaved(entries.filter { row in ready.contains { $0.id == row.id } && committed.contains(row.id) })
         return saved
     }
 
@@ -418,6 +603,7 @@ final class GarmentImportBatch {
         isCooling = false
         if Task.isCancelled { markInterrupted() }
         deferredThermalIDs.formIntersection(entries.filter { $0.source != nil }.map(\.id))
+        persist()
     }
 
     private func markInterrupted() {
@@ -445,10 +631,8 @@ final class GarmentImportBatch {
                 try? FileManager.default.removeItem(at: photo.directory)
                 return
             }
-            if let previous = entries[index].photo {
-                try? FileManager.default.removeItem(at: previous.directory)
-                entries[index].draft.replacePhoto()
-            }
+            let previous = entries[index].photo
+            if previous != nil { entries[index].draft.replacePhoto() }
             entries[index].draft.updateAssessment(assessment, apply: true)
             entries[index].photo = photo
             if photo.cutoutNeedsReview { entries[index].useOriginal = true }
@@ -456,6 +640,7 @@ final class GarmentImportBatch {
             entries[index].setBetaReviewed(false)
             entries[index].source = nil
             entries[index].processing = false
+            if persist(), let previous { try? FileManager.default.removeItem(at: previous.directory) }
         } catch {
             guard isCurrent(operation), let index = self.index(of: id) else { return }
             entries[index].failed = true

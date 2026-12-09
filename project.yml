@@ -33,7 +33,7 @@ targets:
         BetaDebug:
           PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.beta
           MARKETING_VERSION: "1.0"
-          CURRENT_PROJECT_VERSION: "2"
+          CURRENT_PROJECT_VERSION: "3"
           INFOPLIST_KEY_CFBundleDisplayName: WearThis Beta
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG WEARTHIS_PRIVATE_BETA"
           SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"
@@ -42,7 +42,7 @@ targets:
         Beta:
           PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.beta
           MARKETING_VERSION: "1.0"
-          CURRENT_PROJECT_VERSION: "2"
+          CURRENT_PROJECT_VERSION: "3"
           INFOPLIST_KEY_CFBundleDisplayName: WearThis Beta
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: WEARTHIS_PRIVATE_BETA
           SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"

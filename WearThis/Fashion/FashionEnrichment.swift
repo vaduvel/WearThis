@@ -47,7 +47,7 @@ enum FashionFormalityHint: String, CaseIterable, Codable, Identifiable, Sendable
     }
 }
 
-struct SemanticPrototypeScore: Equatable, Sendable {
+struct SemanticPrototypeScore: Codable, Equatable, Sendable {
     let group: String
     let label: String
     let score: Double

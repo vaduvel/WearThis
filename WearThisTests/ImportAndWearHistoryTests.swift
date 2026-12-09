@@ -185,6 +185,80 @@ struct ImportAndWearHistoryTests {
     }
 
     @MainActor
+    @Test(arguments: [4, 12, 24])
+    func smartReviewRestoresPartialBatchWithoutRepeatingAnalysisOrSaves(size: Int) async throws {
+        let folder = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let drafts = folder.appending(path: "pending")
+        let wardrobe = folder.appending(path: "wardrobe")
+        let store = WardrobeStore(directory: wardrobe)
+        let batch = GarmentImportBatch(requiresDuplicateReview: true, persistent: true, draftDirectory: drafts)
+        var loads = 0
+        let photo = try makePhoto(.blue)
+        let sources = (0..<size).map { position in
+            GarmentImportSource {
+                loads += 1
+                if position == size - 1 { throw CocoaError(.fileReadCorruptFile) }
+                return photo
+            }
+        }
+        await batch.add(sources, category: .trousers)
+        let first = try #require(batch.entries.first)
+        let second = batch.entries[1]
+        #expect(batch.isBatchSession)
+        #expect(batch.reviewReasons(second) == [.duplicate])
+        #expect(!batch.completeReview(second.id))
+        #expect(try batch.save(to: store) == 1)
+        #expect(batch.savedCount == 1)
+
+        let restored = GarmentImportBatch(requiresDuplicateReview: true, persistent: true, draftDirectory: drafts)
+        restored.reconcile(with: store)
+        #expect(restored.savedEntries.map(\.id) == [first.id])
+        #expect(restored.entries.count == size - 1)
+        #expect(restored.entries.last?.failed == true)
+        let pending = try #require(restored.entry(second.id))
+        #expect(restored.reviewReasons(pending) == [.duplicate])
+        let url = try #require(pending.photo?.original.full)
+        #expect(try Data(contentsOf: url) == photo.original)
+        restored.keepDuplicate(second.id)
+        #expect(restored.completeReview(second.id))
+        #expect(try restored.save(to: store) == 1)
+        #expect(try restored.save(to: store) == 0)
+        #expect(loads == size)
+        #expect(store.garments.count == 2)
+
+        for row in restored.entries { restored.remove(row.id) }
+        let summary = GarmentImportBatch(requiresDuplicateReview: true, persistent: true, draftDirectory: drafts)
+        #expect(summary.savedCount == 2)
+        #expect(summary.removedCount == size - 2)
+        #expect(summary.entries.isEmpty)
+        summary.finishSession()
+        let reset = GarmentImportBatch(requiresDuplicateReview: true, persistent: true, draftDirectory: drafts)
+        #expect(reset.savedCount == 0 && reset.removedCount == 0 && !reset.isBatchSession)
+    }
+
+    @MainActor
+    @Test func smartReviewReconcilesACommittedWardrobeWriteBeforeTheReceipt() async throws {
+        let folder = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let drafts = folder.appending(path: "pending")
+        let store = WardrobeStore(directory: folder.appending(path: "wardrobe"))
+        let batch = GarmentImportBatch(persistent: true, draftDirectory: drafts)
+        let original = try makePhoto(.blue)
+        await batch.add([.init { original }], category: .shirts)
+        let row = try #require(batch.entries.first)
+        let photo = try #require(row.photo)
+        #expect(try store.importGarments([.init(id: row.id, category: .shirts, photoURL: photo.original.full)]) == 1)
+
+        let restored = GarmentImportBatch(persistent: true, draftDirectory: drafts)
+        restored.reconcile(with: store)
+        #expect(restored.savedEntries.map(\.id) == [row.id])
+        #expect(restored.entries.isEmpty)
+        #expect(try restored.save(to: store) == 0)
+        #expect(store.garments.count == 1)
+    }
+
+    @MainActor
     @Test func failedFileWriteRollsBackTheWholeReadyBatch() throws {
         let folder = temporaryFolder()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

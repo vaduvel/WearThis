@@ -10,13 +10,15 @@ struct WardrobeImportView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(WardrobeStore.self) private var store
-    @State private var batch = GarmentImportBatch(requiresDuplicateReview: true)
+    @State private var batch: GarmentImportBatch
     @State private var category: GarmentCategory?
     @State private var seasons: Set<WearSeason>?
     @State private var photos: [PhotosPickerItem] = []
     @State private var editing: GarmentImportEntry?
+    @State private var reviewingBetaBatch = false
     @State private var takingPhoto = false
     @State private var confirmClose = false
+    @State private var showingBatchSummary = false
     @State private var selectingRows = false
     @State private var marked: Set<UUID> = []
     @State private var work: Task<Void, Never>?
@@ -25,9 +27,27 @@ struct WardrobeImportView: View {
 
     init(onFirstOutfit: (() -> Void)? = nil) {
         self.onFirstOutfit = onFirstOutfit
+        _batch = State(initialValue: GarmentImportBatch(
+            requiresDuplicateReview: true,
+            persistent: Bundle.main.bundleIdentifier == MarqoBetaProvider.betaBundleIdentifier,
+            draftDirectory: Self.qaDraftDirectory
+        ))
     }
 
-    private var finished: Bool { savedCount > 0 && batch.entries.isEmpty }
+    private static var qaDraftDirectory: URL? {
+        #if DEBUG
+        let prefix = "-wearthis-qa-wardrobe="
+        if SmartImportQA.active,
+           let argument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix(prefix) }),
+           let id = UUID(uuidString: String(argument.dropFirst(prefix.count))) {
+            return URL.temporaryDirectory.appending(path: "wearthis-ui-test-import-\(id.uuidString)", directoryHint: .isDirectory)
+        }
+        #endif
+        return nil
+    }
+
+    private var totalSaved: Int { betaImport ? batch.savedCount : savedCount }
+    private var finished: Bool { batch.entries.isEmpty && (totalSaved > 0 || (betaImport && batch.isBatchSession && batch.removedCount > 0)) }
     private var columns: [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
     }
@@ -42,14 +62,20 @@ struct WardrobeImportView: View {
                                 Text(savedTitle)
                                     .accessibilityAddTraits(.isHeader)
                                     .accessibilityIdentifier("import-saved-confirmation")
+                                if betaImport && batch.isBatchSession {
+                                    Text("\(totalSaved) salvate · \(batch.removedCount) scoase · 0 rămase")
+                                        .font(.subheadline)
+                                        .accessibilityIdentifier("import-batch-final-summary")
+                                }
                             }
                         } else if batch.entries.isEmpty {
                             start
-                        } else if let single = batch.entries.first, batch.entries.count == 1 {
+                        } else if let single = batch.entries.first, batch.entries.count == 1,
+                                  !betaImport || !batch.isBatchSession {
                             SmartImportEntryReview(batch: batch, id: single.id) { batch.remove(single.id) }
                             if !batch.isWorking { sourceButtons }
                         } else {
-                            batchReview
+                            if betaImport { betaBatchOverview } else { batchReview }
                         }
                         thermalBackpressureControls
                     }
@@ -69,11 +95,23 @@ struct WardrobeImportView: View {
             }
             .alert("Renunți la pozele rămase în lot?", isPresented: $confirmClose) {
                 Button("Continuă importul", role: .cancel) {}
+                if betaImport {
+                    Button("Păstrează lotul pentru mai târziu") {
+                        work?.cancel()
+                        batch.interrupt()
+                        if batch.persist() { dismiss() }
+                    }
+                }
                 Button("Renunță", role: .destructive) {
                     work?.cancel()
                     batch.discard()
                     dismiss()
                 }
+            }
+            .alert("Rezumatul lotului", isPresented: $showingBatchSummary) {
+                Button("Înapoi la lot", role: .cancel) {}
+            } message: {
+                Text("\(totalSaved) salvate · \(batch.removedCount) scoase · \(batch.entries.count(where: \.failed)) nereușite · \(batch.entries.count) rămase")
             }
             .fullScreenCover(isPresented: $takingPhoto) {
                 GarmentCamera { captured in
@@ -83,7 +121,14 @@ struct WardrobeImportView: View {
                 .ignoresSafeArea()
             }
             .sheet(item: $editing) { entry in
-                SmartImportEntrySheet(batch: batch, id: entry.id)
+                if betaImport {
+                    BetaBatchReviewSheet(batch: batch, startingID: entry.id, reviewRemaining: reviewingBetaBatch)
+                } else {
+                    SmartImportEntrySheet(batch: batch, id: entry.id)
+                }
+            }
+            .onAppear {
+                if betaImport { batch.reconcile(with: store) }
             }
             .onChange(of: photos) { _, selected in
                 guard !selected.isEmpty else { return }
@@ -217,6 +262,108 @@ struct WardrobeImportView: View {
 
     private var betaImport: Bool { Bundle.main.bundleIdentifier == MarqoBetaProvider.betaBundleIdentifier }
 
+    private var betaBatchOverview: some View {
+        let ready = batch.entries.filter { batch.isReady($0) }
+        let failed = batch.entries.filter(\.failed)
+        let attention = batch.entries.filter { !$0.failed && !batch.isReady($0) }
+        return VStack(alignment: .leading, spacing: 16) {
+            SmartImportHeading(title: "Lotul de fotografii",
+                               detail: "\(batch.entries.count) fotografii în lot",
+                               identifier: "import-review")
+            if batch.isWorking {
+                ProgressView(value: Double(batch.entries.filter { !$0.processing && ($0.photo != nil || $0.failed) }.count),
+                             total: Double(max(1, batch.entries.count))) {
+                    Text("Se pregătesc fotografiile…")
+                }
+                .tint(WearStyle.editorialAccent)
+                .accessibilityIdentifier("import-batch-progress")
+            }
+            if totalSaved > 0 {
+                Label("\(totalSaved) piese salvate în dulap", systemImage: "checkmark.seal")
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("import-batch-saved")
+            }
+            if batch.removedCount > 0 {
+                Text("\(batch.removedCount) fotografii scoase din lot")
+                    .font(.footnote).foregroundStyle(WearStyle.editorialSecondary)
+            }
+            if batch.persistenceError {
+                Label("Lotul nu a putut fi păstrat. Lasă importul deschis și încearcă din nou.", systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .accessibilityIdentifier("import-batch-persistence-error")
+                Button("Încearcă să păstrezi lotul din nou") { _ = batch.persist() }
+                    .frame(minHeight: 44)
+            }
+            batchActions
+            if !attention.isEmpty {
+                Label("\(attention.count) fotografii de verificat", systemImage: "exclamationmark.circle")
+                    .font(WearStyle.editorialTitle)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("import-batch-needs-review")
+                betaRows(attention)
+            }
+            if !failed.isEmpty {
+                Label("\(failed.count) fotografii nereușite", systemImage: "exclamationmark.triangle")
+                    .font(WearStyle.editorialTitle)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("import-batch-failed")
+                betaRows(failed)
+            }
+            if !ready.isEmpty {
+                Label("\(ready.count) piese gata de adăugat", systemImage: "checkmark.circle")
+                    .font(WearStyle.editorialTitle)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("import-batch-ready")
+                betaRows(ready)
+            }
+            if !batch.isWorking && batch.entries.count < GarmentImportBatch.maximumPhotos { sourceButtons }
+        }
+    }
+
+    private func betaRows(_ entries: [GarmentImportEntry]) -> some View {
+        LazyVStack(spacing: 8) {
+            ForEach(entries, id: \.id) { entry in
+                let position = (batch.entries.firstIndex { $0.id == entry.id } ?? 0) + 1
+                Button {
+                    if selectingRows {
+                        if marked.remove(entry.id) == nil { marked.insert(entry.id) }
+                    } else {
+                        reviewingBetaBatch = false
+                        editing = entry
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        if let image = entry.image {
+                            SmartImportPreview(url: image.thumbnail, label: "", fallbackURL: entry.photo?.original.thumbnail)
+                                .frame(width: 64, height: 72)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .accessibilityHidden(true)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(entry.draft.garment.title).font(.headline)
+                            Text(entry.category.title).font(.subheadline)
+                            let reasons = reviewLabels(entry)
+                            Text((reasons.isEmpty ? [batchAccessibilityValue(entry)] : reasons).joined(separator: " · ")).font(.caption)
+                                .foregroundStyle(WearStyle.editorialSecondary)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: selectingRows ? (marked.contains(entry.id) ? "checkmark.circle.fill" : "circle") : "chevron.right")
+                            .accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                    .padding(12)
+                    .foregroundStyle(WearStyle.editorialInk)
+                    .background(WearStyle.editorialSurface, in: RoundedRectangle(cornerRadius: 16))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Poza \(position), \(entry.category.title)")
+                .accessibilityValue(batchAccessibilityValue(entry))
+                .accessibilityAddTraits(marked.contains(entry.id) ? .isSelected : [])
+                .accessibilityIdentifier("import-item-\(position)")
+            }
+        }
+    }
+
     private var batchReview: some View {
         VStack(alignment: .leading, spacing: 16) {
             SmartImportHeading(title: "Verifică pozele",
@@ -346,10 +493,22 @@ struct WardrobeImportView: View {
         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(WearStyle.editorialBorder).allowsHitTesting(false) }
     }
 
+    private func reviewLabels(_ entry: GarmentImportEntry) -> [String] {
+        let garment = entry.draft.garment
+        return batch.reviewReasons(entry).map { reason in
+            switch reason {
+            case .category: garment.category == .unknown ? "Lipsește categoria" : "Verifică categoria"
+            case .primaryColor: garment.color == .other ? "Lipsește culoarea" : "Culoare nesigură"
+            case .subtype: garment.fashionAttributes?.subtype == nil ? "Tip necompletat" : "Verifică tipul"
+            case .duplicate: reason.label
+            }
+        }
+    }
+
     private func batchAccessibilityValue(_ entry: GarmentImportEntry) -> String {
         guard betaImport, entry.photo != nil else { return status(entry) }
         let garment = entry.draft.garment
-        var labels = [status(entry)]
+        var labels = [status(entry)] + reviewLabels(entry)
         if !FashionSubtype.importOptions(for: garment.category).isEmpty {
             labels.append(garment.fashionAttributes?.subtype?.definition.title ?? "Tip necompletat")
         }
@@ -389,6 +548,7 @@ struct WardrobeImportView: View {
             VStack(spacing: 8) {
                 if finished {
                     Button("Adaugă alte piese") {
+                        if betaImport { batch.finishSession() }
                         savedCount = 0
                         category = nil
                         seasons = nil
@@ -398,25 +558,63 @@ struct WardrobeImportView: View {
                     .accessibilityIdentifier("import-another-category")
                     if let onFirstOutfit, store.canDress {
                         Button("Vezi prima ținută", systemImage: "sparkles") {
+                            if betaImport { batch.finishSession() }
                             dismiss()
                             onFirstOutfit()
                         }
                         .buttonStyle(WearButton())
                         .accessibilityIdentifier("import-first-outfit")
                     }
-                    Button(onFirstOutfit == nil ? "Mergi la Dulap" : "Închide") { dismiss() }
+                    Button(onFirstOutfit == nil ? "Mergi la Dulap" : "Închide") {
+                        if betaImport { batch.finishSession() }
+                        dismiss()
+                    }
                         .buttonStyle(WearButton(primary: onFirstOutfit == nil || !store.canDress))
                         .accessibilityIdentifier("import-done")
                 } else {
+                    if batch.persistenceError {
+                        Button("Reîncearcă păstrarea lotului") { batch.persist() }
+                            .frame(minHeight: 44)
+                        Text("Ciorna nu s-a putut salva pe telefon. Lasă importul deschis.")
+                            .foregroundStyle(WearStyle.editorialSecondary)
+                            .font(.footnote)
+                    }
                     if let storageMessage {
                         Text(storageMessage)
                             .font(.footnote)
                             .foregroundStyle(WearStyle.editorialSecondary)
                     }
+                    if betaImport && batch.isBatchSession && !batch.isWorking && !selectingRows,
+                       let first = batch.entries.first(where: { !$0.failed && $0.photo != nil && !batch.reviewReasons($0).isEmpty }) {
+                        let count = batch.entries.count(where: { !$0.failed && $0.photo != nil && !batch.reviewReasons($0).isEmpty })
+                        Button(count == 1 ? "Verifică piesa" : "Verifică cele \(count) piese") {
+                            reviewingBetaBatch = true
+                            editing = first
+                        }
+                        .buttonStyle(WearButton(editorial: true))
+                        .accessibilityIdentifier("import-batch-primary-review")
+                        if batch.readyCount > 0 {
+                            Button(confirmTitle, action: save)
+                                .buttonStyle(WearButton(primary: false, editorial: true))
+                                .accessibilityIdentifier("import-confirm")
+                        }
+                    } else if betaImport && batch.isBatchSession && !batch.isWorking && !selectingRows,
+                              batch.readyCount == 0, let failed = batch.entries.first(where: \.failed) {
+                        Button("Rezolvă fotografiile nereușite") {
+                            reviewingBetaBatch = false
+                            editing = failed
+                        }
+                        .buttonStyle(WearButton(editorial: true))
+                        .accessibilityIdentifier("import-batch-primary-recover")
+                        Button("Vezi rezumatul") { showingBatchSummary = true }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("import-batch-recovery-summary")
+                    } else {
                     Button(confirmTitle, action: save)
                         .buttonStyle(WearButton(editorial: true))
                         .disabled(batch.readyCount == 0 || batch.isWorking || selectingRows)
                         .accessibilityIdentifier("import-confirm")
+                    }
                 }
             }
             .padding(.horizontal, WearStyle.gutter)
@@ -426,11 +624,15 @@ struct WardrobeImportView: View {
     }
 
     private var savedTitle: String {
-        savedCount == 1 ? "Ai adăugat o piesă" : "Ai adăugat \(savedCount) piese"
+        switch totalSaved {
+        case 0: "Lot încheiat fără piese adăugate"
+        case 1: "Ai adăugat o piesă"
+        default: "Ai adăugat \(totalSaved) piese"
+        }
     }
 
     private var confirmTitle: String {
-        if batch.entries.count == 1 { return "Adaugă în dulap" }
+        if batch.entries.count == 1 && (!betaImport || !batch.isBatchSession) { return "Adaugă în dulap" }
         let count = batch.readyCount
         if count == 0 { return "Nicio piesă gata de adăugat" }
         return count == 1 ? "Adaugă o piesă" : "Adaugă \(count) piese"
@@ -551,6 +753,81 @@ struct SmartImportPreview: View {
     }
 }
 
+private struct BetaBatchReviewSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let batch: GarmentImportBatch
+    let reviewRemaining: Bool
+    @State private var currentID: UUID
+
+    init(batch: GarmentImportBatch, startingID: UUID, reviewRemaining: Bool) {
+        self.batch = batch
+        self.reviewRemaining = reviewRemaining
+        self._currentID = State(initialValue: startingID)
+    }
+
+    private var remaining: [GarmentImportEntry] {
+        batch.entries.filter { !$0.failed && $0.photo != nil && !batch.isReady($0) && !batch.reviewReasons($0).isEmpty }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if let position = batch.entries.firstIndex(where: { $0.id == currentID }) {
+                    Text("Poza \(position + 1) din \(batch.entries.count)")
+                        .font(.subheadline)
+                        .accessibilityIdentifier("import-sequential-position")
+                        .padding(.top, 8)
+                }
+                SmartImportEntryReview(batch: batch, id: currentID, focusedBatchReview: reviewRemaining) {
+                    let removed = currentID
+                    batch.remove(removed)
+                    if reviewRemaining { advance() } else { dismiss() }
+                }
+                .id(currentID)
+                .padding(WearStyle.gutter)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(WearStyle.editorialCanvas.ignoresSafeArea())
+            .navigationTitle("Verifică piesa")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Înapoi la lot") { dismiss() } }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 4) {
+                    if reviewRemaining, let entry = batch.entry(currentID) {
+                        Button("Confirmă și continuă") {
+                            if batch.completeReview(currentID) { advance() }
+                        }
+                        .buttonStyle(WearButton(editorial: true))
+                        .accessibilityIdentifier("import-sequential-confirm")
+                        .disabled(batch.isWorking || entry.category == .unknown || (batch.isDuplicate(entry) && !entry.allowDuplicate))
+                        Button("Verific mai târziu", action: advance)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("import-sequential-next")
+                    } else {
+                        Button("Înapoi la lot", action: advance)
+                            .buttonStyle(WearButton(editorial: true))
+                            .accessibilityIdentifier("import-sequential-next")
+                    }
+                }
+                .padding(.horizontal, WearStyle.gutter)
+                .padding(.vertical, 8)
+                .background(WearStyle.editorialCanvas)
+            }
+        }
+    }
+
+    private func advance() {
+        guard reviewRemaining else { dismiss(); return }
+        let ordered = batch.entries.map(\.id)
+        let next = if let index = ordered.firstIndex(of: currentID) {
+            remaining.first { (ordered.firstIndex(of: $0.id) ?? -1) > index }
+        } else { remaining.first }
+        if let next { currentID = next.id } else { dismiss() }
+    }
+}
+
 private struct SmartImportEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     let batch: GarmentImportBatch
@@ -615,6 +892,7 @@ private struct SmartImportEntryReview: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let batch: GarmentImportBatch
     let id: UUID
+    var focusedBatchReview = false
     let remove: () -> Void
     @State private var replacement: PhotosPickerItem?
     @State private var takingPhoto = false
@@ -704,9 +982,11 @@ private struct SmartImportEntryReview: View {
                         GarmentSuggestionComparison(draft: draftBinding(entry))
                     }
                     if Bundle.main.bundleIdentifier == MarqoBetaProvider.betaBundleIdentifier {
-                        betaAlternatives(entry)
-                        DisclosureGroup("Detaliile piesei") {
-                            GarmentAttributeFields(draft: draftBinding(entry))
+                        if !focusedBatchReview {
+                            betaAlternatives(entry)
+                            DisclosureGroup("Detaliile piesei") {
+                                GarmentAttributeFields(draft: draftBinding(entry))
+                            }
                         }
                     } else {
                         Text("Detaliile piesei").font(WearStyle.editorialTitle).accessibilityAddTraits(.isHeader)
@@ -758,24 +1038,35 @@ private struct SmartImportEntryReview: View {
     private func betaDraft(_ entry: GarmentImportEntry) -> some View {
         let garment = entry.draft.garment
         let review = entry.draft.betaReviewFields
-        let subtypes = FashionSubtype.importOptions(for: garment.category)
+        let reasons = batch.reviewReasons(entry)
+        let allSubtypes = FashionSubtype.importOptions(for: garment.category)
+        let assessment = entry.draft.assessment
+        let categories = orderedChoices(assessment?.betaCategoryAlternatives ?? [], available: GarmentCategory.importCategories)
+        let subtypes = orderedChoices(assessment?.betaSubtypeAlternatives(for: garment.category) ?? [], available: allSubtypes)
+        let colors = orderedChoices(assessment?.betaRawColorAlternatives ?? [], available: GarmentColor.allCases)
         return SmartImportCard {
             Text("Verifică piesa")
                 .font(WearStyle.editorialTitle)
                 .accessibilityAddTraits(.isHeader)
-            betaDraftField(.category, garment: garment, needsReview: review.contains(.category),
-                           choices: GarmentCategory.importCategories.map { (Optional($0.rawValue), $0.title) })
-            betaDraftField(.color, garment: garment, needsReview: review.contains(.color),
-                           choices: GarmentColor.allCases.map { (Optional($0.rawValue), $0 == .other ? "Necunoscută" : $0.title) })
-            if !subtypes.isEmpty {
+            if !focusedBatchReview || reasons.contains(.category) {
+                betaDraftField(.category, garment: garment, needsReview: review.contains(.category),
+                               choices: categories.map { (Optional($0.rawValue), $0.title) })
+            }
+            if !focusedBatchReview || reasons.contains(.primaryColor) {
+                betaDraftField(.color, garment: garment, needsReview: review.contains(.color),
+                               choices: colors.map { (Optional($0.rawValue), $0 == .other ? "Necunoscută" : $0.title) })
+            }
+            if !subtypes.isEmpty && (!focusedBatchReview || reasons.contains(.subtype)) {
                 betaDraftField(.subtype, garment: garment, needsReview: review.contains(.subtype),
                                choices: [(nil, "Necunoscut")] + subtypes.map { (Optional($0.rawValue), $0.definition.title) })
             }
-            Text("Poți edita acum. Adaugă în dulap salvează valorile afișate.")
+            Text(focusedBatchReview
+                 ? "Corectează doar ce e necesar. Culoarea și tipul pot rămâne necompletate."
+                 : "Poți edita acum. Adaugă în dulap salvează valorile afișate.")
                 .font(.footnote)
                 .foregroundStyle(WearStyle.editorialSecondary)
-            if batch.entries.count > 1, garment.category != .unknown, entry.requiresBetaReview {
-                Button("Am verificat piesa") { batch.markBetaReviewed(id) }
+            if !focusedBatchReview, batch.isBatchSession, garment.category != .unknown, !reasons.isEmpty {
+                Button("Am verificat piesa") { _ = batch.completeReview(id) }
                     .frame(minHeight: 44, alignment: .leading)
                     .accessibilityIdentifier("import-beta-mark-reviewed")
                     .disabled(batch.isWorking)
@@ -784,23 +1075,58 @@ private struct SmartImportEntryReview: View {
         .accessibilityIdentifier("import-beta-draft")
     }
 
-    private func betaDraftField(_ field: GarmentAttribute, garment: Garment, needsReview: Bool,
+    @ViewBuilder private func betaDraftField(_ field: GarmentAttribute, garment: Garment, needsReview: Bool,
                                 choices: [(String?, String)]) -> some View {
         let current = garment.attributeValue(field)
         let missing = current == nil || (field == .category && garment.category == .unknown)
             || (field == .color && garment.color == .other)
         let title = missing ? "Alege" : (choices.first(where: { $0.0 == current })?.1 ?? current ?? "Alege")
         let assessment = batch.entry(id)?.draft.assessment
-        let ranked: [String]
-        switch field {
-        case .category: ranked = assessment?.betaCategoryAlternatives.map(\.rawValue) ?? []
-        case .subtype: ranked = assessment?.betaSubtypeAlternatives(for: garment.category).map(\.rawValue) ?? []
-        case .color: ranked = assessment?.betaRawColorAlternatives.map(\.rawValue) ?? []
-        default: ranked = []
+        let ranked: [String] = switch field {
+        case .category: assessment?.betaCategoryAlternatives.map(\.rawValue) ?? []
+        case .subtype: assessment?.betaSubtypeAlternatives(for: garment.category).map(\.rawValue) ?? []
+        case .color: assessment?.betaRawColorAlternatives.map(\.rawValue) ?? []
+        default: []
         }
         let sorted = ranked.compactMap { key in choices.first { $0.0 == key } }
             + choices.filter { choice in !ranked.contains(choice.0 ?? "") }
-        return NavigationLink {
+        if focusedBatchReview {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(field.title).font(.headline)
+                ImportChipLayout {
+                    ForEach(choices, id: \.0) { choice in
+                        let selected = choice.0 == current
+                        Button {
+                            updateDraftField(field, value: choice.0)
+                        } label: {
+                            HStack(spacing: 5) {
+                                if field == .color,
+                                   let color = choice.0.flatMap(GarmentColor.init(rawValue:)),
+                                   let rgb = FashionColor.labeled(color).first?.rgb {
+                                    Circle().fill(Color(red: Double((rgb >> 16) & 255) / 255,
+                                                        green: Double((rgb >> 8) & 255) / 255,
+                                                        blue: Double(rgb & 255) / 255))
+                                        .overlay { Circle().strokeBorder(WearStyle.editorialBorder, lineWidth: 1) }
+                                        .frame(width: 14, height: 14)
+                                        .accessibilityHidden(true)
+                                }
+                                Text(choice.1)
+                                if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+                            }
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 44)
+                            .background(WearStyle.editorialCanvas, in: RoundedRectangle(cornerRadius: 8))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("import-sequential-choice-\(field.rawValue)-\(choice.0 ?? "unknown")")
+                        .disabled(batch.isWorking)
+                    }
+                }
+            }
+            .accessibilityIdentifier("import-sequential-field-\(field.rawValue)")
+        } else {
+        NavigationLink {
             WearSingleSelection(title: field.title, choices: sorted, selected: Binding(
                 get: { batch.entry(id)?.draft.garment.attributeValue(field) },
                 set: { updateDraftField(field, value: $0) }
@@ -825,6 +1151,13 @@ private struct SmartImportEntryReview: View {
         .accessibilityValue(needsReview && !missing ? "\(title), de verificat" : title)
         .accessibilityIdentifier("import-beta-draft-\(field.rawValue)")
         .disabled(batch.isWorking)
+        }
+    }
+
+    private func orderedChoices<Value: Hashable>(_ suggested: [Value], available: [Value]) -> [Value] {
+        let eligible = Set(available)
+        var used = Set<Value>()
+        return (suggested + available).filter { eligible.contains($0) && used.insert($0).inserted }
     }
 
     private func updateDraftField(_ field: GarmentAttribute, value: String?) {
@@ -897,14 +1230,20 @@ private struct SmartImportEntryReview: View {
             if entry.failed || entry.draft.assessment?.modelFailed == true {
                 Text(entry.failed ? "Poza nu a putut fi pregătită." : "Poți alege categoria sau poți reîncerca analiza.")
                     .foregroundStyle(WearStyle.editorialSecondary)
-                Button("Reîncearcă fotografia") { analyze() }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("import-retry-photo")
+                if batch.canRetryPhoto(id) {
+                    Button("Reîncearcă fotografia") { analyze() }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("import-retry-photo")
+                } else if entry.photo == nil {
+                    Text("Alege din nou fotografia sau scoate această piesă din lot.")
+                        .font(.footnote)
+                        .foregroundStyle(WearStyle.editorialSecondary)
+                }
                 if entry.photo != nil && entry.failed {
                     Button("Păstrează fotografia anterioară") { batch.keepPriorPhoto(id) }
                         .frame(minHeight: 44)
                 }
-            } else if entry.photo != nil {
+            } else if entry.photo != nil && !(Bundle.main.bundleIdentifier == MarqoBetaProvider.betaBundleIdentifier && batch.isBatchSession && batch.isReady(entry)) {
                 Button("Regenerează sugestiile", systemImage: "viewfinder") { analyze(compareOnly: true) }
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("import-reanalyze")
