@@ -4,15 +4,26 @@ struct GarmentAttributeFields: View {
     @Binding var draft: GarmentAttributeDraft
     var importing = true
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     @State private var advanced = false
 
     private var garment: Garment { draft.garment }
+    private var english: Bool { locale.language.languageCode?.identifier == "en" }
+
+    private func localized(_ ro: String, _ en: String) -> String { english ? en : ro }
+
+    /// Keep legacy picker routes and labels stable; expanded data is never a new mandatory field.
+    private var canonicalType: CanonicalGarmentType? {
+        garment.resolvedOntology?.typeID.flatMap { CanonicalGarmentTaxonomy.shared?.type(id: $0) }
+    }
+
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             SmartImportCard {
                 category
                 subtype
+                ontologyTypePicker
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Denumire").font(.caption).foregroundStyle(WearStyle.editorialSecondary)
@@ -62,7 +73,7 @@ struct GarmentAttributeFields: View {
         var choices = alternatives + categories.filter { !alternatives.contains($0) }
         if !choices.contains(current) { choices.insert(current, at: 0) }
         return VStack(alignment: .leading, spacing: 0) {
-            fieldPicker(.category, selection: garmentValue(\.category), choices: choices.map { ($0, $0.title) },
+            fieldPicker(.category, selection: garmentValue(\.category), choices: choices.map { ($0, GarmentOntologyUI.categoryLabel($0, english: english)) },
                         id: importing ? "import-item-category" : "garment-category",
                         proposed: Set(alternatives))
             sourceLabel(for: .category)
@@ -83,6 +94,50 @@ struct GarmentAttributeFields: View {
         }
     }
 
+    @ViewBuilder private var ontologyTypePicker: some View {
+        if let taxonomy = CanonicalGarmentTaxonomy.shared, garment.category != .unknown {
+            let options = taxonomy.types(for: garment.category)
+            if !options.isEmpty {
+                let rankedSubtypes = Set(draft.subtypeAlternatives)
+                let localIDs = options.filter { $0.legacySubtype.map { rankedSubtypes.contains($0) } ?? false }.map(\.id)
+                let suggested = Set(localIDs + draft.taxonomySuggestedTypeIDs)
+                let value = canonicalType.map { english ? $0.labels.en : $0.labels.ro } ?? localized("Opțional", "Optional")
+                let title = localized("Tip detaliat", "Detailed type")
+                NavigationLink {
+                    GarmentOntologyPicker(
+                        title: title, types: options,
+                        familyTitle: { GarmentOntologyUI.familyLabel($0, english: english) },
+                        selectedID: canonicalType?.id, suggestionIDs: suggested,
+                        clearLabel: localized("Folosește tipul de bază", "Use basic type")
+                    ) { choice in
+                        change { item in
+                            guard (item.ontology?.version ?? 2) == 2,
+                                  choice.map({ taxonomy.isCompatible($0, category: item.category) }) != false else { return }
+                            var details = item.ontology ?? GarmentOntologyMetadata()
+                            details.typeID = choice?.id
+                            details.typeSource = choice == nil ? nil : .userConfirmed
+                            item.ontology = details.hasContent ? details : nil
+                            if let choice {
+                                // Keep the existing recommendation vocabulary when there is a compatible projection.
+                                let allowed = FashionSubtype.importOptions(for: item.category)
+                                let projected = choice.legacySubtype.flatMap { allowed.contains($0) ? $0 : nil }
+                                if projected != nil || item.fashionAttributes?.subtype != nil {
+                                    item.fashionAttributes = item.fashionAttributes ?? FashionAttributes()
+                                    item.fashionAttributes?.subtype = projected
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    SmartAttributeRow(title: title, value: value)
+                }
+                .accessibilityLabel(title)
+                .accessibilityValue(value)
+                .accessibilityIdentifier("garment-ontology-type")
+            }
+        }
+    }
+
     private var colors: some View {
         VStack(alignment: .leading, spacing: 0) {
             fieldPicker(.color, selection: garmentValue(\.color),
@@ -100,6 +155,7 @@ struct GarmentAttributeFields: View {
             }
             .accessibilityIdentifier("garment-secondaryColors")
             sourceLabel(for: .secondaryColors)
+            GarmentOntologyColorLink(draft: $draft)
         }
     }
 
@@ -141,6 +197,20 @@ struct GarmentAttributeFields: View {
         fieldPicker(.texture, selection: detailValue(\.texture),
                     choices: [(nil, "Necunoscută")] + FashionTexture.allCases.map { (Optional($0), $0.title) })
         textField(.size, key: \.size)
+        if let taxonomy = CanonicalGarmentTaxonomy.shared, let identity = canonicalType?.id {
+            GarmentOntologyAttributesView(
+                attributes: taxonomy.applicableAttributes(for: identity),
+                value: { self.draft.garment.resolvedOntology?.attributes[$0] },
+                update: { key, evidence in
+                    self.change { item in
+                        guard (item.ontology?.version ?? 2) == 2 else { return }
+                        var detail = item.ontology ?? GarmentOntologyMetadata()
+                        detail.attributes[key] = evidence
+                        item.ontology = detail.hasContent ? detail : nil
+                    }
+                }
+            )
+        }
     }
 
     private func fieldPicker<Value: Hashable>(
@@ -215,9 +285,23 @@ struct GarmentAttributeFields: View {
         Binding { garment[keyPath: key] } set: { value in
             change { garment in
                 garment[keyPath: key] = value
-                if key == \Garment.color, let selected = value as? GarmentColor,
-                   garment.fashionAttributes?.secondaryColors?.contains(selected) == true {
-                    garment.fashionAttributes?.secondaryColors?.remove(selected)
+                if key == \Garment.category,
+                   let id = garment.ontology?.typeID,
+                   let taxonomy = CanonicalGarmentTaxonomy.shared,
+                   let type = taxonomy.type(id: id),
+                   !taxonomy.isCompatible(type, category: garment.category) {
+                    garment.ontology?.typeID = nil
+                    garment.ontology?.typeSource = nil
+                }
+                if key == \Garment.color, let selected = value as? GarmentColor {
+                    if garment.fashionAttributes?.secondaryColors?.contains(selected) == true {
+                        garment.fashionAttributes?.secondaryColors?.remove(selected)
+                    }
+                    // A coarse manual edit must not leave the old detailed shade displayed as current.
+                    if let id = garment.ontology?.colors?.primary?.familyID,
+                       CanonicalGarmentTaxonomy.shared?.legacyColor(for: id) != selected {
+                        garment.ontology?.colors?.primary = nil
+                    }
                 }
             }
         }
@@ -228,6 +312,13 @@ struct GarmentAttributeFields: View {
             change { garment in
                 var attributes = garment.fashionAttributes ?? FashionAttributes()
                 attributes[keyPath: key] = value
+                if key == \FashionAttributes.subtype,
+                   let id = garment.ontology?.typeID,
+                   let type = CanonicalGarmentTaxonomy.shared?.type(id: id),
+                   attributes.subtype != type.legacySubtype {
+                    garment.ontology?.typeID = nil
+                    garment.ontology?.typeSource = nil
+                }
                 garment.fashionAttributes = attributes == FashionAttributes() ? nil : attributes
             }
         }

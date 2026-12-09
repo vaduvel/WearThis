@@ -931,6 +931,7 @@ private struct GuidedCaptureTips: View {
 private struct SmartImportEntryReview: View {
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var taxonomyLocale
     let batch: GarmentImportBatch
     let id: UUID
     var focusedBatchReview = false
@@ -1108,6 +1109,10 @@ private struct SmartImportEntryReview: View {
             if !focusedBatchReview || focus.contains(.primaryColor) {
                 betaDraftField(.color, garment: garment, needsReview: review.contains(.color),
                                choices: colors.map { (Optional($0.rawValue), $0 == .other ? "Necunoscută" : $0.title) })
+                if focusedBatchReview {
+                    GarmentOntologyColorLink(draft: draftBinding(entry), focusedReview: true)
+                        .disabled(batch.isWorking)
+                }
             }
             if !subtypes.isEmpty && (!focusedBatchReview || reasons.contains(.subtype)) {
                 betaDraftField(.subtype, garment: garment, needsReview: review.contains(.subtype),
@@ -1125,9 +1130,10 @@ private struct SmartImportEntryReview: View {
     @ViewBuilder private func betaDraftField(_ field: GarmentAttribute, garment: Garment, needsReview: Bool,
                                 choices: [(String?, String)]) -> some View {
         let current = garment.attributeValue(field)
-        let missing = current == nil || (field == .category && garment.category == .unknown)
-            || (field == .color && garment.color == .other)
-        let title = missing ? "Alege" : (choices.first(where: { $0.0 == current })?.1 ?? current ?? "Alege")
+        let ontologyLabel = currentOntologyLabel(field, garment: garment)
+        let missing = ontologyLabel == nil && (current == nil || (field == .category && garment.category == .unknown)
+            || (field == .color && garment.color == .other))
+        let title = ontologyLabel ?? (missing ? "Alege" : (choices.first(where: { $0.0 == current })?.1 ?? current ?? "Alege"))
         let assessment = batch.entry(id)?.draft.assessment
         let ranked: [String] = switch field {
         case .category: assessment?.betaCategoryAlternatives.map(\.rawValue) ?? []
@@ -1201,6 +1207,15 @@ private struct SmartImportEntryReview: View {
         }
     }
 
+    private func currentOntologyLabel(_ field: GarmentAttribute, garment: Garment) -> String? {
+        let english = taxonomyLocale.language.languageCode?.identifier == "en"
+        switch field {
+        case .subtype: return GarmentOntologyUI.confirmedTypeLabel(for: garment, english: english)
+        case .color: return GarmentOntologyUI.confirmedColorLabel(for: garment, english: english)
+        default: return nil
+        }
+    }
+
     private func orderedChoices<Value: Hashable>(_ suggested: [Value], available: [Value]) -> [Value] {
         let eligible = Set(available)
         var used = Set<Value>()
@@ -1211,6 +1226,21 @@ private struct SmartImportEntryReview: View {
         guard !batch.isWorking, var draft = batch.entry(id)?.draft else { return }
         var garment = draft.garment
         garment.setAttribute(field, value: value)
+        if let taxonomy = CanonicalGarmentTaxonomy.shared {
+            if field == .category, let id = garment.ontology?.typeID, let type = taxonomy.type(id: id),
+               !taxonomy.isCompatible(type, category: garment.category) {
+                garment.ontology?.typeID = nil
+                garment.ontology?.typeSource = nil
+            } else if field == .subtype, let id = garment.ontology?.typeID, let type = taxonomy.type(id: id),
+                      garment.fashionAttributes?.subtype != type.legacySubtype {
+                garment.ontology?.typeID = nil
+                garment.ontology?.typeSource = nil
+            }
+            if field == .color, let primary = garment.ontology?.colors?.primary,
+               taxonomy.legacyColor(for: primary.familyID) != garment.color {
+                garment.ontology?.colors?.primary = nil
+            }
+        }
         if field == .color, let choice = value.flatMap(GarmentColor.init(rawValue:)) {
             garment.fashionAttributes?.secondaryColors?.remove(choice)
         }

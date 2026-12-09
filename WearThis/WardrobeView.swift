@@ -7,10 +7,13 @@ struct WardrobeView: View {
 
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var wardrobeLocale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editedGarment: Garment?
     @State private var adding = false
     @State private var category: GarmentCategory?
+    @State private var canonicalTypeFilter: String?
+    @State private var choosingCanonicalTypeFilter = false
     @State private var collection: SmartCollection = .all
     @State private var personalCollections = PersonalCollectionsStore()
     @State private var personalSelection: UUID?
@@ -76,7 +79,7 @@ struct WardrobeView: View {
     }
     private var isFiltering: Bool {
         category != nil || collection != .all || selectedPersonalCollection != nil ||
-        wearFilter != .all || seasonFilter != nil || !searchTerms.isEmpty
+        wearFilter != .all || seasonFilter != nil || canonicalTypeFilter != nil || !searchTerms.isEmpty
     }
 
     private var displayedGarments: [Garment] {
@@ -89,13 +92,34 @@ struct WardrobeView: View {
                 && collection.includes(garment, day: today)
                 && (personalIDs?.contains(garment.id) ?? true)
                 && wearFilter.includes(garment, summary: summaries[garment.id] ?? WearSummary(), today: today)
-                && garment.matchesSearch(terms)
+                && (canonicalTypeFilter == nil || garment.resolvedOntology?.typeID == canonicalTypeFilter)
+                && matchesWardrobeSearch(garment, terms: terms)
                 && (seasonFilter.map(garment.wearableSeasons.contains) ?? true)
         }
         if alphabetical {
             return filtered.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         }
         return Array(filtered.reversed())
+    }
+
+    private var wardrobeEnglish: Bool { wardrobeLocale.language.languageCode?.identifier == "en" }
+
+    private func matchesWardrobeSearch(_ garment: Garment, terms: [Substring]) -> Bool {
+        guard let id = garment.resolvedOntology?.typeID,
+              let type = CanonicalGarmentTaxonomy.shared?.type(id: id) else {
+            return garment.matchesSearch(terms)
+        }
+        let text = "\(garment.title) \(garment.category.title) \(garment.color.title) \(type.labels.ro) \(type.labels.en)"
+        return terms.allSatisfy {
+            text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
+    }
+
+    private var ownedCanonicalTypes: [CanonicalGarmentType] {
+        let ids = Set(store.garments.compactMap { garment in
+            (category == nil || category == garment.category) ? garment.resolvedOntology?.typeID : nil
+        })
+        return CanonicalGarmentTaxonomy.shared?.types.filter { ids.contains($0.id) } ?? []
     }
 
     var body: some View {
@@ -138,6 +162,29 @@ struct WardrobeView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(WearStyle.canvas.ignoresSafeArea())
         .sheet(isPresented: $adding) { WardrobeImportView() }
+        .sheet(isPresented: $choosingCanonicalTypeFilter) {
+            NavigationStack {
+                GarmentOntologyPicker(
+                    title: wardrobeEnglish ? "Garment type" : "Tipul piesei",
+                    types: ownedCanonicalTypes,
+                    familyTitle: { GarmentOntologyUI.familyLabel($0, english: wardrobeEnglish) },
+                    selectedID: canonicalTypeFilter,
+                    clearLabel: wardrobeEnglish ? "All types" : "Toate tipurile"
+                ) { canonicalTypeFilter = $0?.id }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(wardrobeEnglish ? "Close" : "Închide") { choosingCanonicalTypeFilter = false }
+                    }
+                }
+            }
+            .tint(WearStyle.editorialAccent)
+        }
+        .onChange(of: category) { _, value in
+            if let value, let id = canonicalTypeFilter,
+               CanonicalGarmentTaxonomy.shared?.type(id: id)?.displayCategory != value {
+                canonicalTypeFilter = nil
+            }
+        }
         .sheet(item: $editedGarment) { GarmentEditor(garment: $0, onBuildOutfit: onBuildOutfit, onReviewPlan: onReviewPlan) }
         .sheet(isPresented: $showingPersonalCollections) {
             PersonalCollectionsSheet(collections: personalCollections) { selected in
@@ -394,6 +441,7 @@ struct WardrobeView: View {
             personalSelection = nil
             wearFilter = .all
             seasonFilter = nil
+            canonicalTypeFilter = nil
             searching = false
         } label: {
             Text("Arată toate")
@@ -481,6 +529,17 @@ struct WardrobeView: View {
                 }
                 .accessibilityIdentifier("wardrobe-personal-collections")
             }
+            if !ownedCanonicalTypes.isEmpty {
+                Button {
+                    searching = false
+                    choosingCanonicalTypeFilter = true
+                } label: {
+                    let type = canonicalTypeFilter.flatMap { CanonicalGarmentTaxonomy.shared?.type(id: $0) }
+                    Label(type.map { wardrobeEnglish ? $0.labels.en : $0.labels.ro }
+                          ?? (wardrobeEnglish ? "Filter by type" : "Filtrează după tip"), systemImage: "tag")
+                }
+                .accessibilityIdentifier("wardrobe-ontology-filter")
+            }
             Section("Categorii") {
                 Picker("Categorie", selection: $category) {
                     Text("Toate piesele").tag(GarmentCategory?.none)
@@ -534,7 +593,8 @@ struct WardrobeView: View {
                 .font(effectiveLayout == .compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
                 .foregroundStyle(WearStyle.ink)
                 .lineLimit(effectiveLayout == .compact ? 2 : nil)
-            Text(garment.category.title)
+            Text(GarmentOntologyUI.confirmedTypeLabel(for: garment, english: wardrobeEnglish)
+                 ?? GarmentOntologyUI.categoryLabel(garment.category, english: wardrobeEnglish))
                 .font(.caption)
                 .foregroundStyle(WearStyle.secondary)
             if effectiveLayout != .compact, garment.seasons != nil || garment.wearableSeasons != WearSeason.all {
@@ -559,6 +619,7 @@ struct WardrobeView: View {
 
 struct GarmentEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var editorLocale
     @Environment(WardrobeStore.self) private var store
 
     let existing: Garment
@@ -773,8 +834,14 @@ struct GarmentEditor: View {
     }
 
     private var detailSummary: some View {
-        VStack(spacing: 12) {
-            LabeledContent("Culoare", value: garment.color.title)
+        let english = editorLocale.language.languageCode?.identifier == "en"
+        return VStack(spacing: 12) {
+            if let type = GarmentOntologyUI.confirmedTypeLabel(for: garment, english: english) {
+                LabeledContent(english ? "Garment type" : "Tipul piesei", value: type)
+                Divider()
+            }
+            LabeledContent(english ? "Color" : "Culoare",
+                           value: GarmentOntologyUI.confirmedColorLabel(for: garment, english: english) ?? garment.color.title)
             Divider()
             LabeledContent("Stil", value: garment.style.title)
             Divider()

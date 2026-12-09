@@ -149,7 +149,9 @@ struct GarmentImportEntry: Identifiable {
         guard !betaReviewed, draft.assessment?.usesBetaPipeline == true else { return [] }
         var result = Set<GarmentAttribute>()
         if draft.betaReviewFields.contains(.category) { result.insert(.category) }
-        if draft.garment.color == .other && !draft.protects(.color) { result.insert(.color) }
+        let ontologyPrimary = draft.garment.resolvedOntology?.colors?.primary
+        let confirmedFamily = ontologyPrimary?.source == .userConfirmed && ontologyPrimary?.familyID != "other"
+        if draft.garment.color == .other && !draft.protects(.color) && !confirmedFamily { result.insert(.color) }
         return result
     }
     var requiresBetaReview: Bool { !requiredBetaReviewFields.isEmpty }
