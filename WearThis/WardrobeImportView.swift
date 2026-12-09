@@ -1168,6 +1168,7 @@ private struct SmartImportEntryReview: View {
             Text("Verifică piesa")
                 .font(WearStyle.editorialTitle)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("import-beta-draft")
             if !focusedBatchReview || focus.contains(.category) {
                 if CanonicalGarmentTaxonomy.shared != nil {
                     familyDraftField(garment: garment, categories: assessment?.betaCategoryAlternatives ?? [],
@@ -1201,7 +1202,6 @@ private struct SmartImportEntryReview: View {
                 .font(.footnote)
                 .foregroundStyle(WearStyle.editorialSecondary)
         }
-        .accessibilityIdentifier("import-beta-draft")
     }
 
     private func familyDraftField(garment: Garment, categories: [GarmentCategory], needsReview: Bool) -> some View {
@@ -1226,7 +1226,7 @@ private struct SmartImportEntryReview: View {
         }
         .accessibilityLabel(title)
         .accessibilityValue(label)
-        .accessibilityIdentifier(focusedBatchReview ? "import-sequential-field-category" : "import-beta-draft-category")
+        .accessibilityIdentifier(focusedBatchReview ? "import-sequential-field-category" : "import-item-category")
         .disabled(batch.isWorking)
     }
 
@@ -1263,7 +1263,7 @@ private struct SmartImportEntryReview: View {
         }
         .accessibilityLabel(title)
         .accessibilityValue(label)
-        .accessibilityIdentifier(focusedBatchReview ? "import-sequential-field-subtype" : "import-beta-draft-subtype")
+        .accessibilityIdentifier(focusedBatchReview ? "import-sequential-field-subtype" : "garment-subtype")
         .disabled(batch.isWorking)
     }
 
