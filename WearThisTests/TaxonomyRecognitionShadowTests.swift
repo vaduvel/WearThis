@@ -98,6 +98,52 @@ struct TaxonomyRecognitionShadowTests {
         #expect(draft.garment.ontology?.colors?.primary?.familyID == "orange")
     }
 
+    @Test func frozenFamilyCentroidIsNormalizedAndTiedScoresAbstain() throws {
+        let v = try #require(MarqoTaxonomyRouting.centroid([[1, 0], [0, 1]]))
+        #expect(abs(v[0] - 0.707107) < 0.00001)
+        #expect(abs(v[1] - 0.707107) < 0.00001)
+        #expect(MarqoTaxonomyRouting.centroid([[1, 0], [-1, 0]]) == nil)
+        let tied = MarqoTaxonomyRouting.rank([
+            .init(group: "family", label: "shirts", score: 0.4),
+            .init(group: "family", label: "tops", score: 0.4)
+        ])
+        #expect(MarqoTaxonomyRouting.uniqueWinner(tied) == nil)
+    }
+
+    @Test func corroboratedFamilyAndTypePrefillNeverChangeLegacyOrManualIdentity() throws {
+        _ = try #require(CanonicalGarmentTaxonomy.shared)
+        let observed = MarqoBetaObservation(modelRevision: "probe", recognitionScores: [
+            .init(group: "category", label: "shirts", score: 0.40),
+            .init(group: "category", label: "dress", score: 0.21),
+            .init(group: "subtype", label: "tee", score: 0.40),
+            .init(group: "subtype", label: "blouse", score: 0.20)
+        ], semanticColorScores: [.init(group: "color", label: "white", score: 0.4)],
+        taxonomyScores: [
+            .init(group: "taxonomy_garment_family", label: "tops", score: 0.40),
+            .init(group: "taxonomy_garment_family", label: "shirts", score: 0.28),
+            .init(group: "taxonomy_type", label: "tee", score: 0.40)
+        ])
+        let assessment = GarmentPhotoAssessment(evidence: .init(photoRevision: UUID(), digest: "fixture", vector: nil),
+            scores: [], palette: [], paletteEstimated: false, betaObservation: observed)
+        var draft = GarmentAttributeDraft(garment: Garment(name: "Probe", category: .shirts, color: .white))
+        draft.updateAssessment(assessment, apply: true)
+        #expect(draft.garment.ontology?.familyID == "tops")
+        #expect(draft.garment.ontology?.typeID == "tee")
+        #expect(draft.garment.ontology?.familySource == .modelSuggested)
+        #expect(draft.garment.fashionAttributes?.subtype == .tee)
+        #expect(draft.garment.color == .white)
+        var manual = draft.garment
+        manual.ontology = .init(familyID: "shirts", familySource: .userConfirmed)
+        manual.setAttribute(.subtype, value: nil)
+        var manualDraft = GarmentAttributeDraft(garment: manual)
+        manualDraft.updateAssessment(assessment, apply: true)
+        #expect(manualDraft.garment.ontology?.familyID == "shirts")
+        #expect(manualDraft.garment.ontology?.familySource == .userConfirmed)
+        #expect(manualDraft.garment.fashionAttributes?.subtype == nil)
+        #expect(manualDraft.protects(.category))
+        #expect(!manualDraft.protects(.subtype))
+    }
+
     @Test func oldObservationDecodesWithoutOverlay() throws {
         let legacy = Data(#"{"modelRevision":"fixture","recognitionScores":[],"semanticColorScores":[]}"#.utf8)
         let observation = try JSONDecoder().decode(MarqoBetaObservation.self, from: legacy)

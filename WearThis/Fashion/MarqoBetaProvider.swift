@@ -17,6 +17,30 @@ struct MarqoBetaObservation: Codable, Sendable {
     var taxonomyScores: [SemanticPrototypeScore]? = nil
 }
 
+/// Family stage works on normalized centroids of the same frozen text tower.
+enum MarqoTaxonomyRouting {
+    static func rank(_ scores: [SemanticPrototypeScore]) -> [SemanticPrototypeScore] {
+        scores.sorted { $0.score == $1.score ? $0.label < $1.label : $0.score > $1.score }
+    }
+
+    static func centroid(_ vectors: [[Float]]) -> [Float]? {
+        guard let n = vectors.first?.count, n > 0, vectors.allSatisfy({ $0.count == n }) else { return nil }
+        var sum = Array(repeating: Float(0), count: n)
+        for vector in vectors {
+            for i in sum.indices { sum[i] += vector[i] }
+        }
+        let norm = sqrt(vDSP.dot(sum, sum))
+        guard norm.isFinite, norm > 0 else { return nil }
+        return sum.map { $0 / norm }
+    }
+
+    static func uniqueWinner(_ ranks: [SemanticPrototypeScore]) -> String? {
+        guard let first = ranks.first, first.score.isFinite, first.score > 0,
+              ranks.count < 2 || first.score - ranks[1].score > 0.000001 else { return nil }
+        return first.label
+    }
+}
+
 actor MarqoBetaProvider {
     static let betaBundleIdentifier = "ro.wearthis.ios.beta"
     static let modelRevision = "marqo-fashionSigLIP-c56244c/fp16-cpu-gpu/canonical-r1"
@@ -78,6 +102,7 @@ actor MarqoBetaProvider {
     private var recognition: [Entry] = []
     private var colors: [Entry] = []
     private var taxonomy: [Entry] = []
+    private var taxonomyGarmentFamilies: [Entry] = []
     private var attemptedTaxonomyCatalog = false
     private var modelVerified = false
     private var releaseTask: Task<Void, Never>?
@@ -171,6 +196,7 @@ actor MarqoBetaProvider {
         recognition.removeAll()
         colors.removeAll()
         taxonomy.removeAll()
+        taxonomyGarmentFamilies.removeAll()
         attemptedTaxonomyCatalog = false
         #endif
     }
@@ -225,26 +251,43 @@ actor MarqoBetaProvider {
         if !attemptedTaxonomyCatalog {
             attemptedTaxonomyCatalog = true
             taxonomy = Self.loadTaxonomyCatalog() ?? []
+            if let registry = CanonicalGarmentTaxonomy.shared {
+                for category in GarmentCategory.importCategories {
+                    let members = taxonomy.filter { $0.group == "taxonomy_type" && $0.scope == category.rawValue }
+                    let grouped = Dictionary(grouping: members.compactMap { entry -> (CanonicalGarmentType, Entry)? in
+                        guard let type = registry.type(id: entry.label), !type.restricted else { return nil }
+                        return (type, entry)
+                    }, by: { $0.0.familyID })
+                    for familyID in grouped.keys.sorted() {
+                        guard let group = grouped[familyID],
+                              let vector = MarqoTaxonomyRouting.centroid(group.map { $0.1.vector }) else { continue }
+                        taxonomyGarmentFamilies.append(.init(group: "taxonomy_garment_family", label: familyID,
+                                                             vector: vector, scope: category.rawValue))
+                    }
+                }
+            }
         }
         guard !taxonomy.isEmpty else { return nil }
-        let category = recognition.filter { $0.group == "category" }.max { $0.score < $1.score }?.label
-        let color = colors.max { $0.score < $1.score }?.label
-        // Condition type and shade on the existing banks. Expanded color-family
-        // scores remain side-by-side evidence and never compete for the draft.
+        let category = MarqoTaxonomyRouting.uniqueWinner(MarqoTaxonomyRouting.rank(recognition.filter { $0.group == "category" }))
+        let color = MarqoTaxonomyRouting.rank(colors).first?.label
+        let families = MarqoTaxonomyRouting.rank(Self.score(unit, taxonomyGarmentFamilies.filter { category != nil && $0.scope == category }))
+        let winningFamily = MarqoTaxonomyRouting.uniqueWinner(families)
+        let registry = CanonicalGarmentTaxonomy.shared
         let compatible = taxonomy.filter {
             switch $0.group {
-            case "taxonomy_type": category != nil && $0.scope == category
-            case "taxonomy_shade": color != nil && $0.scope == color
-            case "taxonomy_family": true
-            default: false
+            case "taxonomy_type":
+                guard let category, let winningFamily, let type = registry?.type(id: $0.label) else { return false }
+                return $0.scope == category && type.familyID == winningFamily && !type.restricted
+            case "taxonomy_shade": return color != nil && $0.scope == color
+            case "taxonomy_family": return true // color families, not garment families
+            default: return false
             }
         }
         let grouped = Dictionary(grouping: Self.score(unit, compatible), by: \.group)
-        return ["taxonomy_type", "taxonomy_family", "taxonomy_shade"].flatMap { group in
-            (grouped[group] ?? []).sorted {
-                $0.score == $1.score ? $0.label < $1.label : $0.score > $1.score
-            }.prefix(3)
+        let ranked = ["taxonomy_type", "taxonomy_family", "taxonomy_shade"].flatMap { group in
+            MarqoTaxonomyRouting.rank(grouped[group] ?? []).prefix(3)
         }
+        return Array(families.prefix(3)) + ranked
     }
 
     private static func loadTaxonomyCatalog() -> [Entry]? {

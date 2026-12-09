@@ -175,6 +175,14 @@ struct GarmentAttributeDraft: Codable, Sendable {
         assessment?.betaObservation?.taxonomyScores ?? []
     }
 
+    var taxonomySuggestedFamilyIDs: [String] {
+        guard let taxonomy = CanonicalGarmentTaxonomy.shared, garment.category != .unknown,
+              garment.ontology?.familySource?.isVerified != true else { return [] }
+        return taxonomyLocalEvidence
+            .filter { $0.group == "taxonomy_garment_family" && taxonomy.family($0.label, supports: garment.category) }
+            .map(\.label)
+    }
+
     var taxonomySuggestedTypeIDs: [String] {
         guard let taxonomy = CanonicalGarmentTaxonomy.shared, garment.category != .unknown,
               !protects(.subtype), garment.ontology?.typeSource?.isVerified != true else { return [] }
@@ -182,7 +190,8 @@ struct GarmentAttributeDraft: Codable, Sendable {
         let local = taxonomyLocalEvidence.filter { $0.group == "taxonomy_type" }.map(\.label)
         var seen = Set<String>()
         return (cloud + local).filter { id in
-            guard let type = taxonomy.type(id: id), taxonomy.isCompatible(type, category: garment.category) else { return false }
+            guard let type = taxonomy.type(id: id), taxonomy.isCompatible(type, category: garment.category),
+                  garment.ontology?.familySource?.isVerified != true || garment.ontology?.familyID == type.familyID else { return false }
             return seen.insert(id).inserted
         }
     }
@@ -207,7 +216,11 @@ struct GarmentAttributeDraft: Codable, Sendable {
         guard let taxonomy = CanonicalGarmentTaxonomy.shared, let ontology = garment.ontology,
               ontology.version == 2 else { return false }
         switch field {
-        case .category, .subtype:
+        case .category:
+            if ontology.familySource?.isVerified == true,
+               let id = ontology.familyID, taxonomy.family(id, supports: garment.category) { return true }
+            fallthrough
+        case .subtype:
             return ontology.typeSource?.isVerified == true
                 && ontology.typeID.flatMap(taxonomy.type(id:)).map { taxonomy.isCompatible($0, category: garment.category) } == true
         case .color:
@@ -248,7 +261,10 @@ struct GarmentAttributeDraft: Codable, Sendable {
             if field == .color && other == .secondaryColors { continue }
             if field == .category && other == .subtype,
                let priorSubtype = prior.fashionAttributes?.subtype,
-               !FashionSubtype.importOptions(for: category).contains(priorSubtype) {
+               (!FashionSubtype.importOptions(for: category).contains(priorSubtype)
+                || (prior.ontology?.familyID != garment.ontology?.familyID
+                    && garment.ontology?.familySource?.isVerified == true
+                    && garment.fashionAttributes?.subtype != priorSubtype)) {
                 garment.setAttribute(.subtype, value: nil)
                 garment.attributeProvenance?.removeValue(forKey: .subtype)
                 continue
@@ -274,6 +290,7 @@ struct GarmentAttributeDraft: Codable, Sendable {
                !FashionSubtype.importOptions(for: category).contains($0)
            } == true) {
             if category != garment.category {
+                clearRoutedIdentity()
                 garment.setAttribute(.category, value: category.rawValue)
                 clearIncompatibleSubtype()
                 record(.category, source: .enhancedModel, proposal: .init(value: value, source: .enhancedModel,
@@ -291,7 +308,8 @@ struct GarmentAttributeDraft: Codable, Sendable {
             if field == .color && garment.color != .other { continue }
             if field == .subtype, let subtype = FashionSubtype(rawValue: value),
                !FashionSubtype.importOptions(for: garment.category).contains(subtype) { continue }
-            if field == .subtype && FashionSubtype(rawValue: value) == nil { continue }
+            if field == .subtype && (FashionSubtype(rawValue: value) == nil || !subtypeMatchesVerifiedFamily(value)) { continue }
+            if field == .subtype && garment.attributeValue(.subtype) != value { clearRoutedIdentity() }
             if field == .secondaryColors {
                 value = value.split(separator: ",").map(String.init).filter { $0 != garment.color.rawValue }.joined(separator: ",")
             }
@@ -340,6 +358,7 @@ struct GarmentAttributeDraft: Codable, Sendable {
 
     mutating func replacePhoto() {
         taxonomyModelEvidence = nil
+        if !existingGarment { clearRoutedIdentity() }
         enhancedCategoryResolved = nil
         enhancedMultiple = nil
         // A saved garment remains unchanged until the user applies and saves a suggestion.
@@ -365,6 +384,7 @@ struct GarmentAttributeDraft: Codable, Sendable {
     mutating func useSuggestion(_ field: GarmentAttribute, at date: Date = Date()) {
         guard let proposal = suggestions[field] else { return }
         taxonomyModelEvidence = nil
+        if field == .category || field == .subtype { clearRoutedIdentity() }
         garment.setAttribute(field, value: proposal.value)
         record(field, source: .userConfirmed, proposal: proposal, at: date)
         if field == .category { clearIncompatibleSubtype() }
@@ -407,7 +427,9 @@ struct GarmentAttributeDraft: Codable, Sendable {
         let effectiveCategory = garment.category == .unknown ? nil : garment.category
         let inferred = assessment.metadata(for: effectiveCategory, confirmedSubtype: protects(.subtype) ? garment.fashionAttributes?.subtype : nil)
         for field in GarmentAttribute.allCases where field != .category {
-            let proposal = inferred[field]
+            let inferredProposal = inferred[field]
+            let proposal = field == .subtype && inferredProposal.map { !subtypeMatchesVerifiedFamily($0.value) } == true
+                ? nil : inferredProposal
             suggestions[field] = proposal
             guard !compareOnly && !protects(field) else { continue }
             if let proposal {
@@ -418,6 +440,57 @@ struct GarmentAttributeDraft: Codable, Sendable {
                 garment.attributeProvenance?.removeValue(forKey: field)
             }
         }
+        if !compareOnly { applyLocalTaxonomyRouting() }
+    }
+
+    private func subtypeMatchesVerifiedFamily(_ value: String) -> Bool {
+        guard let taxonomy = CanonicalGarmentTaxonomy.shared, let fields = garment.ontology,
+              fields.familySource?.isVerified == true, let family = fields.familyID else { return true }
+        var projected = garment
+        projected.ontology = nil
+        projected.setAttribute(.subtype, value: value)
+        return taxonomy.resolved(projected)?.familyID == family
+    }
+
+    /// Never change legacy classification or a user's explicit ontology choices.
+    /// Automatic exact type is only eligible when independent legacy text-bank
+    /// evidence agrees; unknown new IDs need independent guided validation.
+    private mutating func applyLocalTaxonomyRouting() {
+        guard let taxonomy = CanonicalGarmentTaxonomy.shared,
+              assessment?.usesBetaPipeline == true, !existingGarment else { return }
+        let ranks = taxonomyLocalEvidence
+        let matches = ranks.filter { $0.group == "taxonomy_garment_family" && taxonomy.family($0.label, supports: garment.category) }
+        let family = MarqoTaxonomyRouting.uniqueWinner(matches)
+        let types = ranks.filter { $0.group == "taxonomy_type" }
+        clearRoutedIdentity()
+        guard let family, assessment?.betaReviewFields(for: garment.category).contains(.category) == false,
+              garment.ontology?.familySource?.isVerified != true,
+              garment.ontology?.typeSource?.isVerified != true else { return }
+        var result = garment.ontology ?? .init()
+        guard result.version == 2, result.familyID == nil, result.typeID == nil else { return }
+        let trustedSubtype = assessment?.betaReviewFields(for: garment.category).contains(.subtype) == false
+            ? taxonomy.resolved(garment)?.typeID.flatMap(taxonomy.type(id:)) : nil
+        let singleCompatibleFamily = taxonomy.families.filter { $0.displayCategory == garment.category }.count == 1
+        guard trustedSubtype?.familyID == family || (singleCompatibleFamily && trustedSubtype == nil) else { return }
+        result.familyID = family
+        result.familySource = .modelSuggested
+        if let trustedSubtype, !trustedSubtype.restricted,
+           !protects(.subtype), MarqoTaxonomyRouting.uniqueWinner(types) == trustedSubtype.id {
+            result.typeID = trustedSubtype.id
+            result.typeSource = .modelSuggested
+        }
+        garment.ontology = result
+    }
+
+    private mutating func clearRoutedIdentity() {
+        guard var result = garment.ontology, result.familySource == .modelSuggested else { return }
+        result.familyID = nil
+        result.familySource = nil
+        if result.typeSource == .modelSuggested {
+            result.typeID = nil
+            result.typeSource = nil
+        }
+        garment.ontology = result.hasContent ? result : nil
     }
 
     private mutating func record(_ field: GarmentAttribute, source: GarmentAttributeSource,

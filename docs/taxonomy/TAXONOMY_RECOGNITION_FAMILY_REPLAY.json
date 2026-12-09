@@ -1,0 +1,469 @@
+{
+  "scope": "cached measured original Marqo embeddings on Mac, raw rank replay only",
+  "counts": {
+    "historical_vinted": 99,
+    "guided_existing": 14,
+    "independent_new_guided": 0
+  },
+  "accuracy": {
+    "vinted": {
+      "legacy_display_category_unchanged": {
+        "n": 89,
+        "legacy_top1": 82,
+        "legacy_top3": 89,
+        "candidate_top1": 82,
+        "candidate_top3": 89,
+        "recovered_top1": 0,
+        "regressed_top1": 0
+      },
+      "legacy_subtype_unchanged": {
+        "n": 56,
+        "legacy_top1": 47,
+        "legacy_top3": 52,
+        "candidate_top1": 47,
+        "candidate_top3": 52,
+        "recovered_top1": 0,
+        "regressed_top1": 0
+      },
+      "legacy_primary_unchanged": {
+        "n": 81,
+        "legacy_top1": 69,
+        "legacy_top3": 80,
+        "candidate_top1": 69,
+        "candidate_top3": 80,
+        "recovered_top1": 0,
+        "regressed_top1": 0
+      },
+      "canonical_type_exact_projection": {
+        "n": 48,
+        "legacy_top1": 42,
+        "legacy_top3": 46,
+        "candidate_top1": 24,
+        "candidate_top3": 32,
+        "recovered_top1": 0,
+        "regressed_top1": 18
+      },
+      "candidate_family_raw": {
+        "n": 81,
+        "legacy_top1": 69,
+        "legacy_top3": 80,
+        "candidate_top1": 70,
+        "candidate_top3": 77,
+        "recovered_top1": 1,
+        "regressed_top1": 0
+      },
+      "garment_family_raw": {
+        "n": 48,
+        "legacy_top1": 44,
+        "legacy_top3": 44,
+        "candidate_top1": 43,
+        "candidate_top3": 45,
+        "recovered_top1": 1,
+        "regressed_top1": 2
+      },
+      "type_family_routed_raw": {
+        "n": 48,
+        "legacy_top1": 24,
+        "legacy_top3": 32,
+        "candidate_top1": 23,
+        "candidate_top3": 29,
+        "recovered_top1": 1,
+        "regressed_top1": 2
+      },
+      "garment_family_auto_vs_legacy_raw": {
+        "n": 48,
+        "legacy_top1": 44,
+        "legacy_top3": 44,
+        "candidate_top1": 31,
+        "candidate_top3": 31,
+        "recovered_top1": 0,
+        "regressed_top1": 13
+      },
+      "canonical_type_auto_vs_legacy_raw": {
+        "n": 48,
+        "legacy_top1": 42,
+        "legacy_top3": 42,
+        "candidate_top1": 18,
+        "candidate_top3": 18,
+        "recovered_top1": 0,
+        "regressed_top1": 24
+      }
+    },
+    "guided": {
+      "legacy_display_category_unchanged": {
+        "n": 10,
+        "legacy_top1": 10,
+        "legacy_top3": 10,
+        "candidate_top1": 10,
+        "candidate_top3": 10,
+        "recovered_top1": 0,
+        "regressed_top1": 0
+      },
+      "legacy_primary_unchanged": {
+        "n": 11,
+        "legacy_top1": 11,
+        "legacy_top3": 11,
+        "candidate_top1": 11,
+        "candidate_top3": 11,
+        "recovered_top1": 0,
+        "regressed_top1": 0
+      },
+      "candidate_family_raw": {
+        "n": 11,
+        "legacy_top1": 11,
+        "legacy_top3": 11,
+        "candidate_top1": 11,
+        "candidate_top3": 11,
+        "recovered_top1": 0,
+        "regressed_top1": 0
+      },
+      "legacy_subtype_unchanged": {
+        "n": 6,
+        "legacy_top1": 4,
+        "legacy_top3": 6,
+        "candidate_top1": 4,
+        "candidate_top3": 6,
+        "recovered_top1": 0,
+        "regressed_top1": 0
+      },
+      "canonical_type_exact_projection": {
+        "n": 5,
+        "legacy_top1": 3,
+        "legacy_top3": 5,
+        "candidate_top1": 3,
+        "candidate_top3": 4,
+        "recovered_top1": 1,
+        "regressed_top1": 1
+      },
+      "garment_family_raw": {
+        "n": 5,
+        "legacy_top1": 4,
+        "legacy_top3": 4,
+        "candidate_top1": 5,
+        "candidate_top3": 5,
+        "recovered_top1": 1,
+        "regressed_top1": 0
+      },
+      "type_family_routed_raw": {
+        "n": 5,
+        "legacy_top1": 3,
+        "legacy_top3": 4,
+        "candidate_top1": 3,
+        "candidate_top3": 4,
+        "recovered_top1": 0,
+        "regressed_top1": 0
+      },
+      "garment_family_auto_vs_legacy_raw": {
+        "n": 5,
+        "legacy_top1": 4,
+        "legacy_top3": 4,
+        "candidate_top1": 4,
+        "candidate_top3": 4,
+        "recovered_top1": 0,
+        "regressed_top1": 0
+      },
+      "canonical_type_auto_vs_legacy_raw": {
+        "n": 5,
+        "legacy_top1": 3,
+        "legacy_top3": 3,
+        "candidate_top1": 2,
+        "candidate_top3": 2,
+        "recovered_top1": 0,
+        "regressed_top1": 1
+      }
+    }
+  },
+  "candidate_confusions": {
+    "vinted": {
+      "legacy_display_category_unchanged": {
+        "dress -> dress": 7,
+        "dress -> shirts": 4,
+        "dress -> sweaters": 1,
+        "trousers -> trousers": 14,
+        "shirts -> shirts": 29,
+        "outerwear -> outerwear": 7,
+        "accessory -> accessory": 11,
+        "skirts -> skirts": 2,
+        "shoes -> shoes": 4,
+        "sweaters -> sweaters": 8,
+        "shirts -> sweaters": 1,
+        "sweaters -> outerwear": 1
+      },
+      "legacy_subtype_unchanged": {
+        "casualDress -> eveningDress": 1,
+        "eveningDress -> blouse": 1,
+        "eveningDress -> camisole": 1,
+        "casualDress -> sweater": 1,
+        "blouse -> blouse": 11,
+        "blazer -> blazer": 3,
+        "hat -> hat": 3,
+        "pufferJacket -> coat": 1,
+        "pleatedSkirt -> pleatedSkirt": 2,
+        "wideLegTrousers -> wideLegTrousers": 2,
+        "dressShirt -> blouse": 1,
+        "shorts -> shorts": 3,
+        "dressShirt -> dressShirt": 6,
+        "casualDress -> casualDress": 3,
+        "bag -> bag": 4,
+        "tee -> tee": 2,
+        "eveningDress -> jumpsuit": 1,
+        "belt -> belt": 1,
+        "camisole -> camisole": 2,
+        "casualDress -> blouse": 1,
+        "cardigan -> cardigan": 3,
+        "sweater -> cardigan": 1,
+        "sweater -> sweater": 2
+      },
+      "legacy_primary_unchanged": {
+        "beige -> beige": 6,
+        "white -> beige": 2,
+        "gray -> beige": 1,
+        "blue -> blue": 9,
+        "black -> black": 17,
+        "white -> white": 15,
+        "pink -> pink": 7,
+        "gray -> black": 1,
+        "black -> gray": 1,
+        "black -> navy": 1,
+        "red -> red": 6,
+        "beige -> white": 3,
+        "navy -> navy": 3,
+        "brown -> brown": 3,
+        "beige -> brown": 1,
+        "other -> red": 1,
+        "brown -> gray": 1,
+        "gray -> gray": 3
+      },
+      "canonical_type_exact_projection": {
+        "day_dress -> cocktail_dress": 1,
+        "day_dress -> sweater": 1,
+        "blouse -> peasant_blouse": 2,
+        "blouse -> blouse": 8,
+        "blazer -> blazer": 3,
+        "puffer_jacket -> long_padded_coat": 1,
+        "pleated_skirt -> pleated_skirt": 2,
+        "dress_shirt -> button_down_shirt": 6,
+        "shorts -> shorts": 3,
+        "day_dress -> sheath_dress": 1,
+        "blouse -> peplum_top": 1,
+        "day_dress -> slip_dress": 2,
+        "bag -> handbag": 3,
+        "tee -> tee": 2,
+        "dress_shirt -> oxford_shirt": 1,
+        "bag -> shoulder_bag": 1,
+        "belt -> belt": 1,
+        "camisole -> camisole": 1,
+        "camisole -> peplum_top": 1,
+        "day_dress -> blouse": 1,
+        "cardigan -> cardigan": 2,
+        "sweater -> cardigan": 1,
+        "sweater -> sweater": 2,
+        "cardigan -> utility_jacket": 1
+      },
+      "candidate_family_raw": {
+        "beige -> beige": 6,
+        "white -> beige": 1,
+        "gray -> beige": 1,
+        "blue -> blue": 9,
+        "black -> black": 17,
+        "white -> white": 16,
+        "pink -> pink": 7,
+        "gray -> black": 1,
+        "black -> gray": 1,
+        "black -> navy": 1,
+        "red -> red": 6,
+        "beige -> white": 3,
+        "navy -> navy": 3,
+        "brown -> brown": 3,
+        "beige -> brown": 1,
+        "other -> orange": 1,
+        "brown -> gray": 1,
+        "gray -> gray": 3
+      },
+      "garment_family_raw": {
+        "dresses -> dresses": 4,
+        "dresses -> knitwear": 1,
+        "shirts -> shirts": 18,
+        "tailoring -> tailoring": 3,
+        "jackets -> coats": 1,
+        "skirts -> skirts": 2,
+        "trousers -> trousers": 3,
+        "bags -> bags": 4,
+        "tops -> tops": 3,
+        "tops -> shirts": 1,
+        "accessories -> accessories": 1,
+        "dresses -> shirts": 1,
+        "knitwear -> knitwear": 5,
+        "knitwear -> tailoring": 1
+      },
+      "type_family_routed_raw": {
+        "day_dress -> cocktail_dress": 1,
+        "day_dress -> sweater": 1,
+        "blouse -> peasant_blouse": 2,
+        "blouse -> blouse": 9,
+        "blazer -> blazer": 3,
+        "puffer_jacket -> long_padded_coat": 1,
+        "pleated_skirt -> pleated_skirt": 2,
+        "dress_shirt -> button_down_shirt": 6,
+        "shorts -> shorts": 3,
+        "day_dress -> sheath_dress": 1,
+        "day_dress -> slip_dress": 2,
+        "bag -> handbag": 3,
+        "tee -> abstain": 1,
+        "dress_shirt -> oxford_shirt": 1,
+        "bag -> shoulder_bag": 1,
+        "tee -> blouse": 1,
+        "belt -> belt": 1,
+        "camisole -> camisole": 1,
+        "camisole -> peplum_top": 1,
+        "day_dress -> blouse": 1,
+        "cardigan -> cardigan": 2,
+        "sweater -> cardigan": 1,
+        "sweater -> sweater": 2,
+        "cardigan -> blazer": 1
+      },
+      "garment_family_auto_vs_legacy_raw": {
+        "dresses -> abstain": 5,
+        "shirts -> shirts": 12,
+        "shirts -> abstain": 6,
+        "tailoring -> tailoring": 3,
+        "jackets -> abstain": 1,
+        "skirts -> skirts": 2,
+        "trousers -> trousers": 2,
+        "bags -> bags": 4,
+        "trousers -> abstain": 1,
+        "dresses -> dresses": 1,
+        "tops -> abstain": 2,
+        "accessories -> accessories": 1,
+        "tops -> tops": 2,
+        "knitwear -> knitwear": 4,
+        "knitwear -> abstain": 2
+      },
+      "canonical_type_auto_vs_legacy_raw": {
+        "day_dress -> abstain": 6,
+        "blouse -> abstain": 4,
+        "blazer -> blazer": 3,
+        "blouse -> blouse": 7,
+        "puffer_jacket -> abstain": 1,
+        "pleated_skirt -> pleated_skirt": 1,
+        "dress_shirt -> abstain": 7,
+        "shorts -> shorts": 2,
+        "pleated_skirt -> abstain": 1,
+        "bag -> abstain": 4,
+        "shorts -> abstain": 1,
+        "tee -> abstain": 2,
+        "belt -> belt": 1,
+        "camisole -> camisole": 1,
+        "camisole -> abstain": 1,
+        "cardigan -> cardigan": 1,
+        "sweater -> cardigan": 1,
+        "sweater -> sweater": 2,
+        "cardigan -> abstain": 2
+      }
+    },
+    "guided": {
+      "legacy_display_category_unchanged": {
+        "dress -> dress": 3,
+        "outerwear -> outerwear": 3,
+        "sweaters -> sweaters": 1,
+        "shirts -> shirts": 2,
+        "trousers -> trousers": 1
+      },
+      "legacy_primary_unchanged": {
+        "red -> red": 2,
+        "blue -> blue": 2,
+        "beige -> beige": 2,
+        "gray -> gray": 1,
+        "black -> black": 1,
+        "white -> white": 1,
+        "brown -> brown": 1,
+        "green -> green": 1
+      },
+      "candidate_family_raw": {
+        "red -> red": 2,
+        "blue -> blue": 2,
+        "beige -> beige": 2,
+        "gray -> gray": 1,
+        "black -> black": 1,
+        "white -> white": 1,
+        "brown -> brown": 1,
+        "green -> green": 1
+      },
+      "legacy_subtype_unchanged": {
+        "lightJacket -> lightJacket": 1,
+        "blazer -> blazer": 1,
+        "sweater -> sweater": 1,
+        "blouse -> blouse": 1,
+        "pufferJacket -> coat": 1,
+        "dressShirt -> blouse": 1
+      },
+      "canonical_type_exact_projection": {
+        "blazer -> suit_jacket": 1,
+        "sweater -> sweater": 1,
+        "blouse -> blouse": 1,
+        "puffer_jacket -> puffer_jacket": 1,
+        "dress_shirt -> casual_shirt": 1
+      },
+      "garment_family_raw": {
+        "tailoring -> tailoring": 1,
+        "knitwear -> knitwear": 1,
+        "shirts -> shirts": 2,
+        "jackets -> jackets": 1
+      },
+      "type_family_routed_raw": {
+        "blazer -> suit_jacket": 1,
+        "sweater -> sweater": 1,
+        "blouse -> blouse": 1,
+        "puffer_jacket -> puffer_jacket": 1,
+        "dress_shirt -> casual_shirt": 1
+      },
+      "garment_family_auto_vs_legacy_raw": {
+        "tailoring -> tailoring": 1,
+        "knitwear -> knitwear": 1,
+        "shirts -> shirts": 2,
+        "jackets -> abstain": 1
+      },
+      "canonical_type_auto_vs_legacy_raw": {
+        "blazer -> abstain": 1,
+        "sweater -> sweater": 1,
+        "blouse -> blouse": 1,
+        "puffer_jacket -> abstain": 1,
+        "dress_shirt -> abstain": 1
+      }
+    }
+  },
+  "score_only_median_ms": {
+    "legacy": 5.15075,
+    "incremental_overlay": 9.004292
+  },
+  "candidate_review_flags": {
+    "type": 70,
+    "family": 28,
+    "cutoff": 0.015
+  },
+  "routed_auto_coverage": {
+    "vinted": {
+      "auto_garment_family": 62,
+      "auto_canonical_type": 36
+    },
+    "guided": {
+      "auto_garment_family": 6,
+      "auto_canonical_type": 2
+    }
+  },
+  "verified_shade_labels": 0,
+  "verified_new_attribute_labels": 0,
+  "live_cloud_calls": 0,
+  "candidate_bank_bytes": 1667420,
+  "input_sha256": {
+    "embeddings": "6192064f1143110039f8b7e26f9ef09d9d5df8e0cd5f2b386a76979d21c34532",
+    "truth": "9222bc36a3acf94693c42ad936059056073b5ed82dc5d68c860f5ef6ddc63672",
+    "legacy_scopes": "1a9241e801f6ed6c8bac55971840ea99bca5ea35300cd34e3e86eaf59bcb92b2",
+    "candidate": "934a6cfd5aae8c048462bd2dc58ebea7e8855cf3d4291d165daab85199063cd8"
+  },
+  "limits": [
+    "Not independently collected photos or native inference latency",
+    "Legacy subtype projections restricted to exact unambiguous records; no added class accuracy claim",
+    "Auto coverage replays fixed local corroboration, not observed app saves or user corrections"
+  ]
+}
