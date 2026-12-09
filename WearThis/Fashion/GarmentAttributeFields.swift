@@ -339,7 +339,7 @@ struct SmartImportCard<Content: View>: View {
     }
 }
 
-private struct SmartAttributeRow: View {
+struct SmartAttributeRow: View {
     let title: String
     let value: String
     var colors: [GarmentColor] = []

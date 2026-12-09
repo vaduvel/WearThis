@@ -11,7 +11,7 @@ struct OntologySmartImportUXTests {
         var nestedSet = Garment(category: .dress, color: .black)
         nestedSet.ontology = GarmentOntologyMetadata(typeID: "coordinated_set", typeSource: .userConfirmed)
         let shirt = Garment(category: .shirts, color: .black)
-        let skirt = Garment(category: .skirt, color: .black)
+        let skirt = Garment(category: .skirts, color: .black)
         var unavailable = Garment(category: .shirts, color: .black)
         unavailable.unavailable = true
         let wardrobe = [set, shirt, skirt, nestedSet, unavailable]
