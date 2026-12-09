@@ -751,14 +751,14 @@ final class WardrobeStore: TasteLearning {
     }
 
     /// Preview only. Care is not consent to remove a user's lock. After the
-    /// caller explicitly unlocks the blocked items, retain every other lock.
+    /// caller explicitly unlocks unavailable items, retain every ready lock.
     func previewCareRepair(_ selection: OutfitSelection, context: RecommendationContext, avoiding: [Outfit],
-                           allowingCareBlockedLocks: Bool = false) -> OutfitSelection? {
-        let blocked = Set(careBlockedGarments(in: selection.outfit).map(\.id))
-        guard !blocked.isEmpty else { return nil }
+                           allowingUnavailableLocks: Bool = false) -> OutfitSelection? {
+        guard !careBlockedGarments(in: selection.outfit).isEmpty else { return nil }
+        let unavailable = selection.keptIDs.subtracting(availableGarments.map(\.id))
         var permitted = selection
-        if allowingCareBlockedLocks { permitted.keptIDs.subtract(blocked) }
-        guard permitted.keptIDs.isDisjoint(with: blocked),
+        if allowingUnavailableLocks { permitted.keptIDs.subtract(unavailable) }
+        guard permitted.keptIDs.isDisjoint(with: unavailable),
               let repaired = recommender.repair(permitted, context: context, avoiding: avoiding),
               repaired.keptIDs == permitted.keptIDs,
               repaired.outfit.isComplete(in: garments) else { return nil }

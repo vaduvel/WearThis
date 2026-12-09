@@ -727,7 +727,7 @@ private struct PlannedLookEditor: View {
     private var repairActions: some View {
         let garments = selection.outfit.garments(in: store.garments)
         let care = store.careBlockedGarments(in: selection.outfit)
-        let blockedLocks = selection.keptIDs.intersection(care.map(\.id))
+        let blockedLocks = selection.keptIDs.subtracting(garments.filter(\.isAvailable).map(\.id))
         let sold = garments.filter(\.isSold)
         let missing = garments.count != selection.outfit.garmentIDs.count
         return VStack(alignment: .leading, spacing: 12) {
@@ -752,7 +752,7 @@ private struct PlannedLookEditor: View {
                         .buttonStyle(WearButton(primary: false))
                         .accessibilityIdentifier("plan-repair")
                 } else {
-                    Button("Deblochează piesele de pregătit și caută") { repair(allowingCareBlockedLocks: true) }
+                    Button("Deblochează piesele indisponibile și caută") { repair(allowingUnavailableLocks: true) }
                         .buttonStyle(WearButton(primary: false))
                         .accessibilityIdentifier("plan-care-unlock-preview")
                 }
@@ -845,11 +845,11 @@ private struct PlannedLookEditor: View {
         }
     }
 
-    private func repair(allowingCareBlockedLocks: Bool = false) {
+    private func repair(allowingUnavailableLocks: Bool = false) {
         let care = store.careBlockedGarments(in: selection.outfit)
         let candidate = care.isEmpty ? store.recommender.repair(selection, context: context, avoiding: avoiding)
             : store.previewCareRepair(selection, context: context, avoiding: avoiding,
-                                      allowingCareBlockedLocks: allowingCareBlockedLocks)
+                                      allowingUnavailableLocks: allowingUnavailableLocks)
         guard let repaired = candidate else {
             repairBlocked = store.canDress && !selection.keptIDs.isEmpty
             message = store.wardrobeNeed ?? "Combinația nu poate fi completată cu piesele păstrate."

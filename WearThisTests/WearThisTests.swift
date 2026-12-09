@@ -424,7 +424,7 @@ struct WardrobeCareTests {
         let request = RecommendationContext(day: day, occasion: .office)
         #expect(reopened.previewCareRepair(locked, context: request, avoiding: []) == nil)
         let proposal = try #require(reopened.previewCareRepair(locked, context: request, avoiding: [],
-                                                               allowingCareBlockedLocks: true))
+                                                               allowingUnavailableLocks: true))
         #expect(proposal.keptIDs == [items[0].id])
         #expect(!proposal.outfit.pieces.contains(shoe.id))
         #expect(reopened.plannedLook(on: day) == original)
