@@ -52,6 +52,19 @@ struct MarqoBetaProviderTests {
         #expect(draft.garment.color == .brown)
     }
 
+    @Test func agreeingSemanticAndMeasuredColorRetainsMeasurementProvenance() {
+        let photo = GarmentVisualEvidence(photoRevision: UUID(), digest: "agreement", vector: nil)
+        let raw = MarqoBetaObservation(modelRevision: MarqoBetaProvider.modelRevision, recognitionScores: [],
+            semanticColorScores: [.init(group: "color", label: "blue", score: 0.6)])
+        let swatch = FashionSwatch(rgb: 0x355D93, fraction: 1, color: .blue)
+        let assessment = GarmentPhotoAssessment(evidence: photo, scores: [], palette: [swatch],
+            paletteEstimated: false, correctionPredictions: false, betaObservation: raw)
+        let proposal = assessment.metadata(for: .shirts, confirmedSubtype: nil)[.color]
+        #expect(proposal?.value == "blue")
+        #expect(proposal?.source == .colorAnalysis)
+        #expect(proposal?.photoRevision == photo.photoRevision)
+    }
+
     @Test func betaBatchDoesNotBlockUsableDraftsForCloseColorOrSubtypeRanks() {
         let photo = GarmentVisualEvidence(photoRevision: UUID(), digest: "review-gate", vector: nil)
         let fields: [SemanticPrototypeScore] = [

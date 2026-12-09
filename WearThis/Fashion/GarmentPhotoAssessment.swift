@@ -97,7 +97,13 @@ struct GarmentPhotoAssessment: Codable, Sendable {
             }
         }
         if usesBetaPipeline {
-            if let semantic = betaProposal(.color) { result[.color] = semantic }
+            if let semantic = betaProposal(.color) {
+                // Agreement does not need to discard the actual color measurement.
+                // Disagreement retains the existing review policy; no calibration claim.
+                if paletteEstimated || result[.color]?.value != semantic.value {
+                    result[.color] = semantic
+                }
+            }
         } else {
             let hints = FashionSemanticPolicy.hints(from: scores, category: category ?? .unknown)
             add(.pattern, hints.pattern?.rawValue, .visionModel)

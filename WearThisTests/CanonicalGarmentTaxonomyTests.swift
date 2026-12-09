@@ -205,6 +205,23 @@ struct CanonicalGarmentTaxonomyTests {
         #expect(piece.withRole(.midLayer).intelligence.canonicalType == "sweater")
     }
 
+    @Test func reviewedFiberLabelProjectsWithoutInventingFabricOrOverwritingConflict() throws {
+        let catalog = try registry()
+        var garment = Garment(category: .sweaters)
+        let selected = garment.setCanonicalType("sweater", registry: catalog)
+        #expect(selected)
+        garment.labelEvidence = GarmentLabelParser.parse(lines: ["100% cotton"]).confirmed()
+        let projected = FashionPiece(garment)
+        #expect(projected.intelligence.facts["fiber_composition"]?.value ==
+            .fiberBlend([.init(fiberID: "cotton", percentage: 100)]))
+        #expect(projected.intelligence.facts["fabric"] == nil)
+        #expect(garment.ontology?.attributes["fiber_composition"] == nil)
+        garment.ontology?.attributes["fiber_composition"] = .init(value:
+            .fiberBlend([.init(fiberID: "wool", percentage: 100)]), source: .userConfirmed)
+        #expect(FashionPiece(garment).intelligence.facts["fiber_composition"] == nil)
+        #expect(garment.ontology?.attributes["fiber_composition"] != nil)
+    }
+
     @Test func specialtyAndSetsCannotMasqueradeAsNormalOutfitRoles() throws {
         let catalog = try registry()
         #expect(catalog.type(id: "sleepwear")?.restricted == true)

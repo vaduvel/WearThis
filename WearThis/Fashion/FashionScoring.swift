@@ -26,7 +26,24 @@ struct GarmentIntelligence: Sendable {
         let ontology = garment.resolvedOntology
         canonicalType = ontology?.typeSource?.isVerified == true ? ontology?.typeID : nil
         canonicalFamily = ontology?.familySource?.isVerified == true ? ontology?.familyID : nil
-        facts = (ontology?.attributes ?? [:]).filter { $0.value.isVerified }
+        var verifiedFacts = (ontology?.attributes ?? [:]).filter { $0.value.isVerified }
+        // Reviewed composition is a distinct source from fabric appearance.
+        // Project it into the canonical contract only for applicable identities.
+        if let label = garment.labelEvidence, !label.fibers.isEmpty,
+           let type = ontology?.typeID, let registry = CanonicalGarmentTaxonomy.shared {
+            let fromLabel = OntologyAttributeEvidence(value: .fiberBlend(label.fibers.map {
+                .init(fiberID: $0.id, percentage: Double($0.percent))
+            }), source: .userConfirmed)
+            if let validated = registry.validatedAttribute(id: "fiber_composition", evidence: fromLabel, for: type) {
+                if let existing = verifiedFacts["fiber_composition"] {
+                    if case let .fiberBlend(old) = existing.value, case let .fiberBlend(new) = validated.value,
+                       old.sorted(by: { $0.fiberID < $1.fiberID }) != new.sorted(by: { $0.fiberID < $1.fiberID }) {
+                        verifiedFacts.removeValue(forKey: "fiber_composition")
+                    }
+                } else { verifiedFacts["fiber_composition"] = validated }
+            }
+        }
+        facts = verifiedFacts
         if let source = ontology?.colors {
             let verified = OntologyColors(primary: source.primary.flatMap { $0.source.isVerified ? $0 : nil },
                 secondary: source.secondary.filter { $0.source.isVerified },

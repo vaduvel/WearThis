@@ -252,7 +252,17 @@ enum FashionColor {
     /// evidence may refine only a currently accepted shade, never its fraction.
     static func resolvedPalette(for garment: Garment, profile: FashionImageProfile?) -> [FashionSwatch] {
         let measured = acceptedMeasuredPalette(for: garment, profile: profile)
-        if !measured.isEmpty { return measured }
+        if !measured.isEmpty {
+            // The old harmony model treats index zero as the dominant family.
+            // Retain every original swatch in GarmentIntelligence, but combine
+            // shade fragments by color family here so its fractions sum correctly.
+            return labelCoverage(measured).compactMap { group in
+                guard let representative = measured.filter({ $0.color == group.color }).sorted(by: {
+                    $0.fraction == $1.fraction ? $0.rgb < $1.rgb : $0.fraction > $1.fraction
+                }).first else { return nil }
+                return FashionSwatch(rgb: representative.rgb, fraction: group.fraction, color: group.color)
+            }
+        }
         let canonical = labeled(garment.color, secondaryColors: garment.fashionAttributes?.secondaryColors ?? [])
         guard !canonical.isEmpty, let profile, profile.photoID == garment.photoID,
               profile.schemaVersion == FashionImageProfile.version, profile.status == .ready,
