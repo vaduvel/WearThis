@@ -711,6 +711,10 @@ struct GarmentEditor: View {
                 if showDetails || showComparison {
                     GarmentAttributeFields(draft: $draft, importing: false)
                         .disabled(working)
+                    if GarmentSetLinks.isSet(garment) {
+                        setComponentLink
+                            .disabled(working || store.storageUnavailable)
+                    }
                 } else {
                     detailSummary
                 }
@@ -1176,12 +1180,42 @@ struct GarmentEditor: View {
         }
     }
 
+    private var setComponentLink: some View {
+        let english = editorLocale.language.languageCode?.identifier == "en"
+        let title = english ? "Set pieces" : "Piesele setului"
+        let selected = garment.resolvedOntology?.setMemberIDs ?? []
+        let count = GarmentSetLinks.validated(selected, for: garment, in: store.garments).count
+        let label = count == 0 ? (english ? "Optional" : "Opțional") : String(count)
+
+        return SmartImportCard {
+            NavigationLink {
+                GarmentSetMemberPicker(parent: garment, selected: selected) { selection in
+                    var item = draft.garment
+                    guard GarmentSetLinks.isSet(item), !store.storageUnavailable else { return }
+                    let safe = GarmentSetLinks.validated(selection, for: item, in: store.garments)
+                    guard (item.ontology?.setMemberIDs ?? []) != safe else { return }
+                    item.ontology?.setMemberIDs = safe
+                    draft.edit(item)
+                }
+            } label: {
+                SmartAttributeRow(title: title, value: label)
+            }
+            .accessibilityLabel(title)
+            .accessibilityValue(label)
+            .accessibilityIdentifier("garment-set-pieces")
+        }
+    }
+
     private func persist() -> Bool {
         do {
             let bytes = try photo.map { try Data(contentsOf: $0.original.full) }
             let cutout = try photo?.cutout.map { try Data(contentsOf: $0.full) }
             let source = try photo?.originalSourceURL.map { try Data(contentsOf: $0, options: .mappedIfSafe) }
-            try store.save(draft.confirmed(), photo: bytes, palette: photo?.palette, paletteEstimated: photo?.paletteEstimated ?? false,
+            var confirmed = draft.confirmed()
+            if let links = confirmed.ontology?.setMemberIDs, links != existing.ontology?.setMemberIDs {
+                confirmed.ontology?.setMemberIDs = GarmentSetLinks.validated(links, for: confirmed, in: store.garments)
+            }
+            try store.save(confirmed, photo: bytes, palette: photo?.palette, paletteEstimated: photo?.paletteEstimated ?? false,
                            evidence: draft.assessment?.evidence, cutout: cutout, originalSource: source, showsOriginal: original)
             return true
         } catch {
@@ -1210,6 +1244,95 @@ struct GarmentEditor: View {
             dismiss()
         } catch {
             message = "Piesa nu a putut fi ștearsă. Încearcă din nou."
+        }
+    }
+}
+
+enum GarmentSetLinks {
+    static func isSet(_ item: Garment) -> Bool {
+        guard let id = item.resolvedOntology?.typeID else { return false }
+        return CanonicalGarmentTaxonomy.shared?.type(id: id)?.familyID == "sets"
+    }
+
+    static func eligible(_ item: Garment, parent: Garment) -> Bool {
+        item.id != parent.id && item.isAvailable && item.category != .unknown && !isSet(item)
+    }
+
+    static func validated(_ ids: [UUID], for parent: Garment, in wardrobe: [Garment]) -> [UUID] {
+        guard isSet(parent), !ids.isEmpty else { return [] }
+        let eligibleIDs = Set(wardrobe.lazy.filter { eligible($0, parent: parent) }.map(\.id))
+        var seen = Set<UUID>()
+        return ids.filter { eligibleIDs.contains($0) && seen.insert($0).inserted }
+    }
+}
+
+private struct GarmentSetMemberPicker: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @Environment(WardrobeStore.self) private var store
+
+    let parent: Garment
+    let apply: ([UUID]) -> Void
+    @State private var selected: [UUID]
+    @State private var query = ""
+
+    init(parent: Garment, selected: [UUID], apply: @escaping ([UUID]) -> Void) {
+        self.parent = parent
+        self.apply = apply
+        _selected = State(initialValue: selected)
+    }
+
+    private func label(_ ro: String, _ en: String) -> String {
+        locale.language.languageCode?.identifier == "en" ? en : ro
+    }
+
+    var body: some View {
+        let eligible = store.garments.filter { GarmentSetLinks.eligible($0, parent: parent) }
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        let visible = eligible.filter { $0.matchesSearch(terms) }
+        List {
+            Section {
+                if visible.isEmpty {
+                    Text(eligible.isEmpty
+                         ? label("Nicio piesă disponibilă în dulap.", "No eligible pieces in your wardrobe.")
+                         : label("Nicio piesă găsită.", "No matching pieces."))
+                        .foregroundStyle(WearStyle.editorialSecondary)
+                }
+                ForEach(visible) { item in
+                    let linked = selected.contains(item.id)
+                    Button {
+                        if linked { selected.removeAll { $0 == item.id } }
+                        else { selected.append(item.id) }
+                    } label: {
+                        HStack {
+                            Text(item.title)
+                            Spacer()
+                            Image(systemName: linked ? "checkmark.circle.fill" : "circle")
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(linked ? .isSelected : [])
+                    .accessibilityIdentifier("garment-set-piece-\(item.id.uuidString)")
+                }
+            } footer: {
+                Text(label("Piesele rămân separat în dulap și pot fi purtate și în alte ținute.",
+                           "Pieces stay in your wardrobe and can still be worn in other outfits."))
+            }
+        }
+        .searchable(text: $query, prompt: Text(label("Caută în dulap", "Search wardrobe")))
+        .navigationTitle(label("Piesele setului", "Set pieces"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(label("Aplică", "Apply")) {
+                    apply(selected)
+                    dismiss()
+                }
+                .accessibilityIdentifier("garment-set-apply")
+            }
         }
     }
 }

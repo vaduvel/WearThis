@@ -3,6 +3,30 @@ import Testing
 @testable import WearThis
 
 struct OntologySmartImportUXTests {
+    @Test func setLinksOnlyReferenceEligibleExistingWardrobePieces() throws {
+        let taxonomy = try #require(CanonicalGarmentTaxonomy.shared)
+        #expect(taxonomy.type(id: "coordinated_set")?.displayCategory == .dress)
+        var set = Garment(category: .dress, color: .black)
+        set.ontology = GarmentOntologyMetadata(typeID: "coordinated_set", typeSource: .userConfirmed)
+        var nestedSet = Garment(category: .dress, color: .black)
+        nestedSet.ontology = GarmentOntologyMetadata(typeID: "coordinated_set", typeSource: .userConfirmed)
+        let shirt = Garment(category: .shirts, color: .black)
+        let skirt = Garment(category: .skirt, color: .black)
+        var unavailable = Garment(category: .shirts, color: .black)
+        unavailable.unavailable = true
+        let wardrobe = [set, shirt, skirt, nestedSet, unavailable]
+        let selection = [skirt.id, UUID(), shirt.id, set.id, nestedSet.id, unavailable.id, skirt.id]
+
+        let valid = GarmentSetLinks.validated(selection, for: set, in: wardrobe)
+        #expect(valid == [skirt.id, shirt.id])
+        #expect(GarmentSetLinks.validated(selection, for: shirt, in: wardrobe).isEmpty)
+        #expect(GarmentSetLinks.validated(valid, for: set, in: [set, shirt]) == [shirt.id])
+        set.ontology?.setMemberIDs = valid
+        let confirmed = GarmentAttributeDraft(garment: set, existing: true).confirmed()
+        #expect(confirmed.resolvedOntology?.setMemberIDs == valid)
+        #expect(shirt.isAvailable && skirt.isAvailable)
+    }
+
     @Test func onlyValidExplicitColorFamilyResolvesLegacyOther() throws {
         let taxonomy = try #require(CanonicalGarmentTaxonomy.shared)
         #expect(taxonomy.legacyColor(for: "purple") == .other)
