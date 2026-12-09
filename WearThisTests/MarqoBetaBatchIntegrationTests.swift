@@ -64,7 +64,8 @@ struct MarqoBetaBatchIntegrationTests {
         let edited = try #require(batch.entry(failure.id))
         var draft = edited.draft
         var item = draft.garment
-        item.category = .outerwear
+        let manuallyChosenCategory: GarmentCategory = item.category == .outerwear ? .shirts : .outerwear
+        item.category = manuallyChosenCategory
         item.color = .yellow
         draft.edit(item)
         batch.setDraft(draft, for: failure.id)
@@ -87,7 +88,7 @@ struct MarqoBetaBatchIntegrationTests {
             #expect(reopened.classificationHistory.evidence(for: item.photoID) == nil)
         }
         let editedAfterReopen = try #require(reopened.garments.first { $0.id == failure.id })
-        #expect(editedAfterReopen.category == .outerwear)
+        #expect(editedAfterReopen.category == manuallyChosenCategory)
         #expect(editedAfterReopen.color == .yellow)
         #expect(editedAfterReopen.attributeProvenance?[.category]?.source == .userEdited)
         #expect(editedAfterReopen.attributeProvenance?[.color]?.source == .userEdited)
