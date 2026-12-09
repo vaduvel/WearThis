@@ -92,6 +92,9 @@ struct GarmentOntologyMetadata: Codable, Equatable, Sendable {
     var version = 2
     var typeID: String? = nil
     var typeSource: OntologyEvidenceSource? = nil
+    /// Optional first-class identity. Type-only v2 archives decode without it.
+    var familyID: String? = nil
+    var familySource: OntologyEvidenceSource? = nil
     var attributes: [String: OntologyAttributeEvidence] = [:]
     var colors: OntologyColors? = nil
     /// IDs of independently wearable pieces. A coordinated set cannot itself
@@ -99,7 +102,7 @@ struct GarmentOntologyMetadata: Codable, Equatable, Sendable {
     var setMemberIDs: [UUID] = []
 
     var hasContent: Bool {
-        typeID != nil || !attributes.isEmpty || colors != nil || !setMemberIDs.isEmpty
+        typeID != nil || familyID != nil || !attributes.isEmpty || colors != nil || !setMemberIDs.isEmpty
     }
 }
 
@@ -317,6 +320,12 @@ struct CanonicalGarmentTaxonomy: Sendable {
     }
 
     func type(id: String) -> CanonicalGarmentType? { typeIndex[id] }
+    func family(for id: String) -> CanonicalGarmentFamily? { families.first { $0.id == id } }
+    func types(inFamily familyID: String) -> [CanonicalGarmentType] { types.filter { $0.familyID == familyID } }
+    func family(_ familyID: String, supports category: GarmentCategory) -> Bool {
+        guard let family = family(for: familyID) else { return false }
+        return family.displayCategory == category || types(inFamily: familyID).contains { isCompatible($0, category: category) }
+    }
     func types(for category: GarmentCategory) -> [CanonicalGarmentType] {
         types.filter { isCompatible($0, category: category) }
     }
@@ -357,29 +366,38 @@ struct CanonicalGarmentTaxonomy: Sendable {
     func resolved(_ garment: Garment) -> GarmentOntologyMetadata? {
         if let stored = garment.ontology, stored.version != 2 { return nil }
         var result = garment.ontology ?? GarmentOntologyMetadata()
-        let proposedType = result.typeID.flatMap(type(id:))
-        if let proposedType, !isCompatible(proposedType, category: garment.category) {
-            // A changed category invalidates stale suggestions, not the
-            // persisted evidence itself, which remains available for rollback.
-            result.typeID = nil
-            result.typeSource = nil
-            result.attributes = [:]
-            result.setMemberIDs = []
-        } else if proposedType == nil {
-            if result.typeID == nil, let legacy = garment.fashionAttributes?.subtype,
-               FashionSubtype.options(for: garment.category).contains(legacy),
-               let id = legacyMapping[legacy.rawValue], let canonical = type(id: id),
-               isCompatible(canonical, category: garment.category)
-                || (legacy == .cardigan && canonical.id == "cardigan" && [.layer, .outerwear].contains(garment.category)) {
-                // Older saved cardigans were sometimes categorized as layers.
-                // Keep their saved category, but expose a single identity.
-                result.typeID = canonical.id
-                result.typeSource = .legacyMapping
-            } else {
-                result.typeID = nil
-                result.typeSource = nil
+        let storedTypeID = result.typeID
+        let storedFamilyID = result.familyID
+        let explicitFamily = storedFamilyID.flatMap { family($0, supports: garment.category) ? $0 : nil }
+        var canonical: CanonicalGarmentType?
+        var typeSource: OntologyEvidenceSource?
+        if let storedTypeID {
+            if let type = type(id: storedTypeID), isCompatible(type, category: garment.category) {
+                canonical = type
+                typeSource = result.typeSource
             }
+        } else if let legacy = garment.fashionAttributes?.subtype,
+                  FashionSubtype.options(for: garment.category).contains(legacy),
+                  let id = legacyMapping[legacy.rawValue], let type = type(id: id),
+                  isCompatible(type, category: garment.category)
+                    || (legacy == .cardigan && type.id == "cardigan" && [.layer, .outerwear].contains(garment.category)) {
+            // Older saved cardigans were sometimes categorized as layers.
+            // Keep their saved category, but expose a single identity.
+            canonical = type
+            typeSource = .legacyMapping
         }
+        // Never allow contradictory type evidence to silently rewrite a
+        // selected family. Unknown/stale references stay untouched on disk.
+        let typeHasHigherAuthority = typeSource?.isVerified == true && result.familySource?.isVerified != true
+        if let storedFamilyID, canonical?.familyID != storedFamilyID || explicitFamily == nil, !typeHasHigherAuthority {
+            canonical = nil
+            typeSource = nil
+        }
+        result.typeID = canonical?.id
+        result.typeSource = typeSource
+        result.familyID = canonical?.familyID ?? explicitFamily
+        result.familySource = result.familyID == explicitFamily && explicitFamily != nil
+            ? result.familySource : (canonical != nil ? typeSource : nil)
         let identity = result.typeID
         result.attributes = result.attributes.reduce(into: [:]) { output, pair in
             if let identity, let value = validatedAttribute(id: pair.key, evidence: pair.value, for: identity) {

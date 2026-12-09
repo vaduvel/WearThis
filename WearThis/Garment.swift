@@ -169,6 +169,57 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
 
     var resolvedOntology: GarmentOntologyMetadata? { CanonicalGarmentTaxonomy.shared?.resolved(self) }
 
+    /// Explicit draft edits only. Migration/read projection never calls these.
+    @discardableResult
+    mutating func setCanonicalFamily(_ familyID: String, registry: CanonicalGarmentTaxonomy) -> Bool {
+        guard let family = registry.family(for: familyID), (ontology?.version ?? 2) == 2 else { return false }
+        let current = registry.resolved(self)
+        let retainedType = current?.typeID.flatMap(registry.type(id:)).flatMap {
+            $0.familyID == familyID ? $0 : nil
+        }
+        if let retainedType, !registry.isCompatible(retainedType, category: category) {
+            category = retainedType.displayCategory
+        } else if !registry.family(familyID, supports: category) {
+            category = family.displayCategory
+        }
+        var metadata = ontology ?? GarmentOntologyMetadata()
+        metadata.familyID = familyID
+        metadata.familySource = .userConfirmed
+        metadata.typeID = retainedType?.id
+        metadata.typeSource = retainedType != nil ? current?.typeSource : nil
+        if retainedType == nil {
+            fashionAttributes?.subtype = nil
+            metadata.attributes = [:]
+            metadata.setMemberIDs = []
+        }
+        ontology = metadata
+        return true
+    }
+
+    /// Picking a detail commits its family and a safe category projection
+    /// together; any category-independent palette evidence remains untouched.
+    @discardableResult
+    mutating func setCanonicalType(_ typeID: String, registry: CanonicalGarmentTaxonomy) -> Bool {
+        guard let type = registry.type(id: typeID), (ontology?.version ?? 2) == 2 else { return false }
+        let previousType = registry.resolved(self)?.typeID
+        var metadata = ontology ?? GarmentOntologyMetadata()
+        if !registry.isCompatible(type, category: category) { category = type.displayCategory }
+        metadata.familyID = type.familyID
+        metadata.familySource = .userConfirmed
+        metadata.typeID = type.id
+        metadata.typeSource = .userConfirmed
+        metadata.attributes = metadata.attributes.filter {
+            registry.validatedAttribute(id: $0.key, evidence: $0.value, for: type.id) != nil
+        }
+        if previousType != type.id || type.familyID != "sets" { metadata.setMemberIDs = [] }
+        if let legacy = type.legacySubtype, FashionSubtype.options(for: category).contains(legacy) {
+            if fashionAttributes == nil { fashionAttributes = FashionAttributes() }
+            fashionAttributes?.subtype = legacy
+        } else { fashionAttributes?.subtype = nil }
+        ontology = metadata
+        return true
+    }
+
     var isSold: Bool { sold == true }
     var isAvailable: Bool { unavailable != true && !isSold }
 

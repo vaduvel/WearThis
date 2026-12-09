@@ -81,6 +81,60 @@ struct CanonicalGarmentTaxonomyTests {
         #expect(restored == g)
     }
 
+    @Test func familyChoiceIsIndependentFromTypeAndPreservesLegacyEncoding() throws {
+        let catalog = try registry()
+        var g = Garment(name: "Haină", category: .accessory, color: .navy)
+        let id = g.id
+        #expect(g.setCanonicalFamily("bags", registry: catalog))
+        #expect(g.category == .accessory && catalog.resolved(g)?.familyID == "bags")
+        #expect(catalog.resolved(g)?.familySource == .userConfirmed && catalog.resolved(g)?.typeID == nil)
+        #expect(g.setCanonicalFamily("accessories", registry: catalog))
+        #expect(g.category == .accessory && catalog.resolved(g)?.familyID == "accessories")
+        #expect(g.id == id && g.color == .navy)
+        #expect(try JSONDecoder().decode(Garment.self, from: JSONEncoder().encode(g)) == g)
+        let previousVersion = try JSONDecoder().decode(GarmentOntologyMetadata.self, from: Data("""
+        {"version":2,"typeID":"eyeglasses","typeSource":"user_confirmed","attributes":{},"setMemberIDs":[]}
+        """.utf8))
+        g.ontology = previousVersion
+        #expect(previousVersion.familyID == nil)
+        #expect(catalog.resolved(g)?.familyID == "accessories")
+        #expect(catalog.resolved(g)?.familySource == .userConfirmed)
+    }
+
+    @Test func incompatibleFamilyAndTypeFailClosedWithoutOverwritingStoredEvidence() throws {
+        let catalog = try registry()
+        var g = Garment(name: "Piesă", category: .accessory)
+        let evidence = GarmentOntologyMetadata(typeID: "eyeglasses", typeSource: .modelSuggested,
+                                              familyID: "bags", familySource: .userConfirmed)
+        g.ontology = evidence
+        #expect(catalog.resolved(g)?.familyID == "bags")
+        #expect(catalog.resolved(g)?.typeID == nil)
+        g.category = .trousers
+        #expect(catalog.resolved(g) == nil)
+        #expect(g.ontology == evidence)
+        #expect(!g.setCanonicalFamily("unregistered", registry: catalog))
+        #expect(g.ontology == evidence)
+    }
+
+    @Test func allFamiliesAreReachableAndSpecialtySpansFourBuckets() throws {
+        let catalog = try registry()
+        for family in catalog.families {
+            var g = Garment(name: "Piesă", category: .top)
+            #expect(g.setCanonicalFamily(family.id, registry: catalog))
+            #expect(catalog.family(family.id, supports: g.category))
+            #expect(catalog.resolved(g)?.familyID == family.id)
+            #expect(catalog.resolved(g)?.typeID == nil)
+        }
+        for bucket: GarmentCategory in [.accessory, .dress, .shirts, .trousers] {
+            #expect(catalog.family("specialty", supports: bucket))
+        }
+        #expect(!catalog.family("specialty", supports: .outerwear))
+        var thermal = Garment(name: "Termici")
+        #expect(thermal.setCanonicalType("thermal_bottoms", registry: catalog))
+        #expect(thermal.category == .trousers && catalog.resolved(thermal)?.familyID == "specialty")
+        #expect(catalog.resolved(thermal)?.typeID == "thermal_bottoms")
+    }
+
     @Test func colorAndAttributeValidationAreEvidenceAware() throws {
         let catalog = try registry()
         #expect(catalog.validatedColor(.init(familyID: "white", shadeID: "ecru", source: .userConfirmed)) != nil)
