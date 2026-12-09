@@ -238,4 +238,4 @@ All 93 original table IDs and the subsequent Taxonomy/PFIE IDs above remain stab
 
 ## PFIE 2.1 holistic recommendation (development)
 
-Experimental local arms, isolated from the default PFIE; see [runtime coverage](pfie/pfie21/PFIE21_RUNTIME_COVERAGE.md). Simulator evidence is available. Blinded preference and iPhone acceptance remain open. No recognition or wardrobe change.
+Experimental local arms, isolated from the default PFIE; see [runtime coverage](pfie/pfie21/PFIE21_RUNTIME_COVERAGE.md). Simulator and physical iPhone 13 Pro replay evidence is available. Blinded preference and native device acceptance remain open. No recognition or wardrobe change.

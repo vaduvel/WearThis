@@ -191,6 +191,6 @@ Use the stable WT-PER-01–12 IDs in the [Master Feature Registry](MASTER_FEATUR
 ## PFIE 2.1 acceptance gates
 
 - Complete blinded preference review independently of engine score; retain default until accepted.
-- Complete isolated iPhone 13 Pro performance, memory, thermal, offline and wardrobe-integrity checks once there is a free development slot.
+- Physical isolated replay and wardrobe digest validation passed. Complete native tap-to-render, actual airplane-mode and sustained thermal checks before enabling the experimental default.
 - Verify individual entry points beyond native Today, Style Builder and Compare smoke; investigate photo-vs-metadata disagreements without altering confirmed labels automatically.
 - See [root-cause analysis and evidence](pfie/pfie21/PFIE21_ROOT_CAUSE_ANALYSIS.md).

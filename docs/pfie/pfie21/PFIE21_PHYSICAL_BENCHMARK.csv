@@ -1,0 +1,17 @@
+cohort,arm,scenario_count,with_outfit,median_ms,p95_ms,test_host_peak_rss_bytes,thermal_states,edit_attempts,improving_edits,exact_rank_parity_with_simulator_count
+all,baseline,54,51,155.78,220.96,104497152,0,0,0,54
+all,recipes,54,51,171.32,245.67,104497152,0,0,0,54
+all,holistic,54,51,168.17,246.94,104497152,0,0,0,54
+all,full,54,51,211.7,283.99,104497152,0,7044,262,54
+real-reference-pool,baseline,30,30,178.22,220.96,95256576,0,0,0,30
+real-reference-pool,recipes,30,30,192.46,245.67,95256576,0,0,0,30
+real-reference-pool,holistic,30,30,193.25,246.94,95256576,0,0,0,30
+real-reference-pool,full,30,30,229.73,283.99,95256576,0,5183,131,30
+pfie2-independent-cc0-40,baseline,17,14,141.32,226.44,104300544,0,0,0,17
+pfie2-independent-cc0-40,recipes,17,14,153.17,260.34,104448000,0,0,0,17
+pfie2-independent-cc0-40,holistic,17,14,156.28,260.95,104071168,0,0,0,17
+pfie2-independent-cc0-40,full,17,14,175.7,293.26,104300544,0,1699,94,17
+owner-seven,baseline,7,7,1.65,2.3,104497152,0,0,0,7
+owner-seven,recipes,7,7,5.37,6.41,104497152,0,0,0,7
+owner-seven,holistic,7,7,6.36,7.62,104497152,0,0,0,7
+owner-seven,full,7,7,9.41,10.48,104497152,0,162,37,7

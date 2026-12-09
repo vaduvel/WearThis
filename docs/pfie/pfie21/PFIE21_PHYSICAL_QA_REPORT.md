@@ -1,9 +1,20 @@
-# PFIE 2.1: physical QA status
+# PFIE 2.1: physical QA
 
-The signed Debug test build compiled for the paired physical iPhone 13 Pro. Installation of its isolated test bundle was rejected by iOS: all three free developer app slots are in use (Original, Beta 14, and the MobAI control runner). The isolated identifier did not become installed. No app was removed, no protected data was overwritten, and the installed Beta 14 was not replaced. All 36 files in the scoped live wardrobe directory matched their pre-attempt SHA-256 hashes, and the installed app list was unchanged.
+## Scope and artifact
 
-The simulator test result has 228 logical tests passed, zero failed or skipped; 230 executions include parameter variations. That is not physical validation. The 54-scenario, 216-row simulator replay covered the same 30 historical cases, 17 independent holdout cases and 7 real-wardrobe cases across four arms. It yielded 51 feasible outfits and 3 matched refusals in every arm with zero hard constraint violations in the tested rows.
+Paired physical iPhone 13 Pro, iOS 27.2.1. Device XCTest build from runtime commit `b18305e09a2139cd01e3df9e4a73cdad57bc6136`. The app and its test host used an isolated development identifier; Original and Beta 14 were not rebuilt, upgraded or uninstalled. The first attempt failed because the three development slots were occupied. With owner approval, only the MobAI runner was temporarily removed to free its slot. After the run the test app was removed and the original MobAI runner was reinstalled. The post-run installed app list matched the pre-run list. All 37 files under Beta's Application Support matched their pre-run SHA-256 hashes, including the saved wardrobe and draft data. The test corpus remained local.
 
-Physical median, p95, memory, temperature, airplane-mode execution, repetition and post-test data integrity are **not measured** for PFIE 2.1. Simulator test host process high-water RSS (359,956,480 bytes) is not per-arm attributable or transferable to iPhone. The historical simulator median/p95 was 207.80/258.52 ms for A and 274.12/339.35 ms for D, with the full per-scenario table linked in this directory.
+## On-device results
 
-An isolated device test needs a free developer slot. Do not remove any installed app without direction; do not activate PFIE 2.1 by default before physical and blinded-human acceptance.
+5 tests passed, zero failed or skipped. The four targeted tests covered winter knit redundancy and lock exceptions, cold exposure and footwear, deterministic recommendation, and the red cardigan/white blouse case. The fifth ran all 54 scenarios against all four runtime arms: 30 historical, 17 holdout, seven snapshot-based. It executed 216 recommendation calls; each arm returned 51 complete results and the same three expected refusals. The harness asserts eligibility, no duplicate IDs, exclusions, locks, closet membership, full composition and seasonal/dress-code restrictions. The ranked garment ID sequences for every returned option matched the simulator in 216/216 rows. This is cross-device deterministic parity, not a visual preference result.
+
+| Arm | Median | p95 |
+|---|---:|---:|
+| A: baseline | 155.78 ms | 220.96 ms |
+| B: recipes | 171.32 ms | 245.67 ms |
+| C: holistic | 168.17 ms | 246.94 ms |
+| D: full | 211.70 ms | 283.99 ms |
+
+The [physical benchmark](PFIE21_PHYSICAL_BENCHMARK.csv) includes per-cohort statistics. Process high-water RSS was 104.5 MB for the whole debug test host, not incremental memory per arm. All 216 thermal observations were nominal. The exhaustive test ran synchronously on the host's main thread for about 32 seconds, causing an iOS extended-launch hang log; this is a harness observation, not an ordinary-app UI trace. The ordinary recommendation entry point dispatches the calculation to a detached worker. Timings are synchronous engine call times, not tap-to-render latency or a sustained thermal stress test.
+
+No Gemini, network-backed recognition or external LLM participates in this recommendation path. Radios were not separately disabled on the device; airplane-mode end-to-end testing and native tap-to-render QA remain open. No default activation; the owner blind comparison remains the independent aesthetic acceptance gate.
