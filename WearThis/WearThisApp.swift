@@ -4,16 +4,30 @@ import SwiftUI
 struct WearThisApp: App {
     @UIApplicationDelegateAdaptor(WearThisDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
-    @State private var store = makeStore()
+    @State private var store: WardrobeStore
     @State private var reminders = OfficeReminders()
     @State private var tab: Tab = .today
     @State private var requestedDay: String?
     @State private var requestedGarment: UUID?
-    @State private var restoringBackup = LocalWardrobeBackup.privateBeta?.hasStartupWork == true
+    @State private var restoringBackup: Bool
     @State private var backupBlocked = false
     @State private var backupResult: String?
 
     private enum Tab { case today, wardrobe, plan, style }
+
+    @MainActor init() {
+        let pending = LocalWardrobeBackup.privateBeta?.hasStartupWork == true
+        _restoringBackup = State(initialValue: pending)
+        // Do not open the active store while a queued restore or rollback is
+        // being checked; its initializer can refresh and write its taste cache.
+        if pending {
+            let placeholder = URL.temporaryDirectory.appending(path: "wearthis-restore-placeholder-" + UUID().uuidString)
+            _store = State(initialValue: WardrobeStore(directory: placeholder,
+                semanticProvider: .init(enabled: false), importProvider: .init(enabled: false)))
+        } else {
+            _store = State(initialValue: Self.makeStore())
+        }
+    }
 
     private static func makeStore() -> WardrobeStore {
         #if DEBUG
@@ -115,6 +129,7 @@ struct WearThisApp: App {
 
     private func completeStartupBackup() async {
         guard let backup = LocalWardrobeBackup.privateBeta else {
+            store = Self.makeStore()
             restoringBackup = false
             return
         }
@@ -131,6 +146,7 @@ struct WearThisApp: App {
         case .blocked:
             backupBlocked = true
         case .notNeeded:
+            store = Self.makeStore()
             backupBlocked = false
         }
         restoringBackup = false

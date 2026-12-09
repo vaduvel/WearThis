@@ -359,8 +359,10 @@ extension PrivateWardrobeArchive {
                 try syncDirectory(journal)
             } catch {
                 if pathExists(intentURL) {
-                    // Deliberately keep the journal if rollback itself fails.
-                    try recoverIfNeeded(roots: roots, journal: journal)
+                    // A visible commit marker means recovery retained the newly
+                    // installed files, even if its final durability check failed.
+                    // Otherwise the originals were restored; propagate the error.
+                    if try recoverIfNeeded(roots: roots, journal: journal) { return }
                 } else {
                     try? fm.removeItem(at: journal)
                 }
