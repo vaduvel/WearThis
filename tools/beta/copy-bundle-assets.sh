@@ -12,3 +12,15 @@ done
 old="$dst/MarqoColor-v1.json"
 if [[ -f "$old" || -L "$old" ]]; then /bin/rm -f "$old"; fi
 cmp -s "$src/MarqoColor-v2-candidate.json" "$dst/MarqoColor-v2-candidate.json"
+# Taxonomy 2.0 is a non-authoritative, opt-in BetaDebug experiment. Its
+# additional text bank is mechanically locked and never changes shipping banks.
+shadow=MarqoTaxonomy-v2-shadow.json
+if [[ "$CONFIGURATION" == BetaDebug && "${WEARTHIS_STAGE_TAXONOMY_SHADOW:-0}" == 1 ]]; then
+  overlay="$SRCROOT/.build/taxonomy-shadow"
+  /usr/bin/python3 "$SRCROOT/tools/beta/verify-assets.py" "$SRCROOT/tools/beta/taxonomy-v2-shadow-lock.json" "$overlay"
+  /usr/bin/ditto "$overlay/$shadow" "$dst/$shadow"
+  cmp -s "$overlay/$shadow" "$dst/$shadow"
+else
+  old_shadow="$dst/$shadow"
+  if [[ -f "$old_shadow" || -L "$old_shadow" ]]; then /bin/rm -f "$old_shadow"; fi
+fi

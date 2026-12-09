@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "overlay": "wearthis-marqo-taxonomy-shadow-v2",
+  "files": {
+    "MarqoTaxonomy-v2-shadow.json": {
+      "bytes": 1667420,
+      "sha256": "934a6cfd5aae8c048462bd2dc58ebea7e8855cf3d4291d165daab85199063cd8"
+    }
+  },
+  "taxonomySHA256": "490124638e5190dc4d9c7bec5f43f89bf4fc81b4a717dcdd6c00931ae1990a94",
+  "colorOntologySHA256": "ac7f360684cfac3a3dcb3ac29ed31c4d818ba2f4b3ad926d7529550054e152a8",
+  "sourceRevision": "c56244cc94f92419e8369fa71efdaf403b124ce8",
+  "sourceSHA256": "88908200434959fa3154ef79d408aac33341e8797fe5ca8ca6f0463aab32e6b3",
+  "entries": 202,
+  "anchorMinimumCosine": 0.9999999999994937,
+  "runtimeDefault": false,
+  "device": "mps",
+  "buildElapsedSeconds": 21.246,
+  "dependencies": {
+    "torch": "2.7.0",
+    "open_clip": "2.32.0",
+    "transformers": "4.51.3",
+    "safetensors": "0.5.3"
+  }
+}

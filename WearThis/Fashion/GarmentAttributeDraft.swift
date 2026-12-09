@@ -145,6 +145,9 @@ struct GarmentAttributeDraft: Codable, Sendable {
     private let existingGarment: Bool
     private(set) var enhancedCategoryResolved: Bool?
     private(set) var enhancedMultiple: Bool?
+    /// Optional experimental evidence; never a persisted garment attribute
+    /// and never used to decide whether this draft is ready to save.
+    private(set) var taxonomyModelEvidence: GarmentOntologyMetadata?
 
     init(garment: Garment, existing: Bool = false) {
         self.garment = garment
@@ -160,10 +163,28 @@ struct GarmentAttributeDraft: Codable, Sendable {
     /// the user's wardrobe-wide correction history into every pending row.
     func batchSnapshot() -> Self {
         var copy = self
+        copy.taxonomyModelEvidence = nil
+        copy.assessment?.betaObservation?.taxonomyScores = nil
         if copy.assessment?.usesBetaPipeline == true {
             copy.assessment?.history = GarmentCorrectionHistory()
         }
         return copy
+    }
+
+    var taxonomyLocalEvidence: [SemanticPrototypeScore] {
+        assessment?.betaObservation?.taxonomyScores ?? []
+    }
+
+    var taxonomySuggestedTypeIDs: [String] {
+        guard let taxonomy = CanonicalGarmentTaxonomy.shared, garment.category != .unknown,
+              !protects(.subtype), garment.ontology?.typeSource?.isVerified != true else { return [] }
+        let cloud: [String] = taxonomyModelEvidence?.typeID.map { [$0] } ?? []
+        let local = taxonomyLocalEvidence.filter { $0.group == "taxonomy_type" }.map(\.label)
+        var seen = Set<String>()
+        return (cloud + local).filter { id in
+            guard let type = taxonomy.type(id: id), taxonomy.isCompatible(type, category: garment.category) else { return false }
+            return seen.insert(id).inserted
+        }
     }
 
     var categoryAlternatives: [GarmentCategory] { assessment?.categories ?? [] }
@@ -175,14 +196,27 @@ struct GarmentAttributeDraft: Codable, Sendable {
         var fields = assessment.betaReviewFields(for: category).filter { !protects($0) }
         if enhancedCategoryResolved == true, category != nil { fields.remove(.category) }
         if category == nil { fields.insert(.category) }
-        if garment.attributeValue(.color) == nil { fields.insert(.color) }
+        if garment.attributeValue(.color) == nil, !protects(.color) { fields.insert(.color) }
         if let category, !FashionSubtype.importOptions(for: category).isEmpty,
            garment.attributeValue(.subtype) == nil, !protects(.subtype) { fields.insert(.subtype) }
         return fields
     }
 
     func protects(_ field: GarmentAttribute) -> Bool {
-        garment.attributeProvenance?[field]?.source.isUserValue == true || protectedLegacy.contains(field)
+        if garment.attributeProvenance?[field]?.source.isUserValue == true || protectedLegacy.contains(field) { return true }
+        guard let taxonomy = CanonicalGarmentTaxonomy.shared, let ontology = garment.ontology,
+              ontology.version == 2 else { return false }
+        switch field {
+        case .category, .subtype:
+            return ontology.typeSource?.isVerified == true
+                && ontology.typeID.flatMap(taxonomy.type(id:)).map { taxonomy.isCompatible($0, category: garment.category) } == true
+        case .color:
+            guard let primary = ontology.colors?.primary, primary.source.isVerified,
+                  primary.familyID != "other" else { return false }
+            return taxonomy.validatedColor(primary) != nil
+        default:
+            return false
+        }
     }
 
     mutating func edit(_ updated: Garment, at date: Date = Date()) {
@@ -193,6 +227,7 @@ struct GarmentAttributeDraft: Codable, Sendable {
             records[field] = .init(source: .userEdited, updatedAt: date, original: records[field]?.original)
         }
         garment = updated
+        taxonomyModelEvidence = nil
         garment.attributeProvenance = records
         if changed.contains(.category) {
             clearIncompatibleSubtype()
@@ -270,6 +305,19 @@ struct GarmentAttributeDraft: Codable, Sendable {
             record(field, source: .enhancedModel, proposal: .init(value: value, source: .enhancedModel,
                 photoRevision: revision, modelVersion: "wearthis-enhanced-v1", categoryScope: garment.category), at: date)
         }
+        if let proposed = proposal.taxonomyEvidence, let taxonomy = CanonicalGarmentTaxonomy.shared {
+            var evidence = proposed
+            if protects(.subtype) || garment.ontology?.typeSource?.isVerified == true
+                || proposed.typeID.flatMap(taxonomy.type(id:)).map({ !taxonomy.isCompatible($0, category: garment.category) }) == true {
+                evidence.typeID = nil
+                evidence.typeSource = nil
+                evidence.attributes = [:]
+            }
+            if protects(.color) || garment.ontology?.colors?.primary?.source.isVerified == true {
+                evidence.colors = nil
+            }
+            taxonomyModelEvidence = evidence.hasContent ? evidence : nil
+        }
     }
 
     mutating func confirmSingleForeground() { enhancedMultiple = false }
@@ -291,6 +339,7 @@ struct GarmentAttributeDraft: Codable, Sendable {
     }
 
     mutating func replacePhoto() {
+        taxonomyModelEvidence = nil
         enhancedCategoryResolved = nil
         enhancedMultiple = nil
         // A saved garment remains unchanged until the user applies and saves a suggestion.
@@ -315,6 +364,7 @@ struct GarmentAttributeDraft: Codable, Sendable {
 
     mutating func useSuggestion(_ field: GarmentAttribute, at date: Date = Date()) {
         guard let proposal = suggestions[field] else { return }
+        taxonomyModelEvidence = nil
         garment.setAttribute(field, value: proposal.value)
         record(field, source: .userConfirmed, proposal: proposal, at: date)
         if field == .category { clearIncompatibleSubtype() }

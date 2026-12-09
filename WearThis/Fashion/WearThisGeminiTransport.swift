@@ -22,6 +22,7 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
     private let apiKey: String
     private let session: URLSession
     private let timeout: TimeInterval = 2
+    private let taxonomyShadow: CanonicalGarmentTaxonomy?
 
     private final class NoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         func urlSession(_ session: URLSession, task: URLSessionTask,
@@ -32,8 +33,10 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
         }
     }
 
-    init(apiKey: String, session: URLSession? = nil) {
+    init(apiKey: String, session: URLSession? = nil,
+         taxonomyShadow: CanonicalGarmentTaxonomy? = MarqoBetaProvider.taxonomyShadowEnabled ? .shared : nil) {
         self.apiKey = apiKey
+        self.taxonomyShadow = taxonomyShadow
         if let session { self.session = session }
         else {
             let config = URLSessionConfiguration.ephemeral
@@ -79,7 +82,9 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
 
     func flash(image: Data) async -> WearThisCloudPrediction? {
         guard Self.validPNG(image) else { return nil }
-        let vocabulary = Self.vocabulary
+        let baseVocabulary = Self.vocabulary
+        let optionalVocabulary = taxonomyShadow.map(WearThisTaxonomyCloudVocabulary.options) ?? [:]
+        let vocabulary = baseVocabulary.merging(optionalVocabulary) { stable, _ in stable }
         var properties: [String: Any] = vocabulary.mapValues {
             ["type": "STRING", "nullable": true, "enum": $0] as [String: Any]
         }
@@ -88,7 +93,7 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
             "type": "ARRAY", "nullable": true,
             "items": ["type": "STRING", "enum": vocabulary["primary"] ?? []]
         ]
-        let prompt = Self.context + """
+        var prompt = Self.context + """
 
         Return the first garment's fields and the number of garments (cap at 3).
         Use null for any uncertain, unobservable or inapplicable field. Return [] for secondary
@@ -96,6 +101,16 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
         Use cropped/regular/longline relative to garment type; material names ending in _like
         describe appearance only. Never copy text from the image.
         """
+        if !optionalVocabulary.isEmpty {
+            prompt += """
+
+            Optional taxonomy evidence uses stable ontology identifiers. Return null if type,
+            color family, shade or construction is not visually certain. The canonical type
+            must agree with the broad category. Shade must belong to the provided color family.
+            Never infer body fit, fibre composition, weather performance, warmth or sizing.
+            """
+        }
+        let required = baseVocabulary.keys.sorted() + ["piece_count", "secondary"]
         let payload: [String: Any] = [
             "contents": [["role": "user", "parts": [
                 ["inlineData": ["mimeType": "image/png", "data": image.base64EncodedString()]],
@@ -103,7 +118,7 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
             ]]],
             "generationConfig": [
                 "temperature": 0, "maxOutputTokens": 896, "responseMimeType": "application/json",
-                "responseSchema": ["type": "OBJECT", "properties": properties, "required": properties.keys.sorted()]
+                "responseSchema": ["type": "OBJECT", "properties": properties, "required": required.sorted()]
             ]
         ]
         switch await post("models/gemini-3.1-flash-lite:generateContent", payload: payload) {
@@ -220,5 +235,61 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
                   let object = (try? JSONSerialization.jsonObject(with: responseData)) as? [String: Any] else { return .fail }
             return .body(object)
         } catch { return .fail }
+    }
+}
+
+
+/// Project the single, original WearThis ontology into optional cloud fields.
+/// No additional network request, new required field, or model endpoint.
+enum WearThisTaxonomyCloudVocabulary {
+    static let visualAttributeIDs: Set<String> = [
+        "neckline", "collar", "sleeve_length", "sleeve_construction", "closure",
+        "button_configuration", "hem_shape", "opening", "length", "leg_cut",
+        "surface_texture", "material_appearance", "heel_shape", "toe_shape", "shaft_height"
+    ]
+
+    static func options(_ taxonomy: CanonicalGarmentTaxonomy) -> [String: [String]] {
+        var result: [String: [String]] = [
+            "canonical_type": taxonomy.types.map(\.id).sorted(),
+            "primary_family": taxonomy.colorFamilies.map(\.id).sorted(),
+            "primary_shade": Set(taxonomy.colorFamilies.flatMap { $0.shades.map(\.id) }).sorted()
+        ]
+        for attribute in taxonomy.attributeDefinitions where
+            visualAttributeIDs.contains(attribute.id) && attribute.kind == .choice && !attribute.values.isEmpty {
+            result["ontology_\(attribute.id)"] = attribute.values.sorted()
+        }
+        return result.filter { !$0.value.isEmpty }
+    }
+
+    static func evidence(_ fields: [String: String], taxonomy: CanonicalGarmentTaxonomy,
+                         category: GarmentCategory, legacyColor: GarmentColor) -> GarmentOntologyMetadata? {
+        // This is non-authoritative; multiple-article and unsupported records
+        // abstain. Never present an inapplicable or mismatched attribute.
+        guard fields["piece_count"] == "1", fields["category"] == category.rawValue else { return nil }
+        var result = GarmentOntologyMetadata()
+        if let label = fields["canonical_type"],
+           let type = taxonomy.resolveType(label: label, category: category) {
+            result.typeID = type.id
+            result.typeSource = .modelSuggested
+            for key in visualAttributeIDs.sorted() {
+                guard let value = fields["ontology_\(key)"] else { continue }
+                if let clean = taxonomy.validatedAttribute(id: key, evidence: .init(value: .choice(value), source: .modelSuggested),
+                                                          for: type.id) {
+                    result.attributes[key] = clean
+                }
+            }
+        }
+        if let family = fields["primary_family"],
+           taxonomy.legacyColor(for: family) != nil,
+           legacyColor == .other || taxonomy.legacyColor(for: family) == legacyColor {
+            let paint = OntologyColor(familyID: family, shadeID: fields["primary_shade"], source: .modelSuggested)
+            // A mismatched shade does not discard an otherwise valid family.
+            if let valid = taxonomy.validatedColor(paint) ?? taxonomy.validatedColor(
+                OntologyColor(familyID: family, source: .modelSuggested)
+            ) {
+                result.colors = OntologyColors(primary: valid)
+            }
+        }
+        return result.hasContent ? result : nil
     }
 }

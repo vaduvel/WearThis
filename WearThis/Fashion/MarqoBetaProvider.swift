@@ -12,6 +12,9 @@ struct MarqoBetaObservation: Codable, Sendable {
     let modelRevision: String
     let recognitionScores: [SemanticPrototypeScore]
     let semanticColorScores: [SemanticPrototypeScore]
+    /// Raw, uncalibrated top-k evidence in the opt-in Taxonomy 2.0 shadow lane.
+    /// These scores are not eligibility, a probability, or accepted values.
+    var taxonomyScores: [SemanticPrototypeScore]? = nil
 }
 
 actor MarqoBetaProvider {
@@ -25,6 +28,14 @@ actor MarqoBetaProvider {
         let group: String
         let label: String
         let vector: [Float]
+        let scope: String?
+
+        init(group: String, label: String, vector: [Float], scope: String? = nil) {
+            self.group = group
+            self.label = label
+            self.vector = vector
+            self.scope = scope
+        }
     }
 
     private struct Catalog: Decodable {
@@ -38,6 +49,14 @@ actor MarqoBetaProvider {
         let entries: [Entry]
     }
 
+    private struct TaxonomyCatalog: Decodable, Sendable {
+        let schema, modelVersion, preprocessing, sourceRevision: String
+        let recognitionReferenceSHA256, colorReferenceSHA256: String
+        let taxonomySHA256, colorOntologySHA256: String
+        let dimension: Int
+        let entries: [Entry]
+    }
+
     private struct Assets: Sendable {
         let model: URL
         let recognition: URL
@@ -45,11 +64,21 @@ actor MarqoBetaProvider {
     }
 
     private let assets: Assets?
+
+    static var taxonomyShadowEnabled: Bool {
+        #if DEBUG && WEARTHIS_PRIVATE_BETA
+        ProcessInfo.processInfo.arguments.contains("-wearthis-taxonomy-recognition-shadow")
+        #else
+        false
+        #endif
+    }
     #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
     private var model: MLModel?
     private var workspace: MarqoBetaNativePreprocessor.Workspace?
     private var recognition: [Entry] = []
     private var colors: [Entry] = []
+    private var taxonomy: [Entry] = []
+    private var attemptedTaxonomyCatalog = false
     private var modelVerified = false
     private var releaseTask: Task<Void, Never>?
     private var useGeneration: UInt64 = 0
@@ -119,9 +148,13 @@ actor MarqoBetaProvider {
             // drifts; normalize residual FLOAT16 error for cosine presentation.
             guard norm.isFinite, abs(norm - 1) < 0.02 else { return nil }
             let unit = values.map { $0 / norm }
+            let stableRecognition = Self.score(unit, recognition)
+            let stableColors = Self.score(unit, colors)
             return MarqoBetaObservation(modelRevision: Self.modelRevision,
-                                        recognitionScores: Self.score(unit, recognition),
-                                        semanticColorScores: Self.score(unit, colors))
+                                        recognitionScores: stableRecognition,
+                                        semanticColorScores: stableColors,
+                                        taxonomyScores: taxonomyEvidence(unit, recognition: stableRecognition,
+                                                                          colors: stableColors))
         }
         #else
         return nil
@@ -137,6 +170,8 @@ actor MarqoBetaProvider {
         model = nil
         recognition.removeAll()
         colors.removeAll()
+        taxonomy.removeAll()
+        attemptedTaxonomyCatalog = false
         #endif
     }
 
@@ -183,6 +218,70 @@ actor MarqoBetaProvider {
         colors = color.map { .init(group: "color", label: $0.label, vector: $0.vector) }
         return true
     }
+
+    private func taxonomyEvidence(_ unit: [Float], recognition: [SemanticPrototypeScore],
+                                  colors: [SemanticPrototypeScore]) -> [SemanticPrototypeScore]? {
+        guard Self.taxonomyShadowEnabled, !Task.isCancelled else { return nil }
+        if !attemptedTaxonomyCatalog {
+            attemptedTaxonomyCatalog = true
+            taxonomy = Self.loadTaxonomyCatalog() ?? []
+        }
+        guard !taxonomy.isEmpty else { return nil }
+        let category = recognition.filter { $0.group == "category" }.max { $0.score < $1.score }?.label
+        let color = colors.max { $0.score < $1.score }?.label
+        // Condition type and shade on the existing banks. Expanded color-family
+        // scores remain side-by-side evidence and never compete for the draft.
+        let compatible = taxonomy.filter {
+            switch $0.group {
+            case "taxonomy_type": category != nil && $0.scope == category
+            case "taxonomy_shade": color != nil && $0.scope == color
+            case "taxonomy_family": true
+            default: false
+            }
+        }
+        let grouped = Dictionary(grouping: Self.score(unit, compatible), by: \.group)
+        return ["taxonomy_type", "taxonomy_family", "taxonomy_shade"].flatMap { group in
+            (grouped[group] ?? []).sorted {
+                $0.score == $1.score ? $0.label < $1.label : $0.score > $1.score
+            }.prefix(3)
+        }
+    }
+
+    private static func loadTaxonomyCatalog() -> [Entry]? {
+        // This is an independently validated optional asset. Loss, corruption
+        // or a mismatch with the taxonomy documents does not disable Marqo.
+        let bundle = Bundle.main
+        guard let url = bundle.url(forResource: "MarqoTaxonomy-v2-shadow", withExtension: "json"),
+              let taxonomy = bundle.url(forResource: "GARMENT_TAXONOMY_V2", withExtension: "json")
+                ?? bundle.url(forResource: "GARMENT_TAXONOMY_V2", withExtension: "json", subdirectory: "TaxonomyAssets"),
+              let colors = bundle.url(forResource: "COLOR_ONTOLOGY_V2", withExtension: "json")
+                ?? bundle.url(forResource: "COLOR_ONTOLOGY_V2", withExtension: "json", subdirectory: "TaxonomyAssets"),
+              let info = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),
+              info.isRegularFile == true, info.isSymbolicLink == false,
+              let count = info.fileSize, (1...3_500_000).contains(count),
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe), data.count == count,
+              hex(SHA256.hash(data: data)) == taxonomyCatalogSHA256,
+              let taxData = try? Data(contentsOf: taxonomy, options: .mappedIfSafe),
+              let colorData = try? Data(contentsOf: colors, options: .mappedIfSafe),
+              let value = try? JSONDecoder().decode(TaxonomyCatalog.self, from: data),
+              value.schema == "wearthis-marqo-taxonomy-shadow-v2",
+              value.modelVersion == upstreamModel, value.preprocessing == preprocessing,
+              value.sourceRevision == "c56244cc94f92419e8369fa71efdaf403b124ce8",
+              value.recognitionReferenceSHA256 == "1471fbba213c3d6d073e749b5220de272cdad36b72578f348bc390da99766776",
+              value.colorReferenceSHA256 == "2e29e1eae2476c59a6607e4359e96dad6305bb35f589ffe0c0bac3b791a4a610",
+              value.taxonomySHA256 == hex(SHA256.hash(data: taxData)),
+              value.colorOntologySHA256 == hex(SHA256.hash(data: colorData)),
+              value.dimension == dimension, (1...512).contains(value.entries.count),
+              Set(value.entries.map { "\($0.group)/\($0.label)" }).count == value.entries.count,
+              value.entries.allSatisfy({ entry in
+                  ["taxonomy_type", "taxonomy_shade", "taxonomy_family"].contains(entry.group)
+                    && entry.vector.count == dimension && entry.vector.allSatisfy(\.isFinite)
+                    && abs(vDSP.dot(entry.vector, entry.vector) - 1) < 0.01
+              }) else { return nil }
+        return value.entries
+    }
+
+    private static let taxonomyCatalogSHA256 = "934a6cfd5aae8c048462bd2dc58ebea7e8855cf3d4291d165daab85199063cd8"
 
     private static func catalog(_ url: URL, count: Int, digest: String) -> Catalog? {
         guard let details = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),

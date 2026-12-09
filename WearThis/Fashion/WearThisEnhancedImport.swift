@@ -9,6 +9,9 @@ struct WearThisEnhancedImport: Sendable {
     var quotaExhausted: @Sendable () async -> Void = {}
 
     static func configured() -> Self? {
+        #if DEBUG && WEARTHIS_PRIVATE_BETA
+        if ProcessInfo.processInfo.arguments.contains("-wearthis-taxonomy-qa-native-marqo") { return nil }
+        #endif
         guard let authorization = WearThisEnhancedSettings.snapshot() else { return nil }
         return .init(recognizer: WearThisGeminiTransport(apiKey: authorization.apiKey),
                      authorizationIsCurrent: { WearThisEnhancedSettings.isCurrent(authorization) },
@@ -103,6 +106,9 @@ struct WearThisEnhancedProposal: Sendable {
     let baseCategory: GarmentCategory
     var resolvedCategory = false
     var multiple = false
+    /// Optional canonical evidence for explicit review only. Never persisted
+    /// as garment attributes or included in Decision 1's accepted values.
+    var taxonomyEvidence: GarmentOntologyMetadata?
 
     private static let materialDescriptions: Set<String> = [
         "denim", "knit", "lace", "sheer_woven", "woven", "satin_like", "leather_like",
@@ -149,7 +155,8 @@ struct WearThisEnhancedProposal: Sendable {
     }
 
     static func fuse(_ flash: [String: String], decisions: [String: WearThisCloudDecision],
-                     local draft: GarmentAttributeDraft) -> Self {
+                     local draft: GarmentAttributeDraft,
+                     taxonomy: CanonicalGarmentTaxonomy? = MarqoBetaProvider.taxonomyShadowEnabled ? .shared : nil) -> Self {
         let garment = draft.garment
         var output = Self(baseCategory: garment.category)
         let allowed = questions(flash, local: draft)
@@ -190,6 +197,12 @@ struct WearThisEnhancedProposal: Sendable {
         if let v = flash["pattern"], FashionPattern(rawValue: v) != nil { output.values[.pattern] = v }
         if let v = flash["silhouette"], FashionSilhouette(rawValue: v) != nil { output.values[.silhouette] = v }
         if let v = flash["length"], FashionLength(rawValue: v) != nil { output.values[.length] = v }
+        if let taxonomy {
+            let stableColor = output.values[.color].flatMap(GarmentColor.init(rawValue:)) ?? garment.color
+            output.taxonomyEvidence = WearThisTaxonomyCloudVocabulary.evidence(
+                flash, taxonomy: taxonomy, category: selectedCategory, legacyColor: stableColor
+            )
+        }
         if let v = flash["material"], materialDescriptions.contains(v) {
             // Keep apparent appearance separate from a claim of fibre composition.
             output.values[.material] = v.replacingOccurrences(of: "_", with: "-")
