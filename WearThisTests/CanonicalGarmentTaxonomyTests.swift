@@ -7,7 +7,8 @@ struct CanonicalGarmentTaxonomyTests {
         let taxonomy = try #require(CanonicalGarmentTaxonomy.shared)
         let member = UUID()
         var item = Garment(category: .dress)
-        #expect(item.setCanonicalFamily("sets", registry: taxonomy))
+        let changedCanonical1 = item.setCanonicalFamily("sets", registry: taxonomy)
+        #expect(changedCanonical1)
         let parent = item.id
         item.ontology?.setMemberIDs = [member, member, parent]
         #expect(item.resolvedOntology?.familyID == "sets")
@@ -97,10 +98,12 @@ struct CanonicalGarmentTaxonomyTests {
         let catalog = try registry()
         var g = Garment(name: "Haină", category: .accessory, color: .navy)
         let id = g.id
-        #expect(g.setCanonicalFamily("bags", registry: catalog))
+        let changedCanonical2 = g.setCanonicalFamily("bags", registry: catalog)
+        #expect(changedCanonical2)
         #expect(g.category == .accessory && catalog.resolved(g)?.familyID == "bags")
         #expect(catalog.resolved(g)?.familySource == .userConfirmed && catalog.resolved(g)?.typeID == nil)
-        #expect(g.setCanonicalFamily("accessories", registry: catalog))
+        let changedCanonical3 = g.setCanonicalFamily("accessories", registry: catalog)
+        #expect(changedCanonical3)
         #expect(g.category == .accessory && catalog.resolved(g)?.familyID == "accessories")
         #expect(g.id == id && g.color == .navy)
         #expect(try JSONDecoder().decode(Garment.self, from: JSONEncoder().encode(g)) == g)
@@ -124,7 +127,8 @@ struct CanonicalGarmentTaxonomyTests {
         g.category = .trousers
         #expect(catalog.resolved(g) == nil)
         #expect(g.ontology == evidence)
-        #expect(!g.setCanonicalFamily("unregistered", registry: catalog))
+        let changedCanonical4 = g.setCanonicalFamily("unregistered", registry: catalog)
+        #expect(!changedCanonical4)
         #expect(g.ontology == evidence)
     }
 
@@ -132,7 +136,8 @@ struct CanonicalGarmentTaxonomyTests {
         let catalog = try registry()
         for family in catalog.families {
             var g = Garment(name: "Piesă", category: .top)
-            #expect(g.setCanonicalFamily(family.id, registry: catalog))
+            let changedCanonical5 = g.setCanonicalFamily(family.id, registry: catalog)
+            #expect(changedCanonical5)
             #expect(catalog.family(family.id, supports: g.category))
             #expect(catalog.resolved(g)?.familyID == family.id)
             #expect(catalog.resolved(g)?.typeID == nil)
@@ -142,7 +147,8 @@ struct CanonicalGarmentTaxonomyTests {
         }
         #expect(!catalog.family("specialty", supports: .outerwear))
         var thermal = Garment(name: "Termici")
-        #expect(thermal.setCanonicalType("thermal_bottoms", registry: catalog))
+        let changedCanonical6 = thermal.setCanonicalType("thermal_bottoms", registry: catalog)
+        #expect(changedCanonical6)
         #expect(thermal.category == .trousers && catalog.resolved(thermal)?.familyID == "specialty")
         #expect(catalog.resolved(thermal)?.typeID == "thermal_bottoms")
     }

@@ -38,7 +38,8 @@ struct OntologySmartImportUXTests {
         #expect(GarmentImportEntry(draft: draft).requiredBetaReviewFields.contains(.category))
 
         var item = draft.garment
-        #expect(item.setCanonicalFamily("bags", registry: taxonomy))
+        let changedCanonical1 = item.setCanonicalFamily("bags", registry: taxonomy)
+        #expect(changedCanonical1)
         draft.editDuringBatchReview(item, field: .category)
         let entry = GarmentImportEntry(draft: draft)
         #expect(!entry.requiredBetaReviewFields.contains(.category))
