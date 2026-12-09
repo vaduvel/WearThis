@@ -78,6 +78,43 @@ struct SmartGarmentLabelTests {
         #expect(decoded.labelEvidence == nil)
     }
 
+    @MainActor @Test func confirmedLabelSurvivesStoreReopenAndUnrelatedSave() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var draft = GarmentLabelParser.parse(lines: ["Brand: Example", "Size: M", "Ref: ABC",
+            "95% cotton", "5% elastane", "Hand wash"])
+        draft.productURL = "https://shop.example/item"
+        draft.identifiers = [.init(kind: .ean13, value: "4006381333931")]
+        var garment = Garment(name: "Probe", category: .shirts, color: .white)
+        garment.labelEvidence = try #require(draft.confirmed())
+        let encoded = try JSONEncoder().encode(garment)
+        let roundTrip = try JSONDecoder().decode(Garment.self, from: encoded)
+        #expect(roundTrip == garment)
+        #expect(roundTrip.matchesSearch(["example", "bumbac", "ABC"]))
+        let store = WardrobeStore(directory: directory)
+        try store.save(garment, photo: nil)
+        let reopened = WardrobeStore(directory: directory)
+        var saved = try #require(reopened.garments.first)
+        #expect(saved.labelEvidence == garment.labelEvidence)
+        saved.name = "Renamed"
+        try reopened.save(saved, photo: nil)
+        let again = WardrobeStore(directory: directory)
+        #expect(again.garments.first?.labelEvidence == garment.labelEvidence)
+        #expect(again.garments.first?.name == "Renamed")
+    }
+
+    @Test func malformedReviewedEvidenceCannotSilentlyDecodeAsMissing() throws {
+        let garment = Garment(name: "Probe", category: .shirts, color: .white)
+        let data = try JSONEncoder().encode(garment)
+        let original = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for key in ["labelEvidence", "ontology", "attributeProvenance"] {
+            var damaged = original
+            damaged[key] = "invalid"
+            let bytes = try JSONSerialization.data(withJSONObject: damaged)
+            #expect(throws: (any Error).self) { try JSONDecoder().decode(Garment.self, from: bytes) }
+        }
+    }
+
     @Test func nativeScanReadsGeneratedQRWithoutOpeningIt() async throws {
         let filter = try #require(CIFilter(name: "CIQRCodeGenerator"))
         filter.setValue(Data("REF-WEAR-842".utf8), forKey: "inputMessage")
