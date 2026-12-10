@@ -287,8 +287,8 @@ struct TodayView: View {
         let recommender = store.recommender
         let conditions = context
         let shown = Set(comparisonAlternatives.map { $0.outfit.pieces })
-        let request = RecommendationRequest(context: conditions, requiredIDs: original.keptIDs, previous: original.outfit,
-                                            avoiding: store.recent, shown: shown, limit: 3, mode: .styleItem)
+        let request = RecommendationRequest(context: conditions, requiredIDs: original.keptIDs,
+                                            avoiding: store.recent, shown: shown, limit: 3, mode: .styleItem, wearStyleReference: original.outfit)
         guidedTask = Task {
             let proposals = await recommender.guidedAlternatives(for: original, request: request)
             guard !Task.isCancelled else { return }
@@ -618,10 +618,10 @@ struct TodayView: View {
         message = nil
         let recommender = store.recommender
         let hidden = action.previewOnly ? selection.map { Set([$0.outfit.pieces]) } ?? [] : []
-        let request = RecommendationRequest(context: context, requiredIDs: action.kept, previous: selection?.outfit, avoiding: store.recent, shown: hidden,
+        let request = RecommendationRequest(context: context, requiredIDs: action.kept, avoiding: store.recent, shown: hidden,
                                             preferredIDs: action.preferred, limit: action.previewOnly ? 4 : 5,
                                             mode: action.kept.isEmpty ? .daily : .styleItem,
-                                            intentionalLayering: action.intentionalLayering)
+                                            intentionalLayering: action.intentionalLayering, wearStyleReference: selection?.outfit)
         pendingRequest = Task {
             let result = await recommender.recommend(request)
             guard !Task.isCancelled else { return }

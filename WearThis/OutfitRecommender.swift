@@ -96,17 +96,19 @@ struct OutfitRecommender: OutfitRecommending {
             let context = context ?? RecommendationContext(day: .today, occasion: selection.outfit.occasion,
                                                            conditions: .init(allSeasons: true))
             return result(for: .init(context: context, requiredIDs: kept, avoiding: recent,
-                                     preferredIDs: preferred, limit: 1, mode: .styleItem, intentionalLayering: true))
+                                     preferredIDs: preferred, limit: 1, mode: .styleItem, intentionalLayering: true,
+                                     wearStyleReference: selection.outfit))
                 .candidates.first.map {
                     var repaired = $0.outfit
                     repaired.retainWearStyles(from: selection.outfit)
                     return OutfitSelection(outfit: repaired, keptIDs: kept)
                 }
         }
-        return suggestions(
-            for: selection.outfit.occasion, context: context, keeping: kept, avoiding: recent, preferring: preferred, limit: 1
-        ).first.map {
-            var repaired = $0
+        let base = context ?? RecommendationContext(day: .today, occasion: selection.outfit.occasion,
+                                                     conditions: .init(allSeasons: true))
+        return result(for: .init(context: base, requiredIDs: kept, avoiding: recent, preferredIDs: preferred,
+                                 limit: 1, wearStyleReference: selection.outfit)).candidates.first.map {
+            var repaired = $0.outfit
             repaired.retainWearStyles(from: selection.outfit)
             return OutfitSelection(outfit: repaired, keptIDs: kept)
         }

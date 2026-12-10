@@ -79,6 +79,9 @@ struct RecommendationRequest: Sendable {
     var operationLimit = FashionRules.operationsLimit
     var refinement: OutfitRefinement?
     var intentionalLayering = false
+    // Unlike previous, this reference neither excludes an outfit nor requests novelty.
+    var wearStyleReference: Outfit? = nil
+    var retainedWearStyleSource: Outfit? { wearStyleReference ?? previous }
 }
 
 enum RecommendationIssue: Equatable, Sendable {
@@ -306,7 +309,7 @@ struct FashionSearch {
             let ordered = FashionTemplate.sorted(garments)
             let quality = FashionScoring.quality(ordered, context: context)
             var outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: ordered.map(\.id))
-            if let previous = request.previous { outfit.retainWearStyles(from: previous) }
+            if let previous = request.retainedWearStyleSource { outfit.retainWearStyles(from: previous) }
             let preference = weight > 0 ? taste.estimate(TasteFeatures(pieces: ordered, wearStyles: outfit.activeWearStyles), in: context) : nil
             let personal = preference?.probability ?? 0.5
             let repeatPenalty = FashionFeatures.pfieEnabled ? taste.repeatPenalty(for: outfit, in: context) : 0
@@ -505,7 +508,7 @@ struct FashionSearch {
                     let core = Set(arranged.filter(\.role.isCore).map(\.id))
                     var outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: arranged.map(\.id),
                                         layering: placements)
-                    if let previous = request.previous { outfit.retainWearStyles(from: previous) }
+                    if let previous = request.retainedWearStyleSource { outfit.retainWearStyles(from: previous) }
                     let weight = taste.personalWeight(in: context)
                     let personal = weight > 0 ? taste.preference(TasteFeatures(pieces: arranged, wearStyles: outfit.activeWearStyles), in: context) : 0.5
                     let score = (1 - weight) * quality.score + weight * personal

@@ -8,6 +8,27 @@ final class HolisticStylistTests: XCTestCase {
         Garment(category: category, color: color, fashionAttributes: .init(subtype: type))
     }
 
+    func testWearStyleReferenceDoesNotExcludeOnlyFeasibleOutfit() throws {
+        let blouse = item(.blouse, .shirts, .white)
+        let pants = item(.tailoredTrousers, .trousers, .gray)
+        let shoes = item(.loafers, .shoes, .black)
+        let wardrobe = [blouse, pants, shoes]
+        var prior = Outfit(occasion: .office, garmentIDs: wardrobe.map(\.id))
+        prior.setWearStyle(.init(tuck: .halfTucked), for: blouse.id)
+        let request = RecommendationRequest(context: context, requiredIDs: prior.pieces,
+                                            wearStyleReference: prior)
+        for arm in StylistArm.allCases {
+            let engine = OutfitRecommender(wardrobe: wardrobe, stylistArm: arm)
+            let result = try XCTUnwrap(engine.result(for: request).candidates.first)
+            XCTAssertEqual(result.outfit.activeWearStyles, prior.activeWearStyles)
+            XCTAssertEqual(result.outfit.pieces, prior.pieces)
+            XCTAssertEqual(engine.repair(.init(outfit: prior, keptIDs: prior.pieces), context: context)?.outfit.activeWearStyles, prior.activeWearStyles)
+        }
+        var empty = request
+        empty.wearStyleReference = nil
+        XCTAssertNotEqual(empty.fingerprint(revision: 0), request.fingerprint(revision: 0))
+    }
+
     func testWinterKnitConflictAndLockException() throws {
         let sweater = item(.sweater, .sweaters, .beige), knit = item(.cardigan, .outerwear, .pink)
         let bottoms = item(.wideLegTrousers, .trousers, .gray), shoe = item(.sneakers, .shoes, .pink)

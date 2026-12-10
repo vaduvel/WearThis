@@ -278,7 +278,7 @@ struct HolisticStylist {
             let gain = request.refinement?.improvement(from: oldItems, to: ordered)
             guard request.refinement == nil || (gain != nil && quality.score >= request.minimumQuality) else { return nil }
             var outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: ordered.map(\.id))
-            if let previous = request.previous { outfit.retainWearStyles(from: previous) }
+            if let previous = request.retainedWearStyleSource { outfit.retainWearStyles(from: previous) }
             let assessment = arm == .recipes ? nil : StylistAssessment(ordered, quality: quality, intent: intent,
                 request: request, pack: pack, critique: arm == .full)
             let estimate = weight > 0 ? taste.estimate(TasteFeatures(pieces: ordered, wearStyles: outfit.activeWearStyles), in: context) : nil
