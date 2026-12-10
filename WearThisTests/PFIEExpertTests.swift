@@ -441,3 +441,25 @@ extension PFIEExpertTests {
         #expect(try JSONDecoder().decode(Outfit.self, from: JSONEncoder().encode(accepted)) == accepted)
     }
 }
+
+extension PFIEExpertTests {
+    @Test func recallOnSmallWardrobeCanBeComparedWithFullEnumeration() throws {
+        let categories: [(GarmentCategory, FashionSubtype)] = [(.shirts, .dressShirt), (.trousers, .tailoredTrousers), (.shoes, .loafers)]
+        let palette: [GarmentColor] = [.white, .black, .navy, .beige, .brown]
+        let wardrobe = categories.flatMap { category, subtype in
+            palette.map { color in
+                Garment(name: color.title, category: category, color: color,
+                        fashionAttributes: .init(subtype: subtype, formality: .smartCasual))
+            }
+        }
+        let engine = OutfitRecommender(wardrobe: wardrobe, expertMode: .off)
+        let full = engine.result(for: .init(context: Self.context, limit: 5))
+        let bounded = engine.result(for: .init(context: Self.context, limit: 5, operationLimit: 80))
+        #expect(!full.approximate && full.operations == 125)
+        #expect(bounded.approximate && bounded.operations <= 80)
+        let actual = Set(bounded.candidates.map(\.id))
+        let reference = Set(full.candidates.map(\.id))
+        #expect(actual.count == 5 && reference.count == 5)
+        print("CAPACITY_RECALL all=\(full.operations) bounded=\(bounded.operations) top5=\(actual.intersection(reference).count)/\(reference.count)")
+    }
+}
