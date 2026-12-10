@@ -378,6 +378,7 @@ struct HolisticStylist {
             }
         }
         if Task.isCancelled { return .init(issue: .cancelled) }
+        result.neuralCandidates = [] // Never reuse a pool from a different scoring/constraint pass.
         var ordered = rows.values.sorted(by: better)
         if let first = ordered.first {
             ordered = ordered.filter { $0.retained == first.retained && $0.qualityPass == first.qualityPass &&
@@ -388,6 +389,9 @@ struct HolisticStylist {
             let firstIDs = Set(distinct.map { $0.candidate.outfit.pieces })
             ordered = distinct + ordered.filter { !firstIDs.contains($0.candidate.outfit.pieces) }
             result.candidates = ordered.prefix(max(1, min(50, request.limit))).map(\.candidate)
+            result.neuralCandidates = NeuralCandidatePool.expanded(baseline: result.candidates,
+                ranked: ordered.map(\.candidate), limit: request.neuralCandidateLimit,
+                id: { $0.id }, core: { $0.coreIDs })
             result.issue = nil
             trace.topFindings = first.assessment?.findings.sorted() ?? []
             trace.topConfidence = first.assessment?.confidence
