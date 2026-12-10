@@ -42,7 +42,15 @@ struct OutfitRecommender: OutfitRecommending {
         let neural = false
         #endif
         if !neural, expertPack == nil, let result = await cache?.value(for: fingerprint), !Task.isCancelled { return result }
-        let worker = Task.detached(priority: .userInitiated) { self.result(for: request) }
+        var preparedRequest = request
+        #if DEBUG && WEARTHIS_PRIVATE_BETA
+        if NeuralAppRuntime.expandedRankingEnabled, request.refinement == nil, !request.intentionalLayering,
+           [.daily, .styleItem].contains(request.mode), (1...NeuralCandidatePool.maximum).contains(request.limit) {
+            preparedRequest.neuralCandidateLimit = NeuralCandidatePool.maximum
+        }
+        #endif
+        let searchRequest = preparedRequest
+        let worker = Task.detached(priority: .userInitiated) { self.result(for: searchRequest) }
         var result = await withTaskCancellationHandler {
             await worker.value
         } onCancel: {

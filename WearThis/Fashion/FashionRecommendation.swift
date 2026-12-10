@@ -79,6 +79,8 @@ struct RecommendationRequest: Sendable {
     var operationLimit = FashionRules.operationsLimit
     var refinement: OutfitRefinement?
     var intentionalLayering = false
+    // Internal experimental reranking pool; never changes the requested display count.
+    var neuralCandidateLimit = 0
     // Unlike previous, this reference neither excludes an outfit nor requests novelty.
     var wearStyleReference: Outfit? = nil
     var retainedWearStyleSource: Outfit? { wearStyleReference ?? previous }
@@ -140,6 +142,33 @@ struct RecommendationResult: Equatable, Sendable {
     var stylistTrace: StylistTrace?
     var expertShadow: PFIEExpertShadow?
     var neuralTrace: String? = nil
+    // Transient, already eligible candidates; empty in ordinary recommendation paths.
+    var neuralCandidates: [OutfitCandidate] = []
+}
+
+/// Preserve the displayed baseline and alternate between new cores and styling
+/// variants. Do not generate new outfits or relax eligibility in this stage.
+enum NeuralCandidatePool {
+    static let maximum = 12
+
+    static func expanded<T>(baseline: [T], ranked: [T], limit: Int,
+                            id: (T) -> String, core: (T) -> Set<UUID>) -> [T] {
+        let cap = min(maximum, max(0, limit))
+        guard cap > 0, !baseline.isEmpty, baseline.count <= cap else { return [] }
+        var result = baseline
+        var seen = Set(baseline.map(id))
+        var represented = Set(baseline.map(core))
+        var remaining = ranked.filter { seen.insert(id($0)).inserted }
+        var preferVariant = true
+        while result.count < cap && !remaining.isEmpty {
+            let index = remaining.firstIndex { represented.contains(core($0)) == preferVariant } ?? 0
+            let candidate = remaining.remove(at: index)
+            result.append(candidate)
+            represented.insert(core(candidate))
+            preferVariant.toggle()
+        }
+        return result
+    }
 }
 
 protocol OutfitRecommending: Sendable {
@@ -431,15 +460,66 @@ struct FashionSearch {
         let preferredChange = eligibleForChangeRanking.min(by: ranksBefore)?.changed ?? best.changed
         let feasible = eligibleForChangeRanking.filter { request.refinement != nil || $0.changed == preferredChange }
         let qualifying = feasible.filter { $0.quality.score >= request.minimumQuality }
-        let selected = diverse((qualifying.isEmpty ? feasible : qualifying).sorted(by: ranksBefore), limit: resultLimit)
-        return .init(candidates: selected.map { row in
+        let ranked = (qualifying.isEmpty ? feasible : qualifying).sorted(by: ranksBefore)
+        let selected = diverse(ranked, limit: resultLimit)
+        func candidate(_ row: RankedFashionOutfit) -> OutfitCandidate {
             var reasons = FashionScoring.reasons(row.pieces, quality: row.quality, context: context)
             if !request.requiredIDs.isEmpty { reasons.insert(.retainedSelection, at: 0) }
             if row.preference?.previousChoices == true { reasons.insert(.personalPreference, at: 0) }
             if row.preference?.conditionsFeedback == true { reasons.insert(.personalConditions, at: 0) }
             if qualifying.isEmpty { reasons.append(.limitedMatch) }
             return OutfitCandidate(outfit: row.outfit, coreIDs: row.coreIDs, quality: row.quality, score: row.score, reasons: reasons)
-        }, approximate: budget.approximate, operations: budget.spent)
+        }
+        // Normal search reserves work for recovery but normally spends it only
+        // when no result exists. In the neural experiment, use the remaining
+        // existing budget to sample beyond the preliminary top-20 pools.
+        // Never replace the original selected baseline or raise the work cap.
+        var exploration: [RankedFashionOutfit] = []
+        if request.neuralCandidateLimit > selected.count, request.refinement == nil,
+           budget.approximate, !selected.isEmpty, !Task.isCancelled {
+            let distantGroups = templatesWithOptions.filter { groups in
+                groups.contains { $0.count > FashionRules.poolLimit }
+            }
+            let distantOptions = [FashionRole.midLayer, .outerwear, .accessory]
+                .filter(optionalRoles.contains).flatMap { role in
+                    pools[role, default: []].dropFirst(FashionRules.poolLimit)
+                }
+            let probeCount = min(recoveryReserve, max(0, limit - budget.spent))
+            func accept(_ row: RankedFashionOutfit?) {
+                guard let row, canShow(row, excluding: excluded),
+                      row.retained == best.retained, row.changed == preferredChange,
+                      qualifying.isEmpty || row.quality.score >= request.minimumQuality else { return }
+                // Do not mix below-floor and qualifying sets in an all-limited
+                // baseline: the protected quality band must not change.
+                if qualifying.isEmpty && row.quality.score >= request.minimumQuality { return }
+                exploration.append(row)
+            }
+            for index in 0..<probeCount {
+                if Task.isCancelled || budget.spent >= limit { break }
+                if !distantGroups.isEmpty && (distantOptions.isEmpty || index.isMultiple(of: 2)) {
+                    let step = distantOptions.isEmpty ? index : index / 2
+                    let groups = distantGroups[step % distantGroups.count]
+                    accept(rate(recoveryBase(groups, at: step / distantGroups.count) + lockedOptions, until: limit))
+                } else if !distantOptions.isEmpty {
+                    let step = distantGroups.isEmpty ? index : index / 2
+                    let parent = selected[step % selected.count]
+                    let item = distantOptions[(step / selected.count) % distantOptions.count]
+                    let items = parent.pieces + [item]
+                    if !parent.outfit.pieces.contains(item.id), FashionTemplate.canKeep(items) {
+                        accept(rate(items, until: limit))
+                    }
+                }
+            }
+        }
+        if Task.isCancelled { return .init(issue: .cancelled, approximate: budget.approximate, operations: budget.spent) }
+        let expanded: [RankedFashionOutfit]
+        if request.neuralCandidateLimit > 0 {
+            let experimentalRanked = exploration.isEmpty ? ranked : (ranked + exploration).sorted(by: ranksBefore)
+            expanded = NeuralCandidatePool.expanded(baseline: selected, ranked: experimentalRanked,
+                limit: request.neuralCandidateLimit, id: { $0.outfit.fashionSignature }, core: { $0.coreIDs })
+        } else { expanded = [] }
+        return .init(candidates: selected.map(candidate), approximate: budget.approximate,
+                     operations: budget.spent, neuralCandidates: expanded.map(candidate))
     }
 
     private func intentionalLayering(context: RecommendationContext) -> RecommendationResult {

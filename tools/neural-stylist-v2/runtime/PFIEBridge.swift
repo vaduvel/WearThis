@@ -20,6 +20,59 @@ enum NeuralPFIEInput {
         [1: "low", 2: "medium", 3: "high"][value]
     }
 
+    // Only exact, representable legacy values. Never infer composition from
+    // appearance or translate free-form material descriptions into fake facts.
+    private static func normalized(_ value: String?) -> String {
+        (value ?? "").folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "ro"))
+            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private static func legacyFit(_ value: String?) -> String? {
+        switch normalized(value) {
+        case "fitted", "cambrat", "cambrata": return "fitted"
+        case "slim", "slim fit": return "slim"
+        case "regular", "regular fit": return "regular"
+        case "straight", "drept", "dreapta": return "straight"
+        case "relaxed", "relaxed fit", "lejer", "lejera": return "relaxed"
+        case "oversize", "oversized": return "oversized"
+        default: return nil
+        }
+    }
+
+    private static func legacyFabric(_ value: String?) -> String? {
+        switch normalized(value) {
+        case "denim": return "denim"
+        case "tweed": return "tweed"
+        case "corduroy", "raiat": return "corduroy"
+        case "velvet", "catifea": return "velvet"
+        case "satin": return "satin"
+        case "chiffon": return "chiffon"
+        case "lace", "dantela": return "lace"
+        case "fleece": return "fleece"
+        case "knit", "tricot": return "knit"
+        case "crochet", "crosetat": return "crochet"
+        default: return nil
+        }
+    }
+
+    private static func legacySurface(_ value: FashionTexture?) -> String? {
+        switch value {
+        case .smooth?: return "smooth"
+        case .textured?: return "textured"
+        case .sheen?: return "glossy"
+        default: return nil
+        }
+    }
+
+    private static func mergeExact(_ key: String, _ value: String?, into attrs: inout NeuralStylistFeatureEncoder.Object) {
+        guard let value else { return }
+        if let canonical = attrs[key] as? String, canonical != value {
+            attrs.removeValue(forKey: key)
+        } else {
+            attrs[key] = value
+        }
+    }
+
     private static func role(_ piece: FashionPiece) -> String? {
         switch piece.role {
         case .top: return "top"
@@ -80,6 +133,17 @@ enum NeuralPFIEInput {
         if attrs["pattern"] == nil && known(item, .pattern) { attrs["pattern"] = item.fashionAttributes?.pattern?.rawValue }
         if attrs["silhouette"] == nil && known(item, .silhouette) { attrs["silhouette"] = item.fashionAttributes?.silhouette?.rawValue }
         if attrs["length"] == nil && known(item, .length) { attrs["length"] = item.fashionAttributes?.length?.rawValue }
+        // These explicit legacy fields used to stop at the old PFIE engine.
+        // Forward them through the unchanged v2.0.2 contract; conflicts stay unknown.
+        if known(item, .fit) {
+            mergeExact("fit", legacyFit(item.fashionAttributes?.fit), into: &attrs)
+        }
+        if known(item, .material) {
+            mergeExact("fabric", legacyFabric(item.fashionAttributes?.material), into: &attrs)
+        }
+        if known(item, .texture) {
+            mergeExact("surface_texture", legacySurface(item.fashionAttributes?.texture), into: &attrs)
+        }
         // Conflicting mapped fields must remain unknown. Preserve canonical-only shapes
         // (e.g. flowing/midi) that have no equivalent in the old enum.
         if let old = item.fashionAttributes?.silhouette, let value = intelligence.choice("silhouette"),
@@ -218,6 +282,9 @@ actor NeuralAppRuntime {
     static let shared = NeuralAppRuntime()
     static let enabled = Bundle.main.bundleIdentifier == "ro.wearthis.ios.beta"
         && ProcessInfo.processInfo.arguments.contains("-wearthis-neural-rank")
+    // Existing neural opt-in remains required. Keep the old ranking as an A/B control.
+    static let expandedRankingEnabled = enabled
+        && !ProcessInfo.processInfo.arguments.contains("-wearthis-neural-legacy-ranking")
 
     private struct Receipt: Decodable {
         let version: Int
@@ -286,11 +353,11 @@ actor NeuralAppRuntime {
         } catch { return false }
     }
 
-    private struct Band: Equatable {
+    private struct Band: Hashable {
         let retained: Int
         let limited: Bool
         let qualityPass: Bool
-        let score: Int
+        let score: Int? // Legacy experiment only: never a hard eligibility constraint.
         let weather: Int?
     }
 
@@ -298,10 +365,16 @@ actor NeuralAppRuntime {
               profiles: [UUID: FashionImageProfile], provider: MarqoBetaProvider?,
               photoURLs: [UUID: URL]) async -> RecommendationResult {
         var result = baseline
+        result.neuralCandidates = []
         guard Self.enabled else { return result }
-        guard !Task.isCancelled, baseline.issue == nil, baseline.candidates.count >= 2,
-              baseline.candidates.count <= 12, request.refinement == nil,
-              !request.intentionalLayering, baseline.candidates.allSatisfy({ $0.outfit.layering == nil }),
+        var working = result
+        if Self.expandedRankingEnabled, !baseline.neuralCandidates.isEmpty {
+            working.candidates = baseline.neuralCandidates
+        }
+        guard !Task.isCancelled, baseline.issue == nil, !baseline.candidates.isEmpty,
+              working.candidates.count >= 2, working.candidates.count <= NeuralCandidatePool.maximum,
+              request.refinement == nil, !request.intentionalLayering,
+              working.candidates.allSatisfy({ $0.outfit.layering == nil }),
               [.daily, .styleItem].contains(request.mode) else {
             result.neuralTrace = "unsupported_or_insufficient_pool"
             return result
@@ -315,25 +388,43 @@ actor NeuralAppRuntime {
         var visuals: [UUID: NeuralPFIEInput.Visual] = [:]
         if r.requires_complete_visual {
             guard let provider else { result.neuralTrace = "missing_visual"; return result }
-            let required = Set(baseline.candidates.flatMap { $0.outfit.garmentIDs })
+            let required = Set(working.candidates.flatMap { $0.outfit.garmentIDs })
+            let originalRequired = Set(baseline.candidates.flatMap { $0.outfit.garmentIDs })
+            var missing = Set<UUID>()
             for id in required.sorted(by: { $0.uuidString < $1.uuidString }) {
                 guard !Task.isCancelled, ProcessInfo.processInfo.thermalState != .serious,
-                      ProcessInfo.processInfo.thermalState != .critical,
-                      let matching = items[id], matching.count == 1,
-                      let photo = matching[0].photoID, let url = photoURLs[id],
-                      let vector = await provider.cachedEmbedding(at: url) else {
+                      ProcessInfo.processInfo.thermalState != .critical else {
                     result.neuralTrace = "missing_visual"
                     return result
                 }
+                guard let matching = items[id], matching.count == 1,
+                      let photo = matching[0].photoID, let url = photoURLs[id],
+                      let vector = await provider.cachedEmbedding(at: url) else {
+                    // Optional exploration must not disable otherwise valid
+                    // original candidates. Never score a partially visual outfit.
+                    if originalRequired.contains(id) {
+                        result.neuralTrace = "missing_visual"
+                        return result
+                    }
+                    missing.insert(id)
+                    continue
+                }
                 visuals[id] = .init(photoRevision: photo, values: vector)
             }
+            working.candidates.removeAll { !$0.outfit.pieces.isDisjoint(with: missing) }
+            guard working.candidates.count >= 2 else {
+                result.neuralTrace = "insufficient_visual_pool"
+                return result
+            }
         }
-        // Preserve the existing order across unlike priority bands. Bands
-        // are contiguous: a candidate may never jump over a protected one.
+        // Preserve the occupied positions of retention, quality and weather
+        // bands. The expanded experiment removes the heuristic score barrier;
+        // the legacy control still requires contiguous 5% score bands.
         var bands: [String: Int] = [:]
+        var bandIDs: [Band: Int] = [:]
         var prior: Band?
         var index = -1
-        for candidate in baseline.candidates {
+        for candidate in working.candidates {
             guard candidate.score.isFinite, candidate.quality.score.isFinite,
                   candidate.quality.weather?.isFinite ?? true, bands[candidate.id] == nil else {
                 result.neuralTrace = "invalid_candidate"
@@ -341,16 +432,22 @@ actor NeuralAppRuntime {
             }
             let b = Band(retained: candidate.outfit.pieces.intersection(request.preferredIDs).count,
                          limited: candidate.limited, qualityPass: candidate.quality.score >= request.minimumQuality,
-                         score: Int((FashionRules.clamp(candidate.score) * 20).rounded(.down)),
+                         score: Self.expandedRankingEnabled ? nil : Int((FashionRules.clamp(candidate.score) * 20).rounded(.down)),
                          weather: candidate.quality.weather.map { Int((FashionRules.clamp($0) * 20).rounded(.down)) })
-            if prior != b { index += 1; prior = b }
-            bands[candidate.id] = index
+            if Self.expandedRankingEnabled {
+                let bandID = bandIDs[b] ?? bandIDs.count
+                bandIDs[b] = bandID
+                bands[candidate.id] = bandID
+            } else {
+                if prior != b { index += 1; prior = b }
+                bands[candidate.id] = index
+            }
         }
-        guard Set(bands.values).count < baseline.candidates.count, let checkpoint else {
+        guard Set(bands.values).count < working.candidates.count, let checkpoint else {
             result.neuralTrace = "protected_order"
             return result
         }
-        let decision = PFIEBridge.rank(baseline, request: request, wardrobe: wardrobe, profiles: profiles,
+        let decision = PFIEBridge.rank(working, request: request, wardrobe: wardrobe, profiles: profiles,
                                       experimentalOptIn: true, priorityBand: { bands[$0.id] }) { candidate in
             guard !Task.isCancelled, ProcessInfo.processInfo.thermalState != .serious,
                   ProcessInfo.processInfo.thermalState != .critical else { return nil }
@@ -359,9 +456,11 @@ actor NeuralAppRuntime {
             return try checkpoint.score(side, requireCompleteVisual: r.requires_complete_visual)
         }
         result.neuralTrace = decision.route.rawValue
-        if decision.route == .fixedPoolReranked, decision.ordered.count == baseline.candidates.count,
-           Set(decision.ordered.map(\.id)) == Set(baseline.candidates.map(\.id)) {
-            result.candidates = decision.ordered.map(\.payload)
+        if decision.route == .fixedPoolReranked, decision.ordered.count == working.candidates.count,
+           Set(decision.ordered.map(\.id)) == Set(working.candidates.map(\.id)) {
+            // Extra candidates are internal only. On any failure, the exact
+            // original displayed baseline (not the expanded pool) survives.
+            result.candidates = Array(decision.ordered.prefix(baseline.candidates.count)).map(\.payload)
         }
         return result
     }

@@ -174,8 +174,14 @@ struct MarqoAttributeBank: Decodable, Sendable {
         guard MarqoLocalEmbeddingCache.isValid(unit) else { return [:] }
         var result: [String: String] = [:]
         for head in heads {
-            let scores = head.classes.map { ($0, Double(vDSP.dot(unit, $0.vector))) }.sorted {
-                $0.1 == $1.1 ? $0.0.label < $1.0.label : $0.1 > $1.1
+            // Explicit intermediate type avoids the reported Swift solver timeout
+            // while preserving score, ordering and calibrated margin semantics.
+            let unsorted: [(choice: Choice, score: Double)] = head.classes.map { choice in
+                (choice: choice, score: Double(vDSP.dot(unit, choice.vector)))
+            }
+            let scores = unsorted.sorted { lhs, rhs in
+                if lhs.score == rhs.score { return lhs.choice.label < rhs.choice.label }
+                return lhs.score > rhs.score
             }
             guard scores.count >= 2, let margin = scores[0].0.margin,
                   scores[0].1 - scores[1].1 >= margin else { continue }

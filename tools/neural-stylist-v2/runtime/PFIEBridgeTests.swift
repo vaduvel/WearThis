@@ -14,6 +14,44 @@ struct PFIEBridgeTests {
                                             requiredIDs: [shirt.id], limit: 5)
         let result = engine.result(for: request)
         precondition(result.candidates.count >= 2, "Fixture must have alternatives: \(String(describing: result.issue))")
+        // Same-core variants used to disappear before Neural Stylist could
+        // compare a belt, bag or layer against the unstyled base.
+        let bag = Garment(name: "Geantă", category: .accessory, color: .brown)
+        let belt = Garment(name: "Curea", category: .accessory, color: .black)
+        let singleCoreWardrobe = [shirt, trousers, shoes, bag, belt]
+        let singleCoreEngine = OutfitRecommender(wardrobe: singleCoreWardrobe, expertMode: .off, stylistArm: .baseline)
+        var singleRequest = request
+        singleRequest.limit = 1
+        singleRequest.minimumQuality = 0 // Deliberately permissive test fixture only.
+        let singleBaseline = singleCoreEngine.result(for: singleRequest)
+        precondition(singleBaseline.candidates.count == 1 && singleBaseline.neuralCandidates.isEmpty)
+        singleRequest.neuralCandidateLimit = NeuralCandidatePool.maximum
+        let singleExpanded = singleCoreEngine.result(for: singleRequest)
+        precondition(singleExpanded.candidates == singleBaseline.candidates)
+        precondition(singleExpanded.neuralCandidates.count >= 2 &&
+                     singleExpanded.neuralCandidates.count <= NeuralCandidatePool.maximum)
+        precondition(singleExpanded.neuralCandidates.first == singleBaseline.candidates.first)
+        precondition(Set(singleExpanded.neuralCandidates.map(\.coreIDs)).count == 1)
+        precondition(Set(singleExpanded.neuralCandidates.map(\.id)).count == singleExpanded.neuralCandidates.count)
+        precondition(singleExpanded.operations <= singleRequest.operationLimit)
+        var extraPool = singleExpanded
+        extraPool.candidates = singleExpanded.neuralCandidates
+        let desired = extraPool.candidates[1]
+        let variantDecision = PFIEBridge.rank(extraPool, request: singleRequest, wardrobe: singleCoreWardrobe,
+            experimentalOptIn: true, priorityBand: { _ in 0 }, score: { $0 == desired ? 1 : 0 })
+        precondition(variantDecision.route == .fixedPoolReranked && variantDecision.ordered.first?.payload == desired)
+
+        // Noncontiguous protection bands preserve their occupied positions,
+        // even when a lower legacy score belongs to the same eligible band.
+        let candidates = [
+            NeuralCandidate(id: "a", garmentIDs: ["g"], verifiedByPFIE: true, priorityBand: 0, payload: "a"),
+            NeuralCandidate(id: "protected", garmentIDs: ["g"], verifiedByPFIE: true, priorityBand: 1, payload: "protected"),
+            NeuralCandidate(id: "b", garmentIDs: ["g"], verifiedByPFIE: true, priorityBand: 0, payload: "b")
+        ]
+        let banded = PFIENeuralReranker.rank(candidates, for: .init(available: ["g"], locked: [], excluded: []),
+            experimentalOptIn: true, score: { $0.id == "b" ? 2 : 1 })
+        precondition(banded.ordered.map(\.id) == ["b", "protected", "a"])
+
         let same = PFIEBridge.rank(result, request: request, wardrobe: wardrobe, priorityBand: { _ in 0 }, score: { _ in
             preconditionFailure("Feature off must not invoke scorer")
         })
@@ -34,11 +72,14 @@ struct PFIEBridgeTests {
                                              experimentalOptIn: true, priorityBand: { _ in 0 }, score: { _ in 1 })
         precondition(lockUnavailable.route == .infeasibleLocks && lockUnavailable.ordered.isEmpty)
         var described = shirt
-        described.fashionAttributes = .init(silhouette: .fitted, length: .cropped)
+        described.fashionAttributes = .init(material: "satin", fit: "cambrată", silhouette: .fitted, length: .cropped, texture: .sheen)
         let declared = NeuralPFIEInput.declaration(FashionPiece(described))!
         let attrs = declared["attrs"] as! NeuralStylistFeatureEncoder.Object
         precondition(attrs["silhouette"] as? String == "fitted")
         precondition(attrs["length"] as? String == "cropped")
+        precondition(attrs["fit"] as? String == "fitted")
+        precondition(attrs["fabric"] as? String == "satin")
+        precondition(attrs["surface_texture"] as? String == "glossy")
         precondition(attrs["primary_color"] as? String == "white")
         precondition(declared["embedding"] == nil && declared["provenance_kind"] == nil)
         let state = declared["state"] as! NeuralStylistFeatureEncoder.Object
