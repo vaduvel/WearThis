@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B70200000000000000000001 /* NeuralStylistFeatureEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70100000000000000000001 /* NeuralStylistFeatureEncoder.swift */; };
+		B70200000000000000000002 /* PFIENeuralReranker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70100000000000000000002 /* PFIENeuralReranker.swift */; };
+		B70200000000000000000003 /* PFIEBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70100000000000000000003 /* PFIEBridge.swift */; };
+		B70200000000000000000004 /* PFIECheckpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70100000000000000000004 /* PFIECheckpoint.swift */; };
 		000A7DE8F805CEE83C8344CD /* GarmentPhotoAssessment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AFB31AF0D1D77F9F02661D8 /* GarmentPhotoAssessment.swift */; };
 		0189D3D36FC435D79279CF4D /* RecommendationCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B6D70886BA799AA76005335 /* RecommendationCache.swift */; };
 		05F62348D521AACA3B94B564 /* ImportAndWearHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FB82E7A36747EB6E34D642A /* ImportAndWearHistoryTests.swift */; };
@@ -144,6 +148,10 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		B70100000000000000000001 /* NeuralStylistFeatureEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "tools/neural-stylist-v2/swift/NeuralStylistFeatureEncoder.swift"; sourceTree = SOURCE_ROOT; };
+		B70100000000000000000002 /* PFIENeuralReranker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "tools/neural-stylist-v2/runtime/PFIENeuralReranker.swift"; sourceTree = SOURCE_ROOT; };
+		B70100000000000000000003 /* PFIEBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "tools/neural-stylist-v2/runtime/PFIEBridge.swift"; sourceTree = SOURCE_ROOT; };
+		B70100000000000000000004 /* PFIECheckpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "tools/neural-stylist-v2/runtime/PFIECheckpoint.swift"; sourceTree = SOURCE_ROOT; };
 		061B5FD778C94E91973B7219 /* GarmentLabelReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GarmentLabelReview.swift; sourceTree = "<group>"; };
 		072D72E80E7E1A3D9B43D70D /* AcceptedMaskColorsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcceptedMaskColorsTests.swift; sourceTree = "<group>"; };
 		0A50EB998CD279F05A72AFF3 /* CaptureQualitySignalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureQualitySignalTests.swift; sourceTree = "<group>"; };
@@ -471,6 +479,10 @@
 				B94852629E32E7E224FA820B /* Outfit.swift */,
 				6C8716AC7EA0E546A3D6B948 /* OutfitEditor.swift */,
 				94B5A6E0DB96CC0CB1017CB0 /* OutfitRecommender.swift */,
+				B70100000000000000000001 /* NeuralStylistFeatureEncoder.swift */,
+				B70100000000000000000002 /* PFIENeuralReranker.swift */,
+				B70100000000000000000003 /* PFIEBridge.swift */,
+				B70100000000000000000004 /* PFIECheckpoint.swift */,
 				63CB1DD661B0564F577CDB43 /* PlanView.swift */,
 				78F01A8D41C9366515FA46E4 /* SmartImportQA.swift */,
 				6A8CC9A60C22D28C2741C85E /* TodayView.swift */,
@@ -716,6 +728,10 @@
 				15CE516C8E566AB07C6A17DD /* Outfit.swift in Sources */,
 				63B4406792E3D6E2B45E5A03 /* OutfitEditor.swift in Sources */,
 				6650C484BC487C62EF63F6DB /* OutfitRecommender.swift in Sources */,
+				B70200000000000000000001 /* NeuralStylistFeatureEncoder.swift in Sources */,
+				B70200000000000000000002 /* PFIENeuralReranker.swift in Sources */,
+				B70200000000000000000003 /* PFIEBridge.swift in Sources */,
+				B70200000000000000000004 /* PFIECheckpoint.swift in Sources */,
 				C070C454C007552A382675D3 /* PFIEExpertDiagnostics.swift in Sources */,
 				2BBCDE98538DAE2A85889652 /* PFIEExpertExperiment.swift in Sources */,
 				F2B2E866FE12813A0B0BB3DF /* PlanView.swift in Sources */,

@@ -15,7 +15,12 @@ targets:
   WearThis:
     type: application
     platform: iOS
-    sources: [WearThis]
+    sources:
+      - WearThis
+      - tools/neural-stylist-v2/swift/NeuralStylistFeatureEncoder.swift
+      - tools/neural-stylist-v2/runtime/PFIENeuralReranker.swift
+      - tools/neural-stylist-v2/runtime/PFIEBridge.swift
+      - tools/neural-stylist-v2/runtime/PFIECheckpoint.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios

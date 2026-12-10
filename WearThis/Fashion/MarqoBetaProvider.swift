@@ -377,6 +377,16 @@ actor MarqoBetaProvider {
         #endif
     }
 
+    func cachedEmbedding(at url: URL) -> [Float]? {
+        #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+        guard url.isFileURL, let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size > 0, size <= 30 * 1024 * 1024, let digest = Self.fileHash(url, count: size) else { return nil }
+        return cachedEmbedding(photoDigest: digest)
+        #else
+        return nil
+        #endif
+    }
+
     func clearEmbeddingCache() { embeddings.clear() }
 
     #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)

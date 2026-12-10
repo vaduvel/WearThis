@@ -10,9 +10,12 @@ struct OutfitRecommender: OutfitRecommending {
     let stylistArm: StylistArm
     let expertMode: PFIEExpertMode
     let expertPack: ExpertKnowledgePack?
+    let betaProvider: MarqoBetaProvider?
+    let neuralPhotoURLs: [UUID: URL]
 
     init(wardrobe: [Garment], profiles: [UUID: FashionImageProfile] = [:], wear: [WearRecord] = [], taste: TasteSnapshot = .empty,
-         cache: RecommendationCache? = nil, revision: UInt64 = 0, expertMode: PFIEExpertMode = .launchMode, expertPack: ExpertKnowledgePack? = nil, stylistArm: StylistArm = .launch) {
+         cache: RecommendationCache? = nil, revision: UInt64 = 0, expertMode: PFIEExpertMode = .launchMode, expertPack: ExpertKnowledgePack? = nil, stylistArm: StylistArm = .launch,
+         betaProvider: MarqoBetaProvider? = nil, neuralPhotoURLs: [UUID: URL] = [:]) {
         self.wardrobe = wardrobe
         self.profiles = profiles
         self.wear = wear
@@ -22,6 +25,8 @@ struct OutfitRecommender: OutfitRecommending {
         self.stylistArm = stylistArm
         self.expertMode = expertMode
         self.expertPack = expertPack
+        self.betaProvider = betaProvider
+        self.neuralPhotoURLs = neuralPhotoURLs
     }
 
     private var pieces: [FashionPiece] { wardrobe.map { FashionPiece($0, profile: profiles[$0.id]) } }
@@ -31,7 +36,12 @@ struct OutfitRecommender: OutfitRecommending {
         let baseKey = request.fingerprint(revision: revision)
         let legacyKey = expertMode == .off ? baseKey : baseKey + ":" + expertMode.rawValue
         let fingerprint = stylistArm == .baseline ? legacyKey : legacyKey + ":pfie21:" + stylistArm.rawValue
-        if expertPack == nil, let result = await cache?.value(for: fingerprint), !Task.isCancelled { return result }
+        #if DEBUG && WEARTHIS_PRIVATE_BETA
+        let neural = NeuralAppRuntime.enabled
+        #else
+        let neural = false
+        #endif
+        if !neural, expertPack == nil, let result = await cache?.value(for: fingerprint), !Task.isCancelled { return result }
         let worker = Task.detached(priority: .userInitiated) { self.result(for: request) }
         var result = await withTaskCancellationHandler {
             await worker.value
@@ -39,8 +49,15 @@ struct OutfitRecommender: OutfitRecommending {
             worker.cancel()
         }
         guard !Task.isCancelled else { return .init(issue: .cancelled) }
-        result.inputFingerprint = fingerprint
-        if expertPack == nil { await cache?.insert(result, for: fingerprint) }
+        #if DEBUG && WEARTHIS_PRIVATE_BETA
+        if neural {
+            result = await NeuralAppRuntime.shared.rank(result, request: request, wardrobe: wardrobe,
+                                                       profiles: profiles, provider: betaProvider, photoURLs: neuralPhotoURLs)
+        }
+        #endif
+        guard !Task.isCancelled else { return .init(issue: .cancelled) }
+        result.inputFingerprint = neural ? fingerprint + ":neural-experimental" : fingerprint
+        if !neural, expertPack == nil { await cache?.insert(result, for: fingerprint) }
         return result
     }
 

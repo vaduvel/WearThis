@@ -1,10 +1,13 @@
-#if PFIE_EVALUATION
+#if PFIE_EVALUATION || (DEBUG && WEARTHIS_PRIVATE_BETA)
 import Foundation
+#if DEBUG && WEARTHIS_PRIVATE_BETA
+import CryptoKit
+#endif
 
 /// Host-only feature projection, using the same FashionPiece as PFIE.
 /// No teacher labels, inferred worn geometry, or unobserved styling states.
 enum NeuralPFIEInput {
-    struct Visual {
+    struct Visual: Sendable {
         let photoRevision: UUID
         let values: [Float] // Caller must obtain these from the verified pinned Marqo cache.
     }
@@ -208,4 +211,160 @@ enum PFIEBridge {
         }
     }
 }
+#if DEBUG && WEARTHIS_PRIVATE_BETA
+/// Actual app path, compiled only in BetaDebug. No runtime extraction or
+/// network access; the signed bundle contains only locally staged candidates.
+actor NeuralAppRuntime {
+    static let shared = NeuralAppRuntime()
+    static let enabled = Bundle.main.bundleIdentifier == "ro.wearthis.ios.beta"
+        && ProcessInfo.processInfo.arguments.contains("-wearthis-neural-rank")
+
+    private struct Receipt: Decodable {
+        let version: Int
+        let experimental_only: Bool
+        let diagnostic: Bool
+        let arm: String
+        let schema_sha256: String
+        let model_files: [String: String]
+        let requires_complete_visual: Bool
+    }
+
+    private var checkpoint: PFIECheckpoint?
+    private var receipt: Receipt?
+    private var attempted = false
+
+    private func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func load() -> Bool {
+        if attempted { return checkpoint != nil && receipt != nil }
+        attempted = true
+        do {
+            guard let resources = Bundle.main.resourceURL else { return false }
+            let root = resources.appending(path: "WearThisNeuralExperimental", directoryHint: .isDirectory)
+            let schema = root.appending(path: "feature_schema.json")
+            let receiptURL = root.appending(path: "runtime_receipt.json")
+            func small(_ url: URL) throws -> Data {
+                let info = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
+                guard info.isRegularFile == true, info.isSymbolicLink == false, let size = info.fileSize,
+                      (1...1_048_576).contains(size) else { throw CocoaError(.coderInvalidValue) }
+                return try Data(contentsOf: url)
+            }
+            let r = try JSONDecoder().decode(Receipt.self, from: small(receiptURL))
+            guard r.version == 1, r.experimental_only, !r.diagnostic,
+                  ["metadata_linear", "metadata_relational", "marqo_relational", "hybrid_relational"].contains(r.arm),
+                  r.requires_complete_visual == ["marqo_relational", "hybrid_relational"].contains(r.arm),
+                  digest(try small(schema)) == r.schema_sha256,
+                  (1...128).contains(r.model_files.count) else { return false }
+            let model = root.appending(path: "NeuralStylistV2.mlmodelc", directoryHint: .isDirectory)
+            let keys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey]
+            let modelInfo = try model.resourceValues(forKeys: keys)
+            guard modelInfo.isDirectory == true, modelInfo.isSymbolicLink == false,
+                  let listing = FileManager.default.enumerator(at: model, includingPropertiesForKeys: Array(keys)) else { return false }
+            var verified: [String: String] = [:]
+            var total = 0
+            let prefix = model.standardizedFileURL.path + "/"
+            for case let file as URL in listing {
+                let info = try file.resourceValues(forKeys: keys)
+                guard info.isSymbolicLink == false else { return false }
+                if info.isDirectory == true { continue }
+                guard info.isRegularFile == true, let size = info.fileSize, size >= 0,
+                      size <= 24 * 1024 * 1024 - total, verified.count < 128,
+                      file.standardizedFileURL.path.hasPrefix(prefix) else { return false }
+                total += size
+                let relative = String(file.standardizedFileURL.path.dropFirst(prefix.count))
+                verified[relative] = digest(try Data(contentsOf: file))
+            }
+            guard total > 0, verified == r.model_files else { return false }
+            let loaded = try PFIECheckpoint(model: model, schema: schema, canonicalSchemaSHA256: r.schema_sha256)
+            guard loaded.arm == r.arm, !loaded.diagnostic,
+                  loaded.requiresCompleteVisual == r.requires_complete_visual, loaded.declaredInputs != nil else { return false }
+            checkpoint = loaded
+            receipt = r
+            return true
+        } catch { return false }
+    }
+
+    private struct Band: Equatable {
+        let retained: Int
+        let limited: Bool
+        let qualityPass: Bool
+        let score: Int
+        let weather: Int?
+    }
+
+    func rank(_ baseline: RecommendationResult, request: RecommendationRequest, wardrobe: [Garment],
+              profiles: [UUID: FashionImageProfile], provider: MarqoBetaProvider?,
+              photoURLs: [UUID: URL]) async -> RecommendationResult {
+        var result = baseline
+        guard Self.enabled else { return result }
+        guard !Task.isCancelled, baseline.issue == nil, baseline.candidates.count >= 2,
+              baseline.candidates.count <= 12, request.refinement == nil,
+              !request.intentionalLayering, baseline.candidates.allSatisfy({ $0.outfit.layering == nil }),
+              [.daily, .styleItem].contains(request.mode) else {
+            result.neuralTrace = "unsupported_or_insufficient_pool"
+            return result
+        }
+        guard ProcessInfo.processInfo.thermalState != .serious,
+              ProcessInfo.processInfo.thermalState != .critical, load(), let r = receipt else {
+            result.neuralTrace = "checkpoint_unavailable"
+            return result
+        }
+        let items = Dictionary(grouping: wardrobe, by: \.id)
+        var visuals: [UUID: NeuralPFIEInput.Visual] = [:]
+        if r.requires_complete_visual {
+            guard let provider else { result.neuralTrace = "missing_visual"; return result }
+            let required = Set(baseline.candidates.flatMap { $0.outfit.garmentIDs })
+            for id in required.sorted(by: { $0.uuidString < $1.uuidString }) {
+                guard !Task.isCancelled, ProcessInfo.processInfo.thermalState != .serious,
+                      ProcessInfo.processInfo.thermalState != .critical,
+                      let matching = items[id], matching.count == 1,
+                      let photo = matching[0].photoID, let url = photoURLs[id],
+                      let vector = await provider.cachedEmbedding(at: url) else {
+                    result.neuralTrace = "missing_visual"
+                    return result
+                }
+                visuals[id] = .init(photoRevision: photo, values: vector)
+            }
+        }
+        // Preserve the existing order across unlike priority bands. Bands
+        // are contiguous: a candidate may never jump over a protected one.
+        var bands: [String: Int] = [:]
+        var prior: Band?
+        var index = -1
+        for candidate in baseline.candidates {
+            guard candidate.score.isFinite, candidate.quality.score.isFinite,
+                  candidate.quality.weather?.isFinite ?? true, bands[candidate.id] == nil else {
+                result.neuralTrace = "invalid_candidate"
+                return result
+            }
+            let b = Band(retained: candidate.outfit.pieces.intersection(request.preferredIDs).count,
+                         limited: candidate.limited, qualityPass: candidate.quality.score >= request.minimumQuality,
+                         score: Int((FashionRules.clamp(candidate.score) * 20).rounded(.down)),
+                         weather: candidate.quality.weather.map { Int((FashionRules.clamp($0) * 20).rounded(.down)) })
+            if prior != b { index += 1; prior = b }
+            bands[candidate.id] = index
+        }
+        guard Set(bands.values).count < baseline.candidates.count, let checkpoint else {
+            result.neuralTrace = "protected_order"
+            return result
+        }
+        let decision = PFIEBridge.rank(baseline, request: request, wardrobe: wardrobe, profiles: profiles,
+                                      experimentalOptIn: true, priorityBand: { bands[$0.id] }) { candidate in
+            guard !Task.isCancelled, ProcessInfo.processInfo.thermalState != .serious,
+                  ProcessInfo.processInfo.thermalState != .critical else { return nil }
+            let side = try NeuralPFIEInput.encode(candidate, request: request, wardrobe: wardrobe, profiles: profiles,
+                                                  visual: visuals, using: checkpoint.features)
+            return try checkpoint.score(side, requireCompleteVisual: r.requires_complete_visual)
+        }
+        result.neuralTrace = decision.route.rawValue
+        if decision.route == .fixedPoolReranked, decision.ordered.count == baseline.candidates.count,
+           Set(decision.ordered.map(\.id)) == Set(baseline.candidates.map(\.id)) {
+            result.candidates = decision.ordered.map(\.payload)
+        }
+        return result
+    }
+}
+#endif
 #endif

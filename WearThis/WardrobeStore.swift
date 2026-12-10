@@ -114,8 +114,16 @@ final class WardrobeStore: TasteLearning {
         return days.mapValues { WearSummary(days: $0) }
     }
     var recommender: OutfitRecommender {
-        OutfitRecommender(wardrobe: garments, profiles: fashionProfiles, wear: wearHistory, taste: tasteSnapshot,
-                          cache: recommendationCache, revision: recommendationRevision)
+        #if DEBUG && WEARTHIS_PRIVATE_BETA
+        let urls: [UUID: URL] = NeuralAppRuntime.enabled ? Dictionary(uniqueKeysWithValues:
+            garments.compactMap { item in photoURL(for: item, thumbnail: false).map { (item.id, $0) } }) : [:]
+        return OutfitRecommender(wardrobe: garments, profiles: fashionProfiles, wear: wearHistory, taste: tasteSnapshot,
+                                cache: recommendationCache, revision: recommendationRevision, betaProvider: betaProvider,
+                                neuralPhotoURLs: urls)
+        #else
+        return OutfitRecommender(wardrobe: garments, profiles: fashionProfiles, wear: wearHistory, taste: tasteSnapshot,
+                                 cache: recommendationCache, revision: recommendationRevision)
+        #endif
     }
 
     var tasteHistory: TasteHistory { data.taste }

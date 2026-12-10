@@ -139,6 +139,7 @@ struct RecommendationResult: Equatable, Sendable {
     var inputFingerprint: String?
     var stylistTrace: StylistTrace?
     var expertShadow: PFIEExpertShadow?
+    var neuralTrace: String? = nil
 }
 
 protocol OutfitRecommending: Sendable {
