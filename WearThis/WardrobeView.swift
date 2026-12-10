@@ -28,7 +28,7 @@ struct WardrobeView: View {
 
     // These are derived collections, never duplicated wardrobe records.
     private enum SmartCollection: String, CaseIterable, Identifiable {
-        case all, seasonal, available, casual, elegant
+        case all, seasonal, available, casual, elegant, needsCare
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -37,6 +37,7 @@ struct WardrobeView: View {
             case .available: "Disponibile"
             case .casual: "Casual"
             case .elegant: "Elegante"
+            case .needsCare: "De pregătit"
             }
         }
 
@@ -47,6 +48,7 @@ struct WardrobeView: View {
             case .available: garment.isAvailable
             case .casual: garment.isAvailable && garment.style == .casual
             case .elegant: garment.isAvailable && garment.style == .formal
+            case .needsCare: !garment.careBlockers.isEmpty
             }
         }
     }
@@ -228,6 +230,7 @@ struct WardrobeView: View {
         return VStack(alignment: .leading, spacing: 12) {
             searchField
             categoryChips
+            wardrobeShortcuts
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { collectionMenu; wearMenu; seasonMenu }
                     .fixedSize(horizontal: true, vertical: false)
@@ -293,6 +296,51 @@ struct WardrobeView: View {
                 }
             }
         }
+    }
+
+    private var wardrobeShortcuts: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                Button { searching = false; showingPersonalCollections = true } label: {
+                    WearChipLabel(title: "Colecțiile mele", symbol: "square.stack")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("wardrobe-open-collections")
+                if let favorite = personalCollections.collections.first(where: { $0.isFavorites }) {
+                    Button {
+                        resetShortcutFilters()
+                        personalSelection = favorite.id
+                    } label: {
+                        WearChipLabel(title: "Favorite", symbol: "heart", selected: personalSelection == favorite.id)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("wardrobe-open-favorites")
+                }
+                Button {
+                    let already = collection == .needsCare
+                    resetShortcutFilters()
+                    collection = already ? .all : .needsCare
+                } label: {
+                    WearChipLabel(title: "De pregătit · \(store.garments.filter { !$0.careBlockers.isEmpty }.count)",
+                                  symbol: "washer", selected: collection == .needsCare)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("wardrobe-care-shortcut")
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func resetShortcutFilters() {
+        search = ""
+        category = nil
+        collection = .all
+        personalSelection = nil
+        wearFilter = .all
+        seasonFilter = nil
+        canonicalTypeFilter = nil
+        canonicalFamilyFilter = nil
+        searching = false
     }
 
     private var categoryChips: some View {

@@ -17,6 +17,7 @@ struct PlanView: View {
     @State private var conditions = FashionConditions()
     @State private var editingConditions = false
     @State private var generation: Task<Void, Never>?
+    @State private var showingJournal = false
 
     private enum Feedback: Equatable {
         case note(String)
@@ -97,6 +98,12 @@ struct PlanView: View {
                             Text("Alege o zi pentru a pregăti prima ținută.").font(.subheadline).foregroundStyle(WearStyle.secondary)
                         }
                     }
+                    Button { showingJournal = true } label: {
+                        WearToolRow(title: "Cum arăt", detail: "Jurnalul privat al ținutelor purtate.", symbol: "photo.on.rectangle")
+                    }
+                    .buttonStyle(.plain)
+                    .wearEditorialCard()
+                    .accessibilityIdentifier("plan-open-journal")
                     scheduleButton
                     reminderStatus
                 }
@@ -152,6 +159,12 @@ struct PlanView: View {
                 week = destination.weekStart
                 feedback = .note("Ținuta a fost mutată pe \(destination.label).")
                 updateReminders(askPermission: true)
+            }
+        }
+        .sheet(isPresented: $showingJournal) {
+            NavigationStack {
+                WearJournalView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Închide") { showingJournal = false } } }
             }
         }
         .sheet(isPresented: $editingSchedule) {
@@ -432,10 +445,7 @@ struct PlanView: View {
                     planRowText(look, status: status, isDraft: isDraft)
                 }
             }
-            .padding(.vertical, 12)
-            .overlay(alignment: .bottom) {
-                Rectangle().fill(WearStyle.border).frame(height: 1).allowsHitTesting(false)
-            }
+            .wearEditorialCard(padding: 12)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

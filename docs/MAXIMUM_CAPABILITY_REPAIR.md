@@ -91,3 +91,13 @@ Six corpus-integrity tests and four asset-integrity tests passed on Linux using 
 After training and selecting a new checkpoint using the private, separated corpus, follow the current export CLI, provide its actual validation metrics and parity dataset, and use a fresh output directory. Stage its compiled directory with `python3 tools/neural-stylist-v2/runtime_assets.py <export>/compiled --stage .build/neural-stylist-v2`. Build BetaDebug with `WEARTHIS_STAGE_NEURAL_STYLIST=1` and launch explicitly with `-wearthis-neural-rank`. Compare the neuralTrace route, baseline fallback, locked pieces, quality floor and device latency. No release staging.
 
 W03's 23 standalone synthetic suitable-candidate labels are not explicit negatives and remain separate from pairwise training. A calibrated absolute suitability objective, full W03–W06/Academy migration, broader attribute/real-photo coverage, exhaustive small-closet oracle, independent real-outfit evaluation, full cross-module integration and native QA remain open. No user wardrobe modified and no main merge.
+
+## Editorial native UI pass (2026-12-10)
+
+Source: owner-provided WearThis_Prototype_Standalone(3).html (Editorial 2027, 64 review routes, demo data). Implemented in existing SwiftUI views, not WebView or simulated JS. Four native tabs retained. Adaptive palette closer to the supplied prototype, rectangular editorial buttons, real wardrobe imagery, existing saved data and backend actions.
+
+- Today: per-request direction menu, explicit conditions, current-outfit-first comparison, real candidate diffs and guidance, compact favorite action, styling summaries, tomorrow preparation only when a planned look actually exists. Conditions create a new draft rather than automatically changing a recorded wear. No fake neural scores.
+- Builder: real photographs, selection count, lock preservation, editable draft occasion and conditions, complete vs intentional layering, fixed CTA. The unsupported partial-output modes in the HTML (only bottom / only shoes as standalone results) are not claimed as supported; use existing piece replacement in the editor.
+- Style: grouped collections, direct Signature and Favorites entries, journal, optimizer, purchase and packing, settings/analysis and backup. Existing Timeless route retains signature access for compatibility.
+- Wardrobe: direct collections/favorites/care filter; Plan: real journal shortcut and plan cards. Favorites use current photo previews when available, archived names remain.
+- Added a UI regression for current-outfit comparison and retained the layering switch test contract. No Xcode build, simulator screenshots, device UI testing or full 64-route visual parity claimed. No model weights, user wardrobe or main changes.

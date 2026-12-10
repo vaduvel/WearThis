@@ -58,7 +58,12 @@ struct FavoriteOutfitsView: View {
                     NavigationLink {
                         FavoriteOutfitDetail(favorite: favorite, openPlan: openPlan)
                     } label: {
-                        VStack(alignment: .leading, spacing: 5) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            let garments = favorite.outfit.garments(in: store.garments)
+                            if !garments.isEmpty {
+                                WearOutfitBoard(garments: garments, occasion: favorite.outfit.occasion.title,
+                                               layering: favorite.outfit.layering, compact: true)
+                            }
                             Text(favorite.outfit.occasion.title).font(.headline)
                             Text(favorite.pieces.map(\.title).joined(separator: " · ")).font(.footnote)
                             if !favorite.outfit.isComplete(in: store.garments) {
