@@ -44,3 +44,19 @@ PY
 else
   /bin/rm -f "$dst/$attribute_bank" "$dst/$attribute_receipt"
 fi
+
+
+# Optional validation-selected neural checkpoint, isolated from all release builds.
+neural="$dst/WearThisNeuralExperimental"
+if [[ "$CONFIGURATION" == BetaDebug && "${WEARTHIS_STAGE_NEURAL_STYLIST:-0}" == 1 ]]; then
+  candidate="$SRCROOT/.build/neural-stylist-v2"
+  /usr/bin/python3 "$SRCROOT/tools/neural-stylist-v2/runtime_assets.py" "$candidate"
+  /bin/rm -rf "$neural"
+  /bin/mkdir -p "$neural"
+  for name in NeuralStylistV2.mlmodelc feature_schema.json runtime_receipt.json; do
+    /usr/bin/ditto "$candidate/$name" "$neural/$name"
+  done
+  /usr/bin/python3 "$SRCROOT/tools/neural-stylist-v2/runtime_assets.py" "$neural"
+else
+  /bin/rm -rf "$neural"
+fi

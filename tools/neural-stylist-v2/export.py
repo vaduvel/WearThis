@@ -79,10 +79,18 @@ def main():
         "experimental_only": "true", "diagnostic": str(bool(diagnostic)).lower(),
     })
     args.out.mkdir(parents=True, exist_ok=True)
-    package = args.out / "NeuralStylistV2.mlpackage"
-    converted.save(str(package))
+    # Never accidentally stage a compiled model from an earlier failed run.
+    if (args.out / "compiled").exists() or (args.out / "NeuralStylistV2.mlpackage").exists():
+        parser.error("Use a fresh export directory for each checkpoint")
     spec = converted.get_spec()
     actual_names = [a.name for a in spec.description.input]
+    arm = checkpoint["model_spec"]["arm"]
+    converted.user_defined_metadata.update({
+        "model_arm": arm, "input_names": json.dumps(sorted(actual_names)),
+        "requires_complete_visual": str(arm in ("marqo_relational", "hybrid_relational")).lower(),
+    })
+    package = args.out / "NeuralStylistV2.mlpackage"
+    converted.save(str(package))
     result = {
         "platform": platform.platform(), "compute_units": "CPU_ONLY", "precision": args.precision,
         "package_bytes": files_size(package), "compiled_bytes": None,
@@ -147,6 +155,9 @@ def main():
     print(json.dumps(result, indent=2, allow_nan=False))
     if not (result["numerical_parity_passed"] and result["rank_parity_passed"]):
         raise SystemExit(2)
+    if not diagnostic and result["compiled_bytes"] is not None:
+        from runtime_assets import create_receipt
+        create_receipt(args.out / "compiled", canonical(schema).encode(), result, arm, selected)
 
 
 if __name__ == "__main__":
