@@ -15,6 +15,7 @@ import time
 import torch
 
 from model import ARMS, OutfitRanker, preference_objective
+from corpus_integrity import assert_partition_integrity, assert_stage_integrity
 
 FEEDS = ("visual", "metadata", "mask", "context", "relation", "visual_present")
 FIT_SPLITS = {"train", "validation"}
@@ -94,7 +95,8 @@ def check_partitions(records):
                     historical_overlap.add(r["id"])
     if historical_overlap:
         raise ValueError(f"historical assessment overlaps training or validation: {sorted(historical_overlap)[:8]}")
-    return {"guarded_groups": len(groups), "guarded_garments": len(garments), "guarded_hashes": len(hashes)}
+    return {"guarded_groups": len(groups), "guarded_garments": len(garments), "guarded_hashes": len(hashes),
+            **assert_partition_integrity(records)}
 
 
 def targets_for(row, dims):
@@ -399,6 +401,7 @@ def main():
     fit_ids = {i["id"] for r in records for i in chain(r["a"], r["b"])}
     if pre_ids & fit_ids:
         parser.error("Pretraining garment identities overlap the main corpus")
+    assert_stage_integrity(pretrain, records)
     from corpus_review import review_training
     ignored = () if args.include_source_features else source_feature_indices(schema)
     pretrain, pre_receipt = review_training(pretrain, schema, encode, ignored_metadata_indices=ignored)
