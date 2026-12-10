@@ -20,6 +20,59 @@ enum NeuralPFIEInput {
         [1: "low", 2: "medium", 3: "high"][value]
     }
 
+    // Only exact, representable legacy values. Never infer composition from
+    // appearance or translate free-form material descriptions into fake facts.
+    private static func normalized(_ value: String?) -> String {
+        (value ?? "").folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "ro"))
+            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private static func legacyFit(_ value: String?) -> String? {
+        switch normalized(value) {
+        case "fitted", "cambrat", "cambrata": return "fitted"
+        case "slim", "slim fit": return "slim"
+        case "regular", "regular fit": return "regular"
+        case "straight", "drept", "dreapta": return "straight"
+        case "relaxed", "relaxed fit", "lejer", "lejera": return "relaxed"
+        case "oversize", "oversized": return "oversized"
+        default: return nil
+        }
+    }
+
+    private static func legacyFabric(_ value: String?) -> String? {
+        switch normalized(value) {
+        case "denim": return "denim"
+        case "tweed": return "tweed"
+        case "corduroy", "raiat": return "corduroy"
+        case "velvet", "catifea": return "velvet"
+        case "satin": return "satin"
+        case "chiffon": return "chiffon"
+        case "lace", "dantela": return "lace"
+        case "fleece": return "fleece"
+        case "knit", "tricot": return "knit"
+        case "crochet", "crosetat": return "crochet"
+        default: return nil
+        }
+    }
+
+    private static func legacySurface(_ value: FashionTexture?) -> String? {
+        switch value {
+        case .smooth?: return "smooth"
+        case .textured?: return "textured"
+        case .sheen?: return "glossy"
+        default: return nil
+        }
+    }
+
+    private static func mergeExact(_ key: String, _ value: String?, into attrs: inout NeuralStylistFeatureEncoder.Object) {
+        guard let value else { return }
+        if let canonical = attrs[key] as? String, canonical != value {
+            attrs.removeValue(forKey: key)
+        } else {
+            attrs[key] = value
+        }
+    }
+
     private static func role(_ piece: FashionPiece) -> String? {
         switch piece.role {
         case .top: return "top"
@@ -80,6 +133,17 @@ enum NeuralPFIEInput {
         if attrs["pattern"] == nil && known(item, .pattern) { attrs["pattern"] = item.fashionAttributes?.pattern?.rawValue }
         if attrs["silhouette"] == nil && known(item, .silhouette) { attrs["silhouette"] = item.fashionAttributes?.silhouette?.rawValue }
         if attrs["length"] == nil && known(item, .length) { attrs["length"] = item.fashionAttributes?.length?.rawValue }
+        // These explicit legacy fields used to stop at the old PFIE engine.
+        // Forward them through the unchanged v2.0.2 contract; conflicts stay unknown.
+        if known(item, .fit) {
+            mergeExact("fit", legacyFit(item.fashionAttributes?.fit), into: &attrs)
+        }
+        if known(item, .material) {
+            mergeExact("fabric", legacyFabric(item.fashionAttributes?.material), into: &attrs)
+        }
+        if known(item, .texture) {
+            mergeExact("surface_texture", legacySurface(item.fashionAttributes?.texture), into: &attrs)
+        }
         // Conflicting mapped fields must remain unknown. Preserve canonical-only shapes
         // (e.g. flowing/midi) that have no equivalent in the old enum.
         if let old = item.fashionAttributes?.silhouette, let value = intelligence.choice("silhouette"),
