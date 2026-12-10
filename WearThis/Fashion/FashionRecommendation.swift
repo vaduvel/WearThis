@@ -470,7 +470,49 @@ struct FashionSearch {
             if qualifying.isEmpty { reasons.append(.limitedMatch) }
             return OutfitCandidate(outfit: row.outfit, coreIDs: row.coreIDs, quality: row.quality, score: row.score, reasons: reasons)
         }
-        let expanded = NeuralCandidatePool.expanded(baseline: selected, ranked: ranked,
+        // Normal search reserves work for recovery but normally spends it only
+        // when no result exists. In the neural experiment, use the remaining
+        // existing budget to sample beyond the preliminary top-20 pools.
+        // Never replace the original selected baseline or raise the work cap.
+        var exploration: [RankedFashionOutfit] = []
+        if request.neuralCandidateLimit > selected.count, request.refinement == nil,
+           budget.approximate, !selected.isEmpty, !Task.isCancelled {
+            let distantGroups = templatesWithOptions.filter { groups in
+                groups.contains { $0.count > FashionRules.poolLimit }
+            }
+            let distantOptions = [FashionRole.midLayer, .outerwear, .accessory]
+                .filter(optionalRoles.contains).flatMap { role in
+                    pools[role, default: []].dropFirst(FashionRules.poolLimit)
+                }
+            let probeCount = min(recoveryReserve, max(0, limit - budget.spent))
+            func accept(_ row: RankedFashionOutfit?) {
+                guard let row, canShow(row, excluding: excluded),
+                      row.retained == best.retained, row.changed == preferredChange,
+                      qualifying.isEmpty || row.quality.score >= request.minimumQuality else { return }
+                // Do not mix below-floor and qualifying sets in an all-limited
+                // baseline: the protected quality band must not change.
+                if qualifying.isEmpty && row.quality.score >= request.minimumQuality { return }
+                exploration.append(row)
+            }
+            for index in 0..<probeCount {
+                if Task.isCancelled || budget.spent >= limit { break }
+                if !distantGroups.isEmpty && (distantOptions.isEmpty || index.isMultiple(of: 2)) {
+                    let step = distantOptions.isEmpty ? index : index / 2
+                    let groups = distantGroups[step % distantGroups.count]
+                    accept(rate(recoveryBase(groups, at: step / distantGroups.count) + lockedOptions, until: limit))
+                } else if !distantOptions.isEmpty {
+                    let step = distantGroups.isEmpty ? index : index / 2
+                    let parent = selected[step % selected.count]
+                    let item = distantOptions[(step / selected.count) % distantOptions.count]
+                    let items = parent.pieces + [item]
+                    if !parent.outfit.pieces.contains(item.id), FashionTemplate.canKeep(items) {
+                        accept(rate(items, until: limit))
+                    }
+                }
+            }
+        }
+        if Task.isCancelled { return .init(issue: .cancelled, approximate: budget.approximate, operations: budget.spent) }
+        let expanded = NeuralCandidatePool.expanded(baseline: selected, ranked: (ranked + exploration).sorted(by: ranksBefore),
             limit: request.neuralCandidateLimit, id: { $0.outfit.fashionSignature }, core: { $0.coreIDs })
         return .init(candidates: selected.map(candidate), approximate: budget.approximate,
                      operations: budget.spent, neuralCandidates: expanded.map(candidate))
