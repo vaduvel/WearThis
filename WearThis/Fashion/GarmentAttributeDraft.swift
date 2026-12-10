@@ -182,6 +182,10 @@ struct GarmentAttributeDraft: Codable, Sendable {
               garment.resolvedOntology?.attributes[key] == nil,
               MarqoAttributeBank.visibleFields.contains(key),
               let value = assessment?.betaObservation?.attributeSuggestions?[key] else { return nil }
+        let legacyFields: [String: GarmentAttribute] = ["length": .length, "silhouette": .silhouette,
+            "pattern": .pattern, "fabric": .material, "material_appearance": .material, "surface_texture": .texture]
+        if let field = legacyFields[key], protects(field) { return nil }
+        if key == "silhouette", protects(.fit) { return nil }
         let evidence = OntologyAttributeEvidence(value: .choice(value), source: .modelSuggested)
         return taxonomy.validatedAttribute(id: key, evidence: evidence, for: identity)
     }

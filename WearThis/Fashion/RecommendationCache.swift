@@ -47,7 +47,7 @@ extension RecommendationRequest {
         let model = FashionFeatures.fashionCLIPEnabled ? FashionCLIPInput.modelVersion : "rules"
         let contextParts = [
             String(revision), String(FashionRules.version), String(TasteFeatures.version), model, contextKey, mode.rawValue,
-            key(requiredIDs), key(excludedIDs), poolIDs.map(key) ?? "*", previous.map { SignatureLook.combination($0) } ?? "",
+            key(requiredIDs), key(excludedIDs), poolIDs.map(key) ?? "*", previous.map(\.stylingIdentity) ?? "",
         ]
         var varietyParts = [
             avoiding.suffix(7).map { key($0.pieces) }.joined(separator: ";"),

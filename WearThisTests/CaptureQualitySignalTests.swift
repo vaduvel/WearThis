@@ -30,7 +30,7 @@ struct CaptureQualitySignalTests {
         func pixels(redShift: Int = 0, smallShift: Int = 0) -> [UInt8] {
             (0..<16).flatMap { y in
                 (0..<16).flatMap { x -> [UInt8] in
-                    let base = 40 + (x * 7 + y * 3)
+                    let base = 30 + (x * 6 + y * 3)
                     return [UInt8(base + redShift + smallShift), UInt8(base + smallShift), UInt8(base + smallShift), 255]
                 }
             }

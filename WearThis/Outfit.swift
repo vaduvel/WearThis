@@ -91,6 +91,17 @@ struct Outfit: Codable, Equatable, Sendable {
         }.joined(separator: "|")
     }
 
+    var stylingIdentity: String {
+        let base = pieces.map(\.uuidString).sorted().joined(separator: "|")
+        var identity = base
+        if let placements = layering, !placements.isEmpty {
+            let arrangement = placements.map { "\($0.role.rawValue):\($0.garmentID.uuidString)" }.sorted()
+            identity += "#layers:" + arrangement.joined(separator: "|")
+        }
+        if !wearStyleIdentity.isEmpty { identity += "#style:" + wearStyleIdentity }
+        return identity
+    }
+
     mutating func setWearStyle(_ value: OutfitWearStyle, for id: UUID) {
         guard pieces.contains(id) else { return }
         var next = activeWearStyles
