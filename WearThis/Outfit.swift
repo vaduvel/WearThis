@@ -38,12 +38,77 @@ enum Occasion: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
+/// Explicit user-selected wearing instructions. Missing is unknown, not false.
+struct OutfitWearStyle: Codable, Equatable, Sendable {
+    enum Tuck: String, Codable, CaseIterable, Identifiable, Sendable {
+        case tucked, halfTucked = "half_tucked", untucked
+        var id: String { rawValue }
+        var title: String {
+            switch self { case .tucked: "Introdusă complet"; case .halfTucked: "Introdusă parțial"; case .untucked: "Purtată liber" }
+        }
+    }
+    enum Closure: String, Codable, CaseIterable, Identifiable, Sendable {
+        case open, closed
+        var id: String { rawValue }
+        var title: String { self == .open ? "Deschisă" : "Închisă" }
+    }
+    var tuck: Tuck?
+    var closure: Closure?
+    var sleevesRolled: Bool?
+    var trouserCuffs: Bool?
+    var belted: Bool?
+
+    var isEmpty: Bool { tuck == nil && closure == nil && sleevesRolled == nil && trouserCuffs == nil && belted == nil }
+
+    var tokens: [String] {
+        var result: [String] = []
+        if let tuck { result.append("tuck=" + tuck.rawValue) }
+        if let closure { result.append("closure=" + closure.rawValue) }
+        if let sleevesRolled { result.append("sleeves_rolled=" + String(sleevesRolled)) }
+        if let trouserCuffs { result.append("trouser_cuffs=" + String(trouserCuffs)) }
+        if let belted { result.append("belted=" + String(belted)) }
+        return result
+    }
+}
+
 struct Outfit: Codable, Equatable, Sendable {
     let occasion: Occasion
     var garmentIDs: [UUID]
     var layering: [StyleLayering.Placement]? = nil
+    var wearStyles: [UUID: OutfitWearStyle]? = nil
 
     var pieces: Set<UUID> { Set(garmentIDs) }
+
+    /// Retain the old garment-set identity for wear counts and legacy records.
+    /// Styling identity is additive and only includes actions on current pieces.
+    var activeWearStyles: [UUID: OutfitWearStyle] {
+        (wearStyles ?? [:]).filter { pieces.contains($0.key) && !$0.value.isEmpty }
+    }
+
+    var wearStyleIdentity: String {
+        activeWearStyles.keys.sorted { $0.uuidString < $1.uuidString }.compactMap { id in
+            activeWearStyles[id].map { id.uuidString + ":" + $0.tokens.joined(separator: ",") }
+        }.joined(separator: "|")
+    }
+
+    mutating func setWearStyle(_ value: OutfitWearStyle, for id: UUID) {
+        guard pieces.contains(id) else { return }
+        var next = activeWearStyles
+        next[id] = value.isEmpty ? nil : value
+        wearStyles = next.isEmpty ? nil : next
+    }
+
+    mutating func retainWearStyles(from previous: Outfit) {
+        var next = previous.activeWearStyles.filter { pieces.contains($0.key) }
+        for (id, value) in activeWearStyles { next[id] = value }
+        wearStyles = next.isEmpty ? nil : next
+    }
+
+    func fashionPieces(in wardrobe: [Garment], profiles: [UUID: FashionImageProfile] = [:]) -> [FashionPiece] {
+        let picked = garments(in: wardrobe).map { FashionPiece($0, profile: profiles[$0.id]) }
+        if let layering, let arranged = StyleLayering.arranged(picked, placements: layering) { return arranged }
+        return picked
+    }
 
     func garments(in wardrobe: [Garment]) -> [Garment] {
         let byID = Dictionary(uniqueKeysWithValues: wardrobe.map { ($0.id, $0) })
@@ -72,6 +137,8 @@ struct OutfitSelection: Codable, Equatable, Sendable {
         guard !keptIDs.contains(id), !outfit.garmentIDs.contains(replacement),
               let index = outfit.garmentIDs.firstIndex(of: id) else { return }
         outfit.garmentIDs[index] = replacement
+        let retained = outfit.activeWearStyles
+        outfit.wearStyles = retained.isEmpty ? nil : retained
         if let layering = outfit.layering {
             outfit.layering = layering.map { $0.garmentID == id ? .init(garmentID: replacement, role: $0.role) : $0 }
         }

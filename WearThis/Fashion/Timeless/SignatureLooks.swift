@@ -17,9 +17,13 @@ struct SignatureLook: Codable, Equatable, Identifiable, Sendable {
 
     static func combination(_ outfit: Outfit) -> String {
         let base = outfit.pieces.map(\.uuidString).sorted().joined(separator: "|")
-        guard let placements = outfit.layering else { return base }
-        let arrangement = placements.map { "\($0.role.rawValue):\($0.garmentID.uuidString)" }.sorted()
-        return base + "#layers:" + arrangement.joined(separator: "|")
+        var identity = base
+        if let placements = outfit.layering, !placements.isEmpty {
+            let arrangement = placements.map { "\($0.role.rawValue):\($0.garmentID.uuidString)" }.sorted()
+            identity += "#layers:" + arrangement.joined(separator: "|")
+        }
+        if !outfit.wearStyleIdentity.isEmpty { identity += "#style:" + outfit.wearStyleIdentity }
+        return identity
     }
 
     var combination: String { Self.combination(outfit) }

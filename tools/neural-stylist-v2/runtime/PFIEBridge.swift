@@ -33,7 +33,7 @@ enum NeuralPFIEInput {
         }
     }
 
-    static func declaration(_ piece: FashionPiece, visual: Visual? = nil) -> NeuralStylistFeatureEncoder.Object? {
+    static func declaration(_ piece: FashionPiece, visual: Visual? = nil, wearStyle: OutfitWearStyle? = nil) -> NeuralStylistFeatureEncoder.Object? {
         guard let role = role(piece) else { return nil }
         let item = piece.garment
         let intelligence = piece.intelligence
@@ -93,8 +93,16 @@ enum NeuralPFIEInput {
 
         // Slot roles express intended garment order, not measured on-body geometry.
         let position = piece.role == .midLayer ? 1 : (piece.role == .outerwear ? 2 : 0)
+        var state: NeuralStylistFeatureEncoder.Object = ["layer_position": position]
+        if let wearStyle {
+            state["tuck"] = wearStyle.tuck?.rawValue
+            state["closure"] = wearStyle.closure?.rawValue
+            state["sleeves_rolled"] = wearStyle.sleevesRolled
+            state["trouser_cuffs"] = wearStyle.trouserCuffs
+            state["belted"] = wearStyle.belted
+        }
         var row: NeuralStylistFeatureEncoder.Object = ["id": item.id.uuidString, "role": role,
-            "attrs": attrs, "state": ["layer_position": position]]
+            "attrs": attrs, "state": state]
         if let visual, item.photoID == visual.photoRevision { row["embedding"] = visual.values }
         return row
     }
@@ -141,7 +149,7 @@ enum NeuralPFIEInput {
               request.excludedIDs.isDisjoint(with: Set(pieces.map(\.id))),
               request.poolIDs.map({ Set(pieces.map(\.id)).isSubset(of: $0) }) ?? true
         else { throw NeuralStylistFeatureEncoder.ContractError.malformed("ineligible outfit") }
-        let rows = pieces.compactMap { declaration($0, visual: visual[$0.id]) }
+        let rows = pieces.compactMap { declaration($0, visual: visual[$0.id], wearStyle: candidate.outfit.activeWearStyles[$0.id]) }
         guard rows.count == pieces.count else { throw NeuralStylistFeatureEncoder.ContractError.malformed("unknown role") }
         return try encoder.encode(["id": candidate.id, "a": rows, "b": rows, "context": context(request.context)]).a
     }

@@ -3,6 +3,28 @@ import Testing
 @testable import WearThis
 
 struct FashionTasteTests {
+    @Test func explicitWearActionsArePersistentAndReachPersonalFeatures() throws {
+        let top = Garment(category: .shirts, color: .white)
+        let bottom = Garment(category: .trousers, color: .gray)
+        let shoes = Garment(category: .shoes, color: .black)
+        let wardrobe = [top, bottom, shoes]
+        let original = Outfit(occasion: .office, garmentIDs: wardrobe.map(\.id))
+        var styled = original
+        styled.setWearStyle(.init(tuck: .halfTucked, sleevesRolled: false), for: top.id)
+        let reopened = try JSONDecoder().decode(Outfit.self, from: JSONEncoder().encode(styled))
+        #expect(reopened == styled)
+        #expect(original.fashionSignature == styled.fashionSignature)
+        #expect(SignatureLook.combination(original) != SignatureLook.combination(styled))
+        let features = TasteFeatures(pieces: reopened.fashionPieces(in: wardrobe), wearStyles: reopened.activeWearStyles)
+        #expect(features.values.keys.contains("wearStyle/top:tuck=half_tucked"))
+        #expect(features.values.keys.contains("wearStyle/top:sleeves_rolled=false"))
+        var selection = OutfitSelection(outfit: reopened)
+        selection.replace(top.id, with: UUID())
+        #expect(selection.outfit.activeWearStyles.isEmpty)
+        let legacy = try JSONDecoder().decode(Outfit.self, from: JSONEncoder().encode(original))
+        #expect(legacy.wearStyles == nil)
+    }
+
     @Test func logisticLearningMovesInBothDirectionsAndSeparatesOccasions() {
         let pieces = fashionFixture().prefix(4).dropFirst().map { FashionPiece($0) }
         let features = TasteFeatures(pieces: pieces)

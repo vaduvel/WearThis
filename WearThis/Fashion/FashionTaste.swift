@@ -41,7 +41,7 @@ enum OutfitFeedbackReason: String, CaseIterable, Codable, Identifiable, Sendable
 
     fileprivate func matches(_ key: String) -> Bool {
         switch self {
-        case .style: key.hasPrefix("style/")
+        case .style: key.hasPrefix("style/") || key.hasPrefix("construction/") || key.hasPrefix("wearStyle/")
         case .color: key.hasPrefix("color/") || key.hasPrefix("colorPair/")
         case .combination: key.hasPrefix("itemPair/") || key.hasPrefix("subtypePair/") || key.hasPrefix("colorPair/")
         case .formality: key.hasPrefix("details/") && key.contains(":formality:")
@@ -82,7 +82,8 @@ struct TasteFeedbackContext: Codable, Equatable, Sendable {
 }
 
 struct TasteFeatures: Codable, Equatable, Sendable {
-    static let version = 1
+    static let version = 2
+    static let supportedVersions: Set<Int> = [1, 2]
     let values: [String: Double]
 
     init(_ values: [String: Double]) {
@@ -91,7 +92,7 @@ struct TasteFeatures: Codable, Equatable, Sendable {
         self.values = Dictionary(uniqueKeysWithValues: valid.map { ($0, values[$0, default: 0] / norm) })
     }
 
-    init(pieces: [FashionPiece]) {
+    init(pieces: [FashionPiece], wearStyles: [UUID: OutfitWearStyle] = [:]) {
         let core = FashionTemplate.sorted(pieces.filter(\.role.isCore))
         let pieces = FashionTemplate.sorted(pieces)
         var features: [String: Double] = [:]
@@ -134,6 +135,25 @@ struct TasteFeatures: Codable, Equatable, Sendable {
             if let pattern = piece.pattern { tokens.append("\(role):pattern:\(pattern.rawValue)") }
             return tokens
         }, weight: 0.10, group: "details")
+        let construction = pieces.flatMap { piece -> [String] in
+            var tokens: [String] = []
+            let role = piece.role.rawValue
+            for key in ["fit", "silhouette", "length", "waist_rise", "neckline", "leg_cut",
+                        "hem_shape", "surface_texture", "heel_shape", "toe_shape", "shaft_height"] {
+                if let value = piece.intelligence.choice(key) { tokens.append("\(role):\(key):\(value)") }
+            }
+            if piece.intelligence.choice("silhouette") == nil, let value = piece.silhouette {
+                tokens.append("\(role):silhouette:\(value.rawValue)")
+            }
+            if piece.intelligence.choice("length") == nil, let value = piece.length {
+                tokens.append("\(role):length:\(value.rawValue)")
+            }
+            return tokens
+        }
+        add(construction, weight: 0.12, group: "construction")
+        add(pieces.flatMap { piece in
+            (wearStyles[piece.id]?.tokens ?? []).map { piece.role.rawValue + ":" + $0 }
+        }, weight: 0.10, group: "wearStyle")
         add(pairs(core) { $0.id.uuidString }, weight: 0.14, group: "itemPair")
         if FashionTemplate.isComplete(pieces) {
             add([core.contains(where: { $0.role == .onePiece }) ? "onePiece" : "separates"], weight: 0.04, group: "template")
@@ -313,7 +333,7 @@ struct TasteHistory: Codable, Equatable, Sendable {
         private var actions: Set<String> = []
 
         mutating func weight(for event: TasteEvent) -> Double? {
-            guard event.featureVersion == TasteFeatures.version, !event.features.values.isEmpty,
+            guard TasteFeatures.supportedVersions.contains(event.featureVersion), !event.features.values.isEmpty,
                   actions.insert(event.sourceAction).inserted else { return nil }
             guard event.kind.usesPositiveCap else { return event.kind.strength }
             let key = "\(event.day.id)/\(event.signature)"
@@ -332,7 +352,7 @@ struct TasteHistory: Codable, Equatable, Sendable {
 }
 
 struct TasteSnapshot: Codable, Sendable, Equatable {
-    static let modelVersion = 3
+    static let modelVersion = 4
     static let policyVersion = 3
     static let configurationVersion = 1
 

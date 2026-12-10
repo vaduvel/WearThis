@@ -254,12 +254,12 @@ final class WardrobeStore: TasteLearning {
     }
 
     private func tasteFeatures(_ outfit: Outfit) -> TasteFeatures {
-        TasteFeatures(pieces: outfit.garments(in: garments).map { FashionPiece($0, profile: fashionProfiles[$0.id]) })
+        TasteFeatures(pieces: outfit.fashionPieces(in: garments, profiles: fashionProfiles), wearStyles: outfit.activeWearStyles)
     }
 
     private func recordComparison(from before: Outfit?, to after: Outfit, on day: CalendarDay, at timestamp: Date,
                                   source: String, history: inout TasteHistory) {
-        guard history.enabled, let before, before.pieces != after.pieces, before.occasion == after.occasion,
+        guard history.enabled, let before, SignatureLook.combination(before) != SignatureLook.combination(after), before.occasion == after.occasion,
               before.isComplete(in: garments) else { return }
         let features = tasteFeatures(after).difference(from: tasteFeatures(before))
         history.record(TasteEvent(sourceAction: source, timestamp: timestamp, day: CalendarDay(timestamp), occasion: after.occasion,
