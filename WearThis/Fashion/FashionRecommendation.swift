@@ -79,6 +79,8 @@ struct RecommendationRequest: Sendable {
     var operationLimit = FashionRules.operationsLimit
     var refinement: OutfitRefinement?
     var intentionalLayering = false
+    // Internal experimental reranking pool; never changes the requested display count.
+    var neuralCandidateLimit = 0
     // Unlike previous, this reference neither excludes an outfit nor requests novelty.
     var wearStyleReference: Outfit? = nil
     var retainedWearStyleSource: Outfit? { wearStyleReference ?? previous }
@@ -140,6 +142,33 @@ struct RecommendationResult: Equatable, Sendable {
     var stylistTrace: StylistTrace?
     var expertShadow: PFIEExpertShadow?
     var neuralTrace: String? = nil
+    // Transient, already eligible candidates; empty in ordinary recommendation paths.
+    var neuralCandidates: [OutfitCandidate] = []
+}
+
+/// Preserve the displayed baseline and alternate between new cores and styling
+/// variants. Do not generate new outfits or relax eligibility in this stage.
+enum NeuralCandidatePool {
+    static let maximum = 12
+
+    static func expanded<T>(baseline: [T], ranked: [T], limit: Int,
+                            id: (T) -> String, core: (T) -> Set<UUID>) -> [T] {
+        let cap = min(maximum, max(0, limit))
+        guard cap > 0, !baseline.isEmpty, baseline.count <= cap else { return [] }
+        var result = baseline
+        var seen = Set(baseline.map(id))
+        var represented = Set(baseline.map(core))
+        var remaining = ranked.filter { seen.insert(id($0)).inserted }
+        var preferVariant = true
+        while result.count < cap && !remaining.isEmpty {
+            let index = remaining.firstIndex { represented.contains(core($0)) == preferVariant } ?? 0
+            let candidate = remaining.remove(at: index)
+            result.append(candidate)
+            represented.insert(core(candidate))
+            preferVariant.toggle()
+        }
+        return result
+    }
 }
 
 protocol OutfitRecommending: Sendable {
@@ -431,15 +460,20 @@ struct FashionSearch {
         let preferredChange = eligibleForChangeRanking.min(by: ranksBefore)?.changed ?? best.changed
         let feasible = eligibleForChangeRanking.filter { request.refinement != nil || $0.changed == preferredChange }
         let qualifying = feasible.filter { $0.quality.score >= request.minimumQuality }
-        let selected = diverse((qualifying.isEmpty ? feasible : qualifying).sorted(by: ranksBefore), limit: resultLimit)
-        return .init(candidates: selected.map { row in
+        let ranked = (qualifying.isEmpty ? feasible : qualifying).sorted(by: ranksBefore)
+        let selected = diverse(ranked, limit: resultLimit)
+        func candidate(_ row: RankedFashionOutfit) -> OutfitCandidate {
             var reasons = FashionScoring.reasons(row.pieces, quality: row.quality, context: context)
             if !request.requiredIDs.isEmpty { reasons.insert(.retainedSelection, at: 0) }
             if row.preference?.previousChoices == true { reasons.insert(.personalPreference, at: 0) }
             if row.preference?.conditionsFeedback == true { reasons.insert(.personalConditions, at: 0) }
             if qualifying.isEmpty { reasons.append(.limitedMatch) }
             return OutfitCandidate(outfit: row.outfit, coreIDs: row.coreIDs, quality: row.quality, score: row.score, reasons: reasons)
-        }, approximate: budget.approximate, operations: budget.spent)
+        }
+        let expanded = NeuralCandidatePool.expanded(baseline: selected, ranked: ranked,
+            limit: request.neuralCandidateLimit, id: { $0.outfit.fashionSignature }, core: { $0.coreIDs })
+        return .init(candidates: selected.map(candidate), approximate: budget.approximate,
+                     operations: budget.spent, neuralCandidates: expanded.map(candidate))
     }
 
     private func intentionalLayering(context: RecommendationContext) -> RecommendationResult {
