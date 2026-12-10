@@ -474,7 +474,8 @@ struct PurchasePreviewView: View {
         let revision = store.recommendationRevision
         comparing = Task {
             let vectors = await store.cachedPurchaseVectors(for: preview)
-            guard !Task.isCancelled, revision == store.recommendationRevision else { comparing = nil; return }
+            guard !Task.isCancelled else { return }
+            guard revision == store.recommendationRevision else { comparing = nil; return }
             let worker = Task.detached(priority: .userInitiated) {
                 FashionToolbox.assess(preview.garment, palette: preview.photo.palette, paletteEstimated: preview.photo.paletteEstimated,
                                       in: engine, on: day, visualVectors: vectors)
