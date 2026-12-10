@@ -325,16 +325,32 @@ actor NeuralAppRuntime {
         if r.requires_complete_visual {
             guard let provider else { result.neuralTrace = "missing_visual"; return result }
             let required = Set(working.candidates.flatMap { $0.outfit.garmentIDs })
+            let originalRequired = Set(baseline.candidates.flatMap { $0.outfit.garmentIDs })
+            var missing = Set<UUID>()
             for id in required.sorted(by: { $0.uuidString < $1.uuidString }) {
                 guard !Task.isCancelled, ProcessInfo.processInfo.thermalState != .serious,
-                      ProcessInfo.processInfo.thermalState != .critical,
-                      let matching = items[id], matching.count == 1,
-                      let photo = matching[0].photoID, let url = photoURLs[id],
-                      let vector = await provider.cachedEmbedding(at: url) else {
+                      ProcessInfo.processInfo.thermalState != .critical else {
                     result.neuralTrace = "missing_visual"
                     return result
                 }
+                guard let matching = items[id], matching.count == 1,
+                      let photo = matching[0].photoID, let url = photoURLs[id],
+                      let vector = await provider.cachedEmbedding(at: url) else {
+                    // Optional exploration must not disable otherwise valid
+                    // original candidates. Never score a partially visual outfit.
+                    if originalRequired.contains(id) {
+                        result.neuralTrace = "missing_visual"
+                        return result
+                    }
+                    missing.insert(id)
+                    continue
+                }
                 visuals[id] = .init(photoRevision: photo, values: vector)
+            }
+            working.candidates.removeAll { !$0.outfit.pieces.isDisjoint(with: missing) }
+            guard working.candidates.count >= 2 else {
+                result.neuralTrace = "insufficient_visual_pool"
+                return result
             }
         }
         // Preserve the occupied positions of retention, quality and weather
