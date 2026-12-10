@@ -443,3 +443,17 @@ struct WearEditorialComponents_Previews: PreviewProvider {
     }
 }
 #endif
+
+// Editorial surface used for actionable, real-data cards throughout the app.
+extension View {
+    func wearEditorialCard(padding: CGFloat = 14) -> some View {
+        self.padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16).strokeBorder(WearStyle.border)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}
