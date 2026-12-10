@@ -220,7 +220,7 @@ struct GarmentAttributeFields: View {
         if let taxonomy = CanonicalGarmentTaxonomy.shared, let identity = canonicalType?.id {
             GarmentOntologyAttributesView(
                 attributes: taxonomy.applicableAttributes(for: identity),
-                value: { self.draft.garment.resolvedOntology?.attributes[$0] },
+                value: { self.draft.garment.resolvedOntology?.attributes[$0] ?? self.draft.suggestedAttribute($0) },
                 update: { key, evidence in
                     self.change { item in
                         guard (item.ontology?.version ?? 2) == 2 else { return }

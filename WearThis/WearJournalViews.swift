@@ -92,6 +92,36 @@ struct WearJournalEditor: View {
                         .lineLimit(2...5)
                     Toggle("Amintire favorită", isOn: $draft.isFavorite)
                 }
+                Section("Cum te-ai simțit în ținută") {
+                    Picker("Feedback opțional", selection: Binding(
+                        get: { draft.feedback?.reaction }, set: { reaction in
+                            var value = draft.feedback ?? .init()
+                            value.reaction = reaction
+                            draft.feedback = reaction == nil ? nil : value
+                        })) {
+                        Text("Fără feedback").tag(nil as WearJournalFeedback.Reaction?)
+                        ForEach(WearJournalFeedback.Reaction.allCases) { Text($0.title).tag(Optional($0)) }
+                    }
+                    if draft.feedback?.reaction?.requiresConditions == true {
+                        Picker("Temperatura resimțită", selection: Binding(
+                            get: { draft.feedback?.temperature }, set: { draft.feedback?.temperature = $0 })) {
+                            Text("Nespecificată").tag(nil as FashionTemperature?)
+                            ForEach(FashionTemperature.allCases) { Text($0.title).tag(Optional($0)) }
+                        }
+                        Picker("Unde ai purtat-o", selection: Binding(
+                            get: { draft.feedback?.exposure }, set: { draft.feedback?.exposure = $0 })) {
+                            Text("Nespecificat").tag(nil as FashionExposure?)
+                            ForEach(FashionExposure.allCases) { Text($0.title).tag(Optional($0)) }
+                        }
+                        if draft.feedback?.usable != true {
+                            Text("Pentru ca aplicația să învețe despre confort, completează ambele condiții. Altfel feedbackul rămâne doar în jurnal.")
+                                .font(.footnote)
+                        }
+                    }
+                    Text("Feedbackul poate îmbunătăți recomandările locale dacă personalizarea este activă. Fotografia și notițele nu sunt analizate.")
+                        .font(.footnote)
+                        .accessibilityIdentifier("wear-journal-feedback")
+                }
                 Section("Piese purtate") {
                     ForEach(draft.outfit.garmentIDs, id: \.self) { id in
                         Text(draft.garmentNames[id] ?? "Piesă din garderobă")

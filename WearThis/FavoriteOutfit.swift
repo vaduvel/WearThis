@@ -45,7 +45,7 @@ extension WardrobeStore {
     func favoriteOutfit(matching outfit: Outfit) -> FavoriteOutfit? {
         favoriteOutfits.first {
             $0.outfit.occasion == outfit.occasion && $0.outfit.pieces == outfit.pieces
-                && $0.outfit.layering == outfit.layering
+                && SignatureLook.combination($0.outfit) == SignatureLook.combination(outfit)
         }
     }
 
@@ -57,10 +57,10 @@ extension WardrobeStore {
         let favorite = FavoriteOutfit(outfit: outfit, garments: garments, at: timestamp)
         var updated = data
         updated.favoriteOutfits.insert(favorite, at: 0)
-        // Each fashion signature contributes at most one favorite signal, even if saved with different layering.
+        // Each explicit styling variant has its own source; garment-set daily evidence caps still apply.
         // An existing explicit vote takes priority over an implicit positive signal.
         if updated.taste.vote(for: outfit) == nil {
-            let features = TasteFeatures(pieces: outfit.garments(in: garments).map { FashionPiece($0, profile: fashionProfiles[$0.id]) })
+            let features = TasteFeatures(pieces: outfit.fashionPieces(in: garments, profiles: fashionProfiles), wearStyles: outfit.activeWearStyles)
             updated.taste.record(TasteEvent(sourceAction: Self.favoriteSource(for: outfit), timestamp: timestamp,
                                             day: CalendarDay(timestamp), occasion: outfit.occasion,
                                             signature: outfit.fashionSignature, kind: .favorite, features: features))
@@ -93,6 +93,6 @@ extension WardrobeStore {
     }
 
     private static func favoriteSource(for outfit: Outfit) -> String {
-        "favorite/\(outfit.occasion.rawValue)/\(outfit.fashionSignature)"
+        "favorite/\(outfit.occasion.rawValue)/\(outfit.feedbackSignature)"
     }
 }

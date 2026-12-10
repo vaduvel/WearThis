@@ -96,7 +96,8 @@ struct WearThisApp: App {
             let store = URL.applicationSupportDirectory.appending(path: "WearThisPrivateBeta", directoryHint: .isDirectory)
             return WardrobeStore(directory: store,
                                  importProvider: FashionCLIPProvider(enabled: false),
-                                 betaProvider: MarqoBetaProvider(expectedBundleIdentifier: "ro.wearthis.ios.beta"))
+                                 betaProvider: MarqoBetaProvider(expectedBundleIdentifier: "ro.wearthis.ios.beta",
+                                     embeddingCacheDirectory: URL.cachesDirectory.appending(path: "WearThisMarqoVectors-v1", directoryHint: .isDirectory)))
         }
         #endif
         return WardrobeStore()
@@ -136,6 +137,8 @@ struct WearThisApp: App {
         let result = await Task.detached(priority: .userInitiated) { backup.completeAtStartup() }.value
         switch result {
         case .restored:
+            // Derived vectors from the previous wardrobe are not part of backup.
+            try? FileManager.default.removeItem(at: URL.cachesDirectory.appending(path: "WearThisMarqoVectors-v1", directoryHint: .isDirectory))
             store = Self.makeStore()
             backupResult = "Copia a fost restaurată."
             backupBlocked = false

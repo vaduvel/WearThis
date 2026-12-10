@@ -26,6 +26,8 @@ struct TodayView: View {
     @State private var showingAlternatives = false
     @State private var guidedTask: Task<Void, Never>?
     @State private var guidedPreview: GuidedPreview?
+    @State private var comparisonIssue: String?
+    @State private var guidedOnly = false
 
     private struct GuidedPreview {
         let selection: OutfitSelection
@@ -96,7 +98,6 @@ struct TodayView: View {
             WardrobeImportView(onFirstOutfit: { updateIfNeeded() })
         }
         .onAppear { updateIfNeeded() }
-        .onChange(of: occasion) { _, _ in changeOccasion() }
         .onChange(of: store.recommendationRevision) { _, _ in
             if let pendingAction { suggest(pendingAction) }
             else {
@@ -125,7 +126,10 @@ struct TodayView: View {
         }
         .sheet(isPresented: $choosingAnchor) {
             StyleBuilderPicker(garments: store.availableGarments,
-                               existingLocks: selection?.keptIDs ?? []) { ids, layering in
+                               existingLocks: selection?.keptIDs ?? [], context: context,
+                               initiallyLayered: selection?.outfit.layering != nil) { ids, layering, draft in
+                occasion = draft.occasion ?? occasion
+                conditions = draft.conditions
                 suggest(SuggestionAction(kept: ids, preserveOnFailure: true, intentionalLayering: layering))
             }
         }
@@ -148,7 +152,11 @@ struct TodayView: View {
         .sheet(isPresented: $choosingOccasion) {
             NavigationStack {
                 WearSingleSelection(title: "Ocazie", choices: Occasion.allCases.map { ($0, $0.title) },
-                                    selected: $occasion, proposed: [])
+                                    selected: Binding(get: { occasion }, set: { updated in
+                                        guard updated != occasion else { return }
+                                        occasion = updated
+                                        changeOccasion()
+                                    }), proposed: [])
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Închide") { choosingOccasion = false }
@@ -159,23 +167,36 @@ struct TodayView: View {
         }
         .sheet(isPresented: $showingConditions) {
             FashionConditionsSheet(day: date, onApply: { updated in
-                conditions = updated
-                alternatives = []
-                if store.savedToday(occasion, on: date) == nil {
-                    suggest(SuggestionAction(kept: selection?.keptIDs ?? [], preserveOnFailure: selection != nil,
-                                             intentionalLayering: selection?.outfit.layering != nil))
-                }
+                applyConditions(updated)
             }, conditions: conditions)
         }
         .sheet(isPresented: $showingAlternatives, onDismiss: dismissComparisonPreview) {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
-                        WearHeader(title: "Compară variantele", detail: "Ținuta de acum rămâne neschimbată până alegi alta.", eyebrow: "The Daily Edit")
+                        WearHeader(title: guidedOnly ? "Un alt fel de a o purta." : "Alegerea ta.",
+                                   detail: "Ținuta de acum rămâne neschimbată până alegi alta.",
+                                   eyebrow: guidedOnly ? "Fashion Intelligence" : "The Daily Edit")
+                        if let current = selection {
+                            VStack(alignment: .leading, spacing: 12) {
+                                WearEyebrow(text: "Ținuta actuală")
+                                WearOutfitBoard(garments: current.outfit.garments(in: store.garments),
+                                               occasion: current.outfit.occasion.title, keptIDs: current.keptIDs,
+                                               layering: current.outfit.layering, compact: true)
+                                if !current.keptIDs.isEmpty {
+                                    Label("\(current.keptIDs.count) piese păstrate", systemImage: "lock")
+                                        .font(.footnote.weight(.medium)).foregroundStyle(WearStyle.secondary)
+                                }
+                                Button("Păstrează ținuta") { showingAlternatives = false }
+                                    .buttonStyle(WearButton(primary: false))
+                            }
+                            .wearEditorialCard()
+                            .accessibilityIdentifier("today-comparison-current")
+                        }
                         if FashionFeatures.pfieEnabled, FashionFeatures.guidedFashionAlternativesEnabled,
                            let selection, selection.outfit.layering == nil {
                             Button("Caută alternative stilizate", systemImage: "sparkle.magnifyingglass") { loadGuidedPreview() }
-                                .frame(minHeight: 44)
+                                .buttonStyle(WearButton(primary: false))
                                 .disabled(guidedTask != nil)
                                 .accessibilityIdentifier("today-guided-load")
                             if guidedTask != nil {
@@ -193,19 +214,22 @@ struct TodayView: View {
                         if pendingAction?.previewOnly == true {
                             ProgressView("Căutăm alte combinații…")
                                 .accessibilityIdentifier("today-comparison-loading")
-                        } else if comparisonAlternatives.isEmpty {
-                            Text("Nu mai sunt alte variante pentru selecția actuală.")
+                        } else if !guidedOnly && comparisonAlternatives.isEmpty {
+                            Text(comparisonIssue ?? "Nu mai sunt alte variante pentru selecția actuală.")
                                 .foregroundStyle(WearStyle.secondary)
                         }
-                        ForEach(comparisonAlternatives) { candidate in
+                        ForEach(guidedOnly ? [] : comparisonAlternatives) { candidate in
                             Button {
                                 selectComparisonOutfit(candidate.outfit)
                             } label: {
                                 VStack(alignment: .leading, spacing: 12) {
+                                    WearEyebrow(text: candidate.limited ? "Potrivire limitată" : "Alternativă din dulap")
                                     WearOutfitBoard(garments: candidate.outfit.garments(in: store.garments),
-                                                   occasion: candidate.outfit.occasion.title, layering: candidate.outfit.layering)
-                                    ForEach(candidate.reasons.prefix(2).map(\.title), id: \.self) { reason in
-                                        Text(reason).font(.footnote).foregroundStyle(WearStyle.secondary)
+                                                   occasion: candidate.outfit.occasion.title, keptIDs: selection?.keptIDs ?? [],
+                                                   layering: candidate.outfit.layering, compact: true)
+                                    comparisonChanges(candidate.outfit)
+                                    ForEach(Array(candidate.reasons.enumerated()), id: \.offset) { _, reason in
+                                        Text(reason.title).font(.footnote).foregroundStyle(WearStyle.secondary)
                                     }
                                     HStack {
                                         Text("Alege această ținută")
@@ -220,6 +244,7 @@ struct TodayView: View {
                                 .accessibilityElement(children: .combine)
                             }
                             .buttonStyle(.plain)
+                            .wearEditorialCard()
                             .accessibilityIdentifier("today-choose-alternative")
                         }
                         if let preview = currentGuidedPreview {
@@ -229,8 +254,11 @@ struct TodayView: View {
                                     selectComparisonOutfit(proposal.outfit)
                                 } label: {
                                     VStack(alignment: .leading, spacing: 12) {
+                                        WearEyebrow(text: "Propunere stilizată")
                                         WearOutfitBoard(garments: proposal.outfit.garments(in: store.garments),
-                                                       occasion: proposal.outfit.occasion.title, layering: proposal.outfit.layering)
+                                                       occasion: proposal.outfit.occasion.title, keptIDs: selection?.keptIDs ?? [],
+                                                       layering: proposal.outfit.layering, compact: true)
+                                        comparisonChanges(proposal.outfit)
                                         Text(guidedSourceLabel(proposal.source)).font(.subheadline.weight(.semibold))
                                         Text(proposal.explanation).font(.footnote).foregroundStyle(WearStyle.secondary)
                                         Label("Alege această ținută", systemImage: "arrow.right")
@@ -241,6 +269,7 @@ struct TodayView: View {
                                     .accessibilityElement(children: .combine)
                                 }
                                 .buttonStyle(.plain)
+                                .wearEditorialCard()
                                 .accessibilityIdentifier("today-choose-guided-alternative")
                             }
                         }
@@ -250,7 +279,7 @@ struct TodayView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .background(WearStyle.canvas)
-                .navigationTitle("Combinații")
+                .navigationTitle(guidedOnly ? "Alternative stilizate" : "Combinații")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Închide") { showingAlternatives = false } }
             }
@@ -268,6 +297,8 @@ struct TodayView: View {
 
     private func dismissComparisonPreview() {
         clearGuidedPreview()
+        guidedOnly = false
+        comparisonIssue = nil
         if pendingAction?.previewOnly == true {
             pendingRequest?.cancel()
             pendingRequest = nil
@@ -288,7 +319,7 @@ struct TodayView: View {
         let conditions = context
         let shown = Set(comparisonAlternatives.map { $0.outfit.pieces })
         let request = RecommendationRequest(context: conditions, requiredIDs: original.keptIDs,
-                                            avoiding: store.recent, shown: shown, limit: 3, mode: .styleItem)
+                                            avoiding: store.recent, shown: shown, limit: 3, mode: .styleItem, wearStyleReference: original.outfit)
         guidedTask = Task {
             let proposals = await recommender.guidedAlternatives(for: original, request: request)
             guard !Task.isCancelled else { return }
@@ -307,7 +338,9 @@ struct TodayView: View {
         }
     }
 
-    private func selectComparisonOutfit(_ outfit: Outfit) {
+    private func selectComparisonOutfit(_ proposed: Outfit) {
+        var outfit = proposed
+        if let previous = selection?.outfit { outfit.retainWearStyles(from: previous) }
         guard outfit.isComplete(in: store.garments) else { return }
         let kept = selection?.keptIDs ?? []
         guard kept.isSubset(of: outfit.pieces) else { return }
@@ -370,15 +403,21 @@ struct TodayView: View {
                         }
                         OutfitEditor(selection: editorBinding(for: visibleSelection, id: editorID),
                                      choosingWithAI: $choosingWithAI, context: context, comparison: $comparison,
-                                     editorialBoard: true)
+                                     editorialBoard: true,
+                                     onCompare: canCompare ? { openComparison(guided: false) } : nil,
+                                     onGuided: canGuide ? { openComparison(guided: true) } : nil)
                             .id(editorID)
                             .disabled(pendingRequest != nil)
                     }
                 }
                 if let message {
-                    Text(message)
+                    Label(message, systemImage: "info.circle")
                         .foregroundStyle(WearStyle.secondary)
+                        .wearEditorialCard()
                         .accessibilityIdentifier("today-message")
+                }
+                if let tomorrow = store.plannedLook(on: date.adding(1)) {
+                    tomorrowCard(tomorrow)
                 }
             }
             .padding(.horizontal, WearStyle.gutter)
@@ -393,42 +432,117 @@ struct TodayView: View {
         .accessibilityIdentifier("today-scroll")
     }
 
-    @ViewBuilder private var comparisonAction: some View {
-        if let current = selection,
-           !comparisonAlternatives.isEmpty || !current.outfit.pieces.isSubset(of: current.keptIDs) {
-            Button("Compară variantele", systemImage: "rectangle.stack") {
-                showingAlternatives = true
-                if comparisonAlternatives.isEmpty {
-                    suggest(SuggestionAction(kept: current.keptIDs, preserveOnFailure: true,
-                                             intentionalLayering: current.outfit.layering != nil, previewOnly: true))
+    private func tomorrowCard(_ look: PlannedLook) -> some View {
+        let blockers = store.careBlockedGarments(in: look.selection.outfit)
+        let complete = look.selection.outfit.isComplete(in: store.garments)
+        return VStack(alignment: .leading, spacing: 10) {
+            WearEyebrow(text: "The Weekly Edit")
+            Text("Pregătire pentru mâine").font(WearStyle.title).accessibilityAddTraits(.isHeader)
+            if blockers.isEmpty {
+                Text(complete ? "Ținuta este planificată și piesele sunt disponibile." : "Ținuta planificată necesită ajustare.")
+                    .font(.footnote).foregroundStyle(complete ? WearStyle.secondary : WearStyle.warning)
+            } else {
+                ForEach(blockers) { garment in
+                    Label(garment.title + " · " + garment.availabilityTitle(), systemImage: "exclamationmark.circle")
+                        .font(.footnote).foregroundStyle(WearStyle.warning)
                 }
             }
-            .font(.subheadline.weight(.medium))
-            .frame(minHeight: 44)
-            .disabled(pendingRequest != nil)
-            .accessibilityIdentifier("today-alternatives")
+            Button(complete ? "Vezi planul" : "Ajustează planul", systemImage: "calendar") { openPlan(look.day) }
+                .buttonStyle(WearButton(primary: false))
+                .accessibilityIdentifier("today-tomorrow-plan")
+        }
+        .wearEditorialCard()
+    }
+
+    private var canCompare: Bool {
+        guard let current = selection else { return false }
+        return !comparisonAlternatives.isEmpty || !current.outfit.pieces.isSubset(of: current.keptIDs)
+    }
+
+    private var canGuide: Bool {
+        FashionFeatures.pfieEnabled && FashionFeatures.guidedFashionAlternativesEnabled
+            && selection != nil && selection?.outfit.layering == nil
+    }
+
+    private func openComparison(guided: Bool) {
+        guard pendingRequest == nil, !choosingWithAI, let current = selection else { return }
+        guidedOnly = guided
+        comparisonIssue = nil
+        showingAlternatives = true
+        if guided {
+            loadGuidedPreview()
+        } else if comparisonAlternatives.isEmpty {
+            suggest(SuggestionAction(kept: current.keptIDs, preserveOnFailure: true,
+                                     intentionalLayering: current.outfit.layering != nil, previewOnly: true))
         }
     }
 
-    private var outfitOptions: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { occasionPicker; conditionsChip }
-                VStack(alignment: .leading, spacing: 8) { occasionPicker; conditionsChip }
+    private func comparisonChanges(_ proposed: Outfit) -> some View {
+        let old = selection?.outfit.pieces ?? []
+        let added = proposed.garments(in: store.garments).filter { !old.contains($0.id) }
+        let removed = store.garments.filter { old.contains($0.id) && !proposed.pieces.contains($0.id) }
+        return VStack(alignment: .leading, spacing: 4) {
+            if !added.isEmpty {
+                Label("Adaugă: " + added.map(\.title).joined(separator: ", "), systemImage: "plus.circle")
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) {
-                    anchorButton.fixedSize(horizontal: true, vertical: false)
-                    comparisonAction.fixedSize(horizontal: true, vertical: false)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    anchorButton
-                    comparisonAction
-                }
+            if !removed.isEmpty {
+                Label("Înlocuiește: " + removed.map(\.title).joined(separator: ", "), systemImage: "minus.circle")
             }
-            .foregroundStyle(WearStyle.editorialAccent)
         }
-        .disabled(choosingWithAI)
+        .font(.footnote)
+        .foregroundStyle(WearStyle.secondary)
+    }
+
+    private func applyConditions(_ updated: FashionConditions) {
+        guard updated != conditions else { return }
+        conditions = updated
+        alternatives = []
+        suggest(SuggestionAction(kept: selection?.keptIDs ?? [], preserveOnFailure: selection != nil,
+                                 intentionalLayering: selection?.outfit.layering != nil))
+    }
+
+    private var outfitOptions: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { occasionPicker; conditionsChip; directionChip }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) { occasionPicker; conditionsChip }
+                    directionChip
+                }
+                VStack(alignment: .leading, spacing: 8) { occasionPicker; conditionsChip; directionChip }
+            }
+            anchorButton
+                .foregroundStyle(WearStyle.editorialAccent)
+        }
+        .disabled(choosingWithAI || pendingRequest != nil)
+    }
+
+    @ViewBuilder private var directionChip: some View {
+        if FashionFeatures.pfieEnabled {
+            Menu {
+                Button("Automat") {
+                    var updated = conditions
+                    updated.styleDirection = nil
+                    applyConditions(updated)
+                }
+                ForEach(FashionStyle.allCases) { style in
+                    Button {
+                        var updated = conditions
+                        updated.styleDirection = style
+                        applyConditions(updated)
+                    } label: {
+                        if conditions.styleDirection == style {
+                            Label(style.title, systemImage: "checkmark")
+                        } else { Text(style.title) }
+                    }
+                }
+            } label: {
+                WearChipLabel(title: conditions.styleDirection?.title ?? "Stil", symbol: "sparkles",
+                              selected: conditions.styleDirection != nil)
+            }
+            .accessibilityLabel("Direcție stilistică, " + (conditions.styleDirection?.title ?? "Automat"))
+            .accessibilityIdentifier("today-style-direction")
+        }
     }
 
     @ViewBuilder private var conditionsChip: some View {
@@ -619,7 +733,7 @@ struct TodayView: View {
         let request = RecommendationRequest(context: context, requiredIDs: action.kept, avoiding: store.recent, shown: hidden,
                                             preferredIDs: action.preferred, limit: action.previewOnly ? 4 : 5,
                                             mode: action.kept.isEmpty ? .daily : .styleItem,
-                                            intentionalLayering: action.intentionalLayering)
+                                            intentionalLayering: action.intentionalLayering, wearStyleReference: selection?.outfit)
         pendingRequest = Task {
             let result = await recommender.recommend(request)
             guard !Task.isCancelled else { return }
@@ -638,7 +752,10 @@ struct TodayView: View {
                 }
             } else {
                 if !action.preserveOnFailure { selection = nil }
-                message = result.issue?.title ?? "Piesele disponibile nu formează o ținută completă."
+                let issue = result.issue?.title ?? "Piesele disponibile nu formează o ținută completă."
+                if action.previewOnly { comparisonIssue = issue }
+                else { message = action.preserveOnFailure && selection != nil
+                    ? issue + " Ținuta anterioară a rămas neschimbată." : issue }
             }
         }
     }
@@ -646,78 +763,132 @@ struct TodayView: View {
 
 private struct StyleBuilderPicker: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let garments: [Garment]
     let existingLocks: Set<UUID>
-    let onBuild: (Set<UUID>, Bool) -> Void
+    let onBuild: (Set<UUID>, Bool, RecommendationContext) -> Void
     @State private var selected: Set<UUID>
-    @State private var layering = false
+    @State private var layering: Bool
+    @State private var draft: RecommendationContext
     @State private var query = ""
+    @State private var showingContext = false
 
-    init(garments: [Garment], existingLocks: Set<UUID>, onBuild: @escaping (Set<UUID>, Bool) -> Void) {
+    init(garments: [Garment], existingLocks: Set<UUID>, context: RecommendationContext,
+         initiallyLayered: Bool, onBuild: @escaping (Set<UUID>, Bool, RecommendationContext) -> Void) {
         self.garments = garments
         self.existingLocks = existingLocks
         self.onBuild = onBuild
         _selected = State(initialValue: existingLocks)
+        _layering = State(initialValue: initiallyLayered)
+        _draft = State(initialValue: context)
+    }
+
+    private var matches: [Garment] {
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        return garments.filter { $0.fashionRole != .unknown && $0.matchesSearch(terms) }
     }
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Toggle("Creează o ținută în straturi", isOn: $layering)
-                        .accessibilityIdentifier("style-builder-layering")
-                } footer: {
-                    Text("Alege una sau mai multe piese pe care vrei să le porți. Cele deja păstrate rămân selectate.")
-                }
-                Section("Din dulap") {
-                    let terms = query.split(whereSeparator: \.isWhitespace)
-                    let matches = garments.filter { $0.fashionRole != .unknown && $0.matchesSearch(terms) }
-                    if matches.isEmpty {
-                        Text("Nu sunt piese disponibile pentru această căutare.")
-                            .foregroundStyle(WearStyle.secondary)
-                    }
-                    ForEach(matches) { garment in
-                        let kept = selected.contains(garment.id)
-                        let locked = existingLocks.contains(garment.id)
-                        Button {
-                            if selected.remove(garment.id) == nil { selected.insert(garment.id) }
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(garment.title)
-                                    Text(garment.category.title).font(.caption).foregroundStyle(WearStyle.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: locked ? "lock.fill" : (kept ? "checkmark.circle.fill" : "circle"))
-                                    .accessibilityHidden(true)
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        WearHeader(title: "Pornește de la tine.", detail: "Alege piesele pe care vrei să le porți. Restul îl găsim în dulap.", eyebrow: "Style Builder")
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Ce vrei să obții?").font(WearStyle.title)
+                            Toggle("Creează o ținută în straturi", isOn: $layering)
+                                .tint(WearStyle.editorialAccent)
+                                .frame(minHeight: 44)
+                                .accessibilityIdentifier("style-builder-layering")
+                            Text(layering ? "Construim ordinea straturilor, păstrând selecția ta." : "Completăm o ținută din piesele pe care le alegi.")
+                                .font(.footnote).foregroundStyle(WearStyle.secondary)
+                        }
+                        .wearEditorialCard()
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Context").font(WearStyle.title)
+                            Picker("Ocazie", selection: Binding(get: { draft.occasion ?? .office }, set: { draft.occasion = $0 })) {
+                                ForEach(Occasion.allCases) { Text($0.title).tag($0) }
                             }
                             .frame(minHeight: 44)
-                            .contentShape(Rectangle())
+                            .accessibilityIdentifier("style-builder-occasion")
+                            Button {
+                                showingContext = true
+                            } label: {
+                                WearToolRow(title: "Vreme și stil", detail: [draft.season?.title ?? "Toate sezoanele", draft.conditions.styleDirection?.title ?? "Automat"].joined(separator: " · "), symbol: "slider.horizontal.3")
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("style-builder-context")
                         }
-                        .buttonStyle(.plain)
-                        .disabled(locked)
-                        .accessibilityAddTraits(kept ? .isSelected : [])
-                        .accessibilityIdentifier("style-builder-garment-\(garment.id.uuidString)")
+                        .wearEditorialCard()
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Din dulapul tău").font(WearStyle.title).accessibilityAddTraits(.isHeader)
+                            Text("\(selected.count) piese selectate · vor rămâne în toate propunerile.")
+                                .font(.footnote).foregroundStyle(WearStyle.secondary)
+                                .accessibilityIdentifier("style-builder-selected-count")
+                            if matches.isEmpty {
+                                ContentUnavailableView("Nicio piesă găsită", systemImage: "hanger", description: Text("Încearcă altă căutare."))
+                            }
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 14) {
+                                ForEach(matches) { garment in
+                                    let kept = selected.contains(garment.id)
+                                    let locked = existingLocks.contains(garment.id)
+                                    Button {
+                                        if selected.remove(garment.id) == nil { selected.insert(garment.id) }
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 6) {
+                                            GarmentPhoto(garment: garment)
+                                                .frame(height: 148)
+                                                .frame(maxWidth: .infinity)
+                                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                                                .overlay(alignment: .topTrailing) {
+                                                    Image(systemName: locked ? "lock.fill" : (kept ? "checkmark.circle.fill" : "circle"))
+                                                        .foregroundStyle(WearStyle.editorialAccent)
+                                                        .padding(9)
+                                                        .background(WearStyle.surface, in: Circle())
+                                                        .padding(7)
+                                                        .accessibilityHidden(true)
+                                                }
+                                                .overlay {
+                                                    RoundedRectangle(cornerRadius: 14)
+                                                        .strokeBorder(kept ? WearStyle.editorialAccent : WearStyle.border, lineWidth: kept ? 2 : 1)
+                                                }
+                                            Text(garment.title).font(.subheadline.weight(.semibold))
+                                            Text(locked ? "Deja păstrată" : garment.category.title)
+                                                .font(.caption).foregroundStyle(WearStyle.secondary)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(locked)
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityAddTraits(kept ? .isSelected : [])
+                                    .accessibilityIdentifier("style-builder-garment-\(garment.id.uuidString)")
+                                }
+                            }
+                        }
                     }
+                    .padding(WearStyle.gutter)
+                    .frame(maxWidth: 600).frame(maxWidth: .infinity)
                 }
-            }
-            .searchable(text: $query, prompt: Text("Caută în dulap"))
-            .scrollContentBackground(.hidden)
-            .background(WearStyle.canvas)
-            .navigationTitle("Pornește de la piese")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Anulează") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Creează ținuta") {
-                        onBuild(selected, layering)
+                WearActionBar {
+                    Button("Creează ținuta", systemImage: "sparkles") {
+                        onBuild(selected, layering, draft)
                         dismiss()
                     }
+                    .buttonStyle(WearButton())
                     .disabled(selected.isEmpty)
                     .accessibilityIdentifier("style-builder-generate")
                 }
+            }
+            .searchable(text: $query, prompt: Text("Caută în dulap"))
+            .background(WearStyle.canvas)
+            .foregroundStyle(WearStyle.ink)
+            .navigationTitle("Pornește de la piese")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Anulează") { dismiss() } } }
+            .sheet(isPresented: $showingContext) {
+                FashionConditionsSheet(day: draft.day, onApply: { draft.conditions = $0 }, conditions: draft.conditions)
             }
         }
         .tint(WearStyle.editorialAccent)

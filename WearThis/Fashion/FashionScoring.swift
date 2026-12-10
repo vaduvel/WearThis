@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum FashionRules {
-    static let version = 7 // Expanded garment priors and provenance-aware color shades.
+    static let version = 10 // Explicit styling direction shared by recommendation modules.
     static let beamWidth = 40
     static let poolLimit = 20
     static let completeLimit = 120
@@ -12,7 +12,69 @@ enum FashionRules {
     static func clamp(_ value: Double) -> Double { max(0, min(1, value)) }
 }
 
+/// Shared read-only garment evidence. Do not copy model guesses into confirmed facts,
+/// or treat a garment's photographed surface as its worn visible area.
+struct GarmentIntelligence: Sendable {
+    let canonicalType: String?
+    let canonicalFamily: String?
+    let facts: [String: OntologyAttributeEvidence]
+    let colors: OntologyColors?
+    let label: GarmentLabelEvidence?
+    let measuredPalette: [FashionSwatch]
+
+    init(_ garment: Garment, profile: FashionImageProfile?) {
+        let ontology = garment.resolvedOntology
+        canonicalType = ontology?.typeSource?.isVerified == true ? ontology?.typeID : nil
+        canonicalFamily = ontology?.familySource?.isVerified == true ? ontology?.familyID : nil
+        var verifiedFacts = (ontology?.attributes ?? [:]).filter { $0.value.isVerified }
+        // Reviewed composition is a distinct source from fabric appearance.
+        // Project it into the canonical contract only for applicable identities.
+        if let label = garment.labelEvidence, !label.fibers.isEmpty,
+           let type = ontology?.typeID, let registry = CanonicalGarmentTaxonomy.shared {
+            let fromLabel = OntologyAttributeEvidence(value: .fiberBlend(label.fibers.map {
+                .init(fiberID: $0.id, percentage: Double($0.percent))
+            }), source: .userConfirmed)
+            if let validated = registry.validatedAttribute(id: "fiber_composition", evidence: fromLabel, for: type) {
+                if let existing = verifiedFacts["fiber_composition"] {
+                    if case let .fiberBlend(old) = existing.value, case let .fiberBlend(new) = validated.value,
+                       old.sorted(by: { $0.fiberID < $1.fiberID }) != new.sorted(by: { $0.fiberID < $1.fiberID }) {
+                        verifiedFacts.removeValue(forKey: "fiber_composition")
+                    }
+                } else { verifiedFacts["fiber_composition"] = validated }
+            }
+        }
+        facts = verifiedFacts
+        if let source = ontology?.colors {
+            let verified = OntologyColors(primary: source.primary.flatMap { $0.source.isVerified ? $0 : nil },
+                secondary: source.secondary.filter { $0.source.isVerified },
+                accent: source.accent.filter { $0.source.isVerified },
+                pattern: source.pattern.filter { $0.source.isVerified })
+            colors = verified
+        } else { colors = nil }
+        label = garment.labelEvidence
+        measuredPalette = FashionColor.acceptedMeasuredPalette(for: garment, profile: profile)
+    }
+
+    func choice(_ key: String) -> String? {
+        guard case let .choice(value)? = facts[key]?.value else { return nil }
+        return value
+    }
+
+    func level(_ key: String) -> Int? {
+        guard case let .level(value)? = facts[key]?.value else { return nil }
+        return value
+    }
+
+    /// When both representations exist but disagree, do not assert either
+    /// value as a resolved styling fact. Preserve both stored sources.
+    static func reconcile<T: Equatable>(_ legacy: T?, _ canonical: T?) -> T? {
+        if let legacy, let canonical, legacy != canonical { return nil }
+        return legacy ?? canonical
+    }
+}
+
 struct FashionPiece: Sendable {
+    let intelligence: GarmentIntelligence
     let garment: Garment
     let role: FashionRole
     let subtype: FashionSubtype?
@@ -32,6 +94,8 @@ struct FashionPiece: Sendable {
 
     init(_ garment: Garment, profile: FashionImageProfile? = nil) {
         self.garment = garment
+        let evidence = GarmentIntelligence(garment, profile: profile)
+        intelligence = evidence
         let subtype = garment.fashionSubtype
         self.subtype = subtype
         let definition = subtype?.definition
@@ -47,7 +111,9 @@ struct FashionPiece: Sendable {
             }
         }
         let manualWarmth = garment.fashionAttributes?.warmth.flatMap { (0...3).contains($0) ? $0 : nil }
-        warmth = manualWarmth ?? definition?.warmth
+        let canonicalWarmth = evidence.level("warmth")
+        warmth = (manualWarmth != nil || canonicalWarmth != nil)
+            ? GarmentIntelligence.reconcile(manualWarmth, canonicalWarmth) : definition?.warmth
         if let chosenStyles = garment.fashionAttributes?.styles {
             styles = chosenStyles
         } else if garment.style != .versatile {
@@ -55,12 +121,27 @@ struct FashionPiece: Sendable {
         } else {
             styles = definition?.styles ?? []
         }
-        pattern = garment.fashionAttributes?.pattern
-        let material = FashionMaterial.confirmed(by: garment.fashionAttributes?.material)
+        let canonicalPattern = evidence.choice("pattern").flatMap(FashionPattern.init(rawValue:))
+        pattern = GarmentIntelligence.reconcile(garment.fashionAttributes?.pattern, canonicalPattern)
+        // Fabric construction and fiber composition are distinct. Only exact
+        // legacy-compatible fabrics are projected; a blend is never guessed.
+        let fabric = evidence.choice("fabric")
+        let canonicalMaterial = (fabric == "denim" || fabric == "satin" || fabric == "knit")
+            ? FashionMaterial.confirmed(by: fabric) : nil
+        let legacyMaterial = FashionMaterial.confirmed(by: garment.fashionAttributes?.material)
+        let material = GarmentIntelligence.reconcile(legacyMaterial, canonicalMaterial)
         self.material = material
-        silhouette = garment.fashionAttributes?.silhouette ?? FashionSilhouette.confirmed(by: garment.fashionAttributes?.fit)
-        length = garment.fashionAttributes?.length
-        texture = garment.fashionAttributes?.texture ?? material?.texture
+        let legacyShape = garment.fashionAttributes?.silhouette ?? FashionSilhouette.confirmed(by: garment.fashionAttributes?.fit)
+        let canonicalShape = evidence.choice("silhouette").flatMap(FashionSilhouette.init(rawValue:))
+            ?? FashionSilhouette.confirmed(by: evidence.choice("fit"))
+        silhouette = GarmentIntelligence.reconcile(legacyShape, canonicalShape)
+        length = GarmentIntelligence.reconcile(garment.fashionAttributes?.length,
+            evidence.choice("length").flatMap(FashionLength.init(rawValue:)))
+        let surface = evidence.choice("surface_texture")
+        let canonicalTexture = (surface == "glossy" ? FashionTexture.sheen : surface.flatMap(FashionTexture.init(rawValue:)))
+        let legacyTexture = garment.fashionAttributes?.texture
+        texture = (legacyTexture != nil || canonicalTexture != nil)
+            ? GarmentIntelligence.reconcile(legacyTexture, canonicalTexture) : material?.texture
         let knownColor = FashionColor.resolvedPalette(for: garment, profile: profile)
         if !knownColor.isEmpty {
             palette = knownColor
@@ -78,6 +159,7 @@ struct FashionPiece: Sendable {
 
     private init(copying item: FashionPiece, role: FashionRole) {
         garment = item.garment
+        intelligence = item.intelligence
         self.role = role
         subtype = item.subtype
         seasons = item.seasons
@@ -223,6 +305,17 @@ enum FashionScoring {
         return min(0.24, weight * mismatch)
     }
 
+    /// One shared soft style-direction affinity. Unknown evidence does not
+    /// imply mismatch; no hard constraint is changed by a styling direction.
+    static func directionAffinity(_ pieces: [FashionPiece], context: RecommendationContext) -> Double? {
+        guard let direction = context.conditions.styleDirection else { return nil }
+        let known = pieces.filter { $0.role.isCore }.compactMap { piece in
+            FashionCompatibility.styleAffinity(piece.styles, [direction])
+        }
+        guard !known.isEmpty else { return nil }
+        return known.reduce(0, +) / Double(known.count)
+    }
+
     static func quality(_ pieces: [FashionPiece], context: RecommendationContext) -> FashionQuality {
         var styleSum = 0.0
         var stylePairs = 0
@@ -269,7 +362,8 @@ enum FashionScoring {
         let formalityCoherence = formalityPairs == 0 ? 0.60 : coherence / Double(formalityPairs)
         interaction.score = interactionWeight > 0 ? interactionSum / interactionWeight : nil
         let originalStyle = 0.65 * affinity + 0.35 * formalityCoherence
-        let style = FashionRules.clamp(0.67 * originalStyle + 0.33 * (interaction.score ?? originalStyle) - min(0.18, patterns))
+        let coherenceStyle = FashionRules.clamp(0.67 * originalStyle + 0.33 * (interaction.score ?? originalStyle) - min(0.18, patterns))
+        let style = directionAffinity(pieces, context: context).map { 0.75 * coherenceStyle + 0.25 * $0 } ?? coherenceStyle
         let color = colorWeight == 0 ? 0.60 : colorSum / colorWeight
         let coverage = pieces.isEmpty ? 0 : pieces.reduce(0.0) { total, piece in
             let color = piece.palette.isEmpty ? 0 : (piece.paletteVerified ? 1.0 : 0.5)
@@ -405,6 +499,14 @@ enum FashionScoring {
 }
 
 extension Outfit {
+    /// Explicit feedback distinguishes styling variants while exposure caps and
+    /// wear counts keep the historical garment-set signature.
+    var feedbackSignature: String {
+        guard !activeWearStyles.isEmpty || !(layering ?? []).isEmpty else { return fashionSignature }
+        let digest = SHA256.hash(data: Data(stylingIdentity.utf8)).map { String(format: "%02x", $0) }.joined()
+        return fashionSignature + ":" + digest
+    }
+
     var fashionSignature: String {
         let key = pieces.map(\.uuidString).sorted().joined(separator: "|")
         return SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()

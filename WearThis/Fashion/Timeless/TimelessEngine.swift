@@ -8,11 +8,13 @@ struct TimelessEngine: Sendable {
     struct Match: Equatable, Sendable {
         let candidate: OutfitCandidate
         var recipeIDs: Set<String>
+        var identity: String { SignatureLook.combination(candidate.outfit) }
     }
 
     struct Result: Sendable {
         var status: Status
         var matches: [Match] = []
+        var uncertainMatches: [Match] = [] // Preview only; never saved as verified.
     }
 
     let catalog: TimelessCatalog
@@ -116,7 +118,8 @@ struct TimelessEngine: Sendable {
         let byID = items.mapValues { facts($0) }
         guard request.requiredIDs.isSubset(of: Set(byID.keys)) else { return .init(status: .unavailable) }
         let recipes = catalog.applicable(to: collectionID, context: request.context)
-        var matches: [Set<UUID>: Match] = [:]
+        var matches: [String: Match] = [:]
+        var uncertainMatches: [String: Match] = [:]
         var sawMissing = false
         var sawRoleStructure = false
         var sawUncertain = false
@@ -164,24 +167,37 @@ struct TimelessEngine: Sendable {
                 guard selected.count == ids.count, Set(ids).count == ids.count, request.requiredIDs.isSubset(of: Set(ids)) else { continue }
                 switch identity(selected, recipe: recipe, baseline: base) {
                 case .supported:
-                    let key = Set(ids)
+                    let key = SignatureLook.combination(candidate.outfit)
                     if let former = matches[key] {
                         let best = former.candidate.score >= candidate.score ? former.candidate : candidate
                         matches[key] = .init(candidate: best, recipeIDs: former.recipeIDs.union([recipe.id]))
                     } else { matches[key] = .init(candidate: candidate, recipeIDs: [recipe.id]) }
-                case .uncertain: sawUncertain = true
+                case .uncertain:
+                    sawUncertain = true
+                    let key = SignatureLook.combination(candidate.outfit)
+                    if let previous = uncertainMatches[key] {
+                        let best = previous.candidate.score >= candidate.score ? previous.candidate : candidate
+                        uncertainMatches[key] = .init(candidate: best, recipeIDs: previous.recipeIDs.union([recipe.id]))
+                    } else { uncertainMatches[key] = .init(candidate: candidate, recipeIDs: [recipe.id]) }
                 case .partial: sawMissing = true
                 case .unavailable: break
                 }
             }
         }
+        let limit = max(1, min(50, request.limit))
+        func sorted(_ options: [Match]) -> [Match] {
+            Array(options.sorted {
+                $0.candidate.score == $1.candidate.score
+                    ? SignatureLook.combination($0.candidate.outfit) < SignatureLook.combination($1.candidate.outfit)
+                    : $0.candidate.score > $1.candidate.score
+            }.prefix(limit))
+        }
+        let previews = sorted(uncertainMatches.filter { matches[$0.key] == nil }.map(\.value))
         if matches.isEmpty {
-            return .init(status: sawUncertain ? .uncertain : (sawMissing && !sawRoleStructure ? .partial : .unavailable))
+            return .init(status: sawUncertain ? .uncertain : (sawMissing && !sawRoleStructure ? .partial : .unavailable),
+                         uncertainMatches: previews)
         }
-        let sorted = matches.values.sorted {
-            $0.candidate.score == $1.candidate.score ? $0.candidate.id < $1.candidate.id : $0.candidate.score > $1.candidate.score
-        }
-        return .init(status: .supported, matches: Array(sorted.prefix(max(1, request.limit))))
+        return .init(status: .supported, matches: sorted(Array(matches.values)), uncertainMatches: previews)
     }
 
     func stillSupports(_ outfit: Outfit, collectionID: String, recommender: OutfitRecommender,

@@ -30,7 +30,10 @@ struct WearThisData: Codable, Equatable {
         fashionProfiles = try container.decodeIfPresent([UUID: FashionImageProfile].self, forKey: .fashionProfiles) ?? [:]
         favoriteOutfits = try container.decodeIfPresent([FavoriteOutfit].self, forKey: .favoriteOutfits) ?? []
         taste = try container.decodeIfPresent(TasteHistory.self, forKey: .taste) ?? TasteHistory()
-        classification = (try? container.decodeIfPresent(GarmentCorrectionHistory.self, forKey: .classification)) ?? .init()
+        classification = try container.decodeIfPresent(GarmentCorrectionHistory.self, forKey: .classification) ?? .init()
+        guard Set(garments.map(\.id)).count == garments.count else {
+            throw DecodingError.dataCorruptedError(forKey: .garments, in: container, debugDescription: "Duplicate wardrobe IDs")
+        }
         classification.recover(garments: garments)
         wearJournal = try container.decodeIfPresent([WearJournalEntry].self, forKey: .wearJournal) ?? []
         if let recorded = try container.decodeIfPresent([WearRecord].self, forKey: .wearHistory) {
@@ -111,8 +114,16 @@ final class WardrobeStore: TasteLearning {
         return days.mapValues { WearSummary(days: $0) }
     }
     var recommender: OutfitRecommender {
-        OutfitRecommender(wardrobe: garments, profiles: fashionProfiles, wear: wearHistory, taste: tasteSnapshot,
-                          cache: recommendationCache, revision: recommendationRevision)
+        #if DEBUG && WEARTHIS_PRIVATE_BETA
+        let urls: [UUID: URL] = NeuralAppRuntime.enabled ? Dictionary(uniqueKeysWithValues:
+            garments.compactMap { item in photoURL(for: item, thumbnail: false).map { (item.id, $0) } }) : [:]
+        return OutfitRecommender(wardrobe: garments, profiles: fashionProfiles, wear: wearHistory, taste: tasteSnapshot,
+                                cache: recommendationCache, revision: recommendationRevision, betaProvider: betaProvider,
+                                neuralPhotoURLs: urls)
+        #else
+        return OutfitRecommender(wardrobe: garments, profiles: fashionProfiles, wear: wearHistory, taste: tasteSnapshot,
+                                 cache: recommendationCache, revision: recommendationRevision)
+        #endif
     }
 
     var tasteHistory: TasteHistory { data.taste }
@@ -254,12 +265,12 @@ final class WardrobeStore: TasteLearning {
     }
 
     private func tasteFeatures(_ outfit: Outfit) -> TasteFeatures {
-        TasteFeatures(pieces: outfit.garments(in: garments).map { FashionPiece($0, profile: fashionProfiles[$0.id]) })
+        TasteFeatures(pieces: outfit.fashionPieces(in: garments, profiles: fashionProfiles), wearStyles: outfit.activeWearStyles)
     }
 
     private func recordComparison(from before: Outfit?, to after: Outfit, on day: CalendarDay, at timestamp: Date,
                                   source: String, history: inout TasteHistory) {
-        guard history.enabled, let before, before.pieces != after.pieces, before.occasion == after.occasion,
+        guard history.enabled, let before, SignatureLook.combination(before) != SignatureLook.combination(after), before.occasion == after.occasion,
               before.isComplete(in: garments) else { return }
         let features = tasteFeatures(after).difference(from: tasteFeatures(before))
         history.record(TasteEvent(sourceAction: source, timestamp: timestamp, day: CalendarDay(timestamp), occasion: after.occasion,
@@ -394,7 +405,7 @@ final class WardrobeStore: TasteLearning {
     private func recordCalendarComparison(_ look: PlannedLook, original: Outfit?, history: inout TasteHistory) {
         guard let original else { return }
         let outfit = look.selection.outfit
-        let source = "calendar-edit/\(look.day.id)/\(original.fashionSignature)/\(outfit.fashionSignature)"
+        let source = "calendar-edit/\(look.day.id)/\(original.feedbackSignature)/\(outfit.feedbackSignature)"
         recordComparison(from: original, to: outfit, on: look.day, at: Date(), source: source, history: &history)
     }
 
@@ -559,6 +570,7 @@ final class WardrobeStore: TasteLearning {
     var smartImportContext: GarmentImportContext {
         let digests = Set(data.garments.compactMap { $0.photoDigest ?? data.fashionProfiles[$0.id]?.fingerprint })
         return .init(analyzer: .init(provider: importProvider, betaProvider: betaProvider), history: data.classification, existingDigests: digests,
+                     existingPhotoURLs: garments.compactMap { photoURL(for: $0, thumbnail: false) },
                      enhanced: WearThisEnhancedImport.configured())
     }
 
@@ -600,8 +612,79 @@ final class WardrobeStore: TasteLearning {
         if updated != data { try commit(updated) }
         Task {
             await importProvider.unload()
+            await betaProvider?.clearEmbeddingCache()
             await betaProvider?.unload()
         }
+    }
+
+    struct MarqoBackfillReport: Sendable {
+        var eligible = 0
+        var inspected = 0
+        var cached = 0
+        var prepared = 0
+        var unavailable = 0
+        var deferred = 0
+        var cancelled = false
+    }
+
+    /// Explicit foreground action, not an automatic model sweep on launch.
+    /// Inspect at most the cache capacity and run at most 24 new attempts.
+    func prepareWardrobeEmbeddings() async -> MarqoBackfillReport {
+        var report = MarqoBackfillReport()
+        guard !storageUnavailable, let betaProvider, await betaProvider.isConfigured else { return report }
+        let targets = availableGarments.compactMap { item -> (UUID, UUID, URL)? in
+            guard let revision = item.photoID, let url = photoURL(for: item, thumbnail: false) else { return nil }
+            return (item.id, revision, url)
+        }
+        report.eligible = targets.count
+        var attempts = 0
+        for (id, photo, url) in targets.prefix(512) {
+            guard !Task.isCancelled, !storageUnavailable,
+                  ProcessInfo.processInfo.thermalState != .serious,
+                  ProcessInfo.processInfo.thermalState != .critical else { report.cancelled = true; break }
+            guard garments.contains(where: { $0.id == id && $0.photoID == photo && $0.isAvailable }) else { continue }
+            let status = await betaProvider.prepareCachedEmbedding(at: url, permitInference: attempts < 24)
+            guard !Task.isCancelled else { report.cancelled = true; break }
+            // A deleted or replaced image is no longer evidence for this piece.
+            guard garments.contains(where: { $0.id == id && $0.photoID == photo && $0.isAvailable }) else { continue }
+            report.inspected += 1
+            switch status {
+            case .cached: report.cached += 1
+            case .prepared: report.prepared += 1; attempts += 1
+            case .unavailable: report.unavailable += 1; attempts += 1
+            case .deferred: report.deferred += 1
+            }
+            await Task.yield()
+        }
+        await betaProvider.unload()
+        return report
+    }
+
+    /// Only reuses existing pinned vectors. Missing/changed photos stay unknown.
+    func cachedPurchaseVectors(for preview: PurchasePreview) async -> [UUID: [Float]] {
+        guard let betaProvider else { return [:] }
+        let revision = recommendationRevision
+        var result: [UUID: [Float]] = [:]
+        let photoDigest = MarqoLocalEmbeddingCache.digest(preview.photo.original)
+        if let vector = await betaProvider.cachedEmbedding(photoDigest: photoDigest) {
+            result[preview.garment.id] = vector
+        } else { return [:] }
+        let role = preview.garment.fashionRole
+        let comparable = garments.filter { $0.isAvailable && $0.fashionRole == role }
+        for item in comparable {
+            guard !Task.isCancelled, recommendationRevision == revision else { return [:] }
+            guard let url = photoURL(for: item, thumbnail: false) else { continue }
+            let digest = await Task.detached(priority: .utility) { () -> String? in
+                guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                      size > 0, size <= 30 * 1024 * 1024,
+                      let bytes = try? Data(contentsOf: url, options: .mappedIfSafe), bytes.count == size else { return nil }
+                return MarqoLocalEmbeddingCache.digest(bytes)
+            }.value
+            if let digest, let vector = await betaProvider.cachedEmbedding(photoDigest: digest) {
+                result[item.id] = vector
+            }
+        }
+        return !Task.isCancelled && revision == recommendationRevision ? result : [:]
     }
 
     func cachedAssessment(for garment: Garment) async -> GarmentPhotoAssessment? {
@@ -790,6 +873,7 @@ final class WardrobeStore: TasteLearning {
         let retainedPhotoIDs = Set(updated.garments.flatMap { ($0.priorPhotos ?? []).map(\.id) + [$0.photoID].compactMap { $0 } })
         let retiredIDs = (retiredGarment?.priorPhotos ?? []).map(\.id) + [retiredPhoto].compactMap { $0 }
         for id in retiredIDs where !retainedPhotoIDs.contains(id) { removePhotos(id: id) }
+        if let betaProvider { Task { await betaProvider.clearEmbeddingCache() } }
     }
 
     func commit(_ updated: WearThisData) throws {
@@ -871,6 +955,7 @@ final class WardrobeStore: TasteLearning {
         updated.fashionProfiles.removeAll()
         if updated != data { try commit(updated) }
         pausePhotoAnalysis()
+        if let betaProvider { Task { await betaProvider.clearEmbeddingCache() } }
     }
 
     func retryPhotoAnalysis(_ garment: Garment) throws {
@@ -1089,6 +1174,20 @@ extension WardrobeStore {
         } else {
             updated.wearJournal.append(revised)
         }
+        // Unrelated note/photo edits must not resurrect reset or revoked feedback.
+        if existing?.feedback != revised.feedback || (revised.feedback != nil &&
+            revised.feedback?.reaction == .wrongFormality && existing?.occasion != revised.occasion) {
+            let source = "journal-feedback/" + revised.id.uuidString
+            for event in updated.taste.events.filter({ $0.sourceAction == source }) { updated.taste.revoke(event.id) }
+            if updated.taste.enabled, let feedback = revised.feedback, feedback.usable, let reaction = feedback.reaction,
+               revised.outfit.pieces.isSubset(of: Set(garments.map(\.id))) {
+                let features = tasteFeatures(revised.outfit)
+                updated.taste.record(TasteEvent(sourceAction: source, timestamp: Date(), day: revised.day,
+                    occasion: revised.occasion, signature: revised.outfit.fashionSignature,
+                    kind: reaction == .likedStyle ? .like : .dislike, features: features,
+                    targetDay: revised.day, reason: reaction.reason, context: feedback.recordedContext))
+            }
+        }
         do { try commit(updated) }
         catch {
             if let newPhotoURL { try? FileManager.default.removeItem(at: newPhotoURL) }
@@ -1103,6 +1202,9 @@ extension WardrobeStore {
         guard let entry = wearJournal.first(where: { $0.id == id }) else { return }
         var updated = data
         updated.wearJournal.removeAll { $0.id == id }
+        for event in updated.taste.events.filter({ $0.sourceAction == "journal-feedback/" + id.uuidString }) {
+            updated.taste.revoke(event.id)
+        }
         try commit(updated)
         if let photoID = entry.photoID { try? FileManager.default.removeItem(at: wearJournalPhotoURL(photoID)) }
     }

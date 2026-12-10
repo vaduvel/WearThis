@@ -71,7 +71,9 @@ enum FashionToolbox {
     static func versatility(of id: UUID, in recommender: OutfitRecommender, on day: CalendarDay,
                             conditions: FashionConditions = .init(allSeasons: true)) -> Versatility {
         let context = RecommendationContext(day: day, conditions: conditions)
-        let neutral = OutfitRecommender(wardrobe: recommender.wardrobe, profiles: recommender.profiles)
+        let neutral = OutfitRecommender(wardrobe: recommender.wardrobe, profiles: recommender.profiles,
+                                        expertMode: recommender.expertMode, expertPack: recommender.expertPack,
+                                        stylistArm: recommender.stylistArm)
         let found = neutral.result(for: .init(context: context, requiredIDs: [id], limit: 30, minimumQuality: strongMatch, mode: .optimizer))
         let qualified = found.candidates.filter { $0.quality.score >= strongMatch }
         return Versatility(count: qualified.count, examples: Array(qualified.prefix(3)), issue: found.issue,
@@ -109,10 +111,11 @@ enum FashionToolbox {
     }
 
     static func assess(_ hypothetical: Garment, palette: [FashionSwatch], paletteEstimated: Bool = false, in owner: OutfitRecommender,
-                       on day: CalendarDay) -> PurchaseAssessment {
+                       on day: CalendarDay, visualVectors: [UUID: [Float]] = [:]) -> PurchaseAssessment {
         let context = RecommendationContext(day: day, conditions: .init(allSeasons: true))
         let active = owner.wardrobe.filter(\.isAvailable)
-        let baseline = OutfitRecommender(wardrobe: active, profiles: owner.profiles).result(
+        let baseline = OutfitRecommender(wardrobe: active, profiles: owner.profiles, expertMode: owner.expertMode,
+                                         expertPack: owner.expertPack, stylistArm: owner.stylistArm).result(
             for: .init(context: context, limit: 50, minimumQuality: strongMatch, mode: .purchase)
         )
         var profiles = owner.profiles
@@ -120,7 +123,8 @@ enum FashionToolbox {
             profiles[hypothetical.id] = FashionImageProfile(photoID: photoID, fingerprint: "", palette: palette,
                                                           status: paletteEstimated ? .partial : .ready)
         }
-        let search = OutfitRecommender(wardrobe: active + [hypothetical], profiles: profiles)
+        let search = OutfitRecommender(wardrobe: active + [hypothetical], profiles: profiles,
+                                       expertMode: owner.expertMode, expertPack: owner.expertPack, stylistArm: owner.stylistArm)
         let found = search.result(for: .init(context: context, requiredIDs: [hypothetical.id], limit: 50, minimumQuality: strongMatch, mode: .purchase))
         let prospective = FashionPiece(hypothetical, profile: profiles[hypothetical.id])
         let current = active.map { FashionPiece($0, profile: profiles[$0.id]) }
@@ -133,7 +137,7 @@ enum FashionToolbox {
             return candidate.quality.score - without.score >= 0.02
         }
         let comparable = current.compactMap { item -> SimilarPiece? in
-            guard let affinity = similarity(prospective, item) else { return nil }
+            guard let affinity = similarity(prospective, item, visualVectors: visualVectors) else { return nil }
             return SimilarPiece(garment: item.garment, similarity: affinity)
         }.sorted { a, b in a.similarity == b.similarity ? a.id.uuidString < b.id.uuidString : a.similarity > b.similarity }
         let redundancy: PurchaseAssessment.Redundancy
@@ -151,11 +155,28 @@ enum FashionToolbox {
                                   lowerBound: found.approximate || found.candidates.count == 50, issue: found.issue)
     }
 
-    private static func similarity(_ first: FashionPiece, _ second: FashionPiece) -> Double? {
+    static func similarity(_ first: FashionPiece, _ second: FashionPiece, visualVectors: [UUID: [Float]] = [:]) -> Double? {
         guard first.role == second.role, first.role != .unknown,
               first.garment.category.outfitCategory == second.garment.category.outfitCategory else { return nil }
         var values: [(Double, Double)] = []
-        if let first = first.subtype, let second = second.subtype { values.append((0.45, first == second ? 1 : 0)) }
+        if let a = first.intelligence.canonicalType, let b = second.intelligence.canonicalType {
+            values.append((0.45, a == b ? 1 : 0))
+        } else if let a = first.subtype, let b = second.subtype { values.append((0.45, a == b ? 1 : 0)) }
+        let keys = ["fit", "silhouette", "length", "neckline", "leg_cut", "waist_rise",
+                    "fabric", "surface_texture", "heel_shape", "toe_shape", "shaft_height"]
+        let comparableFacts = keys.compactMap { key -> Double? in
+            guard let a = first.intelligence.choice(key), let b = second.intelligence.choice(key) else { return nil }
+            return a == b ? 1 : 0
+        }
+        if !comparableFacts.isEmpty {
+            values.append((0.20, comparableFacts.reduce(0, +) / Double(comparableFacts.count)))
+        }
+        // Visual similarity is supplemental; never infer identity or fit from cosine alone.
+        if let a = visualVectors[first.id], let b = visualVectors[second.id],
+           MarqoLocalEmbeddingCache.isValid(a), MarqoLocalEmbeddingCache.isValid(b) {
+            let cosine = zip(a, b).reduce(0.0) { $0 + Double($1.0) * Double($1.1) }
+            values.append((0.20, FashionRules.clamp(cosine)))
+        }
         if !first.palette.isEmpty, !second.palette.isEmpty {
             func distance(_ source: [FashionSwatch], _ target: [FashionSwatch]) -> Double {
                 source.reduce(0) { result, swatch in

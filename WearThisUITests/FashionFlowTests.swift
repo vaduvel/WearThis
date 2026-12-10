@@ -2,6 +2,24 @@ import XCTest
 
 final class FashionFlowTests: XCTestCase {
 
+    @MainActor func testEditorialComparisonShowsCurrentOutfitWithoutRecordingWear() {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        XCTAssertTrue(element("editorial-outfit-board", in: app).waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["today-style-direction"].exists)
+        let compare = app.buttons["today-alternatives"]
+        XCTAssertTrue(compare.waitForExistence(timeout: 8))
+        revealTodayAction(compare, in: app)
+        compare.tap()
+        XCTAssertTrue(app.navigationBars["Combinații"].waitForExistence(timeout: 8))
+        XCTAssertTrue(element("today-comparison-current", in: app).exists)
+        let keep = app.buttons["Păstrează ținuta"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 8))
+        scrollTo(keep, in: app)
+        keep.tap()
+        XCTAssertTrue(app.buttons["wear-today"].waitForExistence(timeout: 8))
+        XCTAssertFalse(element("wear-confirmed", in: app).exists)
+    }
+
     @MainActor func testStylistComparisonWorksOfflineWithLockedTrousers() {
         let app = launch("-wearthis-qa-seasonal-fixture", extra: ["-wearthis-pfie21", "full"])
         let adjust = app.buttons["outfit-quick-adjustments"]
@@ -542,7 +560,8 @@ final class FashionFlowTests: XCTestCase {
         for title in ["Cămașă albă", "Pulover de probă"] {
             let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'style-builder-garment-' AND label CONTAINS[c] %@", title)).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 8))
-            if !row.isHittable { app.swipeUp() }
+            scrollTo(row, in: app)
+            XCTAssertTrue(row.isHittable)
             row.tap()
             XCTAssertTrue(row.isSelected, "The selected anchor must be reflected in the picker: \(title)")
         }

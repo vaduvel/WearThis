@@ -299,7 +299,16 @@ struct Garment: Codable, Equatable, Identifiable, Sendable {
 
     func matchesSearch(_ terms: [Substring]) -> Bool {
         guard !terms.isEmpty else { return true }
-        let searchable = "\(title) \(category.title) \(color.title)"
+        var searchableParts = [title, category.title, color.title]
+        if let labelEvidence {
+            searchableParts += [labelEvidence.brand, labelEvidence.size, labelEvidence.articleReference].compactMap { $0 }
+            searchableParts += labelEvidence.fibers.map(\.id)
+            let romanianFibers = ["cotton": "bumbac", "linen": "in", "wool": "lână",
+                                  "silk": "mătase", "cashmere": "cașmir", "polyester": "poliester",
+                                  "nylon": "nailon", "viscose": "viscoză", "elastane": "elastan"]
+            searchableParts += labelEvidence.fibers.compactMap { romanianFibers[$0.id] }
+        }
+        let searchable = searchableParts.joined(separator: " ")
         return terms.allSatisfy {
             searchable.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
         }
@@ -328,14 +337,17 @@ extension Garment {
         sold = try values.decodeIfPresent(Bool.self, forKey: .sold)
         seasons = try values.decodeIfPresent(Set<WearSeason>.self, forKey: .seasons)
         fashionAttributes = try values.decodeIfPresent(FashionAttributes.self, forKey: .fashionAttributes)
-        attributeProvenance = try? values.decodeIfPresent([GarmentAttribute: GarmentAttributeRecord].self, forKey: .attributeProvenance)
+        attributeProvenance = try values.decodeIfPresent([GarmentAttribute: GarmentAttributeRecord].self, forKey: .attributeProvenance)
         photoDigest = try? values.decodeIfPresent(String.self, forKey: .photoDigest)
         photoShowsOriginal = try? values.decodeIfPresent(Bool.self, forKey: .photoShowsOriginal)
         priorPhotos = try? values.decodeIfPresent([GarmentPhotoArchive].self, forKey: .priorPhotos)
         originalPhotoFraming = try? values.decodeIfPresent(GarmentPhotoFraming.self, forKey: .originalPhotoFraming)
         cutoutPhotoFraming = try? values.decodeIfPresent(GarmentPhotoFraming.self, forKey: .cutoutPhotoFraming)
         cutoutRevision = try? values.decodeIfPresent(UUID.self, forKey: .cutoutRevision)
-        ontology = try? values.decodeIfPresent(GarmentOntologyMetadata.self, forKey: .ontology)
+        // Missing optional keys remain compatible with older wardrobes.
+        // Malformed reviewed evidence must not silently disappear on the next save.
+        ontology = try values.decodeIfPresent(GarmentOntologyMetadata.self, forKey: .ontology)
+        labelEvidence = try values.decodeIfPresent(GarmentLabelEvidence.self, forKey: .labelEvidence)
     }
 }
 

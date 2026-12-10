@@ -15,6 +15,7 @@ import time
 import torch
 
 from model import ARMS, OutfitRanker, preference_objective
+from corpus_integrity import assert_partition_integrity, assert_stage_integrity
 
 FEEDS = ("visual", "metadata", "mask", "context", "relation", "visual_present")
 FIT_SPLITS = {"train", "validation"}
@@ -89,12 +90,13 @@ def check_partitions(records):
             for item in items(r):
                 identifier = item.get("id")
                 visual = item.get("photo_sha256", item.get("sha256"))
-                if (garments.get(identifier) == "train" or hashes.get(visual) == "train"
-                        or hashes.get(item.get("embedding_input_sha256")) == "train"):
+                if (groups.get(r.get("group")) in FIT_SPLITS or garments.get(identifier) in FIT_SPLITS
+                        or hashes.get(visual) in FIT_SPLITS or hashes.get(item.get("embedding_input_sha256")) in FIT_SPLITS):
                     historical_overlap.add(r["id"])
     if historical_overlap:
-        raise ValueError(f"historical assessment overlaps training: {sorted(historical_overlap)[:8]}")
-    return {"guarded_groups": len(groups), "guarded_garments": len(garments), "guarded_hashes": len(hashes)}
+        raise ValueError(f"historical assessment overlaps training or validation: {sorted(historical_overlap)[:8]}")
+    return {"guarded_groups": len(groups), "guarded_garments": len(garments), "guarded_hashes": len(hashes),
+            **assert_partition_integrity(records)}
 
 
 def targets_for(row, dims):
@@ -212,11 +214,32 @@ def evaluate(model, batch, names, auxiliary_weight):
     return output
 
 
-def config_for(arm, built, schema):
+def source_feature_indices(schema):
+    from features import feature_names
+    return tuple(i for i, n in enumerate(feature_names(schema["item_fields"]))
+                 if n.startswith(("provenance_kind=", "provenance_kind@", "reliability@")) or n == "reliability")
+
+
+def config_for(arm, built, schema, mask_source_features=True):
     vis, meta, mask, ctx, rel, pre = built.a
     return dict(arm=arm, metadata_width=meta.shape[-1], context_width=ctx.shape[-1],
                 relation_width=rel.shape[-1], output_width=1 + len(parse_dimensions(schema)),
-                visual_width=vis.shape[-1], role_indices=role_indices(schema))
+                visual_width=vis.shape[-1], role_indices=role_indices(schema),
+                ignored_metadata_indices=source_feature_indices(schema) if mask_source_features else ())
+
+
+def fully_visual_subset(batch, details, *, require_overall=False):
+    if batch is None:
+        return None
+    if len(batch) != len(details):
+        raise ValueError("visual cohort receipt does not match encoded batch")
+    indices = [i for i, row in enumerate(details) if row["visual_complete"]]
+    if not indices:
+        return None
+    selected = batch.select(indices)
+    if require_overall and not bool(selected.mask[:, 0].any()):
+        return None
+    return selected
 
 
 def training_sizes(total, fractions):
@@ -345,6 +368,7 @@ def main():
     parser.add_argument("--benchmark-devices", action="store_true")
     parser.add_argument("--pretrain-dataset", type=Path, action="append", default=[], help="Explicit metadata-only training corpus; separate from visual fitting and evaluation.")
     parser.add_argument("--pretrain-epochs", type=int, default=20)
+    parser.add_argument("--include-source-features", action="store_true", help="Diagnostic ablation only; allow source/reliability tokens in the scoring model.")
     args = parser.parse_args()
     if args.epochs < 1 or args.batch_size < 1 or args.patience < 1 or not all(0 < v <= 1 for v in args.fractions):
         parser.error("epochs, patience and batch size must be positive; fractions must lie in (0, 1]")
@@ -377,9 +401,11 @@ def main():
     fit_ids = {i["id"] for r in records for i in chain(r["a"], r["b"])}
     if pre_ids & fit_ids:
         parser.error("Pretraining garment identities overlap the main corpus")
+    assert_stage_integrity(pretrain, records)
     from corpus_review import review_training
-    pretrain, pre_receipt = review_training(pretrain, schema, encode)
-    records, fit_receipt = review_training(records, schema, encode)
+    ignored = () if args.include_source_features else source_feature_indices(schema)
+    pretrain, pre_receipt = review_training(pretrain, schema, encode, ignored_metadata_indices=ignored)
+    records, fit_receipt = review_training(records, schema, encode, ignored_metadata_indices=ignored)
     pre_batches, _ = build_batches(pretrain, schema, encode)
     if pretrain and "train" not in pre_batches:
         parser.error("No supervised pretraining rows")
@@ -398,6 +424,7 @@ def main():
         "partitions": dict(Counter(r["split"] for r in records)),
         "supervised_partitions": {k: len(v) for k, v in data.items()}, "split_guard": split_guard,
         "role_feature_indices": list(role_indices(schema)),
+        "ignored_metadata_indices": list(ignored),
         "presence": {k: dict(Counter(r["modality"] for r in v)) for k, v in details.items()},
         "fully_visual_rows": {k: sum(r["visual_complete"] for r in v) for k, v in details.items()},
         "selection": "validation overall BCE, full train size only; no assessments consulted" if validation else "no checkpoint selected; last epoch diagnostic only",
@@ -409,11 +436,24 @@ def main():
         "runs": [],
     }
     complete = []
-    sizes = training_sizes(len(data["train"]), args.fractions)
+    visual_train = fully_visual_subset(data["train"], details["train"], require_overall=True)
+    visual_validation = fully_visual_subset(validation, details.get("validation", []), require_overall=True)
+    common_validation = visual_validation if visual_train is not None and visual_validation is not None else validation
+    select_visual_models = visual_train is not None and visual_validation is not None
+    report["selection_cohort"] = "fully_visual_validation" if select_visual_models else "metadata_validation_only"
+    report["skipped_arms"] = []
     for arm in args.arms:
-        config = config_for(arm, data["train"], schema)
+        if arm == "marqo_relational" and visual_train is None:
+            report["skipped_arms"].append({"arm": arm, "reason": "no fully visual supervised training cohort"})
+            continue
+        arm_train = visual_train if arm == "marqo_relational" else data["train"]
+        arm_validation = common_validation
+        if arm in ("marqo_relational", "hybrid_relational") and not select_visual_models:
+            arm_validation = None
+        sizes = training_sizes(len(arm_train), args.fractions)
+        config = config_for(arm, arm_train, schema, mask_source_features=not args.include_source_features)
         for seed in args.seeds:
-            indices = list(range(len(data["train"])))
+            indices = list(range(len(arm_train)))
             random.Random(seed).shuffle(indices)
             initial_state = None
             if pretrain and arm != "marqo_relational":
@@ -424,22 +464,24 @@ def main():
                 _, initial_state, pre_stats = fit(config, pre_batches["train"], None, names, pre_args, args.device, seed)
                 report["pretraining"].append(dict(arm=arm, seed=seed, **pre_stats))
             for size in sizes:
-                model, state, stats = fit(config, data["train"].select(indices[:size]), validation, names, args, args.device, seed, initial_state)
+                model, state, stats = fit(config, arm_train.select(indices[:size]), arm_validation, names, args, args.device, seed, initial_state)
                 key = f"{arm}-n{size}-s{seed}"
-                row = dict(id=key, arm=arm, seed=seed, **stats)
+                row = dict(id=key, arm=arm, seed=seed,
+                           training_cohort="fully_visual" if arm == "marqo_relational" else "all_supervised",
+                           visual_selection_eligible=select_visual_models, **stats)
                 report["runs"].append(row)
                 if size == sizes[-1]:
-                    torch.save({"model_spec": config, "state_dict": state, "head_names": names, "schema_sha256": hashlib.sha256(canonical(schema).encode()).hexdigest(), "diagnostic": validation is None}, args.out / (key + ".pt"))
+                    torch.save({"model_spec": config, "state_dict": state, "head_names": names, "schema_sha256": hashlib.sha256(canonical(schema).encode()).hexdigest(), "diagnostic": arm_validation is None}, args.out / (key + ".pt"))
                     complete.append((row, config, state))
                 print(f"{key} train={size} epoch={stats['checkpoint_epoch']}", flush=True)
 
     # Freeze all variants and select on validation before checking any assessment.
     selected = None
     if validation is not None:
-        pool = complete
-        if not any(r["visual_complete"] for r in details["validation"]):
+        pool = [x for x in complete if x[0]["validation"] is not None]
+        if not select_visual_models:
             pool = [x for x in pool if x[0]["arm"] in ("metadata_linear", "metadata_relational")]
-            report["selection_limit"] = "Validation has no visually complete rows; only metadata models are eligible for validation selection."
+            report["selection_limit"] = "Visual train/validation cohorts with overall supervision are required for visual model selection."
         if pool:
             selected = min(pool, key=lambda x: (x[0]["validation"]["heads"]["overall"]["normalized_bce"], x[0]["id"]))
         report["selected_checkpoint"] = selected[0]["id"] + ".pt" if selected else None
@@ -456,12 +498,14 @@ def main():
             indices = [i for i, q in enumerate(details[split]) if q["visual_complete"]]
             if indices:
                 row["assessments"][split + "_fully_visual"] = evaluate(model, data[split].select(indices), names, args.auxiliary_weight)
-    if args.benchmark_devices:
+    if args.benchmark_devices and complete:
         pick = selected or next((x for x in complete if x[0]["arm"] == "hybrid_relational"), complete[0])
         report["device_benchmark"] = device_bench(pick[1], pick[2], data["train"].select(list(range(min(16, len(data["train"]))))), args)
     report["fresh_independent_evaluation_claim"] = False
     (args.out / "metrics.json").write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
-    print(json.dumps({k: report[k] for k in ("supervised_partitions", "selected_checkpoint", "fresh_independent_evaluation_claim")}, indent=2))
+    print(json.dumps({k: report[k] for k in ("supervised_partitions", "selected_checkpoint", "skipped_arms", "fresh_independent_evaluation_claim")}, indent=2))
+    if not complete:
+        raise SystemExit("No requested arm has the required training inputs; see metrics.json")
 
 
 if __name__ == "__main__":

@@ -52,8 +52,9 @@ struct StylingIntent {
                 preferred.formUnion(item.styles)
             }
         }
+        if let explicit = context.conditions.styleDirection { preferred = [explicit] }
         styles = preferred
-        allowsSport = code == .sport || code == .casual || anchors.contains { $0.role == .footwear && $0.styles.contains(.sporty) }
+        allowsSport = code == .sport || code == .casual || context.conditions.styleDirection == .sporty || anchors.contains { $0.role == .footwear && $0.styles.contains(.sporty) }
     }
 }
 
@@ -80,7 +81,7 @@ struct StylistAssessment {
         let garmentColors = Set(palette)
         let core = pieces.filter { $0.role.isCore }
         let knownStyles = core.filter { !$0.styles.isEmpty }
-        let coherence = knownStyles.isEmpty ? nil : Double(knownStyles.filter { !$0.styles.isDisjoint(with: intent.styles) }.count) / Double(knownStyles.count)
+        let coherence = FashionScoring.directionAffinity(pieces, context: context) ?? (knownStyles.isEmpty ? nil : Double(knownStyles.filter { !$0.styles.isDisjoint(with: intent.styles) }.count) / Double(knownStyles.count))
         let silhouette = top.flatMap { upper in bottom.flatMap { FashionCompatibility.proportions(upper, $0) } }
         let knownPalette = pieces.filter { $0.paletteVerified && !$0.palette.isEmpty }.count
         let indoor = context.conditions.exposure == .indoor
@@ -180,6 +181,7 @@ struct StylistTrace: Equatable, Sendable {
     var recipes = 0
     var evaluated = 0
     var editAttempts = 0
+    var editPreselectionChecks = 0
     var improvedEdits = 0
     var topFindings: [String] = []
     var topConfidence: Double?
@@ -202,6 +204,23 @@ struct HolisticStylist {
         let qualityPass: Bool
         let conflicts: Int
         let changed: Int
+    }
+
+    /// Rank bounded refiner proposals by their relationship to the actual base,
+    /// not by the arbitrary ID order of wardrobe records. Full evaluation and
+    /// admission still obey the existing edit budget and hard constraints.
+    static func rankedEditOptions(_ candidates: [FashionPiece], base: [FashionPiece],
+                                  context: RecommendationContext, limit: Int) -> [FashionPiece] {
+        let options = candidates.compactMap { candidate -> (FashionPiece, Double)? in
+            guard !Task.isCancelled, candidate.garment.isAvailable,
+                  FashionEligibility.allows(candidate, in: context),
+                  FashionTemplate.isComplete(base + [candidate]) else { return nil }
+            let quality = FashionScoring.quality(base + [candidate], context: context)
+            return (candidate, quality.score - FashionScoring.seasonalPenalty(base + [candidate], context: context))
+        }
+        return options.sorted { a, b in
+            a.1 == b.1 ? a.0.id.uuidString < b.0.id.uuidString : a.1 > b.1
+        }.prefix(max(0, limit)).map { $0.0 }
     }
 
     func run() -> RecommendationResult {
@@ -259,10 +278,11 @@ struct HolisticStylist {
             let quality = FashionScoring.quality(ordered, context: context)
             let gain = request.refinement?.improvement(from: oldItems, to: ordered)
             guard request.refinement == nil || (gain != nil && quality.score >= request.minimumQuality) else { return nil }
-            let outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: ordered.map(\.id))
+            var outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: ordered.map(\.id))
+            if let previous = request.retainedWearStyleSource { outfit.retainWearStyles(from: previous) }
             let assessment = arm == .recipes ? nil : StylistAssessment(ordered, quality: quality, intent: intent,
                 request: request, pack: pack, critique: arm == .full)
-            let estimate = weight > 0 ? taste.estimate(TasteFeatures(pieces: ordered), in: context) : nil
+            let estimate = weight > 0 ? taste.estimate(TasteFeatures(pieces: ordered, wearStyles: outfit.activeWearStyles), in: context) : nil
             let aesthetic = assessment?.aesthetic ?? quality.score
             var score = (0.85 - weight) * aesthetic + weight * (estimate?.probability ?? 0.5)
             score += assessment?.practical ?? (-FashionScoring.seasonalPenalty(ordered, context: context))
@@ -298,11 +318,13 @@ struct HolisticStylist {
             return row
         }
         func admit(_ row: Row) { rows[row.candidate.outfit.pieces] = row }
-        for seed in seeds {
-            if let row = assess(seed.ids.compactMap { byID[$0] }) { admit(row); trace.recipes += 1 }
-        }
+        // Never allow recipe seeds to exhaust the evaluation budget before
+        // the ordinary PFIE candidates have a chance to enter the comparison.
         for candidate in baseline {
             if let row = assess(candidate.outfit.garmentIDs.compactMap { byID[$0] }) { admit(row) }
+        }
+        for seed in seeds {
+            if let row = assess(seed.ids.compactMap { byID[$0] }) { admit(row); trace.recipes += 1 }
         }
         func better(_ a: Row, _ b: Row) -> Bool {
             if a.retained != b.retained { return a.retained > b.retained }
@@ -339,12 +361,19 @@ struct HolisticStylist {
                 let unused = available.filter { !parent.candidate.outfit.pieces.contains($0.id) }
                 for piece in parent.items where !request.requiredIDs.contains(piece.id) {
                     let remainder = parent.items.filter { $0.id != piece.id }
-                    for swap in unused.lazy.filter({ $0.role == piece.role }).prefix(5) {
+                    guard trace.evaluated < editBudget, !Task.isCancelled else { break }
+                    let swaps = unused.filter { $0.role == piece.role }
+                    trace.editPreselectionChecks += swaps.count
+                    for swap in Self.rankedEditOptions(swaps, base: remainder, context: context, limit: 5) {
                         consider(remainder + [swap], from: parent)
                     }
                 }
-                for layer in unused.lazy.filter({ $0.role == .midLayer || $0.role == .outerwear }).prefix(6) {
-                    consider(parent.items + [layer], from: parent)
+                if trace.evaluated < editBudget && !Task.isCancelled {
+                    let layers = unused.filter { $0.role == .midLayer || $0.role == .outerwear }
+                    trace.editPreselectionChecks += layers.count
+                    for layer in Self.rankedEditOptions(layers, base: parent.items, context: context, limit: 6) {
+                        consider(parent.items + [layer], from: parent)
+                    }
                 }
             }
         }
@@ -373,7 +402,7 @@ struct HolisticStylist {
     /// even when the same garment has a different default role in the wardrobe.
     private func arrangedLayers(intent: StylingIntent) -> RecommendationResult {
         var search = request
-        search.limit = 5
+        search.limit = max(5, min(50, request.limit))
         var result = FashionSearch(pieces: inventory, wear: wear, taste: taste, request: search).run()
         let byID = Dictionary(uniqueKeysWithValues: inventory.map { ($0.id, $0) })
         let rows = result.candidates.compactMap { candidate -> (OutfitCandidate, StylistAssessment)? in
@@ -382,7 +411,9 @@ struct HolisticStylist {
                                                         placements: placements, context: request.context) else { return nil }
             let assessment = StylistAssessment(arranged, quality: candidate.quality, intent: intent, request: request,
                                                pack: pack, critique: arm == .full)
-            let score = assessment.aesthetic + assessment.practical
+            let weight = taste.personalWeight(in: request.context)
+            let personal = weight > 0 ? taste.preference(TasteFeatures(pieces: arranged, wearStyles: candidate.outfit.activeWearStyles), in: request.context) : 0.5
+            let score = (1 - weight) * assessment.aesthetic + weight * personal + assessment.practical
             let row = OutfitCandidate(outfit: candidate.outfit, coreIDs: candidate.coreIDs, quality: candidate.quality,
                 score: score, reasons: assessment.reasons + candidate.reasons)
             return (row, assessment)

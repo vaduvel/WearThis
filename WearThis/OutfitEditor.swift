@@ -9,6 +9,8 @@ struct OutfitEditor: View {
     var comparison: Binding<Outfit?>?
     var editorialBoard = false
     var allowsFavorite = true
+    var onCompare: (() -> Void)? = nil
+    var onGuided: (() -> Void)? = nil
 
     @Environment(WardrobeStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -27,6 +29,7 @@ struct OutfitEditor: View {
     @State private var choosingLocks = false
     @State private var draftLocks: Set<UUID> = []
     @State private var replacing: Garment?
+    @State private var editingWearStyle: Garment?
     @State private var lockedAction: Garment?
     @State private var message: String?
     @State private var previous: OutfitSelection?
@@ -62,6 +65,7 @@ struct OutfitEditor: View {
                             .accessibilityAddTraits(.isHeader)
                     }
                     Spacer(minLength: 4)
+                    if allowsFavorite { OutfitFavoriteToggle(outfit: selection.outfit, compact: true) }
                     WearCircleAction(symbol: "questionmark", label: "Cum ajustezi ținuta") {
                         showingCanvasHelp = true
                     }
@@ -71,6 +75,7 @@ struct OutfitEditor: View {
             }
             if let layering = selection.outfit.layering { layerOrder(layering) }
             if editorialBoard { outfitAlternatives }
+            stylingInstructions
             if let context {
                 let reasons = store.recommender.explain(selection.outfit, context: context, keeping: selection.keptIDs)
                 if !reasons.isEmpty {
@@ -81,7 +86,7 @@ struct OutfitEditor: View {
                 OutfitFeedback(outfit: selection.outfit, context: context)
             }
             if !editorialBoard { outfitAlternatives }
-            if allowsFavorite { OutfitFavoriteToggle(outfit: selection.outfit) }
+            if allowsFavorite && !editorialBoard { OutfitFavoriteToggle(outfit: selection.outfit) }
             Text(store.wearSummary(for: selection.outfit).detail)
                 .font(.caption)
                 .foregroundStyle(WearStyle.secondary)
@@ -124,6 +129,16 @@ struct OutfitEditor: View {
                 change(to: updated.outfit, manual: true)
             }
         }
+        .sheet(item: $editingWearStyle) { garment in
+            WearStyleEditor(garment: garment,
+                role: selection.outfit.layering?.first(where: { $0.garmentID == garment.id })?.role ?? garment.fashionRole,
+                initial: selection.outfit.activeWearStyles[garment.id] ?? .init()) { value in
+                guard selection.outfit.pieces.contains(garment.id) else { return }
+                var outfit = selection.outfit
+                outfit.setWearStyle(value, for: garment.id)
+                change(to: outfit, manual: true, preserveStyles: false)
+            }
+        }
         .sheet(isPresented: $choosingLocks) { lockPicker }
         .sheet(isPresented: $showingQuickAdjustments, onDismiss: openQuickDestination) {
             quickAdjustmentSheet
@@ -146,6 +161,58 @@ struct OutfitEditor: View {
         }
     }
 
+    private var stylingInstructions: some View {
+        DisclosureGroup {
+            Text("Alege cum porți fiecare piesă. Instrucțiunile sunt salvate împreună cu ținuta.")
+                .font(.footnote).foregroundStyle(WearStyle.secondary)
+                .padding(.vertical, 6)
+            ForEach(currentGarments.filter { $0.fashionRole != .accessory && $0.fashionRole != .footwear && $0.fashionRole != .unknown }) { garment in
+                Button {
+                    editingWearStyle = garment
+                } label: {
+                    HStack {
+                        GarmentPhoto(garment: garment).frame(width: 48, height: 54)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(garment.title).font(.subheadline.weight(.medium))
+                            Text(wearStyleSummary(selection.outfit.activeWearStyles[garment.id]))
+                                .font(.caption).foregroundStyle(WearStyle.secondary)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Mod de purtare: " + garment.title)
+                .accessibilityIdentifier("wear-style-" + garment.id.uuidString)
+            }
+            Text("Fotografia piesei nu simulează rezultatul pe corp.")
+                .font(.caption).foregroundStyle(WearStyle.secondary)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Cum porți piesele").font(WearStyle.title)
+                Text(selection.outfit.activeWearStyles.isEmpty ? "Tuck, nasturi, mâneci și talie" : "\(selection.outfit.activeWearStyles.count) piese cu instrucțiuni")
+                    .font(.footnote).foregroundStyle(WearStyle.secondary)
+            }
+            .frame(minHeight: 44, alignment: .leading)
+        }
+        .wearEditorialCard()
+        .disabled(choosingWithAI || regeneration != nil)
+        .accessibilityIdentifier("outfit-styling-instructions")
+    }
+
+    private func wearStyleSummary(_ style: OutfitWearStyle?) -> String {
+        guard let style else { return "Nespecificat" }
+        var values: [String] = []
+        if let tuck = style.tuck { values.append(tuck.title) }
+        if let closure = style.closure { values.append(closure.title) }
+        if let rolled = style.sleevesRolled { values.append(rolled ? "Mâneci rulate" : "Mâneci nerulate") }
+        if let cuffs = style.trouserCuffs { values.append(cuffs ? "Tiv întors" : "Tiv normal") }
+        if let belted = style.belted { values.append(belted ? "Cu centură" : "Fără centură") }
+        return values.isEmpty ? "Nespecificat" : values.joined(separator: " · ")
+    }
+
     private func isCaution(_ reason: FashionReason) -> Bool {
         switch reason {
         case .stylingCompromise, .includesOtherSeason, .unknownWeatherAttributes, .unknownDressCodeAttributes,
@@ -161,11 +228,13 @@ struct OutfitEditor: View {
         let positives = reasons.filter { !isCaution($0) }
         let visible = editorialBoard && !showingAllReasons
             ? cautions + Array(positives.prefix(2)) : reasons
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("De ce această ținută?").font(WearStyle.title).accessibilityAddTraits(.isHeader)
             ForEach(Array(visible.enumerated()), id: \.offset) { _, reason in
-                Text(editorialBoard ? editorialReason(reason) : reason.title)
+                Label(editorialBoard ? editorialReason(reason) : reason.title,
+                      systemImage: isCaution(reason) ? "exclamationmark.circle" : "checkmark.circle")
                     .font(.footnote)
-                    .foregroundStyle(WearStyle.secondary)
+                    .foregroundStyle(isCaution(reason) ? WearStyle.warning : WearStyle.secondary)
             }
             if editorialBoard && positives.count > 2 {
                 Button(showingAllReasons ? "Arată mai puțin" : "De ce această ținută?") {
@@ -178,6 +247,7 @@ struct OutfitEditor: View {
                 .accessibilityIdentifier("outfit-reasons-expand")
             }
         }
+        .wearEditorialCard()
         .accessibilityIdentifier("outfit-reasons")
     }
 
@@ -487,6 +557,12 @@ struct OutfitEditor: View {
                     .foregroundStyle(WearStyle.secondary)
                     .accessibilityIdentifier("outfit-kept-summary")
             }
+            if let onCompare {
+                Button("Compară variantele", systemImage: "rectangle.stack", action: onCompare)
+                    .buttonStyle(WearButton(primary: false))
+                    .disabled(choosingWithAI || regeneration != nil)
+                    .accessibilityIdentifier("today-alternatives")
+            }
             layout {
                 Button(action: regenerate) {
                     if regeneration != nil {
@@ -514,6 +590,12 @@ struct OutfitEditor: View {
                     .buttonStyle(WearButton(primary: false))
                     .disabled(choosingWithAI || regeneration != nil || everythingKept)
                 }
+            }
+            if let onGuided {
+                Button("Alternative stilizate", systemImage: "sparkle.magnifyingglass", action: onGuided)
+                    .buttonStyle(WearButton(primary: false))
+                    .disabled(choosingWithAI || regeneration != nil)
+                    .accessibilityIdentifier("today-guided-entry")
             }
             if editorialBoard && (AppleOutfitChoice.isAvailable || choosingWithAI) {
                 Button {
@@ -694,14 +776,16 @@ struct OutfitEditor: View {
         }
     }
 
-    private func change(to outfit: Outfit, manual: Bool = false) {
+    private func change(to proposed: Outfit, manual: Bool = false, preserveStyles: Bool = true) {
+        var outfit = proposed
+        if preserveStyles { outfit.retainWearStyles(from: selection.outfit) }
         guard outfit != selection.outfit, selection.keptIDs.isSubset(of: outfit.pieces),
               outfit.isComplete(in: store.garments) else { return }
         previous = selection
         previousComparison = comparison?.wrappedValue
         if manual {
             let original = previousComparison ?? selection.outfit
-            comparison?.wrappedValue = original.pieces == outfit.pieces ? nil : original
+            comparison?.wrappedValue = SignatureLook.combination(original) == SignatureLook.combination(outfit) ? nil : original
         } else {
             comparison?.wrappedValue = nil
         }
@@ -727,6 +811,63 @@ struct OutfitEditor: View {
                 change(to: options[0])
                 message = "Am ales o variantă din dulap. Apple Intelligence este indisponibil momentan."
             }
+        }
+    }
+}
+
+private struct WearStyleEditor: View {
+    let garment: Garment
+    let role: FashionRole
+    let onSave: (OutfitWearStyle) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: OutfitWearStyle
+
+    init(garment: Garment, role: FashionRole, initial: OutfitWearStyle, onSave: @escaping (OutfitWearStyle) -> Void) {
+        self.garment = garment
+        self.role = role
+        self.onSave = onSave
+        _draft = State(initialValue: initial)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(garment.title) {
+                    if role == .top {
+                        Picker("Talie", selection: $draft.tuck) {
+                            Text("Nespecificat").tag(nil as OutfitWearStyle.Tuck?)
+                            ForEach(OutfitWearStyle.Tuck.allCases) { Text($0.title).tag(Optional($0)) }
+                        }
+                    }
+                    if role == .top || role == .midLayer || role == .outerwear || role == .onePiece {
+                        Picker("Închidere, dacă este posibil", selection: $draft.closure) {
+                            Text("Nespecificat").tag(nil as OutfitWearStyle.Closure?)
+                            ForEach(OutfitWearStyle.Closure.allCases) { Text($0.title).tag(Optional($0)) }
+                        }
+                        choice("Mâneci suflecate, dacă există", value: $draft.sleevesRolled)
+                    }
+                    if role == .bottom { choice("Tiv suflecat, dacă este posibil", value: $draft.trouserCuffs) }
+                    if role == .bottom || role == .onePiece || role == .outerwear { choice("Cu curea", value: $draft.belted) }
+                }
+                Text("Alege doar acțiunile pe care le poți realiza cu piesa ta. Nicio opțiune nu este obligatorie.")
+                    .font(.footnote)
+                Button("Șterge instrucțiunile", role: .destructive) { draft = .init() }
+            }
+            .navigationTitle("Mod de purtare")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Anulează") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Aplică") { onSave(draft); dismiss() }.accessibilityIdentifier("wear-style-apply")
+                }
+            }
+        }
+    }
+
+    private func choice(_ label: String, value: Binding<Bool?>) -> some View {
+        Picker(label, selection: value) {
+            Text("Nespecificat").tag(nil as Bool?)
+            Text("Da").tag(Optional(true))
+            Text("Nu").tag(Optional(false))
         }
     }
 }
@@ -939,6 +1080,7 @@ struct WearOutfitBoard: View {
     var layering: [StyleLayering.Placement]? = nil
     var onTap: ((Garment) -> Void)? = nil
     var onToggleLock: ((Garment) -> Void)? = nil
+    var compact = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var columns: Int { typeSize.isAccessibilitySize ? 1 : 2 }
@@ -971,7 +1113,7 @@ struct WearOutfitBoard: View {
     private func boardImage(_ garment: Garment) -> some View {
         GarmentPhoto(garment: garment, seamless: true)
             .overlay(alignment: .topTrailing) {
-                if onTap != nil {
+                if onTap != nil || keptIDs.contains(garment.id) {
                     Image(systemName: keptIDs.contains(garment.id) ? "lock.fill" : "arrow.left.arrow.right")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(WearStyle.editorialAccent)
@@ -1038,7 +1180,7 @@ struct WearOutfitBoard: View {
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 }
-                .aspectRatio(1.25, contentMode: .fit)
+                .aspectRatio(compact && onTap == nil ? 1.65 : 1.25, contentMode: .fit)
             }
             Text(occasion)
                 .font(.caption.weight(.medium))

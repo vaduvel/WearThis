@@ -12,6 +12,8 @@ struct TimelessToolEntry: View {
 }
 
 struct TimelessLooksView: View {
+    enum SectionMode { case all, signature }
+    var section: SectionMode = .all
     @Environment(WardrobeStore.self) private var store
     @Environment(\.locale) private var locale
     @State private var archive = SignatureLookArchive()
@@ -24,8 +26,8 @@ struct TimelessLooksView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                WearHeader(title: local("Clasice atemporale", "Timeless Classics"),
-                           detail: local("Combinații din hainele tale, verificate în funcție de context.", "Outfits from your own wardrobe, checked for the occasion."),
+                WearHeader(title: section == .signature ? local("Ținutele tale semnătură", "Your Signature Looks") : local("Clasice atemporale", "Timeless Classics"),
+                           detail: section == .signature ? local("Combinații care se conturează din alegerile tale.", "Outfits that reflect your choices.") : local("Combinații din hainele tale, verificate în funcție de context.", "Outfits from your own wardrobe, checked for the occasion."),
                            eyebrow: "WearThis")
                 Button {
                     showingFavoriteOutfits = true
@@ -40,7 +42,7 @@ struct TimelessLooksView: View {
 
                 if let catalog = TimelessCatalog.bundled {
                     signatureLooks
-                    collections(catalog)
+                    if section == .all { collections(catalog) }
                 } else {
                     Text(local("Colecțiile nu sunt disponibile.", "Collections are unavailable."))
                 }
@@ -152,6 +154,7 @@ private struct TimelessCollectionView: View {
     @State private var occasion: Occasion = .office
     @State private var selectedSeason: WearSeason = CalendarDay.today.season
     @State private var results: [SignatureLook] = []
+    @State private var uncertainResults: [TimelessEngine.Match] = []
     @State private var status: TimelessEngine.Status?
     @State private var activeFingerprint: String?
     @State private var running: Task<Void, Never>?
@@ -193,6 +196,21 @@ private struct TimelessCollectionView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if !uncertainResults.isEmpty {
+                    Text(local("Combinații posibile", "Possible combinations"))
+                        .font(.headline)
+                    Text(local("Verifică detaliile pieselor în Dulap. Aceste combinații nu sunt încă validate pentru colecție.",
+                               "Review garment details in your wardrobe. These combinations are not yet verified for this collection."))
+                        .foregroundStyle(WearStyle.secondary)
+                    ForEach(uncertainResults, id: \.identity) { match in
+                        VStack(alignment: .leading, spacing: 8) {
+                            SignatureLookImages(outfit: match.candidate.outfit)
+                            Text(local("Necesită confirmare", "Needs confirmation"))
+                                .foregroundStyle(WearStyle.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("timeless-unverified-preview")
+                }
                 Button(hidden ? local("Afișează colecția", "Show collection") : local("Ascunde colecția", "Hide collection")) {
                     do {
                         let wasHidden = hidden
@@ -224,7 +242,7 @@ private struct TimelessCollectionView: View {
 
     private func load() {
         running?.cancel(); running = nil
-        activeFingerprint = nil; results = []; status = nil
+        activeFingerprint = nil; results = []; uncertainResults = []; status = nil
         do {
             let archive = try SignatureLookFile(url: store.signatureLookFileURL).read()
             hidden = archive.hiddenCollections.contains(collection.id)
@@ -267,6 +285,7 @@ private struct TimelessCollectionView: View {
                               createdContext: context, origin: .collection, pinned: false, favorite: false, fingerprint: key)
             }
             results = proposed
+            uncertainResults = result.uncertainMatches
             if let first = proposed.first {
                 do { try SignatureLookFile(url: store.signatureLookFileURL).update { $0.suggestions[collection.id] = first } }
                 catch { showError = true }

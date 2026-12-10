@@ -3,6 +3,7 @@ import SwiftUI
 struct OutfitFavoriteToggle: View {
     let outfit: Outfit
     var english = false
+    var compact = false
     @Environment(WardrobeStore.self) private var store
     @State private var failed = false
 
@@ -14,11 +15,25 @@ struct OutfitFavoriteToggle: View {
                 else { try store.saveFavoriteOutfit(outfit) }
             } catch { failed = true }
         } label: {
-            Label(saved == nil ? (english ? "Save outfit to favorites" : "Salvează ținuta la favorite")
-                              : (english ? "Remove outfit from favorites" : "Scoate ținuta de la favorite"),
-                  systemImage: saved == nil ? "heart" : "heart.fill")
+            if compact {
+                Image(systemName: saved == nil ? "heart" : "heart.fill")
+                    .foregroundStyle(WearStyle.editorialAccent)
+                    .frame(width: 44, height: 44)
+                    .background(WearStyle.surface, in: Circle())
+                    .overlay { Circle().strokeBorder(WearStyle.editorialStrongBorder) }
+            } else {
+                Label(saved == nil ? (english ? "Save outfit to favorites" : "Salvează ținuta la favorite")
+                                  : (english ? "Remove outfit from favorites" : "Scoate ținuta de la favorite"),
+                      systemImage: saved == nil ? "heart" : "heart.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .foregroundStyle(WearStyle.editorialAccent)
+                    .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(WearStyle.editorialStrongBorder) }
+            }
         }
-        .buttonStyle(WearButton(primary: false))
+        .buttonStyle(.plain)
+        .accessibilityLabel(saved == nil ? (english ? "Save outfit to favorites" : "Salvează ținuta la favorite") : (english ? "Remove outfit from favorites" : "Scoate ținuta de la favorite"))
         .accessibilityIdentifier("outfit-toggle-favorite")
         .disabled(saved == nil && !outfit.isComplete(in: store.garments))
         .alert(english ? "Favorites couldn’t be updated." : "Favoritele nu au putut fi actualizate.", isPresented: $failed) { Button("OK") {} }
@@ -43,7 +58,12 @@ struct FavoriteOutfitsView: View {
                     NavigationLink {
                         FavoriteOutfitDetail(favorite: favorite, openPlan: openPlan)
                     } label: {
-                        VStack(alignment: .leading, spacing: 5) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            let garments = favorite.outfit.garments(in: store.garments)
+                            if !garments.isEmpty {
+                                WearOutfitBoard(garments: garments, occasion: favorite.outfit.occasion.title,
+                                               layering: favorite.outfit.layering, compact: true)
+                            }
                             Text(favorite.outfit.occasion.title).font(.headline)
                             Text(favorite.pieces.map(\.title).joined(separator: " · ")).font(.footnote)
                             if !favorite.outfit.isComplete(in: store.garments) {

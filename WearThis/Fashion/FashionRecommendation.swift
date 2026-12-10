@@ -79,6 +79,9 @@ struct RecommendationRequest: Sendable {
     var operationLimit = FashionRules.operationsLimit
     var refinement: OutfitRefinement?
     var intentionalLayering = false
+    // Unlike previous, this reference neither excludes an outfit nor requests novelty.
+    var wearStyleReference: Outfit? = nil
+    var retainedWearStyleSource: Outfit? { wearStyleReference ?? previous }
 }
 
 enum RecommendationIssue: Equatable, Sendable {
@@ -136,6 +139,7 @@ struct RecommendationResult: Equatable, Sendable {
     var inputFingerprint: String?
     var stylistTrace: StylistTrace?
     var expertShadow: PFIEExpertShadow?
+    var neuralTrace: String? = nil
 }
 
 protocol OutfitRecommending: Sendable {
@@ -305,8 +309,9 @@ struct FashionSearch {
             seen.insert(ids)
             let ordered = FashionTemplate.sorted(garments)
             let quality = FashionScoring.quality(ordered, context: context)
-            let outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: ordered.map(\.id))
-            let preference = weight > 0 ? taste.estimate(TasteFeatures(pieces: ordered), in: context) : nil
+            var outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: ordered.map(\.id))
+            if let previous = request.retainedWearStyleSource { outfit.retainWearStyles(from: previous) }
+            let preference = weight > 0 ? taste.estimate(TasteFeatures(pieces: ordered, wearStyles: outfit.activeWearStyles), in: context) : nil
             let personal = preference?.probability ?? 0.5
             let repeatPenalty = FashionFeatures.pfieEnabled ? taste.repeatPenalty(for: outfit, in: context) : 0
             let casualPenalty = context.occasion == .office
@@ -350,20 +355,26 @@ struct FashionSearch {
         for (index, role) in optionalRoles.enumerated() {
             let end = budget.spent + max(0, optionalEnd - budget.spent) / (optionalRoles.count - index)
             let availableOptions = pools[role, default: []].filter { !request.requiredIDs.contains($0.id) }
-            let options = availableOptions.prefix(4)
+            let options = diversePool(availableOptions)
             let parents = expansionParents(rows, excluded: excluded)
             if availableOptions.count > options.count || parents.count < rows.count { budget.approximate = true }
             var next: [RankedFashionOutfit] = []
-            for base in parents {
-                if budget.spent >= end { budget.approximate = true; break }
-                for piece in options where !base.outfit.pieces.contains(piece.id) {
-                    let expanded = base.pieces + [piece]
-                    guard FashionTemplate.canKeep(expanded), let other = rate(expanded, until: end) else { continue }
-                    let improves = other.score >= base.score + (role == .accessory ? 0.02 : 0.004)
-                    let admitted = improves || other.refinementGain != nil || request.preferredIDs.contains(piece.id) || excluded.contains(base.outfit.pieces)
-                    observeInsertion?(base.outfit.pieces, piece.id, base.score, other.score, admitted)
-                    if admitted {
-                        next.append(other)
+            // Preserve the original four-option pass across all bases. Spend
+            // remaining budget on additional diverse options, evaluating the
+            // actual outfit rather than discarding every option after the fourth.
+            for round in [Array(options.prefix(4)), Array(options.dropFirst(4))] where !round.isEmpty {
+                for base in parents {
+                    if budget.spent >= end { budget.approximate = true; break }
+                    for piece in round where !base.outfit.pieces.contains(piece.id) {
+                        if budget.spent >= end { budget.approximate = true; break }
+                        let expanded = base.pieces + [piece]
+                        guard FashionTemplate.canKeep(expanded), let other = rate(expanded, until: end) else { continue }
+                        let improves = other.score >= base.score + (role == .accessory ? 0.02 : 0.004)
+                        let admitted = improves || other.refinementGain != nil || request.preferredIDs.contains(piece.id) || excluded.contains(base.outfit.pieces)
+                        observeInsertion?(base.outfit.pieces, piece.id, base.score, other.score, admitted)
+                        if admitted {
+                            next.append(other)
+                        }
                     }
                 }
             }
@@ -501,11 +512,14 @@ struct FashionSearch {
                     seen.insert(all)
                     let quality = FashionScoring.quality(arranged, context: context)
                     let preserved = Double(last.intersection(all).count) / Double(max(1, last.count))
-                    let score = quality.score - FashionScoring.seasonalPenalty(arranged, context: context)
-                        + preserved * 0.06
                     let core = Set(arranged.filter(\.role.isCore).map(\.id))
-                    let outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: arranged.map(\.id),
+                    var outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: arranged.map(\.id),
                                         layering: placements)
+                    if let previous = request.retainedWearStyleSource { outfit.retainWearStyles(from: previous) }
+                    let weight = taste.personalWeight(in: context)
+                    let personal = weight > 0 ? taste.preference(TasteFeatures(pieces: arranged, wearStyles: outfit.activeWearStyles), in: context) : 0.5
+                    let score = (1 - weight) * quality.score + weight * personal
+                        - FashionScoring.seasonalPenalty(arranged, context: context) + preserved * 0.06
                     var reasons = FashionScoring.reasons(arranged, quality: quality, context: context)
                     if !request.requiredIDs.isEmpty { reasons.insert(.retainedSelection, at: 0) }
                     if quality.score < request.minimumQuality { reasons.append(.limitedMatch) }
@@ -530,7 +544,7 @@ struct FashionSearch {
             if $0.score != $1.score { return $0.score > $1.score }
             return $0.outfit.fashionSignature < $1.outfit.fashionSignature
         }
-        let resultLimit = max(1, min(5, request.limit))
+        let resultLimit = max(1, min(50, request.limit))
         let qualifying = sorted.filter { $0.quality.score >= request.minimumQuality }
         let ranked = qualifying.isEmpty ? sorted : qualifying
         var ensembles = Set<Set<UUID>>()
@@ -640,6 +654,7 @@ struct FashionSearch {
         return 0.4 * fit + 0.4 * prior + 0.2 * rotation.itemRecency(piece.id)
             + preference - FashionScoring.seasonalPenalty([piece], context: context)
             + (request.refinement?.preliminaryBias(piece) ?? 0)
+            + 0.15 * ((FashionScoring.directionAffinity([piece], context: context) ?? 0.6) - 0.6)
     }
 
     private func ranksBefore(_ first: RankedFashionOutfit, _ second: RankedFashionOutfit) -> Bool {

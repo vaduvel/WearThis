@@ -75,6 +75,7 @@ struct StagedGarmentPhoto: Codable, Sendable {
     let cutoutNeedsReview: Bool
     let revision: UUID
     let digest: String
+    let similarity: PhotoSimilaritySignature?
 
     fileprivate init(relocating photo: Self, to workspace: URL) {
         let folder = workspace.appending(path: photo.directory.lastPathComponent, directoryHint: .isDirectory)
@@ -87,6 +88,7 @@ struct StagedGarmentPhoto: Codable, Sendable {
         cutoutNeedsReview = photo.cutoutNeedsReview
         revision = photo.revision
         digest = photo.digest
+        similarity = photo.similarity
     }
 
     init(_ prepared: PreparedGarmentPhoto, in workspace: URL, revision: UUID = UUID()) throws {
@@ -96,6 +98,7 @@ struct StagedGarmentPhoto: Codable, Sendable {
         paletteEstimated = prepared.paletteEstimated
         cutoutNeedsReview = prepared.cutoutNeedsReview
         digest = GarmentVisualEvidence.fingerprint(prepared.original)
+        similarity = PhotoSimilaritySignature.from(prepared.original)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         do {
             original = try Image(data: prepared.original, name: "original", directory: directory)
@@ -168,6 +171,7 @@ struct GarmentImportContext: Sendable {
     let analyzer: GarmentPhotoAnalysis
     var history = GarmentCorrectionHistory()
     var existingDigests: Set<String> = []
+    var existingPhotoURLs: [URL] = []
     var enhanced: WearThisEnhancedImport? = nil
 
     func assess(_ photo: StagedGarmentPhoto, cached: GarmentVisualEvidence? = nil) async -> GarmentPhotoAssessment {
@@ -211,6 +215,7 @@ final class GarmentImportBatch {
     }
     private var operation = UUID()
     private var existingDigests: Set<String> = []
+    private var existingSimilarities: [URL: PhotoSimilaritySignature] = [:]
     private let requiresDuplicateReview: Bool
     private let directory: URL
     private let persistent: Bool
@@ -356,6 +361,15 @@ final class GarmentImportBatch {
         return entries.prefix(while: { $0.id != entry.id }).contains { $0.photo?.digest == digest }
     }
 
+    /// Advisory only; the exact-duplicate review gate is unchanged.
+    func isNearDuplicate(_ entry: GarmentImportEntry) -> Bool {
+        guard let signature = entry.photo?.similarity, !entry.allowDuplicate, !isDuplicate(entry) else { return false }
+        if existingSimilarities.values.contains(where: { signature.isNearCopy(of: $0) }) { return true }
+        return entries.prefix(while: { $0.id != entry.id }).contains {
+            $0.photo?.similarity.map { signature.isNearCopy(of: $0) } ?? false
+        }
+    }
+
     func reviewReasons(_ entry: GarmentImportEntry) -> [GarmentImportReviewReason] {
         guard entry.photo != nil, !entry.failed, !entry.processing else { return [] }
         let fields = entry.requiredBetaReviewFields
@@ -419,6 +433,24 @@ final class GarmentImportBatch {
     }
 
     private func process(_ ids: [UUID], operation current: UUID, context: GarmentImportContext) async {
+        // Read small thumbnails away from the main actor, only during a live
+        // import. The cache uses current photo URLs (new revisions get new URLs).
+        let urls = Set(context.existingPhotoURLs)
+        existingSimilarities = existingSimilarities.filter { urls.contains($0.key) }
+        let missing = urls.subtracting(existingSimilarities.keys)
+        if !missing.isEmpty, backpressure.allowsHeavyWork {
+            let worker = Task.detached(priority: .utility) {
+                var signatures: [URL: PhotoSimilaritySignature] = [:]
+                for url in missing.sorted(by: { $0.path < $1.path }) {
+                    if Task.isCancelled { break }
+                    if let signature = PhotoSimilaritySignature.from(url) { signatures[url] = signature }
+                }
+                return signatures
+            }
+            let found = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+            guard isCurrent(current) else { return }
+            existingSimilarities.merge(found) { _, new in new }
+        }
         for (index, id) in ids.enumerated() {
             guard isCurrent(current) else { return }
             if !backpressure.allowsHeavyWork { deferredThermalIDs.formUnion(ids[index...]) }

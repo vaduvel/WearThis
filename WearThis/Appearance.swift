@@ -3,20 +3,20 @@ import ImageIO
 
 enum WearStyle {
     // Editorial 2027: single adaptive palette shared by old and new views.
-    static let editorialCanvas = adaptive(day: 0xFAF7F3, night: 0x211B1E)
-    static let editorialSurface = adaptive(day: 0xFFFCF9, night: 0x2B2327)
-    static let editorialPhoto = adaptive(day: 0xF0E9E1, night: 0x3D3235)
-    static let editorialInk = adaptive(day: 0x292322, night: 0xF9EFEA)
-    static let editorialAccent = adaptive(day: 0x825064, night: 0xE3B0BF)
-    static let editorialSecondary = adaptive(day: 0x6F5C61, night: 0xD0BFC3)
-    static let editorialBorder = adaptive(day: 0xE3D8D4, night: 0x4B3A42)
+    static let editorialCanvas = adaptive(day: 0xFAF8F4, night: 0x282124)
+    static let editorialSurface = adaptive(day: 0xFFFDF9, night: 0x30272A)
+    static let editorialPhoto = adaptive(day: 0xF0EBE3, night: 0x392E31)
+    static let editorialInk = adaptive(day: 0x272320, night: 0xF6EEE7)
+    static let editorialAccent = adaptive(day: 0x803E52, night: 0xECB1C0)
+    static let editorialSecondary = adaptive(day: 0x736962, night: 0xC0AEB0)
+    static let editorialBorder = adaptive(day: 0xE4DDD4, night: 0x493C40)
     static let editorialStrongBorder = adaptive(day: 0x9D7F86, night: 0xA98F95)
-    static let editorialPrimary = adaptive(day: 0x432C35, night: 0xE4B7C3)
-    static let editorialOnPrimary = adaptive(day: 0xFFF9F5, night: 0x39222D)
-    static let muted = adaptive(day: 0xEFE5E2, night: 0x3A2D34)
+    static let editorialPrimary = adaptive(day: 0x532B3B, night: 0xEDB3C2)
+    static let editorialOnPrimary = adaptive(day: 0xFFFAF6, night: 0x36202B)
+    static let muted = adaptive(day: 0xEFE2E3, night: 0x493139)
     static let raised = adaptive(day: 0xFFFFFF, night: 0x352A30)
     static let rose = adaptive(day: 0xD6A9B2, night: 0xB98091)
-    static let roseSoft = adaptive(day: 0xF2DFE2, night: 0x503640)
+    static let roseSoft = adaptive(day: 0xEFE2E3, night: 0x493139)
     static let onRoseSoft = adaptive(day: 0x432C35, night: 0xF8E8EC)
     static let photoAlt = adaptive(day: 0xE9E1D8, night: 0x493B40)
     static let tertiary = adaptive(day: 0x78676B, night: 0xC3AEB6)
@@ -75,10 +75,10 @@ struct WearButton: ButtonStyle {
             .background(primary
                         ? (editorial ? WearStyle.editorialPrimary : WearStyle.accent)
                         : (editorial ? WearStyle.editorialSurface : WearStyle.surface),
-                        in: RoundedRectangle(cornerRadius: editorial ? 28 : 16))
+                        in: RoundedRectangle(cornerRadius: editorial ? 14 : 16))
             .overlay {
                 if !primary {
-                    RoundedRectangle(cornerRadius: editorial ? 28 : 16)
+                    RoundedRectangle(cornerRadius: editorial ? 14 : 16)
                         .strokeBorder(editorial ? WearStyle.editorialStrongBorder : WearStyle.border)
                 }
             }
@@ -443,3 +443,17 @@ struct WearEditorialComponents_Previews: PreviewProvider {
     }
 }
 #endif
+
+// Editorial surface used for actionable, real-data cards throughout the app.
+extension View {
+    func wearEditorialCard(padding: CGFloat = 14) -> some View {
+        self.padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(WearStyle.surface, in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16).strokeBorder(WearStyle.border)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}

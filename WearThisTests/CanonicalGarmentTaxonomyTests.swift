@@ -178,6 +178,50 @@ struct CanonicalGarmentTaxonomyTests {
         #expect(catalog.validatedAttribute(id: "fiber_composition", evidence: .init(value: blend, source: .userConfirmed), for: "sweater") != nil)
     }
 
+    @Test func verifiedCanonicalFactsReachOrdinaryFashionPieceWithoutGuessing() throws {
+        let catalog = try registry()
+        var item = Garment(category: .sweaters)
+        let selected = item.setCanonicalType("sweater", registry: catalog)
+        #expect(selected)
+        item.ontology?.attributes = [
+            "silhouette": .init(value: .choice("voluminous"), source: .userConfirmed),
+            "length": .init(value: .choice("cropped"), source: .userConfirmed),
+            "fabric": .init(value: .choice("knit"), source: .userConfirmed),
+            "pattern": .init(value: .choice("stripes"), source: .userConfirmed),
+            "warmth": .init(value: .level(3), source: .userConfirmed),
+            "neckline": .init(value: .choice("v_neck"), source: .modelSuggested)
+        ]
+        let piece = FashionPiece(item)
+        #expect(piece.intelligence.canonicalType == "sweater")
+        #expect(piece.silhouette == .voluminous)
+        #expect(piece.length == .cropped)
+        #expect(piece.pattern == .stripes)
+        #expect(piece.texture == .knit)
+        #expect(piece.warmth == 3)
+        #expect(piece.intelligence.facts["neckline"] == nil)
+        item.fashionAttributes?.silhouette = .fitted
+        if item.fashionAttributes == nil { item.fashionAttributes = .init(silhouette: .fitted) }
+        #expect(FashionPiece(item).silhouette == nil)
+        #expect(piece.withRole(.midLayer).intelligence.canonicalType == "sweater")
+    }
+
+    @Test func reviewedFiberLabelProjectsWithoutInventingFabricOrOverwritingConflict() throws {
+        let catalog = try registry()
+        var garment = Garment(category: .sweaters)
+        let selected = garment.setCanonicalType("sweater", registry: catalog)
+        #expect(selected)
+        garment.labelEvidence = GarmentLabelParser.parse(lines: ["100% cotton"]).confirmed()
+        let projected = FashionPiece(garment)
+        #expect(projected.intelligence.facts["fiber_composition"]?.value ==
+            .fiberBlend([.init(fiberID: "cotton", percentage: 100)]))
+        #expect(projected.intelligence.facts["fabric"] == nil)
+        #expect(garment.ontology?.attributes["fiber_composition"] == nil)
+        garment.ontology?.attributes["fiber_composition"] = .init(value:
+            .fiberBlend([.init(fiberID: "wool", percentage: 100)]), source: .userConfirmed)
+        #expect(FashionPiece(garment).intelligence.facts["fiber_composition"] == nil)
+        #expect(garment.ontology?.attributes["fiber_composition"] != nil)
+    }
+
     @Test func specialtyAndSetsCannotMasqueradeAsNormalOutfitRoles() throws {
         let catalog = try registry()
         #expect(catalog.type(id: "sleepwear")?.restricted == true)

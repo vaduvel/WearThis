@@ -171,7 +171,7 @@ struct LocalWardrobeBackup: Sendable {
             let garments: [Identity]
         }
         let decoder = JSONDecoder()
-        decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "+inf", negativeInfinity: "-inf", nan: "nan")
+        // Use the same strict decoding contract as WardrobeStore.
         _ = try decoder.decode(KnownManifest.self, from: bytes)
         return try decoder.decode(WearThisData.self, from: bytes)
     }

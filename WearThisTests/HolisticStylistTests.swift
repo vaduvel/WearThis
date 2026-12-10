@@ -8,6 +8,64 @@ final class HolisticStylistTests: XCTestCase {
         Garment(category: category, color: color, fashionAttributes: .init(subtype: type))
     }
 
+    func testWearStyleReferenceDoesNotExcludeOnlyFeasibleOutfit() throws {
+        let blouse = item(.blouse, .shirts, .white)
+        let pants = item(.tailoredTrousers, .trousers, .gray)
+        let shoes = item(.loafers, .shoes, .black)
+        let wardrobe = [blouse, pants, shoes]
+        var prior = Outfit(occasion: .office, garmentIDs: wardrobe.map(\.id))
+        prior.setWearStyle(.init(tuck: .halfTucked), for: blouse.id)
+        let request = RecommendationRequest(context: context, requiredIDs: prior.pieces,
+                                            wearStyleReference: prior)
+        for arm in StylistArm.allCases {
+            let engine = OutfitRecommender(wardrobe: wardrobe, stylistArm: arm)
+            let result = try XCTUnwrap(engine.result(for: request).candidates.first)
+            XCTAssertEqual(result.outfit.activeWearStyles, prior.activeWearStyles)
+            XCTAssertEqual(result.outfit.pieces, prior.pieces)
+            XCTAssertEqual(engine.repair(.init(outfit: prior, keptIDs: prior.pieces), context: context)?.outfit.activeWearStyles, prior.activeWearStyles)
+        }
+        var empty = request
+        empty.wearStyleReference = nil
+        XCTAssertNotEqual(empty.fingerprint(revision: 0), request.fingerprint(revision: 0))
+    }
+
+    func testExplicitStyleDirectionReachesCommonScoringAndFingerprint() throws {
+        var top = item(.blouse, .shirts, .white)
+        top.fashionAttributes?.styles = [.classic]
+        let piece = FashionPiece(top)
+        var classic = context
+        classic.conditions.styleDirection = .classic
+        var sporty = context
+        sporty.conditions.styleDirection = .sporty
+        XCTAssertGreaterThan(try XCTUnwrap(FashionScoring.directionAffinity([piece], context: classic)),
+                             try XCTUnwrap(FashionScoring.directionAffinity([piece], context: sporty)))
+        XCTAssertGreaterThan(FashionScoring.quality([piece], context: classic).style,
+                             FashionScoring.quality([piece], context: sporty).style)
+        XCTAssertNil(FashionScoring.directionAffinity([piece], context: context))
+        XCTAssertNotEqual(RecommendationRequest(context: classic).fingerprint(revision: 0),
+                          RecommendationRequest(context: sporty).fingerprint(revision: 0))
+    }
+
+
+    func testOptionalSearchUsesRemainingBudgetBeyondFirstFourPieces() throws {
+        let blouse = item(.blouse, .shirts, .white)
+        let trousers = item(.tailoredTrousers, .trousers, .gray)
+        let shoes = item(.loafers, .shoes, .black)
+        let base = [blouse, trousers, shoes]
+        let layers = (0..<6).map { _ in item(.blazer, .outerwear, .gray) }
+        let pieces = (base + layers).map { FashionPiece($0) }
+        var conditions = context
+        conditions.conditions.allSeasons = true
+        let request = RecommendationRequest(context: conditions, requiredIDs: Set(base.map(\.id)))
+        var observed = Set<UUID>()
+        let result = FashionSearch(pieces: pieces, wear: [], taste: .empty, request: request,
+                                  observeInsertion: { _, id, _, _, _ in observed.insert(id) }).run()
+        XCTAssertTrue(Set(layers.map(\.id)).isSubset(of: observed))
+        XCTAssertLessThanOrEqual(result.operations, request.operationLimit)
+        XCTAssertFalse(result.candidates.isEmpty)
+        XCTAssertTrue(result.candidates.allSatisfy { request.requiredIDs.isSubset(of: $0.outfit.pieces) })
+    }
+
     func testWinterKnitConflictAndLockException() throws {
         let sweater = item(.sweater, .sweaters, .beige), knit = item(.cardigan, .outerwear, .pink)
         let bottoms = item(.wideLegTrousers, .trousers, .gray), shoe = item(.sneakers, .shoes, .pink)
@@ -59,6 +117,38 @@ final class HolisticStylistTests: XCTestCase {
             next.shown.insert(ids)
             XCTAssertFalse(engine.result(for: next).candidates.contains { $0.outfit.pieces == ids })
         }
+    }
+
+    func testRefinerPreselectionUsesActualBaseAndNotUUIDPrefix() throws {
+        let blouse = item(.blouse, .shirts, .white)
+        let pants = item(.tailoredTrousers, .trousers, .gray)
+        let base = [FashionPiece(blouse), FashionPiece(pants)]
+        var distractors = (1...6).map { _ in item(.sneakers, .shoes, .pink) }
+        var best = item(.loafers, .shoes, .black)
+        for index in distractors.indices {
+            distractors[index].id = try XCTUnwrap(UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index + 1)))
+        }
+        best.id = try XCTUnwrap(UUID(uuidString: "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"))
+        var strict = context
+        strict.conditions.dressCode = .businessFormal
+        strict.conditions.strictDressCode = true
+        let options = HolisticStylist.rankedEditOptions((distractors + [best]).map { FashionPiece($0) },
+                                                        base: base, context: strict, limit: 5)
+        XCTAssertTrue(options.contains { $0.id == best.id })
+        XCTAssertLessThanOrEqual(options.count, 5)
+        XCTAssertEqual(options.map(\.id), HolisticStylist.rankedEditOptions(([best] + distractors).map { FashionPiece($0) },
+            base: base, context: strict, limit: 5).map(\.id))
+    }
+
+    func testReplacementCannotRetainUnavailableCompanion() {
+        let top = item(.blouse, .shirts, .white)
+        var pants = item(.tailoredTrousers, .trousers, .gray)
+        pants.unavailable = true
+        let shoes = item(.loafers, .shoes, .black)
+        let alternate = item(.loafers, .shoes, .brown)
+        let engine = OutfitRecommender(wardrobe: [top, pants, shoes, alternate], stylistArm: .full)
+        let outfit = Outfit(occasion: .office, garmentIDs: [top.id, pants.id, shoes.id])
+        XCTAssertTrue(engine.replacements(for: shoes.id, in: OutfitSelection(outfit: outfit), context: context).isEmpty)
     }
 
     func testRedCardiganWhiteBlouseAndBlazerAreDistinctLayerRoles() throws {

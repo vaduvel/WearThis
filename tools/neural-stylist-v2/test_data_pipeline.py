@@ -5,13 +5,15 @@ import unittest
 from pathlib import Path
 from copy import deepcopy
 
-from migrate import attrs, SCHEMA, FIELDS, TYPES, COLORS, pair, vote
+from migrate import attrs, SCHEMA, FIELDS, TYPES, COLORS, pair, vote, academy2_targets
 from data_contract import normalize_attrs, normalize_state, normalize_evidence, normalize_context
 from library_import import import_library
 from dataset_audit import audit_records
 from corpus_review import review_training
 from features import encode, feature_names
-from train import check_partitions
+from train import check_partitions, source_feature_indices, build_batches, fully_visual_subset
+from model import OutfitRanker
+import torch
 
 
 def garment(ident, **attrs):
@@ -112,6 +114,64 @@ class DataPipelineTests(unittest.TestCase):
             self.assertIsNone(filtered[0]["targets"]["overall"])
             self.assertEqual(filtered[0]["targets"]["dimensions"]["volume_balance"], 1)
             self.assertEqual(receipt["conflicting_heads"][0]["heads"],["overall"])
+
+    def test_academy2_exact_targets_and_alias_conflict(self):
+        self.assertEqual(academy2_targets({"volume_balance": "A", "neckline_harmony": {"preferred": "B"},
+            "footwear_fit": "A", "visual_hierarchy": "A"}),
+            {"volume_balance": 1, "neckline_harmony": 0, "footwear_balance": 1})
+        self.assertIsNone(academy2_targets({"footwear_fit": "A", "footwear_balance": "B"})["footwear_balance"])
+
+    def test_distinct_ids_do_not_make_identical_tensors_rankable(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self.fixture(Path(d))[0]
+            r["b"] = deepcopy(r["a"])
+            r["b"][0]["id"] = "different_id"
+            r["b_evidence"] = deepcopy(r["a_evidence"])
+            r["b"][0]["provenance_kind"] = "observed_image"
+            filtered, receipt = review_training([r], SCHEMA, encode, ignored_metadata_indices=source_feature_indices(SCHEMA))
+            self.assertEqual(filtered, [])
+            self.assertEqual(receipt["identical_input_rows"], [r["id"]])
+
+    def test_model_source_tokens_do_not_change_scores_or_gradients(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self.fixture(Path(d))[0]
+            encoded = encode(r, SCHEMA)["a"]
+            values = [torch.tensor(encoded[k], dtype=torch.float32).unsqueeze(0)
+                      for k in ("visual", "metadata", "mask", "context", "relation", "visual_present")]
+            indices = source_feature_indices(SCHEMA)
+            model = OutfitRanker("hybrid_relational", metadata_width=values[1].shape[-1],
+                context_width=values[3].shape[-1], relation_width=values[4].shape[-1],
+                ignored_metadata_indices=indices).eval()
+            changed = values[1].clone()
+            changed[:, :, list(indices)] = 1 - changed[:, :, list(indices)]
+            changed.requires_grad_(True)
+            self.assertTrue(torch.equal(model(*values), model(values[0], changed, *values[2:])))
+            model(values[0], changed, *values[2:]).sum().backward()
+            self.assertEqual(torch.count_nonzero(changed.grad[:, :, list(indices)]).item(), 0)
+
+    def test_visual_cohort_requires_real_vectors_and_ranking_supervision(self):
+        with tempfile.TemporaryDirectory() as d:
+            row = self.fixture(Path(d))[0]
+            batches, details = build_batches([row], SCHEMA, encode)
+            self.assertIsNone(fully_visual_subset(batches["train"], details["train"], require_overall=True))
+            visual = deepcopy(row); visual["id"] = "visual"
+            for item in visual["a"] + visual["b"]:
+                item["embedding"] = [1.0] + [0.0] * 767
+            batches, details = build_batches([row, visual], SCHEMA, encode)
+            subset = fully_visual_subset(batches["train"], details["train"], require_overall=True)
+            self.assertEqual(len(subset), 1)
+            self.assertTrue(bool(subset.a[-1][0, 0]))
+            visual["targets"]["overall"] = None
+            batches, details = build_batches([visual], SCHEMA, encode)
+            self.assertIsNone(fully_visual_subset(batches["train"], details["train"], require_overall=True))
+
+    def test_historical_benchmark_cannot_overlap_validation(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = self.fixture(Path(d))[0]
+            a["split"] = "validation"
+            b = deepcopy(a); b["id"] = "historical"; b["split"] = "historical_test"
+            with self.assertRaises(ValueError):
+                check_partitions([a,b])
 
     def test_leakage_encoder_hash(self):
         with tempfile.TemporaryDirectory() as d:

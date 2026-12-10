@@ -3,6 +3,60 @@ import Testing
 @testable import WearThis
 
 struct FashionTasteTests {
+    @Test func explicitWearActionsArePersistentAndReachPersonalFeatures() throws {
+        let top = Garment(category: .shirts, color: .white)
+        let bottom = Garment(category: .trousers, color: .gray)
+        let shoes = Garment(category: .shoes, color: .black)
+        let wardrobe = [top, bottom, shoes]
+        let original = Outfit(occasion: .office, garmentIDs: wardrobe.map(\.id))
+        var styled = original
+        styled.setWearStyle(.init(tuck: .halfTucked, sleevesRolled: false), for: top.id)
+        let reopened = try JSONDecoder().decode(Outfit.self, from: JSONEncoder().encode(styled))
+        #expect(reopened == styled)
+        #expect(original.fashionSignature == styled.fashionSignature)
+        #expect(SignatureLook.combination(original) != SignatureLook.combination(styled))
+        let features = TasteFeatures(pieces: reopened.fashionPieces(in: wardrobe), wearStyles: reopened.activeWearStyles)
+        #expect(features.values.keys.contains("wearStyle/top:tuck=half_tucked"))
+        #expect(features.values.keys.contains("wearStyle/top:sleeves_rolled=false"))
+        var selection = OutfitSelection(outfit: reopened)
+        selection.replace(top.id, with: UUID())
+        #expect(selection.outfit.activeWearStyles.isEmpty)
+        let legacy = try JSONDecoder().decode(Outfit.self, from: JSONEncoder().encode(original))
+        #expect(legacy.wearStyles == nil)
+    }
+
+    @Test func featureBudgetRetainsSmallWearAndThermalSignals() {
+        var raw = Dictionary(uniqueKeysWithValues: (0..<300).map { ("colorPair/\($0)", 0.1) })
+        raw["wearStyle/top:tuck=half_tucked"] = 0.001
+        raw["thermal/warmth"] = -0.001
+        let result = TasteFeatures(raw)
+        #expect(result.values.count == 128)
+        #expect(result.values["wearStyle/top:tuck=half_tucked"] != nil)
+        #expect(result.values["thermal/warmth"] != nil)
+    }
+
+    @Test func explicitVotesDistinguishStylingWithoutInflatingWearIdentity() throws {
+        let item = UUID()
+        let plain = Outfit(occasion: .office, garmentIDs: [item, UUID(), UUID()])
+        var tucked = plain
+        tucked.setWearStyle(.init(tuck: .tucked), for: item)
+        var loose = plain
+        loose.setWearStyle(.init(tuck: .untucked), for: item)
+        var history = TasteHistory()
+        let features = TasteFeatures(["style/classic": 0.1])
+        let day = CalendarDay.today
+        history.setVote(.like, outfit: tucked, day: day, at: day.date, features: features)
+        history.setVote(.dislike, outfit: loose, day: day, at: day.date, features: features)
+        #expect(history.vote(for: tucked)?.kind == .like)
+        #expect(history.vote(for: loose)?.kind == .dislike)
+        #expect(history.vote(for: plain) == nil)
+        #expect(tucked.fashionSignature == loose.fashionSignature)
+        #expect(tucked.feedbackSignature != loose.feedbackSignature)
+        let reopened = try JSONDecoder().decode(TasteHistory.self, from: JSONEncoder().encode(history))
+        #expect(reopened.vote(for: tucked)?.kind == .like)
+        #expect(reopened.vote(for: loose)?.kind == .dislike)
+    }
+
     @Test func logisticLearningMovesInBothDirectionsAndSeparatesOccasions() {
         let pieces = fashionFixture().prefix(4).dropFirst().map { FashionPiece($0) }
         let features = TasteFeatures(pieces: pieces)

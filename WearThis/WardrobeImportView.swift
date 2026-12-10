@@ -596,6 +596,7 @@ struct WardrobeImportView: View {
         if batch.isDuplicate(entry) && !entry.allowDuplicate { return "Posibil duplicat" }
         if entry.category == .unknown { return "Alege categoria" }
         if betaImport && entry.requiresBetaReview { return "De verificat" }
+        if batch.isNearDuplicate(entry) { return "Gata de adăugat · Fotografie asemănătoare" }
         return "Gata de adăugat"
     }
 
@@ -1094,6 +1095,13 @@ private struct SmartImportEntryReview: View {
                             Button("Păstrează și această piesă") { batch.keepDuplicate(id) }
                                 .frame(minHeight: 44)
                                 .accessibilityIdentifier("import-keep-duplicate")
+                        }
+                    }
+                    if batch.isNearDuplicate(entry) {
+                        SmartImportCard {
+                            Text("O fotografie asemănătoare există deja. Verifică dacă este aceeași piesă; poți continua fără să elimini nimic.")
+                                .foregroundStyle(WearStyle.editorialSecondary)
+                                .accessibilityIdentifier("import-near-duplicate-advice")
                         }
                     }
                     if showComparison {

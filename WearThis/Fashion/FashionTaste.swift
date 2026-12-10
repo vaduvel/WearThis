@@ -41,7 +41,7 @@ enum OutfitFeedbackReason: String, CaseIterable, Codable, Identifiable, Sendable
 
     fileprivate func matches(_ key: String) -> Bool {
         switch self {
-        case .style: key.hasPrefix("style/")
+        case .style: key.hasPrefix("style/") || key.hasPrefix("construction/") || key.hasPrefix("wearStyle/")
         case .color: key.hasPrefix("color/") || key.hasPrefix("colorPair/")
         case .combination: key.hasPrefix("itemPair/") || key.hasPrefix("subtypePair/") || key.hasPrefix("colorPair/")
         case .formality: key.hasPrefix("details/") && key.contains(":formality:")
@@ -68,6 +68,14 @@ struct TasteFeedbackContext: Codable, Equatable, Sendable {
         seasonOverride = context.conditions.seasonOverride
     }
 
+    // Journal thermal feedback has an explicitly selected temperature bucket
+    // and exposure. Rain is not used by comfort/thermal scopes.
+    init(temperature: FashionTemperature, exposure: FashionExposure, rain: Bool) {
+        self.temperature = temperature
+        self.exposure = exposure
+        self.rain = rain
+    }
+
     fileprivate var feedbackKey: String {
         [exposure.rawValue, temperature?.rawValue ?? "unknown", rain ? "rain" : "dry",
          dressCode?.rawValue ?? "default", seasonOverride?.rawValue ?? "calendar"].joined(separator: "/")
@@ -82,16 +90,28 @@ struct TasteFeedbackContext: Codable, Equatable, Sendable {
 }
 
 struct TasteFeatures: Codable, Equatable, Sendable {
-    static let version = 1
+    static let version = 3
+    static let supportedVersions: Set<Int> = [1, 2, 3]
     let values: [String: Double]
 
     init(_ values: [String: Double]) {
-        let valid = values.keys.sorted().filter { values[$0]?.isFinite == true && values[$0] != 0 }.prefix(128)
+        let candidates = values.keys.filter { values[$0]?.isFinite == true && values[$0] != 0 }
+        // Preserve the most consequential signal in each family before filling
+        // the budget by magnitude. Alphabetical truncation starved wearStyle.
+        func stronger(_ a: String, _ b: String) -> Bool {
+            let av = abs(values[a, default: 0]), bv = abs(values[b, default: 0])
+            return av == bv ? a < b : av > bv
+        }
+        let groups = Dictionary(grouping: candidates) { String($0.split(separator: "/").first ?? "") }
+        let reserved = groups.values.compactMap { $0.sorted(by: stronger).first }.sorted(by: stronger)
+        let retained = Set(reserved.prefix(128))
+        let valid = Array(reserved.prefix(128)) + candidates.filter { !retained.contains($0) }
+            .sorted(by: stronger).prefix(max(0, 128 - retained.count))
         let norm = max(1, sqrt(valid.reduce(0) { $0 + pow(values[$1, default: 0], 2) }))
         self.values = Dictionary(uniqueKeysWithValues: valid.map { ($0, values[$0, default: 0] / norm) })
     }
 
-    init(pieces: [FashionPiece]) {
+    init(pieces: [FashionPiece], wearStyles: [UUID: OutfitWearStyle] = [:]) {
         let core = FashionTemplate.sorted(pieces.filter(\.role.isCore))
         let pieces = FashionTemplate.sorted(pieces)
         var features: [String: Double] = [:]
@@ -134,6 +154,25 @@ struct TasteFeatures: Codable, Equatable, Sendable {
             if let pattern = piece.pattern { tokens.append("\(role):pattern:\(pattern.rawValue)") }
             return tokens
         }, weight: 0.10, group: "details")
+        let construction = pieces.flatMap { piece -> [String] in
+            var tokens: [String] = []
+            let role = piece.role.rawValue
+            for key in ["fit", "waist_rise", "neckline", "leg_cut",
+                        "hem_shape", "surface_texture", "heel_shape", "toe_shape", "shaft_height"] {
+                if let value = piece.intelligence.choice(key) { tokens.append("\(role):\(key):\(value)") }
+            }
+            if let value = piece.silhouette {
+                tokens.append("\(role):silhouette:\(value.rawValue)")
+            }
+            if let value = piece.length {
+                tokens.append("\(role):length:\(value.rawValue)")
+            }
+            return tokens
+        }
+        add(construction, weight: 0.12, group: "construction")
+        add(pieces.flatMap { piece in
+            (wearStyles[piece.id]?.tokens ?? []).map { piece.role.rawValue + ":" + $0 }
+        }, weight: 0.10, group: "wearStyle")
         add(pairs(core) { $0.id.uuidString }, weight: 0.14, group: "itemPair")
         if FashionTemplate.isComplete(pieces) {
             add([core.contains(where: { $0.role == .onePiece }) ? "onePiece" : "separates"], weight: 0.04, group: "template")
@@ -232,8 +271,8 @@ struct TasteHistory: Codable, Equatable, Sendable {
         let contextual = reason?.isContextual == true
         let scopedContext = contextual ? context : nil
         let source = contextual
-            ? Self.contextSource(occasion: outfit.occasion, signature: outfit.fashionSignature, day: day, context: scopedContext)
-            : Self.voteSource(occasion: outfit.occasion, signature: outfit.fashionSignature)
+            ? Self.contextSource(occasion: outfit.occasion, signature: outfit.feedbackSignature, day: day, context: scopedContext)
+            : Self.voteSource(occasion: outfit.occasion, signature: outfit.feedbackSignature)
         if events.contains(where: { $0.sourceAction == source && $0.kind == kind && $0.reason == reason }) { return }
         events.removeAll { $0.sourceAction == source }
         record(TasteEvent(sourceAction: source, timestamp: timestamp, day: CalendarDay(timestamp), occasion: outfit.occasion,
@@ -242,12 +281,12 @@ struct TasteHistory: Codable, Equatable, Sendable {
     }
 
     func vote(for outfit: Outfit) -> TasteEvent? {
-        let source = Self.voteSource(occasion: outfit.occasion, signature: outfit.fashionSignature)
+        let source = Self.voteSource(occasion: outfit.occasion, signature: outfit.feedbackSignature)
         return events.first { $0.sourceAction == source }
     }
 
     func contextFeedback(for outfit: Outfit, in context: RecommendationContext) -> TasteEvent? {
-        let source = Self.contextSource(occasion: outfit.occasion, signature: outfit.fashionSignature,
+        let source = Self.contextSource(occasion: outfit.occasion, signature: outfit.feedbackSignature,
                                         day: context.day, context: TasteFeedbackContext(context))
         return events.first { $0.sourceAction == source }
     }
@@ -313,7 +352,7 @@ struct TasteHistory: Codable, Equatable, Sendable {
         private var actions: Set<String> = []
 
         mutating func weight(for event: TasteEvent) -> Double? {
-            guard event.featureVersion == TasteFeatures.version, !event.features.values.isEmpty,
+            guard TasteFeatures.supportedVersions.contains(event.featureVersion), !event.features.values.isEmpty,
                   actions.insert(event.sourceAction).inserted else { return nil }
             guard event.kind.usesPositiveCap else { return event.kind.strength }
             let key = "\(event.day.id)/\(event.signature)"
@@ -332,7 +371,7 @@ struct TasteHistory: Codable, Equatable, Sendable {
 }
 
 struct TasteSnapshot: Codable, Sendable, Equatable {
-    static let modelVersion = 3
+    static let modelVersion = 5
     static let policyVersion = 3
     static let configurationVersion = 1
 

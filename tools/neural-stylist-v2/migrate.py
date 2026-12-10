@@ -314,6 +314,19 @@ def academy1(path):
                    vote(r.get("preference")), {}, {"source":"Fashion_Academy_v1", "original":r})
 
 
+def academy2_targets(raw):
+    """Keep every explicitly matching objective; do not turn broad labels into narrow targets."""
+    labels = raw if isinstance(raw, dict) else {}
+    result = {k: vote(v) for k, v in labels.items() if k in DIMS}
+    if "footwear_fit" in labels:
+        alias = vote(labels["footwear_fit"])
+        if "footwear_balance" not in result:
+            result["footwear_balance"] = alias
+        elif alias is not None and result["footwear_balance"] != alias:
+            result["footwear_balance"] = None
+    return result
+
+
 def academy2(path):
     with ZipFile(path) as z:
         def read(name):
@@ -322,10 +335,8 @@ def academy2(path):
                                      origin={"image_origin":"metadata_only", "source_manifest":g}) for g in read("garments")}
         outfits = {o["outfit_id"]:o for o in read("outfits")}
         for r in read("comparisons"):
-            # This is the closest target mapping. Keep broader original axes (e.g.
-            # visual hierarchy, physical practicality) in audit, not v2 targets.
-            footwear = r.get("dimension_labels", {}).get("footwear_fit")
-            d = {"footwear_balance": vote(footwear.get("preferred") if isinstance(footwear, dict) else footwear)}
+            # Explicitly matching labels are valid; broader original axes stay in audit.
+            d = academy2_targets(r.get("dimension_labels"))
             yield pair(r["comparison_id"], "academy_02_single_metadata_wardrobe", "diagnostic", "metadata_only",
                        styled(gs,outfits[r["outfit_a_id"]]), styled(gs,outfits[r["outfit_b_id"]]), r["context"],
                        vote(r.get("preferred")), d, {"source":"Fashion_Academy_02","original":r})

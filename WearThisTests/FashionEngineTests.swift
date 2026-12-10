@@ -156,7 +156,7 @@ struct FashionEngineTests {
 
     @Test func measuredShadesRespectConfirmedPhotoAndManualColorOverrides() {
         let photo = UUID()
-        let revision = UUID()
+        let revision = photo
         let color = FashionSwatch(rgb: 0x355D93, fraction: 0.8, color: .blue)
         let accent = FashionSwatch(rgb: 0xF5EFE9, fraction: 0.2, color: .white)
         var item = Garment(category: .shirts, color: .blue, photoID: photo,
@@ -175,7 +175,13 @@ struct FashionEngineTests {
         ]
         let measured = FashionPiece(item, profile: profile).palette
         #expect(measured.map(\.rgb) == [color.rgb, accent.rgb])
-        #expect(measured.map(\.fraction) == canonical.map(\.fraction))
+        #expect(measured.map(\.fraction) == [0.8, 0.2])
+        #expect(FashionPiece(item, profile: profile).intelligence.measuredPalette == measured)
+        var staleEvidence = item
+        staleEvidence.attributeProvenance?[.color]?.original = .init(value: "blue", source: .colorAnalysis,
+            photoRevision: UUID(), modelVersion: nil)
+        #expect(FashionPiece(staleEvidence, profile: profile).palette == canonical)
+        #expect(FashionPiece(staleEvidence, profile: profile).intelligence.measuredPalette.isEmpty)
         let stale = FashionImageProfile(photoID: UUID(), fingerprint: "fixture",
                                        palette: [color, accent], status: .ready)
         let estimated = FashionImageProfile(photoID: photo, fingerprint: "fixture",

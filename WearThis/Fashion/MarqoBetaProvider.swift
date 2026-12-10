@@ -15,6 +15,7 @@ struct MarqoBetaObservation: Codable, Sendable {
     /// Raw, uncalibrated top-k evidence in the opt-in Taxonomy 2.0 shadow lane.
     /// These scores are not eligibility, a probability, or accepted values.
     var taxonomyScores: [SemanticPrototypeScore]? = nil
+    var attributeSuggestions: [String: String]? = nil
 }
 
 /// Family stage works on normalized centroids of the same frozen text tower.
@@ -38,6 +39,169 @@ enum MarqoTaxonomyRouting {
         guard let first = ranks.first, first.score.isFinite, first.score > 0,
               ranks.count < 2 || first.score - ranks[1].score > 0.000001 else { return nil }
         return first.label
+    }
+}
+
+/// Local, discardable derived data. No photo paths, identities or labels are stored.
+/// Key includes exact prepared JPEG bytes plus the verified model/preprocess contract.
+struct MarqoLocalEmbeddingCache {
+    static let dimension = 768
+    static let contract = "c56244cc94f92419e8369fa71efdaf403b124ce8|bb462328dbeaf8d162fb62b7ced120548ada28e2e3ee34269d7e0376280e1d6c|preparedOpaqueJPEG|marqo-squash-bicubic-normalized-r1"
+    private struct Record: Codable {
+        let key: String
+        let values: [Float]
+        let checksum: String
+    }
+    private var memory: [String: [Float]] = [:]
+    private var order: [String] = []
+    private let directory: URL?
+    private let capacity: Int
+
+    init(directory: URL? = nil, capacity: Int = 512) {
+        self.directory = directory
+        self.capacity = max(1, min(1024, capacity))
+    }
+
+    static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func key(forPhotoDigest photo: String) -> String? {
+        guard photo.utf8.count == 64, photo.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
+        return digest(Data((contract + "|" + photo).utf8))
+    }
+
+    static func isValid(_ vector: [Float]) -> Bool {
+        guard vector.count == dimension, vector.allSatisfy(\.isFinite) else { return false }
+        let norm = sqrt(vDSP.dot(vector, vector))
+        return norm.isFinite && abs(norm - 1) < 0.002
+    }
+
+    private static func checksum(_ key: String, _ values: [Float]) -> String {
+        var bytes = Data(key.utf8)
+        for value in values {
+            var bits = value.bitPattern.bigEndian
+            withUnsafeBytes(of: &bits) { bytes.append(contentsOf: $0) }
+        }
+        return digest(bytes)
+    }
+
+    private mutating func remember(_ values: [Float], key: String) {
+        memory[key] = values
+        order.removeAll { $0 == key }
+        order.append(key)
+        while order.count > min(capacity, 128) { memory.removeValue(forKey: order.removeFirst()) }
+    }
+
+    mutating func value(photoDigest: String) -> [Float]? {
+        guard let key = Self.key(forPhotoDigest: photoDigest) else { return nil }
+        if let values = memory[key] { remember(values, key: key); return values }
+        guard let directory else { return nil }
+        let file = directory.appending(path: key + ".json")
+        guard let info = try? file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),
+              info.isRegularFile == true, info.isSymbolicLink == false, let size = info.fileSize, (1...32768).contains(size),
+              let data = try? Data(contentsOf: file), let record = try? JSONDecoder().decode(Record.self, from: data),
+              record.key == key, Self.isValid(record.values), record.checksum == Self.checksum(key, record.values)
+        else { return nil }
+        remember(record.values, key: key)
+        return record.values
+    }
+
+    mutating func insert(_ vector: [Float], photoDigest: String) {
+        guard let key = Self.key(forPhotoDigest: photoDigest), Self.isValid(vector) else { return }
+        remember(vector, key: key)
+        guard var directory else { return }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            var resource = URLResourceValues()
+            resource.isExcludedFromBackup = true
+            try directory.setResourceValues(resource)
+            let data = try JSONEncoder().encode(Record(key: key, values: vector, checksum: Self.checksum(key, vector)))
+            #if os(iOS)
+            try data.write(to: directory.appending(path: key + ".json"), options: [.atomic, .completeFileProtectionUnlessOpen])
+            #else
+            try data.write(to: directory.appending(path: key + ".json"), options: .atomic)
+            #endif
+            let files = try FileManager.default.contentsOfDirectory(at: directory,
+                includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey, .isSymbolicLinkKey])
+                .filter { $0.pathExtension == "json" && (try? $0.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])).map { $0.isRegularFile == true && $0.isSymbolicLink == false } == true }
+            if files.count > capacity {
+                let sorted = files.sorted {
+                    let a = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                    let b = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                    return a == b ? $0.lastPathComponent < $1.lastPathComponent : a < b
+                }
+                for file in sorted.prefix(files.count - capacity) { try? FileManager.default.removeItem(at: file) }
+            }
+        } catch { /* Cache failure never affects wardrobe or inference. */ }
+    }
+
+    mutating func clear() {
+        memory.removeAll()
+        order.removeAll()
+        if let directory { try? FileManager.default.removeItem(at: directory) }
+    }
+}
+
+/// Candidate centroid heads from the locally trained, explicitly staged bank.
+/// These are suggestions only, never automatic facts or inferred fiber/fit.
+struct MarqoAttributeBank: Decodable, Sendable {
+    struct Choice: Decodable, Sendable { let label: String; let vector: [Float]; let margin: Double? }
+    struct Head: Decodable, Sendable { let field: String; let classes: [Choice] }
+    let schema: String
+    let encoderContract: String
+    let ontologySHA256: String
+    let heads: [Head]
+    static let visibleFields: Set<String> = ["neckline", "collar", "sleeve_length", "sleeve_construction",
+        "closure", "button_configuration", "hem_shape", "opening", "shoulder_construction", "length",
+        "silhouette", "leg_cut", "fabric", "surface_texture", "material_appearance", "pattern",
+        "heel_shape", "toe_shape", "shaft_height"]
+
+    func validated(ontology: Data) -> Bool {
+        schema == "wearthis-attribute-heads-v1" && encoderContract == MarqoLocalEmbeddingCache.contract &&
+        ontologySHA256 == MarqoLocalEmbeddingCache.digest(ontology) && (1...Self.visibleFields.count).contains(heads.count) &&
+        Set(heads.map(\.field)).count == heads.count && heads.allSatisfy { head in
+            Self.visibleFields.contains(head.field) && (2...40).contains(head.classes.count) &&
+            Set(head.classes.map(\.label)).count == head.classes.count &&
+            head.classes.allSatisfy { choice in
+                !choice.label.isEmpty && MarqoLocalEmbeddingCache.isValid(choice.vector) &&
+                (choice.margin.map { $0.isFinite && $0 > 0 && $0 <= 2 } ?? true)
+            }
+        }
+    }
+
+    func suggest(_ unit: [Float]) -> [String: String] {
+        guard MarqoLocalEmbeddingCache.isValid(unit) else { return [:] }
+        var result: [String: String] = [:]
+        for head in heads {
+            let scores = head.classes.map { ($0, Double(vDSP.dot(unit, $0.vector))) }.sorted {
+                $0.1 == $1.1 ? $0.0.label < $1.0.label : $0.1 > $1.1
+            }
+            guard scores.count >= 2, let margin = scores[0].0.margin,
+                  scores[0].1 - scores[1].1 >= margin else { continue }
+            result[head.field] = scores[0].0.label
+        }
+        return result
+    }
+
+    static func bundled() -> Self? {
+        #if DEBUG && WEARTHIS_PRIVATE_BETA
+        guard ProcessInfo.processInfo.arguments.contains("-wearthis-attribute-heads"),
+              let url = Bundle.main.url(forResource: "MarqoAttributeHeads", withExtension: "json"),
+              let receipt = Bundle.main.url(forResource: "MarqoAttributeHeads", withExtension: "sha256"),
+              let ontologyURL = Bundle.main.url(forResource: "GARMENT_ATTRIBUTE_ONTOLOGY", withExtension: "json")
+                ?? Bundle.main.url(forResource: "GARMENT_ATTRIBUTE_ONTOLOGY", withExtension: "json", subdirectory: "TaxonomyAssets"),
+              let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, (1...16_000_000).contains(size),
+              let data = try? Data(contentsOf: url), data.count == size,
+              let expected = try? String(contentsOf: receipt, encoding: .utf8),
+              expected.trimmingCharacters(in: .whitespacesAndNewlines) == MarqoLocalEmbeddingCache.digest(data),
+              let ontology = try? Data(contentsOf: ontologyURL),
+              let bank = try? JSONDecoder().decode(Self.self, from: data), bank.validated(ontology: ontology)
+        else { return nil }
+        return bank
+        #else
+        return nil
+        #endif
     }
 }
 
@@ -88,6 +252,7 @@ actor MarqoBetaProvider {
     }
 
     private let assets: Assets?
+    private var embeddings: MarqoLocalEmbeddingCache
 
     static var taxonomyShadowEnabled: Bool {
         #if DEBUG && WEARTHIS_PRIVATE_BETA
@@ -105,13 +270,17 @@ actor MarqoBetaProvider {
     private var taxonomyGarmentFamilies: [Entry] = []
     private var attemptedTaxonomyCatalog = false
     private var modelVerified = false
+    private var attributeBank: MarqoAttributeBank?
+    private var attemptedAttributeBank = false
     private var releaseTask: Task<Void, Never>?
     private var useGeneration: UInt64 = 0
     #endif
 
     /// A named Beta target and its own sandbox are both required. Neither a
     /// command-line argument nor a test fixture enables this in another app.
-    init(bundle: Bundle = .main, expectedBundleIdentifier: String = MarqoBetaProvider.betaBundleIdentifier) {
+    init(bundle: Bundle = .main, expectedBundleIdentifier: String = MarqoBetaProvider.betaBundleIdentifier,
+         embeddingCacheDirectory: URL? = nil) {
+        embeddings = MarqoLocalEmbeddingCache(directory: embeddingCacheDirectory)
         #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
         if expectedBundleIdentifier == Self.betaBundleIdentifier,
            Bundle.main.bundleIdentifier == Self.betaBundleIdentifier,
@@ -154,7 +323,86 @@ actor MarqoBetaProvider {
             }
         }
         return autoreleasepool {
-            guard loadCatalogs(assets), let model = loadModel(assets.model), !Task.isCancelled else { return nil }
+            guard loadCatalogs(assets), let unit = unitEmbedding(at: url, assets: assets), !Task.isCancelled else { return nil }
+            let stableRecognition = Self.score(unit, recognition)
+            let stableColors = Self.score(unit, colors)
+            if !attemptedAttributeBank {
+                attemptedAttributeBank = true
+                attributeBank = MarqoAttributeBank.bundled()
+            }
+            return MarqoBetaObservation(modelRevision: Self.modelRevision,
+                                        recognitionScores: stableRecognition,
+                                        semanticColorScores: stableColors,
+                                        taxonomyScores: taxonomyEvidence(unit, recognition: stableRecognition,
+                                                                          colors: stableColors),
+                                        attributeSuggestions: attributeBank?.suggest(unit))
+        }
+        #else
+        return nil
+        #endif
+    }
+
+    /// Cached-only path: no surprise wardrobe-wide model inference.
+    func cachedEmbedding(photoDigest: String) -> [Float]? {
+        #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+        guard let assets, !Task.isCancelled else { return nil }
+        if !modelVerified {
+            guard Self.verifyModel(assets.model) else { return nil }
+            modelVerified = true
+        }
+        return embeddings.value(photoDigest: photoDigest)
+        #else
+        return nil
+        #endif
+    }
+
+    enum CachePreparation: Sendable { case cached, prepared, unavailable, deferred }
+
+    /// Explicit, bounded backfill for old wardrobe photos, using exactly the
+    /// same prepared JPEG and pinned encoder as import. No label changes.
+    func prepareCachedEmbedding(at url: URL, permitInference: Bool) -> CachePreparation {
+        #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+        guard !Task.isCancelled, ProcessInfo.processInfo.thermalState != .serious,
+              ProcessInfo.processInfo.thermalState != .critical else { return .deferred }
+        guard assets != nil, url.isFileURL,
+              let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size > 0, size <= 30 * 1024 * 1024, let digest = Self.fileHash(url, count: size) else { return .unavailable }
+        if cachedEmbedding(photoDigest: digest) != nil { return .cached }
+        guard permitInference else { return .deferred }
+        guard observe(at: url) != nil, !Task.isCancelled,
+              cachedEmbedding(photoDigest: digest) != nil else { return .unavailable }
+        return .prepared
+        #else
+        return .unavailable
+        #endif
+    }
+
+    func cachedEmbedding(at url: URL) -> [Float]? {
+        #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+        guard url.isFileURL, let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size > 0, size <= 30 * 1024 * 1024, let digest = Self.fileHash(url, count: size) else { return nil }
+        return cachedEmbedding(photoDigest: digest)
+        #else
+        return nil
+        #endif
+    }
+
+    func clearEmbeddingCache() { embeddings.clear() }
+
+    #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+    private func unitEmbedding(at url: URL, assets: Assets) -> [Float]? {
+            guard !Task.isCancelled else { return nil }
+            if !modelVerified {
+                guard Self.verifyModel(assets.model) else { return nil }
+                modelVerified = true
+            }
+            let photoDigest: String? = {
+                guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                      size > 0, size <= 30 * 1024 * 1024 else { return nil }
+                return Self.fileHash(url, count: size)
+            }()
+            if let photoDigest, let cached = embeddings.value(photoDigest: photoDigest) { return cached }
+            guard let model = loadModel(assets.model) else { return nil }
             if workspace == nil { workspace = try? MarqoBetaNativePreprocessor.Workspace() }
             guard let workspace,
                   let pixels = try? workspace.input(at: url, layout: .preparedOpaqueJPEG),
@@ -173,18 +421,13 @@ actor MarqoBetaProvider {
             // drifts; normalize residual FLOAT16 error for cosine presentation.
             guard norm.isFinite, abs(norm - 1) < 0.02 else { return nil }
             let unit = values.map { $0 / norm }
-            let stableRecognition = Self.score(unit, recognition)
-            let stableColors = Self.score(unit, colors)
-            return MarqoBetaObservation(modelRevision: Self.modelRevision,
-                                        recognitionScores: stableRecognition,
-                                        semanticColorScores: stableColors,
-                                        taxonomyScores: taxonomyEvidence(unit, recognition: stableRecognition,
-                                                                          colors: stableColors))
-        }
-        #else
-        return nil
-        #endif
+            if let photoDigest, let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+               size > 0, size <= 30 * 1024 * 1024, Self.fileHash(url, count: size) == photoDigest {
+                embeddings.insert(unit, photoDigest: photoDigest)
+            }
+            return unit
     }
+    #endif
 
     func unload() {
         #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
@@ -198,6 +441,8 @@ actor MarqoBetaProvider {
         taxonomy.removeAll()
         taxonomyGarmentFamilies.removeAll()
         attemptedTaxonomyCatalog = false
+        attributeBank = nil
+        attemptedAttributeBank = false
         #endif
     }
 
