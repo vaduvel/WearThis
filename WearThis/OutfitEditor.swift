@@ -464,9 +464,9 @@ struct OutfitEditor: View {
     }
 
     private func layerOrder(_ layering: [StyleLayering.Placement]) -> some View {
-        let items = [.top, .onePiece, .midLayer, .outerwear].compactMap { (role: FashionRole) -> Garment? in
-            guard let id = layering.first(where: { $0.role == role })?.garmentID else { return nil }
-            return currentGarments.first { $0.id == id }
+        let garments = Dictionary(uniqueKeysWithValues: currentGarments.map { ($0.id, $0) })
+        let items = [FashionRole.top, .onePiece, .midLayer, .outerwear].flatMap { role in
+            layering.filter { $0.role == role }.compactMap { garments[$0.garmentID] }
         }
         return VStack(alignment: .leading, spacing: 5) {
             Text("Ordinea straturilor").font(.subheadline.weight(.semibold))
