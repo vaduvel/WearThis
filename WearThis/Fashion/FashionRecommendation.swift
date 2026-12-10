@@ -512,8 +512,12 @@ struct FashionSearch {
             }
         }
         if Task.isCancelled { return .init(issue: .cancelled, approximate: budget.approximate, operations: budget.spent) }
-        let expanded = NeuralCandidatePool.expanded(baseline: selected, ranked: (ranked + exploration).sorted(by: ranksBefore),
-            limit: request.neuralCandidateLimit, id: { $0.outfit.fashionSignature }, core: { $0.coreIDs })
+        let expanded: [RankedFashionOutfit]
+        if request.neuralCandidateLimit > 0 {
+            let experimentalRanked = exploration.isEmpty ? ranked : (ranked + exploration).sorted(by: ranksBefore)
+            expanded = NeuralCandidatePool.expanded(baseline: selected, ranked: experimentalRanked,
+                limit: request.neuralCandidateLimit, id: { $0.outfit.fashionSignature }, core: { $0.coreIDs })
+        } else { expanded = [] }
         return .init(candidates: selected.map(candidate), approximate: budget.approximate,
                      operations: budget.spent, neuralCandidates: expanded.map(candidate))
     }
