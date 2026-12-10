@@ -6,6 +6,7 @@ struct GarmentAttributeFields: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
     @State private var advanced = false
+    @State private var choosingCanonicalType = false
 
     private var garment: Garment { draft.garment }
     private var english: Bool { locale.language.languageCode?.identifier == "en" }
@@ -124,36 +125,47 @@ struct GarmentAttributeFields: View {
                 let suggested = Set(localIDs + draft.taxonomySuggestedTypeIDs)
                 let value = canonicalType.map { english ? $0.labels.en : $0.labels.ro } ?? localized("Opțional", "Optional")
                 let title = family == nil ? localized("Tip detaliat", "Detailed type") : localized("Tipul piesei", "Garment type")
-                NavigationLink {
-                    GarmentOntologyPicker(
-                        title: title, types: options,
-                        familyTitle: { GarmentOntologyUI.familyLabel($0, english: english) },
-                        selectedID: canonicalType?.id, suggestionIDs: suggested,
-                        clearLabel: localized("Folosește tipul de bază", "Use basic type")
-                    ) { choice in
-                        change { item in
-                            guard (item.ontology?.version ?? 2) == 2,
-                                  choice.map({ selected in
-                                      family.map { selected.familyID == $0 }
-                                          ?? taxonomy.isCompatible(selected, category: item.category)
-                                  }) != false else { return }
-                            if let choice {
-                                _ = item.setCanonicalType(choice.id, registry: taxonomy)
-                            } else if var details = item.ontology {
-                                details.typeID = nil
-                                details.typeSource = nil
-                                details.setMemberIDs = []
-                                if family != nil { item.setAttribute(.subtype, value: nil) }
-                                item.ontology = details.hasContent ? details : nil
-                            }
-                        }
-                    }
+                Button {
+                    choosingCanonicalType = true
                 } label: {
                     SmartAttributeRow(title: title, value: value)
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel(title)
                 .accessibilityValue(value)
                 .accessibilityIdentifier(family == nil ? "garment-ontology-type" : "garment-subtype")
+                .sheet(isPresented: $choosingCanonicalType) {
+                    NavigationStack {
+                        GarmentOntologyPicker(
+                            title: title, types: options,
+                            familyTitle: { GarmentOntologyUI.familyLabel($0, english: english) },
+                            selectedID: canonicalType?.id, suggestionIDs: suggested,
+                            clearLabel: localized("Folosește tipul de bază", "Use basic type")
+                        ) { choice in
+                            change { item in
+                                guard (item.ontology?.version ?? 2) == 2,
+                                      choice.map({ selected in
+                                          family.map { selected.familyID == $0 }
+                                              ?? taxonomy.isCompatible(selected, category: item.category)
+                                      }) != false else { return }
+                                if let choice {
+                                    _ = item.setCanonicalType(choice.id, registry: taxonomy)
+                                } else if var details = item.ontology {
+                                    details.typeID = nil
+                                    details.typeSource = nil
+                                    details.setMemberIDs = []
+                                    if family != nil { item.setAttribute(.subtype, value: nil) }
+                                    item.ontology = details.hasContent ? details : nil
+                                }
+                            }
+                        }
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button(localized("Închide", "Close")) { choosingCanonicalType = false }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
