@@ -220,11 +220,23 @@ def source_feature_indices(schema):
                  if n.startswith(("provenance_kind=", "provenance_kind@", "reliability@")) or n == "reliability")
 
 
-def config_for(arm, built, schema, mask_source_features=True):
+def selection_loss(report, objective="overall", min_dimension_labels=10):
+    heads = report["heads"]
+    primary = heads["overall"]["normalized_bce"]
+    if objective == "overall" or primary is None:
+        return primary
+    eligible = [entry["normalized_bce"] for name, entry in heads.items()
+                if name != "overall" and entry["coverage"] >= min_dimension_labels
+                and entry["normalized_bce"] is not None]
+    # Overall ranking and the macro auxiliary result have equal weight.
+    return (primary + sum(eligible) / len(eligible)) / 2 if eligible else primary
+
+
+def config_for(arm, built, schema, mask_source_features=True, hidden=24):
     vis, meta, mask, ctx, rel, pre = built.a
     return dict(arm=arm, metadata_width=meta.shape[-1], context_width=ctx.shape[-1],
                 relation_width=rel.shape[-1], output_width=1 + len(parse_dimensions(schema)),
-                visual_width=vis.shape[-1], role_indices=role_indices(schema),
+                visual_width=vis.shape[-1], role_indices=role_indices(schema), hidden=hidden,
                 ignored_metadata_indices=source_feature_indices(schema) if mask_source_features else ())
 
 
@@ -255,6 +267,8 @@ def fit(config, data, validation, names, args, device, seed, initial_state=None)
     scores, best_state, best = [], None, float("inf")
     data = data.to(device)
     validation = validation.to(device) if validation is not None else None
+    objective = getattr(args, "validation_objective", "overall")
+    label_floor = getattr(args, "min_dimension_labels", 10)
     fit_clock = time.perf_counter()
     for epoch in range(1, args.epochs + 1):
         order = list(range(len(data)))
@@ -275,8 +289,9 @@ def fit(config, data, validation, names, args, device, seed, initial_state=None)
         row = dict(epoch=epoch, mean_minibatch_objective=train_loss / max(1, update_count))
         if validation is not None:
             v = evaluate(model, validation, names, args.auxiliary_weight)
-            val = v["heads"]["overall"]["normalized_bce"]
-            row.update(validation_overall_bce=val, validation_objective=v["loss"])
+            val = selection_loss(v, objective, label_floor)
+            row.update(validation_overall_bce=v["heads"]["overall"]["normalized_bce"],
+                       validation_objective=v["loss"], validation_selection_loss=val)
             if val is not None and val < best - 1e-5:
                 best, best_epoch = val, epoch
                 best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
@@ -285,7 +300,7 @@ def fit(config, data, validation, names, args, device, seed, initial_state=None)
                 break
         scores.append(row)
 
-    selected_on = "validation_overall_bce" if best_state is not None else None
+    selected_on = f"validation_{objective}_bce" if best_state is not None else None
     if best_state is None:
         best_epoch = scores[-1]["epoch"]
         best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
@@ -353,6 +368,9 @@ def main():
     parser.add_argument("--dataset", required=True, action="append", type=Path, help="repeat for normalized JSON/JSONL inputs")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--schema", type=Path)
+    parser.add_argument("--hidden", type=int, choices=(24, 64, 128, 256), default=24)
+    parser.add_argument("--validation-objective", choices=("overall", "macro"), default="overall")
+    parser.add_argument("--min-dimension-labels", type=int, default=10)
     parser.add_argument("--epochs", type=int, default=80)
     parser.add_argument("--patience", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=24)
@@ -370,6 +388,8 @@ def main():
     parser.add_argument("--pretrain-epochs", type=int, default=20)
     parser.add_argument("--include-source-features", action="store_true", help="Diagnostic ablation only; allow source/reliability tokens in the scoring model.")
     args = parser.parse_args()
+    if args.min_dimension_labels < 1:
+        parser.error("minimum dimension coverage must be positive")
     if args.epochs < 1 or args.batch_size < 1 or args.patience < 1 or not all(0 < v <= 1 for v in args.fractions):
         parser.error("epochs, patience and batch size must be positive; fractions must lie in (0, 1]")
     torch.set_num_threads(2)
@@ -427,7 +447,7 @@ def main():
         "ignored_metadata_indices": list(ignored),
         "presence": {k: dict(Counter(r["modality"] for r in v)) for k, v in details.items()},
         "fully_visual_rows": {k: sum(r["visual_complete"] for r in v) for k, v in details.items()},
-        "selection": "validation overall BCE, full train size only; no assessments consulted" if validation else "no checkpoint selected; last epoch diagnostic only",
+        "selection": f"validation {args.validation_objective} BCE, full train size only; no assessments consulted" if validation else "no checkpoint selected; last epoch diagnostic only",
         "learning_size_note": "Nested train-row prefixes with fixed partitions; correlated rows do not constitute independent new data.",
         "hyperparameters": {k: v for k, v in vars(args).items() if k not in ("dataset", "pretrain_dataset", "schema", "out")},
         "corpus_review": {"main": fit_receipt, "pretraining": pre_receipt},
@@ -451,7 +471,7 @@ def main():
         if arm in ("marqo_relational", "hybrid_relational") and not select_visual_models:
             arm_validation = None
         sizes = training_sizes(len(arm_train), args.fractions)
-        config = config_for(arm, arm_train, schema, mask_source_features=not args.include_source_features)
+        config = config_for(arm, arm_train, schema, mask_source_features=not args.include_source_features, hidden=args.hidden)
         for seed in args.seeds:
             indices = list(range(len(arm_train)))
             random.Random(seed).shuffle(indices)
@@ -465,7 +485,7 @@ def main():
                 report["pretraining"].append(dict(arm=arm, seed=seed, **pre_stats))
             for size in sizes:
                 model, state, stats = fit(config, arm_train.select(indices[:size]), arm_validation, names, args, args.device, seed, initial_state)
-                key = f"{arm}-n{size}-s{seed}"
+                key = f"{arm}-n{size}-s{seed}" + (f"-h{args.hidden}" if args.hidden != 24 else "")
                 row = dict(id=key, arm=arm, seed=seed,
                            training_cohort="fully_visual" if arm == "marqo_relational" else "all_supervised",
                            visual_selection_eligible=select_visual_models, **stats)
@@ -483,7 +503,9 @@ def main():
             pool = [x for x in pool if x[0]["arm"] in ("metadata_linear", "metadata_relational")]
             report["selection_limit"] = "Visual train/validation cohorts with overall supervision are required for visual model selection."
         if pool:
-            selected = min(pool, key=lambda x: (x[0]["validation"]["heads"]["overall"]["normalized_bce"], x[0]["id"]))
+            selected = min(pool, key=lambda x: (
+                selection_loss(x[0]["validation"], args.validation_objective, args.min_dimension_labels), x[0]["id"]
+            ))
         report["selected_checkpoint"] = selected[0]["id"] + ".pt" if selected else None
     else:
         report["selected_checkpoint"] = None

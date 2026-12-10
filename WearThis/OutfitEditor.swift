@@ -166,7 +166,7 @@ struct OutfitEditor: View {
             Text("Alege cum porți fiecare piesă. Instrucțiunile sunt salvate împreună cu ținuta.")
                 .font(.footnote).foregroundStyle(WearStyle.secondary)
                 .padding(.vertical, 6)
-            ForEach(currentGarments.filter { $0.fashionRole != .accessory && $0.fashionRole != .footwear && $0.fashionRole != .unknown }) { garment in
+            ForEach(currentGarments.filter { ($0.fashionRole != .accessory && $0.fashionRole != .footwear && $0.fashionRole != .unknown) || $0.fashionSubtype == .scarf }) { garment in
                 Button {
                     editingWearStyle = garment
                 } label: {
@@ -207,6 +207,10 @@ struct OutfitEditor: View {
         var values: [String] = []
         if let tuck = style.tuck { values.append(tuck.title) }
         if let closure = style.closure { values.append(closure.title) }
+        if style.sleevesPushed == true { values.append("Mâneci ridicate") }
+        if style.draped == true { values.append("Purtată pe umeri") }
+        if style.innerEdgeVisible == true { values.append("Marginea stratului la vedere") }
+        if style.scarfLooselyWrapped == true { values.append("Eșarfă înfășurată lejer") }
         if let rolled = style.sleevesRolled { values.append(rolled ? "Mâneci rulate" : "Mâneci nerulate") }
         if let cuffs = style.trouserCuffs { values.append(cuffs ? "Tiv întors" : "Tiv normal") }
         if let belted = style.belted { values.append(belted ? "Cu centură" : "Fără centură") }
@@ -460,9 +464,9 @@ struct OutfitEditor: View {
     }
 
     private func layerOrder(_ layering: [StyleLayering.Placement]) -> some View {
-        let items = [.top, .onePiece, .midLayer, .outerwear].compactMap { (role: FashionRole) -> Garment? in
-            guard let id = layering.first(where: { $0.role == role })?.garmentID else { return nil }
-            return currentGarments.first { $0.id == id }
+        let garments = Dictionary(uniqueKeysWithValues: currentGarments.map { ($0.id, $0) })
+        let items = [FashionRole.top, .onePiece, .midLayer, .outerwear].flatMap { role in
+            layering.filter { $0.role == role }.compactMap { garments[$0.garmentID] }
         }
         return VStack(alignment: .leading, spacing: 5) {
             Text("Ordinea straturilor").font(.subheadline.weight(.semibold))
@@ -845,13 +849,29 @@ private struct WearStyleEditor: View {
                             ForEach(OutfitWearStyle.Closure.allCases) { Text($0.title).tag(Optional($0)) }
                         }
                         choice("Mâneci suflecate, dacă există", value: $draft.sleevesRolled)
+                        choice("Mâneci ridicate fără rulare", value: $draft.sleevesPushed)
+                        if role == .top || role == .midLayer {
+                            choice("Marginea stratului la vedere", value: $draft.innerEdgeVisible)
+                        }
+                        if role == .midLayer || role == .outerwear {
+                            choice("Purtată pe umeri", value: $draft.draped)
+                        }
+                    }
+                    if role == .accessory && garment.fashionSubtype == .scarf {
+                        choice("Eșarfă înfășurată lejer", value: $draft.scarfLooselyWrapped)
                     }
                     if role == .bottom { choice("Tiv suflecat, dacă este posibil", value: $draft.trouserCuffs) }
-                    if role == .bottom || role == .onePiece || role == .outerwear { choice("Cu curea", value: $draft.belted) }
+                    if role == .bottom || role == .onePiece || role == .outerwear || role == .midLayer { choice("Cu curea", value: $draft.belted) }
                 }
                 Text("Alege doar acțiunile pe care le poți realiza cu piesa ta. Nicio opțiune nu este obligatorie.")
                     .font(.footnote)
                 Button("Șterge instrucțiunile", role: .destructive) { draft = .init() }
+            }
+            .onChange(of: draft.sleevesRolled) { _, value in
+                if value == true { draft.sleevesPushed = false }
+            }
+            .onChange(of: draft.sleevesPushed) { _, value in
+                if value == true { draft.sleevesRolled = false }
             }
             .navigationTitle("Mod de purtare")
             .toolbar {

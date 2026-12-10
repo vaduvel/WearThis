@@ -34,6 +34,7 @@ struct TodayView: View {
         let context: RecommendationContext
         let revision: UInt64
         let alternatives: [GuidedFashionAlternative]
+        let findings: [ExpertDiagnostic]
     }
 
     @State private var alternatives: [OutfitCandidate] = []
@@ -67,7 +68,7 @@ struct TodayView: View {
     private var comparisonAlternatives: [OutfitCandidate] {
         guard let selection else { return [] }
         return alternatives.filter {
-            $0.outfit.pieces != selection.outfit.pieces
+            $0.outfit.stylingIdentity != selection.outfit.stylingIdentity
                 && selection.keptIDs.isSubset(of: $0.outfit.pieces)
                 && $0.outfit.isComplete(in: store.garments)
         }
@@ -209,6 +210,15 @@ struct TodayView: View {
                                     .font(.footnote)
                                     .foregroundStyle(WearStyle.secondary)
                                     .accessibilityIdentifier("today-guided-result")
+                                if !preview.findings.isEmpty {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text("De verificat la ținuta actuală").font(.subheadline.weight(.semibold))
+                                        ForEach(Array(preview.findings.prefix(3)), id: \.id) { finding in
+                                            Text(finding.localizedExplanation).font(.footnote)
+                                        }
+                                    }
+                                    .accessibilityIdentifier("today-guided-findings")
+                                }
                             }
                         }
                         if pendingAction?.previewOnly == true {
@@ -318,16 +328,19 @@ struct TodayView: View {
         let recommender = store.recommender
         let conditions = context
         let shown = Set(comparisonAlternatives.map { $0.outfit.pieces })
+        let feedback = store.tasteHistory.enabled
+            ? store.tasteHistory.contextFeedback(for: original.outfit, in: conditions)?.reason : nil
         let request = RecommendationRequest(context: conditions, requiredIDs: original.keptIDs,
-                                            avoiding: store.recent, shown: shown, limit: 3, mode: .styleItem, wearStyleReference: original.outfit)
+                                            avoiding: store.recent, shown: shown, limit: 3, mode: .styleItem,
+                                            currentOutfitFeedback: feedback, wearStyleReference: original.outfit)
         guidedTask = Task {
-            let proposals = await recommender.guidedAlternatives(for: original, request: request)
+            let review = await recommender.guidedReview(for: original, request: request)
             guard !Task.isCancelled else { return }
             guidedTask = nil
             guard showingAlternatives, selection == original, conditions == context,
                   recommender.revision == store.recommendationRevision else { return }
             guidedPreview = .init(selection: original, context: conditions, revision: recommender.revision,
-                                  alternatives: proposals)
+                                  alternatives: review.alternatives, findings: review.findings)
         }
     }
 
@@ -335,6 +348,7 @@ struct TodayView: View {
         switch source {
         case .recipe(_, let title): title.map { "Formulă · \($0)" } ?? "Formulă de ținută"
         case .refinement: "Ajustare pentru condițiile alese"
+        case .stylingAction: "Sugestie de purtare"
         }
     }
 

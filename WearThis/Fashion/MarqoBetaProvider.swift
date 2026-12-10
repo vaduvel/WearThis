@@ -57,7 +57,7 @@ struct MarqoLocalEmbeddingCache {
     private let directory: URL?
     private let capacity: Int
 
-    init(directory: URL? = nil, capacity: Int = 512) {
+    init(directory: URL? = nil, capacity: Int = 1024) {
         self.directory = directory
         self.capacity = max(1, min(1024, capacity))
     }

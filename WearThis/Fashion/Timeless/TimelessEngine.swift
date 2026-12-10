@@ -40,8 +40,7 @@ struct TimelessEngine: Sendable {
         let legacy = known(.subtype) ? ExpertFeatureAdapter.confirmedSubtype(piece) : nil
         let subtype = (canon != nil && legacy != nil && canon != legacy) ? nil : (canon ?? legacy)?.rawValue
         let verifiedColor = ontology?.colors?.primary.flatMap { $0.source.isVerified ? $0 : nil }
-        let shades: Set<String> = ["cream", "ivory", "camel", "olive"]
-        let shade = verifiedColor?.shadeID.flatMap { shades.contains($0) ? $0 : nil }
+        let shade = verifiedColor?.shadeID
         let primary = verifiedColor?.familyID ?? (garment.color == .other ? nil : garment.color.rawValue)
         let secondary = known(.secondaryColors) ? garment.fashionAttributes?.secondaryColors?.map(\.rawValue) : nil
         var fields: [String: String] = [:]
@@ -64,8 +63,10 @@ struct TimelessEngine: Sendable {
         guard let allowed = strategy.allowed else { return .supported }
         var colors = Set<String>()
         var unknown = false
+        let explicitTokens = Set(catalog.palettes.values.flatMap { $0.allowed ?? [] })
         for item in pieces where item.role != FashionRole.accessory.rawValue {
-            if let color = item.verifiedShade ?? item.primary, color != "other" {
+            let namedShade = item.verifiedShade.flatMap { explicitTokens.contains($0) ? $0 : nil }
+            if let color = namedShade ?? item.primary, color != "other" {
                 guard allowed.contains(color) else { return .unavailable }
                 colors.insert(color)
             } else { unknown = true }

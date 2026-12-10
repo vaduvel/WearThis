@@ -113,6 +113,30 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["wear-today"].exists)
     }
 
+    @MainActor func testAcademyWearingActionIsVisibleAndAppliesOnlyAfterSelection() {
+        let app = launch("-wearthis-qa-academy-fixture")
+        let guided = app.buttons["today-guided-entry"]
+        XCTAssertTrue(guided.waitForExistence(timeout: 12))
+        revealTodayAction(guided, in: app)
+        XCTAssertTrue(guided.isEnabled)
+        guided.tap()
+        let preview = app.buttons["today-choose-guided-alternative"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 12), app.debugDescription)
+        XCTAssertTrue(preview.label.contains("Sugestie de purtare"))
+        XCTAssertTrue(preview.label.contains("Cămașă albă"))
+        app.buttons["Închide"].tap()
+        let editor = element("outfit-styling-instructions", in: app)
+        XCTAssertTrue(editor.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["1 piese cu instrucțiuni"].exists)
+        revealTodayAction(guided, in: app)
+        guided.tap()
+        XCTAssertTrue(preview.waitForExistence(timeout: 8))
+        scrollTo(preview, in: app)
+        preview.tap()
+        XCTAssertTrue(app.staticTexts["1 piese cu instrucțiuni"].waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertFalse(app.descendants(matching: .any)["wear-confirmed"].exists)
+    }
+
     @MainActor func testPFIEExpertShadowPreservesTodayOutfitAndAlternativeFlow() {
         let app = launch("-wearthis-qa-seasonal-fixture", extra: ["-wearthis-pfie2-refiner-shadow"])
         XCTAssertTrue(element("editorial-outfit-board", in: app).waitForExistence(timeout: 12))
@@ -559,9 +583,9 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertEqual(layer.value as? String, "1", app.debugDescription)
         for title in ["Cămașă albă", "Pulover de probă"] {
             let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'style-builder-garment-' AND label CONTAINS[c] %@", title)).firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 8))
+            // A card below the visible range is not instantiated by the lazy grid.
             scrollTo(row, in: app)
-            XCTAssertTrue(row.isHittable)
+            XCTAssertTrue(row.isHittable, "Could not reach \(title) in the style builder")
             row.tap()
             XCTAssertTrue(row.isSelected, "The selected anchor must be reflected in the picker: \(title)")
         }

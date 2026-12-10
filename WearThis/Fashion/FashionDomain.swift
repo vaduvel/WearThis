@@ -214,6 +214,10 @@ struct FashionAttributes: Codable, Equatable, Sendable {
     var pattern: FashionPattern?
     var warmth: Int?
     var rainSuitable: Bool?
+    // Wearer-confirmed use, separate from predicted construction.
+    var walkingComfort: Bool? = nil
+    var statementPiece: Bool? = nil
+    var accessoryEssential: Bool? = nil
     var styles: Set<FashionStyle>?
     var size: String?
     var material: String?
@@ -402,6 +406,41 @@ enum FashionDressCode: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
+enum FashionActivity: String, Codable, CaseIterable, Identifiable, Sendable {
+    case longWalk, commute, office, dinner, ceremony, travel
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .longWalk: "Mult mers pe jos"
+        case .commute: "Navetă"
+        case .office: "Lucru la birou"
+        case .dinner: "Cină"
+        case .ceremony: "Ceremonie"
+        case .travel: "Călătorie"
+        }
+    }
+
+    var neuralValue: String { self == .longWalk ? "walking" : rawValue }
+}
+
+enum FashionStylingGoal: String, Codable, CaseIterable, Identifiable, Sendable {
+    case simple = "restrained_focal_point"
+    case expressive = "intentional_contrast"
+    case definedWaist = "defined_waist"
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .simple: "Accente și contraste discrete"
+        case .expressive: "Contraste intenționate"
+        case .definedWaist: "Talie evidențiată"
+        }
+    }
+}
+
 struct FashionConditions: Codable, Equatable, Sendable {
     var seasonOverride: WearSeason?
     var allSeasons = false
@@ -415,6 +454,11 @@ struct FashionConditions: Codable, Equatable, Sendable {
     var warmthPreference: FashionWarmthPreference?
     // Explicit direction for this recommendation, not inferred permanent taste.
     var styleDirection: FashionStyle? = nil
+    var activity: FashionActivity? = nil
+    var stylingGoal: FashionStylingGoal? = nil
+    var wantsAdditionalLayer: Bool? = nil
+    var wantsOversizedVolume: Bool? = nil
+    var asksForMoreCoverage: Bool? = nil
 
     var currentTemperature: Double? {
         if let temperatureCelsius, (-55...60).contains(temperatureCelsius) { return Double(temperatureCelsius) }
@@ -522,6 +566,10 @@ enum PFIETaxonomyBridge {
         "footwear": .footwear, "mid_layer": .midLayer, "structured_mid_layer": .midLayer,
         "outerwear": .outerwear, "functional_accessory": .accessory, "decorative_accessory": .accessory
     ]
+
+    static func supportedRoles(forCanonicalType id: String) -> [FashionRole] {
+        CanonicalGarmentTaxonomy.shared?.roles(for: id).compactMap { ordinary[$0.rawValue] } ?? []
+    }
 
     private static func roleIDs(_ item: Garment) -> [String] {
         guard let id = item.resolvedOntology?.typeID,

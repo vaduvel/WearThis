@@ -527,16 +527,41 @@ struct SmartImportTests {
         let body = try Data(contentsOf: manifest)
         var json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
         json["classification"] = ["enabled": false, "events": ["truncated"], "evidence": "invalid"]
-        var rows = try #require(json["garments"] as? [[String: Any]])
-        rows[0]["attributeProvenance"] = "invalid"
-        json["garments"] = rows
-        try JSONSerialization.data(withJSONObject: json).write(to: manifest, options: .atomic)
+        let damaged = try JSONSerialization.data(withJSONObject: json)
+        try damaged.write(to: manifest, options: .atomic)
         let recovered = WardrobeStore(directory: directory)
         #expect(!recovered.storageUnavailable)
+        #expect(recovered.garments.map(\.id) == [garment.id])
         #expect(recovered.garments.first?.title == "Geantă")
         #expect(recovered.classificationHistory.events.isEmpty)
+        #expect(recovered.classificationHistory.evidence.isEmpty)
         #expect(!recovered.classificationHistory.enabled)
         #expect(recovered.tasteHistory.enabled)
+        #expect(try Data(contentsOf: manifest) == damaged)
+    }
+
+    @MainActor @Test func malformedReviewedMetadataAndDuplicateIdentityLeaveManifestUntouched() throws {
+        let directory = workspace()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        try store.save(Garment(name: "Geantă", category: .accessory), photo: nil)
+        let manifest = directory.appending(path: "wardrobe.json")
+        let original = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [String: Any])
+        let garment = try #require((original["garments"] as? [[String: Any]])?.first)
+        var malformedMetadata = garment
+        malformedMetadata["attributeProvenance"] = "invalid"
+
+        for rows in [[malformedMetadata], [garment, garment]] {
+            var json = original
+            json["garments"] = rows
+            let damaged = try JSONSerialization.data(withJSONObject: json)
+            try damaged.write(to: manifest, options: .atomic)
+
+            let reopened = WardrobeStore(directory: directory)
+            #expect(reopened.storageUnavailable)
+            #expect(throws: (any Error).self) { try reopened.commit(reopened.data) }
+            #expect(try Data(contentsOf: manifest) == damaged)
+        }
     }
 
     @MainActor @Test func recategorizationFlagsAnInvalidRecurringOutfitUntilExplicitRepairAndKeepsWearHistory() throws {

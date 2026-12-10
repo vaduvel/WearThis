@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		82DFE7D6224413923FA301CE /* FashionAcademyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FBF0C9BBC56F703DDACD305 /* FashionAcademyTests.swift */; };
+		D0DBC22A5EB7D591BF2887F5 /* FashionAcademy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFA33C2A6DC0D29400230CF /* FashionAcademy.swift */; };
 		B70200000000000000000001 /* NeuralStylistFeatureEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70100000000000000000001 /* NeuralStylistFeatureEncoder.swift */; };
 		B70200000000000000000002 /* PFIENeuralReranker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70100000000000000000002 /* PFIENeuralReranker.swift */; };
 		B70200000000000000000003 /* PFIEBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70100000000000000000003 /* PFIEBridge.swift */; };
@@ -148,6 +150,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		3FBF0C9BBC56F703DDACD305 /* FashionAcademyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionAcademyTests.swift; sourceTree = "<group>"; };
+		2FFA33C2A6DC0D29400230CF /* FashionAcademy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FashionAcademy.swift; sourceTree = "<group>"; };
 		B70100000000000000000001 /* NeuralStylistFeatureEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "tools/neural-stylist-v2/swift/NeuralStylistFeatureEncoder.swift"; sourceTree = SOURCE_ROOT; };
 		B70100000000000000000002 /* PFIENeuralReranker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "tools/neural-stylist-v2/runtime/PFIENeuralReranker.swift"; sourceTree = SOURCE_ROOT; };
 		B70100000000000000000003 /* PFIEBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "tools/neural-stylist-v2/runtime/PFIEBridge.swift"; sourceTree = SOURCE_ROOT; };
@@ -356,6 +360,7 @@
 		4E933951E38BFC20D62CCC40 /* WearThisTests */ = {
 			isa = PBXGroup;
 			children = (
+				3FBF0C9BBC56F703DDACD305 /* FashionAcademyTests.swift */,
 				072D72E80E7E1A3D9B43D70D /* AcceptedMaskColorsTests.swift */,
 				C5D0C09B87548A58A614977F /* AdaptivePhotoStudioTests.swift */,
 				6FA3B997CF882B425281EB45 /* CanonicalGarmentTaxonomyTests.swift */,
@@ -413,6 +418,7 @@
 		C73A692C0A1C229D283B3AF7 /* ExpertKnowledge */ = {
 			isa = PBXGroup;
 			children = (
+				2FFA33C2A6DC0D29400230CF /* FashionAcademy.swift */,
 				FB5AC4098A5C942985F49798 /* FashionKnowledgeEngine.swift */,
 				E08A1C2CEA4B9C592D47C65C /* PFIEExpertDiagnostics.swift */,
 				449CFE88209EDCD665A7E7F0 /* PFIEExpertExperiment.swift */,
@@ -661,6 +667,7 @@
 				C569091BCE93EF4C0644C1DD /* MarqoBetaBatchIntegrationTests.swift in Sources */,
 				35DA69D810B815334B3657C3 /* MarqoBetaProviderTests.swift in Sources */,
 				A07A2F31117D9091817BAFCC /* OntologySmartImportUXTests.swift in Sources */,
+				82DFE7D6224413923FA301CE /* FashionAcademyTests.swift in Sources */,
 				DB3F16CE3F822D57521E5AE8 /* PFIEExpertTests.swift in Sources */,
 				8B3B060E26720FFEE3E888DC /* PFIETaxonomyLayerPlannerTests.swift in Sources */,
 				5E3337DE3EF7E2B79F075163 /* PrivateWardrobeArchiveTests.swift in Sources */,
@@ -732,6 +739,7 @@
 				B70200000000000000000002 /* PFIENeuralReranker.swift in Sources */,
 				B70200000000000000000003 /* PFIEBridge.swift in Sources */,
 				B70200000000000000000004 /* PFIECheckpoint.swift in Sources */,
+				D0DBC22A5EB7D591BF2887F5 /* FashionAcademy.swift in Sources */,
 				C070C454C007552A382675D3 /* PFIEExpertDiagnostics.swift in Sources */,
 				2BBCDE98538DAE2A85889652 /* PFIEExpertExperiment.swift in Sources */,
 				F2B2E866FE12813A0B0BB3DF /* PlanView.swift in Sources */,
@@ -797,6 +805,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = ro.wearthis.ios.uitests;
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WEARTHIS_PRIVATE_BETA";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = WearThis;
 			};
@@ -1260,6 +1269,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = ro.wearthis.ios.uitests;
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WEARTHIS_PRIVATE_BETA";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = WearThis;
 			};

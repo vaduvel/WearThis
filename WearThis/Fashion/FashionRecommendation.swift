@@ -78,6 +78,7 @@ struct RecommendationRequest: Sendable {
     var mode: Mode = .daily
     var operationLimit = FashionRules.operationsLimit
     var refinement: OutfitRefinement?
+    var currentOutfitFeedback: OutfitFeedbackReason?
     var intentionalLayering = false
     // Internal experimental reranking pool; never changes the requested display count.
     var neuralCandidateLimit = 0
@@ -128,7 +129,7 @@ struct OutfitCandidate: Identifiable, Equatable, Sendable {
     let score: Double
     let reasons: [FashionReason]
 
-    var id: String { outfit.fashionSignature }
+    var id: String { outfit.feedbackSignature }
     var limited: Bool { reasons.contains(.limitedMatch) }
 }
 
@@ -141,6 +142,7 @@ struct RecommendationResult: Equatable, Sendable {
     var inputFingerprint: String?
     var stylistTrace: StylistTrace?
     var expertShadow: PFIEExpertShadow?
+    var academySeedsRated = 0
     var neuralTrace: String? = nil
     // Transient, already eligible candidates; empty in ordinary recommendation paths.
     var neuralCandidates: [OutfitCandidate] = []
@@ -178,18 +180,30 @@ protocol OutfitRecommending: Sendable {
 enum FashionTemplate {
     static let bases: [[FashionRole]] = [[.top, .bottom, .footwear], [.onePiece, .footwear]]
 
-    static func canKeep(_ pieces: [FashionPiece]) -> Bool {
-        guard pieces.allSatisfy({ $0.role != .unknown }) else { return false }
-        let grouped = Dictionary(grouping: pieces, by: \.role)
-        let accessories = grouped[.accessory] ?? []
-        if accessories.count == 2 && accessories.contains(where: { $0.subtype == nil }) { return false }
-        return grouped.allSatisfy { role, items in
-            role == .accessory ? items.count <= 2 && Set(items.map(\.subtype)).count == items.count : items.count == 1
-        } && !(grouped[.onePiece] != nil && (grouped[.top] != nil || grouped[.bottom] != nil))
+    static let capacity = FashionKnowledgeEngine.outfitCapacity
+
+    static func accessorySlot(_ piece: FashionPiece) -> String? {
+        let item = piece.garment
+        let ontology = item.resolvedOntology
+        let canonical = item.ontology?.typeID != nil && ontology?.typeSource?.isVerified == true ? ontology?.typeID : nil
+        let subtype = canonical.flatMap { CanonicalGarmentTaxonomy.shared?.type(id: $0)?.legacySubtype }
+        return FashionKnowledgeEngine.accessorySlot(canonical: canonical,
+                                                     legacy: canonical == nil ? piece.subtype?.rawValue : subtype?.rawValue)
     }
 
-    static func isComplete(_ pieces: [FashionPiece]) -> Bool {
-        guard Set(pieces.map(\.id)).count == pieces.count, canKeep(pieces) else { return false }
+    static func canKeep(_ pieces: [FashionPiece], stacked: Bool = false) -> Bool {
+        guard pieces.count <= capacity, pieces.allSatisfy({ $0.role != .unknown }) else { return false }
+        let grouped = Dictionary(grouping: pieces, by: \.role)
+        let accessories = grouped[.accessory] ?? []
+        return FashionKnowledgeEngine.compatibleAccessories(accessories.map(accessorySlot))
+            && grouped.allSatisfy { role, items in
+                role == .accessory || items.count == 1 || (stacked && role == .midLayer && items.count == 2)
+            }
+            && !(grouped[.onePiece] != nil && (grouped[.top] != nil || grouped[.bottom] != nil))
+    }
+
+    static func isComplete(_ pieces: [FashionPiece], stacked: Bool = false) -> Bool {
+        guard Set(pieces.map(\.id)).count == pieces.count, canKeep(pieces, stacked: stacked) else { return false }
         let roles = Set(pieces.map(\.role))
         return bases.contains { Set($0).isSubset(of: roles) }
     }
@@ -249,6 +263,7 @@ struct FashionSearch {
     let request: RecommendationRequest
     // Opt-in local replay observer. The app supplies none and never records garment IDs.
     var observeInsertion: ((Set<UUID>, UUID, Double, Double, Bool) -> Void)? = nil
+    var academyPack: ExpertKnowledgePack? = nil
 
     private var context: RecommendationContext {
         if FashionFeatures.pfieEnabled { return request.context }
@@ -308,11 +323,17 @@ struct FashionSearch {
             template.map { role in lockedRoles[role] ?? pools[role, default: []] }
         }
         let lockedOptions = locked.filter { !$0.role.isCore }
-        let optionalRoles: [FashionRole] = [.midLayer, .outerwear, .accessory, .accessory].filter { role in
-            let assigned = lockedRoles[role, default: []].count
-            return assigned < (role == .accessory ? 2 : 1)
-                && pools[role, default: []].contains { !request.requiredIDs.contains($0.id) }
+        let layers: [FashionRole] = [.midLayer, .outerwear].filter { role in
+            lockedRoles[role, default: []].isEmpty && !pools[role, default: []].isEmpty
         }
+        let lockedAccessories = lockedRoles[.accessory, default: []]
+        let candidatesForAccessories = pools[.accessory, default: []].filter {
+            !request.requiredIDs.contains($0.id) && FashionTemplate.canKeep(lockedAccessories + [$0])
+        }
+        let accessoryKinds = Set(candidatesForAccessories.compactMap(FashionTemplate.accessorySlot))
+        let maximumAdditional = FashionTemplate.capacity - (complete.map(\.count).min() ?? 3) - lockedOptions.count
+        let accessoryRounds = min(max(0, maximumAdditional), max(candidatesForAccessories.isEmpty ? 0 : 1, accessoryKinds.count))
+        let optionalRoles = layers + Array(repeating: FashionRole.accessory, count: accessoryRounds)
         let old = request.previous?.pieces ?? []
         let originalPieces = request.refinement == nil ? [] : pieces.filter { old.contains($0.id) }
         func canShow(_ row: RankedFashionOutfit, excluding excluded: Set<Set<UUID>>) -> Bool {
@@ -362,6 +383,32 @@ struct FashionSearch {
         for groups in templatesWithOptions {
             if let row = rate(groups.map { $0[0] } + lockedOptions, until: baseEnd) { rows.append(row) }
         }
+        // An Academy formula can contribute a candidate to the normal bounded PFIE scoring pass.
+        var academySeedsRated = 0
+        if let pack = academyPack, pack.academy != nil, request.refinement == nil,
+           baseEnd - budget.spent >= 32, !Task.isCancelled {
+            let byID = Dictionary(uniqueKeysWithValues: eligible.map { ($0.id, $0) })
+            let prioritized = eligible.sorted {
+                let a = itemScores[$0.id, default: 0], b = itemScores[$1.id, default: 0]
+                return a == b ? $0.id.uuidString < $1.id.uuidString : a > b
+            }
+            let intent = StylingIntent(request: request, available: prioritized, taste: taste)
+            let seeds = PFIEExpertExperiment(pack: pack).recipeCandidates(
+                prioritized, context: [:], request: request, taste: taste, verifiedOntology: true,
+                intent: intent, academyOnly: true, sampleLimit: 12, reserveSample: { budget.take(through: baseEnd) }
+            ) { proposal in
+                let ids = Set(proposal.map(\.id))
+                return !seen.contains(ids) && !excluded.contains(ids) && request.requiredIDs.isSubset(of: ids)
+                    && FashionTemplate.isComplete(proposal)
+            }
+            for seed in seeds {
+                let garments = seed.ids.compactMap { byID[$0] }
+                if garments.count == seed.ids.count, let row = rate(garments, until: baseEnd) {
+                    rows.append(row)
+                    academySeedsRated += 1
+                }
+            }
+        }
         for (index, groups) in templatesWithOptions.enumerated() {
             let remainingTemplates = templatesWithOptions.count - index
             let end = budget.spent + max(0, baseEnd - budget.spent) / remainingTemplates
@@ -381,6 +428,7 @@ struct FashionSearch {
             }
         }
 
+        var optionalNeuralRows: [RankedFashionOutfit] = []
         for (index, role) in optionalRoles.enumerated() {
             let end = budget.spent + max(0, optionalEnd - budget.spent) / (optionalRoles.count - index)
             let availableOptions = pools[role, default: []].filter { !request.requiredIDs.contains($0.id) }
@@ -403,11 +451,39 @@ struct FashionSearch {
                         observeInsertion?(base.outfit.pieces, piece.id, base.score, other.score, admitted)
                         if admitted {
                             next.append(other)
+                        } else if request.neuralCandidateLimit > 0,
+                                  other.quality.score >= request.minimumQuality,
+                                  other.quality.score >= base.quality.score - 0.02,
+                                  !excluded.contains(other.outfit.pieces) {
+                            // Already scored by PFIE. Keep a bounded same-core lane for
+                            // the optional model without admitting those rows to the
+                            // ordinary PFIE output or charging another search operation.
+                            optionalNeuralRows.append(other)
+                            if optionalNeuralRows.count > 2 * NeuralCandidatePool.maximum {
+                                optionalNeuralRows.sort(by: ranksBefore)
+                                optionalNeuralRows.removeLast()
+                            }
                         }
                     }
                 }
             }
             rows += next
+        }
+
+        // A beam cutoff is a work budget. Spend part of the existing recovery
+        // reserve on candidates outside it, even when a baseline already exists.
+        let broadGroups = templatesWithOptions.filter { groups in groups.contains { $0.count > FashionRules.poolLimit } }
+        if budget.approximate, !broadGroups.isEmpty, !Task.isCancelled {
+            let count = min(recoveryReserve / 2, limit - budget.spent)
+            let phase = context.day.id.utf8.reduce(0) { ($0 &* 31) &+ Int($1) } & Int.max
+            for index in 0..<count {
+                let groups = broadGroups[index % broadGroups.count]
+                let step = (phase % max(1, groups.map(\.count).max() ?? 1)) + index / broadGroups.count
+                let base = recoveryBase(groups, at: step)
+                let items = base + lockedOptions
+                guard !excluded.contains(Set(items.map(\.id))) else { continue }
+                if let entry = rate(items, until: limit) { rows.append(entry) }
+            }
         }
 
         let resultLimit = max(1, min(50, request.limit))
@@ -514,12 +590,16 @@ struct FashionSearch {
         if Task.isCancelled { return .init(issue: .cancelled, approximate: budget.approximate, operations: budget.spent) }
         let expanded: [RankedFashionOutfit]
         if request.neuralCandidateLimit > 0 {
-            let experimentalRanked = exploration.isEmpty ? ranked : (ranked + exploration).sorted(by: ranksBefore)
+            let protected = optionalNeuralRows.filter {
+                !qualifying.isEmpty && $0.retained == best.retained && $0.changed == preferredChange
+            }
+            let additional = exploration + protected
+            let experimentalRanked = additional.isEmpty ? ranked : (ranked + additional).sorted(by: ranksBefore)
             expanded = NeuralCandidatePool.expanded(baseline: selected, ranked: experimentalRanked,
-                limit: request.neuralCandidateLimit, id: { $0.outfit.fashionSignature }, core: { $0.coreIDs })
+                limit: request.neuralCandidateLimit, id: { $0.outfit.stylingIdentity }, core: { $0.coreIDs })
         } else { expanded = [] }
         return .init(candidates: selected.map(candidate), approximate: budget.approximate,
-                     operations: budget.spent, neuralCandidates: expanded.map(candidate))
+                     operations: budget.spent, academySeedsRated: academySeedsRated, neuralCandidates: expanded.map(candidate))
     }
 
     private func intentionalLayering(context: RecommendationContext) -> RecommendationResult {
@@ -558,19 +638,25 @@ struct FashionSearch {
         let accessories = locked.filter { $0.role == .accessory }
         guard FashionTemplate.canKeep(accessories) else { return .init(issue: .invalidLockCombination) }
         let required = request.requiredIDs.subtracting(accessories.map(\.id))
-        let marker = request.shown.union(request.excludedOutfits).union(request.previous.map { [$0.pieces] } ?? [])
+        let marker = request.shown.union(request.excludedOutfits)
         let last = request.previous?.pieces ?? []
         let starting = max(0, min(request.operationLimit, FashionRules.operationsLimit))
         var remaining = starting
         var rows: [OutfitCandidate] = []
-        var seen = Set<Set<UUID>>()
+        var seen = Set<String>()
         let templates = bases.flatMap { base in
-            let stacks: [[FashionRole]] = [[.midLayer], [.outerwear], [.midLayer, .outerwear]]
+            let canStackMids = eligible.contains { piece in
+                guard roles[piece.id]?.contains(.midLayer) == true,
+                      case let .level(capacity)? = PFIETaxonomyBridge.fact("layering_capacity", on: piece.garment)?.value else { return false }
+                return capacity >= 2
+            }
+            var stacks: [[FashionRole]] = [[.midLayer], [.outerwear], [.midLayer, .outerwear]]
+            if canStackMids { stacks += [[.midLayer, .midLayer], [.midLayer, .midLayer, .outerwear]] }
             return stacks.map { base + $0 }
         }
         for (index, template) in templates.enumerated() {
             if Task.isCancelled { return .init(issue: .cancelled, operations: starting - remaining) }
-            guard template.count + accessories.count <= 6 else { continue }
+            guard template.count + accessories.count <= FashionTemplate.capacity else { continue }
             let limit = remaining - remaining / (templates.count - index)
             let slots = template.map { role in (role, scored.filter { roles[$0.id]?.contains(role) == true }) }
             guard !slots.contains(where: { $0.1.isEmpty }) else { continue }
@@ -585,17 +671,18 @@ struct FashionSearch {
                 if depth == byConstraint.count {
                     guard required.isSubset(of: ids) else { return }
                     let all = ids.union(accessories.map(\.id))
-                    guard !marker.contains(all), !seen.contains(all) else { return }
+                    guard !marker.contains(all) else { return }
                     let placements = entries + accessories.map { StyleLayering.Placement(garmentID: $0.id, role: .accessory) }
                     let originals = eligible.filter { ids.contains($0.id) } + accessories
                     guard let arranged = StyleLayering.arranged(originals, placements: placements, context: context) else { return }
-                    seen.insert(all)
                     let quality = FashionScoring.quality(arranged, context: context)
                     let preserved = Double(last.intersection(all).count) / Double(max(1, last.count))
                     let core = Set(arranged.filter(\.role.isCore).map(\.id))
                     var outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: arranged.map(\.id),
                                         layering: placements)
                     if let previous = request.retainedWearStyleSource { outfit.retainWearStyles(from: previous) }
+                    guard outfit.stylingIdentity != request.previous?.stylingIdentity,
+                          seen.insert(outfit.stylingIdentity).inserted else { return }
                     let weight = taste.personalWeight(in: context)
                     let personal = weight > 0 ? taste.preference(TasteFeatures(pieces: arranged, wearStyles: outfit.activeWearStyles), in: context) : 0.5
                     let score = (1 - weight) * quality.score + weight * personal
@@ -622,15 +709,15 @@ struct FashionSearch {
         if Task.isCancelled { return .init(issue: .cancelled, operations: starting - remaining) }
         let sorted = rows.sorted {
             if $0.score != $1.score { return $0.score > $1.score }
-            return $0.outfit.fashionSignature < $1.outfit.fashionSignature
+            return $0.id < $1.id
         }
         let resultLimit = max(1, min(50, request.limit))
         let qualifying = sorted.filter { $0.quality.score >= request.minimumQuality }
         let ranked = qualifying.isEmpty ? sorted : qualifying
-        var ensembles = Set<Set<UUID>>()
+        var ensembles = Set<[UUID]>()
         var distinctStacks = ranked.filter { row in
             let layers = row.outfit.layering?.filter { $0.role == .midLayer || $0.role == .outerwear } ?? []
-            return ensembles.insert(Set(layers.map(\.garmentID))).inserted
+            return ensembles.insert(layers.map(\.garmentID)).inserted
         }
         let first = Set(distinctStacks.map(\.id))
         distinctStacks += ranked.filter { !first.contains($0.id) }

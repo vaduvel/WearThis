@@ -43,7 +43,8 @@ struct WearThisApp: App {
             return WardrobeStore(directory: directory,
                                  importProvider: FashionCLIPProvider(enabled: true, reclaimModelWhenIdle: true))
         }
-        if arguments.contains("-wearthis-qa-empty") || arguments.contains("-wearthis-qa-seasonal-fixture") || arguments.contains("-wearthis-qa-anchor-fixture") || arguments.contains("-wearthis-qa-anchor-sparse") || SmartImportQA.active {
+        if arguments.contains("-wearthis-qa-empty") || arguments.contains("-wearthis-qa-seasonal-fixture") || arguments.contains("-wearthis-qa-anchor-fixture") || arguments.contains("-wearthis-qa-anchor-sparse")
+            || arguments.contains("-wearthis-qa-academy-fixture") || SmartImportQA.active {
             let prefix = "-wearthis-qa-wardrobe="
             let sessionID = arguments.first { $0.hasPrefix(prefix) }
                 .flatMap { UUID(uuidString: String($0.dropFirst(prefix.count))) } ?? UUID()
@@ -61,6 +62,20 @@ struct WearThisApp: App {
             let qaBetaProvider: MarqoBetaProvider? = nil
             #endif
             let store = WardrobeStore(directory: directory, importProvider: importProvider, betaProvider: qaBetaProvider)
+            if arguments.contains("-wearthis-qa-academy-fixture"), store.garments.isEmpty {
+                let fixture = [
+                    Garment(name: "Cămașă albă", category: .shirts, color: .white,
+                            fashionAttributes: .init(subtype: .dressShirt, formality: .smartCasual)),
+                    Garment(name: "Pantaloni bleumarin", category: .trousers, color: .navy,
+                            fashionAttributes: .init(subtype: .tailoredTrousers, formality: .smartCasual)),
+                    Garment(name: "Mocasini maro", category: .shoes, color: .brown,
+                            fashionAttributes: .init(subtype: .loafers, formality: .smartCasual))
+                ]
+                for garment in fixture { try? store.save(garment, photo: nil) }
+                var worn = Outfit(occasion: .office, garmentIDs: fixture.map(\.id))
+                worn.setWearStyle(.init(tuck: .halfTucked), for: fixture[0].id)
+                try? store.chooseToday(.init(outfit: worn), on: CalendarDay.today.adding(-7))
+            }
             if arguments.contains("-wearthis-qa-seasonal-fixture") {
                 let fixture: [Garment] = [
                     Garment(name: "Pulover bleumarin", category: .sweaters, color: .navy, seasons: [.autumn, .winter, .spring]),

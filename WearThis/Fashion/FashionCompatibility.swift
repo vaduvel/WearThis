@@ -257,7 +257,7 @@ enum StyleLayering {
     static func arranged(_ pieces: [FashionPiece], placements: [Placement],
                          context: RecommendationContext? = nil) -> [FashionPiece]? {
         let ids = Set(pieces.map(\.id))
-        guard (3...6).contains(pieces.count), pieces.count == ids.count, placements.count == pieces.count,
+        guard (3...FashionTemplate.capacity).contains(pieces.count), pieces.count == ids.count, placements.count == pieces.count,
               Set(placements.map(\.garmentID)) == ids else { return nil }
         let byID = Dictionary(uniqueKeysWithValues: pieces.map { ($0.id, $0) })
         var positioned: [FashionPiece] = []
@@ -265,17 +265,22 @@ enum StyleLayering {
             guard let source = byID[placement.garmentID], roles(for: source).contains(placement.role) else { return nil }
             positioned.append(source.withRole(placement.role))
         }
-        guard FashionTemplate.isComplete(positioned),
+        guard FashionTemplate.isComplete(positioned, stacked: true),
               let base = positioned.first(where: { $0.role == .top || $0.role == .onePiece }) else { return nil }
-        let mid = positioned.first { $0.role == .midLayer }
+        let mids = positioned.filter { $0.role == .midLayer }
         let outer = positioned.first { $0.role == .outerwear }
-        guard mid != nil || outer != nil else { return nil }
-        if let mid, !fits(above: base, outer: mid) { return nil }
-        if let outer, !fits(above: mid ?? base, outer: outer) { return nil }
+        guard !mids.isEmpty || outer != nil else { return nil }
+        if mids.count > 1 {
+            // An additional position can be used only when the outer mid
+            // layer has a verified capacity to accommodate another layer.
+            guard case let .level(capacity)? = PFIETaxonomyBridge.fact("layering_capacity", on: mids[1].garment)?.value,
+                  capacity >= 2 else { return nil }
+        }
+        let innerToOuter = [base] + mids + (outer.map { [$0] } ?? [])
+        guard zip(innerToOuter, innerToOuter.dropFirst()).allSatisfy({ fits(above: $0, outer: $1) }) else { return nil }
         if let temperature = context?.effectiveTemperature,
            context?.conditions.exposure != .indoor, temperature >= 26 {
-            let insulators = [base, mid, outer].compactMap { $0 }
-            let warmth = insulators.compactMap(\.warmth)
+            let warmth = innerToOuter.compactMap(\.warmth)
             if warmth.count >= 2, warmth.reduce(0, +) >= (temperature >= 28 ? 4 : 5) { return nil }
         }
         return FashionTemplate.sorted(positioned)

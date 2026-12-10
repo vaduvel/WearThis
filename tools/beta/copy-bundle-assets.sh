@@ -1,5 +1,14 @@
 #!/bin/bash
 set -euo pipefail
+# The owner may stage the reviewed private pack locally. No corpus is in Git.
+academy="${SRCROOT:?}/.build/fashion-academy/FashionAcademy.json"
+resource="${TARGET_BUILD_DIR:?}/${UNLOCALIZED_RESOURCES_FOLDER_PATH:?}/FashionAcademy.json"
+if [[ -f "$academy" && ! -L "$academy" ]]; then
+  test "$(/usr/bin/stat -f %z "$academy")" -le 1048576
+  /usr/bin/ditto "$academy" "$resource"
+elif [[ -f "$resource" ]]; then
+  /bin/rm -f "$resource"
+fi
 case "${CONFIGURATION:?}" in Beta|BetaDebug) ;; *) exit 0 ;; esac
 test "${PRODUCT_BUNDLE_IDENTIFIER:?}" = ro.wearthis.ios.beta
 src="${SRCROOT:?}/.build/beta-assets"
