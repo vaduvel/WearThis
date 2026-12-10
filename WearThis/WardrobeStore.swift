@@ -600,8 +600,36 @@ final class WardrobeStore: TasteLearning {
         if updated != data { try commit(updated) }
         Task {
             await importProvider.unload()
+            await betaProvider?.clearEmbeddingCache()
             await betaProvider?.unload()
         }
+    }
+
+    /// Only reuses existing pinned vectors. Missing/changed photos stay unknown.
+    func cachedPurchaseVectors(for preview: PurchasePreview) async -> [UUID: [Float]] {
+        guard let betaProvider else { return [:] }
+        let revision = recommendationRevision
+        var result: [UUID: [Float]] = [:]
+        let photoDigest = MarqoLocalEmbeddingCache.digest(preview.photo.original)
+        if let vector = await betaProvider.cachedEmbedding(photoDigest: photoDigest) {
+            result[preview.garment.id] = vector
+        } else { return [:] }
+        let role = preview.garment.fashionRole
+        let comparable = garments.filter { $0.isAvailable && $0.fashionRole == role }
+        for item in comparable {
+            guard !Task.isCancelled, recommendationRevision == revision else { return [:] }
+            guard let url = photoURL(for: item, thumbnail: false) else { continue }
+            let digest = await Task.detached(priority: .utility) { () -> String? in
+                guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                      size > 0, size <= 30 * 1024 * 1024,
+                      let bytes = try? Data(contentsOf: url, options: .mappedIfSafe), bytes.count == size else { return nil }
+                return MarqoLocalEmbeddingCache.digest(bytes)
+            }.value
+            if let digest, let vector = await betaProvider.cachedEmbedding(photoDigest: digest) {
+                result[item.id] = vector
+            }
+        }
+        return !Task.isCancelled && revision == recommendationRevision ? result : [:]
     }
 
     func cachedAssessment(for garment: Garment) async -> GarmentPhotoAssessment? {
@@ -790,6 +818,7 @@ final class WardrobeStore: TasteLearning {
         let retainedPhotoIDs = Set(updated.garments.flatMap { ($0.priorPhotos ?? []).map(\.id) + [$0.photoID].compactMap { $0 } })
         let retiredIDs = (retiredGarment?.priorPhotos ?? []).map(\.id) + [retiredPhoto].compactMap { $0 }
         for id in retiredIDs where !retainedPhotoIDs.contains(id) { removePhotos(id: id) }
+        if let betaProvider { Task { await betaProvider.clearEmbeddingCache() } }
     }
 
     func commit(_ updated: WearThisData) throws {
@@ -871,6 +900,7 @@ final class WardrobeStore: TasteLearning {
         updated.fashionProfiles.removeAll()
         if updated != data { try commit(updated) }
         pausePhotoAnalysis()
+        if let betaProvider { Task { await betaProvider.clearEmbeddingCache() } }
     }
 
     func retryPhotoAnalysis(_ garment: Garment) throws {

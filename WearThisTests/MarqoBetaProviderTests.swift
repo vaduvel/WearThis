@@ -4,6 +4,25 @@ import UIKit
 @testable import WearThis
 
 struct MarqoBetaProviderTests {
+    @Test func localEmbeddingCachePersistsOnlyExactValidVectorsAndCanBeCleared() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let photo = MarqoLocalEmbeddingCache.digest(Data("prepared photo".utf8))
+        let different = MarqoLocalEmbeddingCache.digest(Data("another photo".utf8))
+        let vector: [Float] = [1] + Array(repeating: 0, count: 767)
+        var cache = MarqoLocalEmbeddingCache(directory: directory, capacity: 2)
+        cache.insert(vector, photoDigest: photo)
+        #expect(cache.value(photoDigest: photo) == vector)
+        var reopened = MarqoLocalEmbeddingCache(directory: directory, capacity: 2)
+        #expect(reopened.value(photoDigest: photo) == vector)
+        #expect(reopened.value(photoDigest: different) == nil)
+        reopened.insert([.nan] + Array(repeating: 0, count: 767), photoDigest: different)
+        #expect(reopened.value(photoDigest: different) == nil)
+        reopened.clear()
+        var empty = MarqoLocalEmbeddingCache(directory: directory)
+        #expect(empty.value(photoDigest: photo) == nil)
+    }
+
     @Test func rankedBetaDraftShowsValidProposalsAndProtectsHumanEdits() {
         let photo = GarmentVisualEvidence(photoRevision: UUID(), digest: "synthetic-rank-contract", vector: nil)
         let raw = MarqoBetaObservation(modelRevision: MarqoBetaProvider.modelRevision, recognitionScores: [
