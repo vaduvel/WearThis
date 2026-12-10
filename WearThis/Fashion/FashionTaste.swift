@@ -146,14 +146,14 @@ struct TasteFeatures: Codable, Equatable, Sendable {
         let construction = pieces.flatMap { piece -> [String] in
             var tokens: [String] = []
             let role = piece.role.rawValue
-            for key in ["fit", "silhouette", "length", "waist_rise", "neckline", "leg_cut",
+            for key in ["fit", "waist_rise", "neckline", "leg_cut",
                         "hem_shape", "surface_texture", "heel_shape", "toe_shape", "shaft_height"] {
                 if let value = piece.intelligence.choice(key) { tokens.append("\(role):\(key):\(value)") }
             }
-            if piece.intelligence.choice("silhouette") == nil, let value = piece.silhouette {
+            if let value = piece.silhouette {
                 tokens.append("\(role):silhouette:\(value.rawValue)")
             }
-            if piece.intelligence.choice("length") == nil, let value = piece.length {
+            if let value = piece.length {
                 tokens.append("\(role):length:\(value.rawValue)")
             }
             return tokens

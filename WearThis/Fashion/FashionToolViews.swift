@@ -482,6 +482,7 @@ struct PurchasePreviewView: View {
             }
             let value = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
             guard !Task.isCancelled else { return }
+            guard revision == store.recommendationRevision else { comparing = nil; return }
             result = value
             comparing = nil
         }

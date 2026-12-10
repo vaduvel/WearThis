@@ -24,3 +24,23 @@ else
   old_shadow="$dst/$shadow"
   if [[ -f "$old_shadow" || -L "$old_shadow" ]]; then /bin/rm -f "$old_shadow"; fi
 fi
+
+
+# Optional local attribute head candidate; never ship in Beta release.
+attribute_bank=MarqoAttributeHeads.json
+attribute_receipt=MarqoAttributeHeads.sha256
+if [[ "$CONFIGURATION" == BetaDebug && "${WEARTHIS_STAGE_ATTRIBUTE_HEADS:-0}" == 1 ]]; then
+  overlay="$SRCROOT/.build/attribute-heads"
+  /usr/bin/python3 - "$overlay" <<'PY'
+import hashlib, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+data = (root / "MarqoAttributeHeads.json").read_bytes()
+expected = (root / "MarqoAttributeHeads.sha256").read_text().strip()
+if not 0 < len(data) <= 16_000_000 or hashlib.sha256(data).hexdigest() != expected:
+    raise SystemExit("Attribute bank checksum/size mismatch")
+PY
+  /usr/bin/ditto "$overlay/$attribute_bank" "$dst/$attribute_bank"
+  /usr/bin/ditto "$overlay/$attribute_receipt" "$dst/$attribute_receipt"
+else
+  /bin/rm -f "$dst/$attribute_bank" "$dst/$attribute_receipt"
+fi

@@ -305,8 +305,9 @@ struct FashionSearch {
             seen.insert(ids)
             let ordered = FashionTemplate.sorted(garments)
             let quality = FashionScoring.quality(ordered, context: context)
-            let outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: ordered.map(\.id))
-            let preference = weight > 0 ? taste.estimate(TasteFeatures(pieces: ordered), in: context) : nil
+            var outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: ordered.map(\.id))
+            if let previous = request.previous { outfit.retainWearStyles(from: previous) }
+            let preference = weight > 0 ? taste.estimate(TasteFeatures(pieces: ordered, wearStyles: outfit.activeWearStyles), in: context) : nil
             let personal = preference?.probability ?? 0.5
             let repeatPenalty = FashionFeatures.pfieEnabled ? taste.repeatPenalty(for: outfit, in: context) : 0
             let casualPenalty = context.occasion == .office
@@ -501,11 +502,14 @@ struct FashionSearch {
                     seen.insert(all)
                     let quality = FashionScoring.quality(arranged, context: context)
                     let preserved = Double(last.intersection(all).count) / Double(max(1, last.count))
-                    let score = quality.score - FashionScoring.seasonalPenalty(arranged, context: context)
-                        + preserved * 0.06
                     let core = Set(arranged.filter(\.role.isCore).map(\.id))
-                    let outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: arranged.map(\.id),
+                    var outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: arranged.map(\.id),
                                         layering: placements)
+                    if let previous = request.previous { outfit.retainWearStyles(from: previous) }
+                    let weight = taste.personalWeight(in: context)
+                    let personal = weight > 0 ? taste.preference(TasteFeatures(pieces: arranged, wearStyles: outfit.activeWearStyles), in: context) : 0.5
+                    let score = (1 - weight) * quality.score + weight * personal
+                        - FashionScoring.seasonalPenalty(arranged, context: context) + preserved * 0.06
                     var reasons = FashionScoring.reasons(arranged, quality: quality, context: context)
                     if !request.requiredIDs.isEmpty { reasons.insert(.retainedSelection, at: 0) }
                     if quality.score < request.minimumQuality { reasons.append(.limitedMatch) }
@@ -530,7 +534,7 @@ struct FashionSearch {
             if $0.score != $1.score { return $0.score > $1.score }
             return $0.outfit.fashionSignature < $1.outfit.fashionSignature
         }
-        let resultLimit = max(1, min(5, request.limit))
+        let resultLimit = max(1, min(50, request.limit))
         let qualifying = sorted.filter { $0.quality.score >= request.minimumQuality }
         let ranked = qualifying.isEmpty ? sorted : qualifying
         var ensembles = Set<Set<UUID>>()

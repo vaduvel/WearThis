@@ -97,11 +97,19 @@ struct OutfitRecommender: OutfitRecommending {
                                                            conditions: .init(allSeasons: true))
             return result(for: .init(context: context, requiredIDs: kept, avoiding: recent,
                                      preferredIDs: preferred, limit: 1, mode: .styleItem, intentionalLayering: true))
-                .candidates.first.map { OutfitSelection(outfit: $0.outfit, keptIDs: kept) }
+                .candidates.first.map {
+                    var repaired = $0.outfit
+                    repaired.retainWearStyles(from: selection.outfit)
+                    return OutfitSelection(outfit: repaired, keptIDs: kept)
+                }
         }
         return suggestions(
             for: selection.outfit.occasion, context: context, keeping: kept, avoiding: recent, preferring: preferred, limit: 1
-        ).first.map { OutfitSelection(outfit: $0, keptIDs: kept) }
+        ).first.map {
+            var repaired = $0
+            repaired.retainWearStyles(from: selection.outfit)
+            return OutfitSelection(outfit: repaired, keptIDs: kept)
+        }
     }
 
     func replacements(for id: UUID, in selection: OutfitSelection, context: RecommendationContext? = nil) -> [Garment] {
@@ -133,7 +141,7 @@ struct OutfitRecommender: OutfitRecommending {
                 let assessment = StylistAssessment(outfit, quality: quality, intent: intent, request: request,
                                                    pack: holisticPack, critique: stylistArm == .full)
                 let weight = taste.personalWeight(in: context)
-                let personal = taste.preference(TasteFeatures(pieces: outfit), in: context)
+                let personal = taste.preference(TasteFeatures(pieces: outfit, wearStyles: selection.outfit.activeWearStyles), in: context)
                 let score = (0.85 - weight) * assessment.aesthetic + weight * personal + assessment.practical
                     - 0.025 * (1 - assessment.confidence)
                 return (candidate, score, assessment.findings.count, quality.score >= request.minimumQuality)
@@ -163,13 +171,12 @@ struct OutfitRecommender: OutfitRecommending {
         if quality.score < FashionRules.qualityFloor { reasons.insert(.limitedMatch, at: 0) }
         if !keeping.isEmpty, keeping.isSubset(of: outfit.pieces) { reasons.insert(.retainedSelection, at: 0) }
         if taste.personalWeight(in: context) > 0 {
-            let estimate = taste.estimate(TasteFeatures(pieces: selected), in: context)
+            let estimate = taste.estimate(TasteFeatures(pieces: selected, wearStyles: outfit.activeWearStyles), in: context)
             if estimate.previousChoices { reasons.insert(.personalPreference, at: 0) }
             if estimate.conditionsFeedback { reasons.insert(.personalConditions, at: 0) }
         }
-        if (stylistArm == .full || stylistArm == .holistic), let pack = expertPack ?? ExpertKnowledgePack.bundled,
-           outfit.layering == nil {
-            let request = RecommendationRequest(context: context, requiredIDs: keeping)
+        if (stylistArm == .full || stylistArm == .holistic), let pack = expertPack ?? ExpertKnowledgePack.bundled {
+            let request = RecommendationRequest(context: context, requiredIDs: keeping, intentionalLayering: outfit.layering != nil)
             let intent = StylingIntent(request: request, available: self.pieces.filter { $0.garment.isAvailable }, taste: taste)
             let assessment = StylistAssessment(selected, quality: quality, intent: intent, request: request,
                                                pack: pack, critique: stylistArm == .full)

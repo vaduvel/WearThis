@@ -137,6 +137,8 @@ struct WearThisApp: App {
         let result = await Task.detached(priority: .userInitiated) { backup.completeAtStartup() }.value
         switch result {
         case .restored:
+            // Derived vectors from the previous wardrobe are not part of backup.
+            try? FileManager.default.removeItem(at: URL.cachesDirectory.appending(path: "WearThisMarqoVectors-v1", directoryHint: .isDirectory))
             store = Self.makeStore()
             backupResult = "Copia a fost restaurată."
             backupBlocked = false

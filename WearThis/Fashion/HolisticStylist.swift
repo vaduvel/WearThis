@@ -277,10 +277,11 @@ struct HolisticStylist {
             let quality = FashionScoring.quality(ordered, context: context)
             let gain = request.refinement?.improvement(from: oldItems, to: ordered)
             guard request.refinement == nil || (gain != nil && quality.score >= request.minimumQuality) else { return nil }
-            let outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: ordered.map(\.id))
+            var outfit = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: ordered.map(\.id))
+            if let previous = request.previous { outfit.retainWearStyles(from: previous) }
             let assessment = arm == .recipes ? nil : StylistAssessment(ordered, quality: quality, intent: intent,
                 request: request, pack: pack, critique: arm == .full)
-            let estimate = weight > 0 ? taste.estimate(TasteFeatures(pieces: ordered), in: context) : nil
+            let estimate = weight > 0 ? taste.estimate(TasteFeatures(pieces: ordered, wearStyles: outfit.activeWearStyles), in: context) : nil
             let aesthetic = assessment?.aesthetic ?? quality.score
             var score = (0.85 - weight) * aesthetic + weight * (estimate?.probability ?? 0.5)
             score += assessment?.practical ?? (-FashionScoring.seasonalPenalty(ordered, context: context))
@@ -409,7 +410,9 @@ struct HolisticStylist {
                                                         placements: placements, context: request.context) else { return nil }
             let assessment = StylistAssessment(arranged, quality: candidate.quality, intent: intent, request: request,
                                                pack: pack, critique: arm == .full)
-            let score = assessment.aesthetic + assessment.practical
+            let weight = taste.personalWeight(in: request.context)
+            let personal = weight > 0 ? taste.preference(TasteFeatures(pieces: arranged, wearStyles: candidate.outfit.activeWearStyles), in: request.context) : 0.5
+            let score = (1 - weight) * assessment.aesthetic + weight * personal + assessment.practical
             let row = OutfitCandidate(outfit: candidate.outfit, coreIDs: candidate.coreIDs, quality: candidate.quality,
                 score: score, reasons: assessment.reasons + candidate.reasons)
             return (row, assessment)
