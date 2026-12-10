@@ -112,6 +112,47 @@ struct PrivateWardrobeArchiveTests {
                                   + UUID().uuidString + "-thumb.png").isAllowed)
     }
 
+    @MainActor
+    @Test func typedRestorePreservesWearInstructionsAndExplicitFeedback() throws {
+        let d = try temporary()
+        defer { try? FileManager.default.removeItem(at: d) }
+        let source = roots(d.appending(path: "source"))
+        let live = roots(d.appending(path: "destination"))
+        let store = WardrobeStore(directory: try #require(source[.wardrobe]))
+        try store.setTasteEnabled(true)
+        let top = Garment(name: "Top", category: .shirts)
+        let bottom = Garment(name: "Bottom", category: .trousers)
+        let shoes = Garment(name: "Shoes", category: .shoes)
+        for item in [top, bottom, shoes] { try store.save(item, photo: nil) }
+        var outfit = Outfit(occasion: .office, garmentIDs: [top.id, bottom.id, shoes.id])
+        outfit.setWearStyle(.init(tuck: .halfTucked, sleevesRolled: true), for: top.id)
+        try store.chooseToday(.init(outfit: outfit))
+        let initial = store.wearJournalDraft(for: try #require(store.wearHistory.first))
+        var draft = initial
+        draft.feedback = .init(reaction: .tooWarm)
+        draft.feedback?.temperature = .mild
+        draft.feedback?.exposure = .indoor
+        try store.saveWearJournal(draft, initial: initial, photo: .keep)
+        let exporter = LocalWardrobeBackup(roots: source, working: d.appending(path: "export"))
+        let exported = try exporter.exportCurrent()
+        let old = WardrobeStore(directory: try #require(live[.wardrobe]))
+        try old.save(Garment(name: "Old", category: .shirts), photo: nil)
+        let importer = LocalWardrobeBackup(roots: live, working: d.appending(path: "import"))
+        let pending = try importer.prepare(exported)
+        #expect(pending.counts.garments == 3)
+        try importer.schedule(pending, confirmed: true)
+        guard case .restored = importer.completeAtStartup() else {
+            Issue.record("Expected a complete typed restore")
+            return
+        }
+        let reopened = WardrobeStore(directory: try #require(live[.wardrobe]))
+        #expect(reopened.garments == store.garments)
+        #expect(reopened.wearHistory.first?.outfit == outfit)
+        #expect(reopened.wearJournal.first?.feedback == store.wearJournal.first?.feedback)
+        #expect(reopened.tasteHistory.events == store.tasteHistory.events)
+        #expect(importer.hasSafetyArchive)
+    }
+
     private func temporary() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: "wearthis-archive-test-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)

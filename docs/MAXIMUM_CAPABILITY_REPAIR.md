@@ -44,3 +44,25 @@ xcodebuild -list -project WearThis.xcodeproj
 ```
 
 Use a supported simulator/device and the correct local model assets for the full native tests. Run the bridge again with the newly exported experimental checkpoint after actual training. Never use a diagnostic checkpoint as evidence of product quality or enable it by default. Update the master registry and validation matrix with **actual** evidence and exact revision as tests complete.
+
+
+## Second implementation checkpoint — 2026-12-10
+
+This section supersedes earlier "pending implementation" descriptions only where stated. The native release gate is unchanged.
+
+- OutfitWearStyle persists explicit tuck, closure, sleeve, cuff and belt decisions. Styling identity is centralized in Outfit; existing garment-set wear counts retain their historical meaning. Editor, signature looks, cache, retained-piece generation, repair, taste and experimental neural inputs consume explicit wear states. Feasibility on a real body is not inferred.
+- TasteFeatures v2 adds verified construction and explicit wear-state signals; existing v1 events remain replayable, model checkpoint version changes. Journal feedback is explicit and revocable; thermal learning requires selected temperature and exposure. Full cross-module ranking equivalence and actual taste benefit remain unverified.
+- A bounded, private, disposable 768-dimensional cache reuses pinned Marqo vectors from the exact prepared-image digest. It is not included in wardrobe backup. Before You Buy uses cached vectors when available; absence does not cause a wardrobe-wide inference pass. No automatic activation of a neural ranker.
+- Smart Import warns of conservative near-copies using image structure, color and aspect, never silently deleting or blocking an import. Low-detail advice is conservative, not a validated general blur/framing detector.
+- Wardrobe manifest rejects duplicate garment identities and malformed classification. Backup preflight uses the live manifest decoding contract. Added typed export/restore regression for styling and journal feedback. All new native tests await Xcode execution; no real user data modified.
+- A separate optional Marqo attribute head trainer covers a maximum of 19 visible categorical dimensions. Exact image/garment deduplication, source-group separation, pinned vector contract, human-confirmed real validation/test labels and per-class selective margin are required by the manifest contract. The bank is candidate-only: manifest assertions do not authenticate the images/vectors, omitted ontology classes can be out of distribution, and no open-set or independent real-photo performance has been established. Native suggestions are applicable only, protect existing confirmed fields and require user review. Optional bank is staged in BetaDebug only, not release. No bank or model weights committed.
+- Executed on Linux: 6/6 test_attribute_heads.py tests, generated mechanical vectors only. Includes validation abstention, independent test report, split leakage, synthetic validation rejection, bad encoder and duplicate photo rejection, nonunit vector rejection. The synthetic fixture uses real_photo metadata solely to exercise the loader. No native build or real-photo evaluation.
+
+Reproduce the attribute tests and train only with a reviewed private manifest:
+```bash
+python3 -m unittest discover -s tools/neural-stylist-v2 -p test_attribute_heads.py
+python3 tools/neural-stylist-v2/train_attribute_heads.py --data /private/attribute_manifest.jsonl --ontology WearThis/Fashion/TaxonomyAssets/GARMENT_ATTRIBUTE_ONTOLOGY.json --out .build/attribute-heads
+```
+For a reviewed candidate bank use WEARTHIS_STAGE_ATTRIBUTE_HEADS=1 on the BetaDebug build and explicit launch argument -wearthis-attribute-heads. Do not select or enable a bank in release before independent evidence.
+
+Remaining: compile and run full native suites including all new tests; physical-device import, cache, backup, accessibility and offline benchmarks; full real attribute extraction/coverage and head training; all-decoder audit and recovery UX; common scoring beyond currently connected paths; candidate oracle/latency/packing; full neural training on reviewed data and on-device integration. PR8 is one integrated experimental candidate, not all historical branches merged. No main merge or production acceptance.
