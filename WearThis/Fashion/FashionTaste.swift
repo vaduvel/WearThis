@@ -90,12 +90,23 @@ struct TasteFeedbackContext: Codable, Equatable, Sendable {
 }
 
 struct TasteFeatures: Codable, Equatable, Sendable {
-    static let version = 2
-    static let supportedVersions: Set<Int> = [1, 2]
+    static let version = 3
+    static let supportedVersions: Set<Int> = [1, 2, 3]
     let values: [String: Double]
 
     init(_ values: [String: Double]) {
-        let valid = values.keys.sorted().filter { values[$0]?.isFinite == true && values[$0] != 0 }.prefix(128)
+        let candidates = values.keys.filter { values[$0]?.isFinite == true && values[$0] != 0 }
+        // Preserve the most consequential signal in each family before filling
+        // the budget by magnitude. Alphabetical truncation starved wearStyle.
+        func stronger(_ a: String, _ b: String) -> Bool {
+            let av = abs(values[a, default: 0]), bv = abs(values[b, default: 0])
+            return av == bv ? a < b : av > bv
+        }
+        let groups = Dictionary(grouping: candidates) { String($0.split(separator: "/").first ?? "") }
+        let reserved = groups.values.compactMap { $0.sorted(by: stronger).first }.sorted(by: stronger)
+        let retained = Set(reserved.prefix(128))
+        let valid = Array(reserved.prefix(128)) + candidates.filter { !retained.contains($0) }
+            .sorted(by: stronger).prefix(max(0, 128 - retained.count))
         let norm = max(1, sqrt(valid.reduce(0) { $0 + pow(values[$1, default: 0], 2) }))
         self.values = Dictionary(uniqueKeysWithValues: valid.map { ($0, values[$0, default: 0] / norm) })
     }
@@ -360,7 +371,7 @@ struct TasteHistory: Codable, Equatable, Sendable {
 }
 
 struct TasteSnapshot: Codable, Sendable, Equatable {
-    static let modelVersion = 4
+    static let modelVersion = 5
     static let policyVersion = 3
     static let configurationVersion = 1
 

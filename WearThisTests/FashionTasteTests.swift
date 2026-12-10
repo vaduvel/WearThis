@@ -25,6 +25,16 @@ struct FashionTasteTests {
         #expect(legacy.wearStyles == nil)
     }
 
+    @Test func featureBudgetRetainsSmallWearAndThermalSignals() {
+        var raw = Dictionary(uniqueKeysWithValues: (0..<300).map { ("colorPair/\($0)", 0.1) })
+        raw["wearStyle/top:tuck=half_tucked"] = 0.001
+        raw["thermal/warmth"] = -0.001
+        let result = TasteFeatures(raw)
+        #expect(result.values.count == 128)
+        #expect(result.values["wearStyle/top:tuck=half_tucked"] != nil)
+        #expect(result.values["thermal/warmth"] != nil)
+    }
+
     @Test func explicitVotesDistinguishStylingWithoutInflatingWearIdentity() throws {
         let item = UUID()
         let plain = Outfit(occasion: .office, garmentIDs: [item, UUID(), UUID()])

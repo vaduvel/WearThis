@@ -8,6 +8,8 @@ struct ClassificationSettings: View {
     @State private var reset = false
     @State private var clear = false
     @State private var error = false
+    @State private var vectorTask: Task<Void, Never>?
+    @State private var vectorReport: WardrobeStore.MarqoBackfillReport?
 
     var body: some View {
         ScrollView {
@@ -55,6 +57,39 @@ struct ClassificationSettings: View {
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("classification-clear")
                 }
+                #if WEARTHIS_PRIVATE_BETA
+                SmartImportCard {
+                    Text("Analiză vizuală locală").font(.headline)
+                    Text("Pregătește vectorii pentru fotografiile deja salvate, fără să schimbi detaliile hainelor. Maximum 24 de analize noi pe sesiune.")
+                        .font(.subheadline).foregroundStyle(WearStyle.secondary)
+                    if vectorTask != nil {
+                        ProgressView("Pregătim analiza…")
+                        Button("Oprește") { vectorTask?.cancel() }
+                            .frame(minHeight: 44)
+                    } else {
+                        Button("Pregătește analiza", systemImage: "cpu") {
+                            vectorReport = nil
+                            vectorTask = Task {
+                                let report = await store.prepareWardrobeEmbeddings()
+                                vectorReport = report
+                                vectorTask = nil
+                            }
+                        }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("classification-backfill-marqo")
+                    }
+                    if let report = vectorReport {
+                        if report.eligible == 0 {
+                            Text("Nu sunt fotografii eligibile sau modelul local nu este disponibil.")
+                        } else {
+                            Text("Verificate: \(report.inspected)/\(report.eligible) · existente: \(report.cached) · noi: \(report.prepared)")
+                            Text("Indisponibile: \(report.unavailable) · amânate: \(report.deferred)")
+                            if report.cancelled { Text("Analiza a fost oprită.") }
+                            if report.eligible > 512 { Text("Această sesiune acoperă primele 512 fotografii eligibile.") }
+                        }
+                    }
+                }
+                #endif
                 if error {
                     Text("Modificarea nu a putut fi salvată. Încearcă din nou.")
                         .foregroundStyle(WearStyle.editorialAccent)
@@ -65,6 +100,7 @@ struct ClassificationSettings: View {
         .background(WearStyle.editorialCanvas.ignoresSafeArea())
         .navigationTitle("Clasificare")
         .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { vectorTask?.cancel() }
         .confirmationDialog("Resetezi corecturile?", isPresented: $reset, titleVisibility: .visible) {
             Button("Resetează", role: .destructive) { update { try store.resetClassificationLearning() } }
         } message: {

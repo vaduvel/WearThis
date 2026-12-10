@@ -609,6 +609,49 @@ final class WardrobeStore: TasteLearning {
         }
     }
 
+    struct MarqoBackfillReport: Sendable {
+        var eligible = 0
+        var inspected = 0
+        var cached = 0
+        var prepared = 0
+        var unavailable = 0
+        var deferred = 0
+        var cancelled = false
+    }
+
+    /// Explicit foreground action, not an automatic model sweep on launch.
+    /// Inspect at most the cache capacity and run at most 24 new attempts.
+    func prepareWardrobeEmbeddings() async -> MarqoBackfillReport {
+        var report = MarqoBackfillReport()
+        guard !storageUnavailable, let betaProvider, await betaProvider.isConfigured else { return report }
+        let targets = availableGarments.compactMap { item -> (UUID, UUID, URL)? in
+            guard let revision = item.photoID, let url = photoURL(for: item, thumbnail: false) else { return nil }
+            return (item.id, revision, url)
+        }
+        report.eligible = targets.count
+        var attempts = 0
+        for (id, photo, url) in targets.prefix(512) {
+            guard !Task.isCancelled, !storageUnavailable,
+                  ProcessInfo.processInfo.thermalState != .serious,
+                  ProcessInfo.processInfo.thermalState != .critical else { report.cancelled = true; break }
+            guard garments.contains(where: { $0.id == id && $0.photoID == photo && $0.isAvailable }) else { continue }
+            let status = await betaProvider.prepareCachedEmbedding(at: url, permitInference: attempts < 24)
+            guard !Task.isCancelled else { report.cancelled = true; break }
+            // A deleted or replaced image is no longer evidence for this piece.
+            guard garments.contains(where: { $0.id == id && $0.photoID == photo && $0.isAvailable }) else { continue }
+            report.inspected += 1
+            switch status {
+            case .cached: report.cached += 1
+            case .prepared: report.prepared += 1; attempts += 1
+            case .unavailable: report.unavailable += 1; attempts += 1
+            case .deferred: report.deferred += 1
+            }
+            await Task.yield()
+        }
+        await betaProvider.unload()
+        return report
+    }
+
     /// Only reuses existing pinned vectors. Missing/changed photos stay unknown.
     func cachedPurchaseVectors(for preview: PurchasePreview) async -> [UUID: [Float]] {
         guard let betaProvider else { return [:] }

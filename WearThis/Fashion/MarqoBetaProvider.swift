@@ -356,6 +356,27 @@ actor MarqoBetaProvider {
         #endif
     }
 
+    enum CachePreparation: Sendable { case cached, prepared, unavailable, deferred }
+
+    /// Explicit, bounded backfill for old wardrobe photos, using exactly the
+    /// same prepared JPEG and pinned encoder as import. No label changes.
+    func prepareCachedEmbedding(at url: URL, permitInference: Bool) -> CachePreparation {
+        #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
+        guard !Task.isCancelled, ProcessInfo.processInfo.thermalState != .serious,
+              ProcessInfo.processInfo.thermalState != .critical else { return .deferred }
+        guard assets != nil, url.isFileURL,
+              let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size > 0, size <= 30 * 1024 * 1024, let digest = Self.fileHash(url, count: size) else { return .unavailable }
+        if cachedEmbedding(photoDigest: digest) != nil { return .cached }
+        guard permitInference else { return .deferred }
+        guard observe(at: url) != nil, !Task.isCancelled,
+              cachedEmbedding(photoDigest: digest) != nil else { return .unavailable }
+        return .prepared
+        #else
+        return .unavailable
+        #endif
+    }
+
     func clearEmbeddingCache() { embeddings.clear() }
 
     #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
