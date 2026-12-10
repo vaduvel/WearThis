@@ -260,8 +260,8 @@ struct TasteHistory: Codable, Equatable, Sendable {
         let contextual = reason?.isContextual == true
         let scopedContext = contextual ? context : nil
         let source = contextual
-            ? Self.contextSource(occasion: outfit.occasion, signature: outfit.fashionSignature, day: day, context: scopedContext)
-            : Self.voteSource(occasion: outfit.occasion, signature: outfit.fashionSignature)
+            ? Self.contextSource(occasion: outfit.occasion, signature: outfit.feedbackSignature, day: day, context: scopedContext)
+            : Self.voteSource(occasion: outfit.occasion, signature: outfit.feedbackSignature)
         if events.contains(where: { $0.sourceAction == source && $0.kind == kind && $0.reason == reason }) { return }
         events.removeAll { $0.sourceAction == source }
         record(TasteEvent(sourceAction: source, timestamp: timestamp, day: CalendarDay(timestamp), occasion: outfit.occasion,
@@ -270,12 +270,12 @@ struct TasteHistory: Codable, Equatable, Sendable {
     }
 
     func vote(for outfit: Outfit) -> TasteEvent? {
-        let source = Self.voteSource(occasion: outfit.occasion, signature: outfit.fashionSignature)
+        let source = Self.voteSource(occasion: outfit.occasion, signature: outfit.feedbackSignature)
         return events.first { $0.sourceAction == source }
     }
 
     func contextFeedback(for outfit: Outfit, in context: RecommendationContext) -> TasteEvent? {
-        let source = Self.contextSource(occasion: outfit.occasion, signature: outfit.fashionSignature,
+        let source = Self.contextSource(occasion: outfit.occasion, signature: outfit.feedbackSignature,
                                         day: context.day, context: TasteFeedbackContext(context))
         return events.first { $0.sourceAction == source }
     }

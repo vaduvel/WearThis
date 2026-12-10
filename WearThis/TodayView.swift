@@ -287,7 +287,7 @@ struct TodayView: View {
         let recommender = store.recommender
         let conditions = context
         let shown = Set(comparisonAlternatives.map { $0.outfit.pieces })
-        let request = RecommendationRequest(context: conditions, requiredIDs: original.keptIDs,
+        let request = RecommendationRequest(context: conditions, requiredIDs: original.keptIDs, previous: original.outfit,
                                             avoiding: store.recent, shown: shown, limit: 3, mode: .styleItem)
         guidedTask = Task {
             let proposals = await recommender.guidedAlternatives(for: original, request: request)
@@ -307,7 +307,9 @@ struct TodayView: View {
         }
     }
 
-    private func selectComparisonOutfit(_ outfit: Outfit) {
+    private func selectComparisonOutfit(_ proposed: Outfit) {
+        var outfit = proposed
+        if let previous = selection?.outfit { outfit.retainWearStyles(from: previous) }
         guard outfit.isComplete(in: store.garments) else { return }
         let kept = selection?.keptIDs ?? []
         guard kept.isSubset(of: outfit.pieces) else { return }
@@ -616,7 +618,7 @@ struct TodayView: View {
         message = nil
         let recommender = store.recommender
         let hidden = action.previewOnly ? selection.map { Set([$0.outfit.pieces]) } ?? [] : []
-        let request = RecommendationRequest(context: context, requiredIDs: action.kept, avoiding: store.recent, shown: hidden,
+        let request = RecommendationRequest(context: context, requiredIDs: action.kept, previous: selection?.outfit, avoiding: store.recent, shown: hidden,
                                             preferredIDs: action.preferred, limit: action.previewOnly ? 4 : 5,
                                             mode: action.kept.isEmpty ? .daily : .styleItem,
                                             intentionalLayering: action.intentionalLayering)

@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum FashionRules {
-    static let version = 8 // Verified canonical facts and measured color coverage.
+    static let version = 9 // Versioned styling and feedback identity.
     static let beamWidth = 40
     static let poolLimit = 20
     static let completeLimit = 120
@@ -487,6 +487,14 @@ enum FashionScoring {
 }
 
 extension Outfit {
+    /// Explicit feedback distinguishes styling variants while exposure caps and
+    /// wear counts keep the historical garment-set signature.
+    var feedbackSignature: String {
+        guard !activeWearStyles.isEmpty || !(layering ?? []).isEmpty else { return fashionSignature }
+        let digest = SHA256.hash(data: Data(stylingIdentity.utf8)).map { String(format: "%02x", $0) }.joined()
+        return fashionSignature + ":" + digest
+    }
+
     var fashionSignature: String {
         let key = pieces.map(\.uuidString).sorted().joined(separator: "|")
         return SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()

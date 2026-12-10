@@ -25,6 +25,28 @@ struct FashionTasteTests {
         #expect(legacy.wearStyles == nil)
     }
 
+    @Test func explicitVotesDistinguishStylingWithoutInflatingWearIdentity() throws {
+        let item = UUID()
+        let plain = Outfit(occasion: .office, garmentIDs: [item, UUID(), UUID()])
+        var tucked = plain
+        tucked.setWearStyle(.init(tuck: .tucked), for: item)
+        var loose = plain
+        loose.setWearStyle(.init(tuck: .untucked), for: item)
+        var history = TasteHistory()
+        let features = TasteFeatures(["style/classic": 0.1])
+        let day = CalendarDay.today
+        history.setVote(.like, outfit: tucked, day: day, at: day.date, features: features)
+        history.setVote(.dislike, outfit: loose, day: day, at: day.date, features: features)
+        #expect(history.vote(for: tucked)?.kind == .like)
+        #expect(history.vote(for: loose)?.kind == .dislike)
+        #expect(history.vote(for: plain) == nil)
+        #expect(tucked.fashionSignature == loose.fashionSignature)
+        #expect(tucked.feedbackSignature != loose.feedbackSignature)
+        let reopened = try JSONDecoder().decode(TasteHistory.self, from: JSONEncoder().encode(history))
+        #expect(reopened.vote(for: tucked)?.kind == .like)
+        #expect(reopened.vote(for: loose)?.kind == .dislike)
+    }
+
     @Test func logisticLearningMovesInBothDirectionsAndSeparatesOccasions() {
         let pieces = fashionFixture().prefix(4).dropFirst().map { FashionPiece($0) }
         let features = TasteFeatures(pieces: pieces)

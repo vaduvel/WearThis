@@ -397,7 +397,7 @@ final class WardrobeStore: TasteLearning {
     private func recordCalendarComparison(_ look: PlannedLook, original: Outfit?, history: inout TasteHistory) {
         guard let original else { return }
         let outfit = look.selection.outfit
-        let source = "calendar-edit/\(look.day.id)/\(original.fashionSignature)/\(outfit.fashionSignature)"
+        let source = "calendar-edit/\(look.day.id)/\(original.feedbackSignature)/\(outfit.feedbackSignature)"
         recordComparison(from: original, to: outfit, on: look.day, at: Date(), source: source, history: &history)
     }
 
