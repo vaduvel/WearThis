@@ -66,3 +66,28 @@ python3 tools/neural-stylist-v2/train_attribute_heads.py --data /private/attribu
 For a reviewed candidate bank use WEARTHIS_STAGE_ATTRIBUTE_HEADS=1 on the BetaDebug build and explicit launch argument -wearthis-attribute-heads. Do not select or enable a bank in release before independent evidence.
 
 Remaining: compile and run full native suites including all new tests; physical-device import, cache, backup, accessibility and offline benchmarks; full real attribute extraction/coverage and head training; all-decoder audit and recovery UX; common scoring beyond currently connected paths; candidate oracle/latency/packing; full neural training on reviewed data and on-device integration. PR8 is one integrated experimental candidate, not all historical branches merged. No main merge or production acceptance.
+
+
+## Third checkpoint — consolidated styling, evidence and experimental native route (2026-12-10)
+
+- Today, Compare, repair and regeneration retain explicit wear-state for surviving pieces before scoring. A separate wear-style reference avoids treating context as an exclusion. Feedback identity distinguishes styled variants without changing garment-set wear counts.
+- Optional per-request style direction reaches common PFIE scoring and supported neural context tokens. Unsupported context labels (including generic going-out) remain unknown; no fabricated inputs.
+- Explicit Beta cache preparation covers up to 512 existing eligible photos, at most 24 new analysis attempts per session; cancellation, thermal checks and current photo-revision checks apply. No automatic sweep, wardrobe reimport or remote analysis. Cache is bounded and disposable.
+- TasteFeatures v3 reserves a feature per family before magnitude-based truncation. Previous event versions remain supported.
+- Training guards detect exact normalized vector reuse and shared source/evidence across partitions and staged pretraining/main data. Coverage is based on actual target masks, not mere presence of text labels. Exact-vector checking is not a general near-duplicate detector.
+- Neural Core ML export requires fresh output, validation selection and prediction parity for an experimental staging receipt. Model files and canonical schema are SHA-256 checked, with bounded size, no symlinks. No checkpoint is included in Git.
+- The four existing neural Swift files are referenced by both the checked-in Xcode project and XcodeGen spec. BetaDebug can optionally rerank a fixed 2–12 candidate asynchronous Today/Style Item pool, without refinement or explicit layering. Only contiguous protected priority groups may be reordered. Missing evidence, unsupported requests, invalid artifacts, cancellation or thermal pressure fall back to PFIE. The synchronous result path and other modules are not neural. No default activation.
+- Optional-piece search now spends available budget beyond the original first four options, without exceeding the existing operation limit or weakening locks, eligibility or insertion criteria. A small-wardrobe regression is added, but exhaustive quality/recall and device latency comparisons remain open.
+
+### Reproduce
+
+```bash
+python3 -m unittest discover -s tools/neural-stylist-v2 -p test_corpus_integrity.py
+python3 -m unittest discover -s tools/neural-stylist-v2 -p test_runtime_assets.py
+```
+
+Six corpus-integrity tests and four asset-integrity tests passed on Linux using mechanical fixtures. These tests are not model training, Core ML execution, native compilation or aesthetic validation. Verify full native suites on macOS, then physical iPhone offline behavior.
+
+After training and selecting a new checkpoint using the private, separated corpus, follow the current export CLI, provide its actual validation metrics and parity dataset, and use a fresh output directory. Stage its compiled directory with `python3 tools/neural-stylist-v2/runtime_assets.py <export>/compiled --stage .build/neural-stylist-v2`. Build BetaDebug with `WEARTHIS_STAGE_NEURAL_STYLIST=1` and launch explicitly with `-wearthis-neural-rank`. Compare the neuralTrace route, baseline fallback, locked pieces, quality floor and device latency. No release staging.
+
+W03's 23 standalone synthetic suitable-candidate labels are not explicit negatives and remain separate from pairwise training. A calibrated absolute suitability objective, full W03–W06/Academy migration, broader attribute/real-photo coverage, exhaustive small-closet oracle, independent real-outfit evaluation, full cross-module integration and native QA remain open. No user wardrobe modified and no main merge.

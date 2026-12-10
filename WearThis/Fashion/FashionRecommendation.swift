@@ -355,20 +355,26 @@ struct FashionSearch {
         for (index, role) in optionalRoles.enumerated() {
             let end = budget.spent + max(0, optionalEnd - budget.spent) / (optionalRoles.count - index)
             let availableOptions = pools[role, default: []].filter { !request.requiredIDs.contains($0.id) }
-            let options = availableOptions.prefix(4)
+            let options = diversePool(availableOptions)
             let parents = expansionParents(rows, excluded: excluded)
             if availableOptions.count > options.count || parents.count < rows.count { budget.approximate = true }
             var next: [RankedFashionOutfit] = []
-            for base in parents {
-                if budget.spent >= end { budget.approximate = true; break }
-                for piece in options where !base.outfit.pieces.contains(piece.id) {
-                    let expanded = base.pieces + [piece]
-                    guard FashionTemplate.canKeep(expanded), let other = rate(expanded, until: end) else { continue }
-                    let improves = other.score >= base.score + (role == .accessory ? 0.02 : 0.004)
-                    let admitted = improves || other.refinementGain != nil || request.preferredIDs.contains(piece.id) || excluded.contains(base.outfit.pieces)
-                    observeInsertion?(base.outfit.pieces, piece.id, base.score, other.score, admitted)
-                    if admitted {
-                        next.append(other)
+            // Preserve the original four-option pass across all bases. Spend
+            // remaining budget on additional diverse options, evaluating the
+            // actual outfit rather than discarding every option after the fourth.
+            for round in [Array(options.prefix(4)), Array(options.dropFirst(4))] where !round.isEmpty {
+                for base in parents {
+                    if budget.spent >= end { budget.approximate = true; break }
+                    for piece in round where !base.outfit.pieces.contains(piece.id) {
+                        if budget.spent >= end { budget.approximate = true; break }
+                        let expanded = base.pieces + [piece]
+                        guard FashionTemplate.canKeep(expanded), let other = rate(expanded, until: end) else { continue }
+                        let improves = other.score >= base.score + (role == .accessory ? 0.02 : 0.004)
+                        let admitted = improves || other.refinementGain != nil || request.preferredIDs.contains(piece.id) || excluded.contains(base.outfit.pieces)
+                        observeInsertion?(base.outfit.pieces, piece.id, base.score, other.score, admitted)
+                        if admitted {
+                            next.append(other)
+                        }
                     }
                 }
             }

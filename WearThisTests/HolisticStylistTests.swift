@@ -46,6 +46,26 @@ final class HolisticStylistTests: XCTestCase {
                           RecommendationRequest(context: sporty).fingerprint(revision: 0))
     }
 
+
+    func testOptionalSearchUsesRemainingBudgetBeyondFirstFourPieces() throws {
+        let blouse = item(.blouse, .shirts, .white)
+        let trousers = item(.tailoredTrousers, .trousers, .gray)
+        let shoes = item(.loafers, .shoes, .black)
+        let base = [blouse, trousers, shoes]
+        let layers = (0..<6).map { _ in item(.blazer, .outerwear, .gray) }
+        let pieces = (base + layers).map { FashionPiece($0) }
+        var conditions = context
+        conditions.conditions.allSeasons = true
+        let request = RecommendationRequest(context: conditions, requiredIDs: Set(base.map(\.id)))
+        var observed = Set<UUID>()
+        let result = FashionSearch(pieces: pieces, wear: [], taste: .empty, request: request,
+                                  observeInsertion: { _, id, _, _, _ in observed.insert(id) }).run()
+        XCTAssertTrue(Set(layers.map(\.id)).isSubset(of: observed))
+        XCTAssertLessThanOrEqual(result.operations, request.operationLimit)
+        XCTAssertFalse(result.candidates.isEmpty)
+        XCTAssertTrue(result.candidates.allSatisfy { request.requiredIDs.isSubset(of: $0.outfit.pieces) })
+    }
+
     func testWinterKnitConflictAndLockException() throws {
         let sweater = item(.sweater, .sweaters, .beige), knit = item(.cardigan, .outerwear, .pink)
         let bottoms = item(.wideLegTrousers, .trousers, .gray), shoe = item(.sneakers, .shoes, .pink)
