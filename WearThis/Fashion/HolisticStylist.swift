@@ -52,8 +52,9 @@ struct StylingIntent {
                 preferred.formUnion(item.styles)
             }
         }
+        if let explicit = context.conditions.styleDirection { preferred = [explicit] }
         styles = preferred
-        allowsSport = code == .sport || code == .casual || anchors.contains { $0.role == .footwear && $0.styles.contains(.sporty) }
+        allowsSport = code == .sport || code == .casual || context.conditions.styleDirection == .sporty || anchors.contains { $0.role == .footwear && $0.styles.contains(.sporty) }
     }
 }
 
@@ -80,7 +81,7 @@ struct StylistAssessment {
         let garmentColors = Set(palette)
         let core = pieces.filter { $0.role.isCore }
         let knownStyles = core.filter { !$0.styles.isEmpty }
-        let coherence = knownStyles.isEmpty ? nil : Double(knownStyles.filter { !$0.styles.isDisjoint(with: intent.styles) }.count) / Double(knownStyles.count)
+        let coherence = FashionScoring.directionAffinity(pieces, context: context) ?? (knownStyles.isEmpty ? nil : Double(knownStyles.filter { !$0.styles.isDisjoint(with: intent.styles) }.count) / Double(knownStyles.count))
         let silhouette = top.flatMap { upper in bottom.flatMap { FashionCompatibility.proportions(upper, $0) } }
         let knownPalette = pieces.filter { $0.paletteVerified && !$0.palette.isEmpty }.count
         let indoor = context.conditions.exposure == .indoor

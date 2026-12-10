@@ -647,6 +647,7 @@ struct FashionSearch {
         return 0.4 * fit + 0.4 * prior + 0.2 * rotation.itemRecency(piece.id)
             + preference - FashionScoring.seasonalPenalty([piece], context: context)
             + (request.refinement?.preliminaryBias(piece) ?? 0)
+            + 0.15 * ((FashionScoring.directionAffinity([piece], context: context) ?? 0.6) - 0.6)
     }
 
     private func ranksBefore(_ first: RankedFashionOutfit, _ second: RankedFashionOutfit) -> Bool {

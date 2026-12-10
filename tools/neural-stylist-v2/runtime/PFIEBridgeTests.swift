@@ -44,6 +44,13 @@ struct PFIEBridgeTests {
         let state = declared["state"] as! NeuralStylistFeatureEncoder.Object
         precondition(state["layer_position"] as? Int == 0 && state["tuck"] == nil)
         precondition(NeuralPFIEInput.context(request.context)["occasion"] as? String == "errands")
+        var explicit = request.context
+        explicit.conditions.styleDirection = .minimalist
+        explicit.conditions.dressCode = .event
+        let explicitRow = NeuralPFIEInput.context(explicit)
+        precondition(explicitRow["aesthetic_intent"] as? String == "minimalist")
+        precondition(explicitRow["dress_code"] as? String == "dressy")
+        precondition(NeuralPFIEInput.context(request.context)["aesthetic_intent"] == nil)
         if CommandLine.arguments.count == 4 {
             let model = try PFIECheckpoint(model: URL(fileURLWithPath: CommandLine.arguments[1]),
                                            schema: URL(fileURLWithPath: CommandLine.arguments[2]),

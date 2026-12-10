@@ -115,7 +115,8 @@ enum NeuralPFIEInput {
         case .errands?: row["occasion"] = "errands"
         case .event?: row["occasion"] = "event"
         case .vacation?: row["occasion"] = "travel"
-        default: break
+        case .goingOut?: break // No exact going-out token in v2.0.2; do not guess dinner or city leisure.
+        case nil: break
         }
         row["season"] = context.season?.rawValue ?? "all_season"
         row["temperature_c"] = context.conditions.currentTemperature
@@ -124,6 +125,16 @@ enum NeuralPFIEInput {
         case .smartCasual?: row["dress_code"] = "smart_casual"
         case .businessFormal?: row["dress_code"] = "business_formal"
         case .sport?: row["dress_code"] = "athletic"
+        case .event?: row["dress_code"] = "dressy"
+        case nil: break
+        }
+        // Forward only explicit directions with an exact schema token.
+        switch context.conditions.styleDirection {
+        case .classic?: row["aesthetic_intent"] = "classic"
+        case .minimalist?: row["aesthetic_intent"] = "minimalist"
+        case .streetwear?: row["aesthetic_intent"] = "streetwear"
+        case .sporty?: row["aesthetic_intent"] = "sporty"
+        case .smartCasual?: row["aesthetic_intent"] = "smart_casual"
         default: break
         }
         return row

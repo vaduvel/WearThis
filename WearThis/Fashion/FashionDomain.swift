@@ -413,6 +413,8 @@ struct FashionConditions: Codable, Equatable, Sendable {
     var strictSeason: Bool?
     var temperatureCelsius: Int?
     var warmthPreference: FashionWarmthPreference?
+    // Explicit direction for this recommendation, not inferred permanent taste.
+    var styleDirection: FashionStyle? = nil
 
     var currentTemperature: Double? {
         if let temperatureCelsius, (-55...60).contains(temperatureCelsius) { return Double(temperatureCelsius) }

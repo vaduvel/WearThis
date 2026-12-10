@@ -147,6 +147,13 @@ struct FashionConditionsForm: View {
             if conditions.dressCode != nil {
                 Toggle("Aplică strict", isOn: $conditions.strictDressCode)
             }
+            Picker("Direcție stilistică", selection: $conditions.styleDirection) {
+                Text("Automat").tag(nil as FashionStyle?)
+                ForEach(FashionStyle.allCases) { Text($0.title).tag(Optional($0)) }
+            }
+            .accessibilityIdentifier("fashion-context-style-direction")
+            Text("Direcția este o preferință pentru această ținută, nu o regulă strictă.")
+                .font(.footnote).foregroundStyle(WearStyle.secondary)
         }
     }
 }

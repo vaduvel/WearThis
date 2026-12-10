@@ -29,6 +29,23 @@ final class HolisticStylistTests: XCTestCase {
         XCTAssertNotEqual(empty.fingerprint(revision: 0), request.fingerprint(revision: 0))
     }
 
+    func testExplicitStyleDirectionReachesCommonScoringAndFingerprint() throws {
+        var top = item(.blouse, .shirts, .white)
+        top.fashionAttributes?.styles = [.classic]
+        let piece = FashionPiece(top)
+        var classic = context
+        classic.conditions.styleDirection = .classic
+        var sporty = context
+        sporty.conditions.styleDirection = .sporty
+        XCTAssertGreaterThan(try XCTUnwrap(FashionScoring.directionAffinity([piece], context: classic)),
+                             try XCTUnwrap(FashionScoring.directionAffinity([piece], context: sporty)))
+        XCTAssertGreaterThan(FashionScoring.quality([piece], context: classic).style,
+                             FashionScoring.quality([piece], context: sporty).style)
+        XCTAssertNil(FashionScoring.directionAffinity([piece], context: context))
+        XCTAssertNotEqual(RecommendationRequest(context: classic).fingerprint(revision: 0),
+                          RecommendationRequest(context: sporty).fingerprint(revision: 0))
+    }
+
     func testWinterKnitConflictAndLockException() throws {
         let sweater = item(.sweater, .sweaters, .beige), knit = item(.cardigan, .outerwear, .pink)
         let bottoms = item(.wideLegTrousers, .trousers, .gray), shoe = item(.sneakers, .shoes, .pink)

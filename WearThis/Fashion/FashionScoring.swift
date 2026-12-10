@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum FashionRules {
-    static let version = 9 // Versioned styling and feedback identity.
+    static let version = 10 // Explicit styling direction shared by recommendation modules.
     static let beamWidth = 40
     static let poolLimit = 20
     static let completeLimit = 120
@@ -305,6 +305,17 @@ enum FashionScoring {
         return min(0.24, weight * mismatch)
     }
 
+    /// One shared soft style-direction affinity. Unknown evidence does not
+    /// imply mismatch; no hard constraint is changed by a styling direction.
+    static func directionAffinity(_ pieces: [FashionPiece], context: RecommendationContext) -> Double? {
+        guard let direction = context.conditions.styleDirection else { return nil }
+        let known = pieces.filter { $0.role.isCore }.compactMap { piece in
+            FashionCompatibility.styleAffinity(piece.styles, [direction])
+        }
+        guard !known.isEmpty else { return nil }
+        return known.reduce(0, +) / Double(known.count)
+    }
+
     static func quality(_ pieces: [FashionPiece], context: RecommendationContext) -> FashionQuality {
         var styleSum = 0.0
         var stylePairs = 0
@@ -351,7 +362,8 @@ enum FashionScoring {
         let formalityCoherence = formalityPairs == 0 ? 0.60 : coherence / Double(formalityPairs)
         interaction.score = interactionWeight > 0 ? interactionSum / interactionWeight : nil
         let originalStyle = 0.65 * affinity + 0.35 * formalityCoherence
-        let style = FashionRules.clamp(0.67 * originalStyle + 0.33 * (interaction.score ?? originalStyle) - min(0.18, patterns))
+        let coherenceStyle = FashionRules.clamp(0.67 * originalStyle + 0.33 * (interaction.score ?? originalStyle) - min(0.18, patterns))
+        let style = directionAffinity(pieces, context: context).map { 0.75 * coherenceStyle + 0.25 * $0 } ?? coherenceStyle
         let color = colorWeight == 0 ? 0.60 : colorSum / colorWeight
         let coverage = pieces.isEmpty ? 0 : pieces.reduce(0.0) { total, piece in
             let color = piece.palette.isEmpty ? 0 : (piece.paletteVerified ? 1.0 : 0.5)
