@@ -15,6 +15,7 @@ struct MarqoBetaObservation: Codable, Sendable {
     /// Raw, uncalibrated top-k evidence in the opt-in Taxonomy 2.0 shadow lane.
     /// These scores are not eligibility, a probability, or accepted values.
     var taxonomyScores: [SemanticPrototypeScore]? = nil
+    var attributeSuggestions: [String: String]? = nil
 }
 
 /// Family stage works on normalized centroids of the same frozen text tower.
@@ -142,6 +143,68 @@ struct MarqoLocalEmbeddingCache {
     }
 }
 
+/// Candidate centroid heads from the locally trained, explicitly staged bank.
+/// These are suggestions only, never automatic facts or inferred fiber/fit.
+struct MarqoAttributeBank: Decodable, Sendable {
+    struct Choice: Decodable, Sendable { let label: String; let vector: [Float]; let margin: Double? }
+    struct Head: Decodable, Sendable { let field: String; let classes: [Choice] }
+    let schema: String
+    let encoderContract: String
+    let ontologySHA256: String
+    let heads: [Head]
+    static let visibleFields: Set<String> = ["neckline", "collar", "sleeve_length", "sleeve_construction",
+        "closure", "button_configuration", "hem_shape", "opening", "shoulder_construction", "length",
+        "silhouette", "leg_cut", "fabric", "surface_texture", "material_appearance", "pattern",
+        "heel_shape", "toe_shape", "shaft_height"]
+
+    func validated(ontology: Data) -> Bool {
+        schema == "wearthis-attribute-heads-v1" && encoderContract == MarqoLocalEmbeddingCache.contract &&
+        ontologySHA256 == MarqoLocalEmbeddingCache.digest(ontology) && (1...Self.visibleFields.count).contains(heads.count) &&
+        Set(heads.map(\.field)).count == heads.count && heads.allSatisfy { head in
+            Self.visibleFields.contains(head.field) && (2...40).contains(head.classes.count) &&
+            Set(head.classes.map(\.label)).count == head.classes.count &&
+            head.classes.allSatisfy { choice in
+                !choice.label.isEmpty && MarqoLocalEmbeddingCache.isValid(choice.vector) &&
+                (choice.margin.map { $0.isFinite && $0 > 0 && $0 <= 2 } ?? true)
+            }
+        }
+    }
+
+    func suggest(_ unit: [Float]) -> [String: String] {
+        guard MarqoLocalEmbeddingCache.isValid(unit) else { return [:] }
+        var result: [String: String] = [:]
+        for head in heads {
+            let scores = head.classes.map { ($0, Double(vDSP.dot(unit, $0.vector))) }.sorted {
+                $0.1 == $1.1 ? $0.0.label < $1.0.label : $0.1 > $1.1
+            }
+            guard scores.count >= 2, let margin = scores[0].0.margin,
+                  scores[0].1 - scores[1].1 >= margin else { continue }
+            result[head.field] = scores[0].0.label
+        }
+        return result
+    }
+
+    static func bundled() -> Self? {
+        #if DEBUG && WEARTHIS_PRIVATE_BETA
+        guard ProcessInfo.processInfo.arguments.contains("-wearthis-attribute-heads"),
+              let url = Bundle.main.url(forResource: "MarqoAttributeHeads", withExtension: "json"),
+              let receipt = Bundle.main.url(forResource: "MarqoAttributeHeads", withExtension: "sha256"),
+              let ontologyURL = Bundle.main.url(forResource: "GARMENT_ATTRIBUTE_ONTOLOGY", withExtension: "json")
+                ?? Bundle.main.url(forResource: "GARMENT_ATTRIBUTE_ONTOLOGY", withExtension: "json", subdirectory: "TaxonomyAssets"),
+              let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, (1...16_000_000).contains(size),
+              let data = try? Data(contentsOf: url), data.count == size,
+              let expected = try? String(contentsOf: receipt, encoding: .utf8),
+              expected.trimmingCharacters(in: .whitespacesAndNewlines) == MarqoLocalEmbeddingCache.digest(data),
+              let ontology = try? Data(contentsOf: ontologyURL),
+              let bank = try? JSONDecoder().decode(Self.self, from: data), bank.validated(ontology: ontology)
+        else { return nil }
+        return bank
+        #else
+        return nil
+        #endif
+    }
+}
+
 actor MarqoBetaProvider {
     static let betaBundleIdentifier = "ro.wearthis.ios.beta"
     static let modelRevision = "marqo-fashionSigLIP-c56244c/fp16-cpu-gpu/canonical-r1"
@@ -207,6 +270,8 @@ actor MarqoBetaProvider {
     private var taxonomyGarmentFamilies: [Entry] = []
     private var attemptedTaxonomyCatalog = false
     private var modelVerified = false
+    private var attributeBank: MarqoAttributeBank?
+    private var attemptedAttributeBank = false
     private var releaseTask: Task<Void, Never>?
     private var useGeneration: UInt64 = 0
     #endif
@@ -261,11 +326,16 @@ actor MarqoBetaProvider {
             guard loadCatalogs(assets), let unit = unitEmbedding(at: url, assets: assets), !Task.isCancelled else { return nil }
             let stableRecognition = Self.score(unit, recognition)
             let stableColors = Self.score(unit, colors)
+            if !attemptedAttributeBank {
+                attemptedAttributeBank = true
+                attributeBank = MarqoAttributeBank.bundled()
+            }
             return MarqoBetaObservation(modelRevision: Self.modelRevision,
                                         recognitionScores: stableRecognition,
                                         semanticColorScores: stableColors,
                                         taxonomyScores: taxonomyEvidence(unit, recognition: stableRecognition,
-                                                                          colors: stableColors))
+                                                                          colors: stableColors),
+                                        attributeSuggestions: attributeBank?.suggest(unit))
         }
         #else
         return nil
@@ -340,6 +410,8 @@ actor MarqoBetaProvider {
         taxonomy.removeAll()
         taxonomyGarmentFamilies.removeAll()
         attemptedTaxonomyCatalog = false
+        attributeBank = nil
+        attemptedAttributeBank = false
         #endif
     }
 

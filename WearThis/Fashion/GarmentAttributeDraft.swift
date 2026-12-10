@@ -165,6 +165,7 @@ struct GarmentAttributeDraft: Codable, Sendable {
         var copy = self
         copy.taxonomyModelEvidence = nil
         copy.assessment?.betaObservation?.taxonomyScores = nil
+        copy.assessment?.betaObservation?.attributeSuggestions = nil
         if copy.assessment?.usesBetaPipeline == true {
             copy.assessment?.history = GarmentCorrectionHistory()
         }
@@ -173,6 +174,16 @@ struct GarmentAttributeDraft: Codable, Sendable {
 
     var taxonomyLocalEvidence: [SemanticPrototypeScore] {
         assessment?.betaObservation?.taxonomyScores ?? []
+    }
+
+    func suggestedAttribute(_ key: String) -> OntologyAttributeEvidence? {
+        guard let taxonomy = CanonicalGarmentTaxonomy.shared,
+              let identity = garment.resolvedOntology?.typeID,
+              garment.resolvedOntology?.attributes[key] == nil,
+              MarqoAttributeBank.visibleFields.contains(key),
+              let value = assessment?.betaObservation?.attributeSuggestions?[key] else { return nil }
+        let evidence = OntologyAttributeEvidence(value: .choice(value), source: .modelSuggested)
+        return taxonomy.validatedAttribute(id: key, evidence: evidence, for: identity)
     }
 
     var taxonomySuggestedFamilyIDs: [String] {
