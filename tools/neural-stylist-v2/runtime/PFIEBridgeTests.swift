@@ -72,11 +72,14 @@ struct PFIEBridgeTests {
                                              experimentalOptIn: true, priorityBand: { _ in 0 }, score: { _ in 1 })
         precondition(lockUnavailable.route == .infeasibleLocks && lockUnavailable.ordered.isEmpty)
         var described = shirt
-        described.fashionAttributes = .init(silhouette: .fitted, length: .cropped)
+        described.fashionAttributes = .init(material: "satin", fit: "cambrată", silhouette: .fitted, length: .cropped, texture: .sheen)
         let declared = NeuralPFIEInput.declaration(FashionPiece(described))!
         let attrs = declared["attrs"] as! NeuralStylistFeatureEncoder.Object
         precondition(attrs["silhouette"] as? String == "fitted")
         precondition(attrs["length"] as? String == "cropped")
+        precondition(attrs["fit"] as? String == "fitted")
+        precondition(attrs["fabric"] as? String == "satin")
+        precondition(attrs["surface_texture"] as? String == "glossy")
         precondition(attrs["primary_color"] as? String == "white")
         precondition(declared["embedding"] == nil && declared["provenance_kind"] == nil)
         let state = declared["state"] as! NeuralStylistFeatureEncoder.Object
