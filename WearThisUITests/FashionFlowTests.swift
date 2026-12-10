@@ -583,9 +583,9 @@ final class FashionFlowTests: XCTestCase {
         XCTAssertEqual(layer.value as? String, "1", app.debugDescription)
         for title in ["Cămașă albă", "Pulover de probă"] {
             let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'style-builder-garment-' AND label CONTAINS[c] %@", title)).firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 8))
+            // A card below the visible range is not instantiated by the lazy grid.
             scrollTo(row, in: app)
-            XCTAssertTrue(row.isHittable)
+            XCTAssertTrue(row.isHittable, "Could not reach \(title) in the style builder")
             row.tap()
             XCTAssertTrue(row.isSelected, "The selected anchor must be reflected in the picker: \(title)")
         }

@@ -476,29 +476,25 @@ struct WardrobeImportView: View {
         .frame(minHeight: 44)
         .accessibilityIdentifier("import-select-rows")
         if selectingRows {
-            Menu("Categorie pentru \(marked.count) piese") {
-                if let taxonomy = CanonicalGarmentTaxonomy.shared {
-                    let english = importLocale.language.languageCode?.identifier == "en"
-                    ForEach(GarmentCategory.importCategories) { bucket in
-                        let options = taxonomy.families.filter { $0.displayCategory == bucket }
-                        if !options.isEmpty {
-                            Section(GarmentOntologyUI.categoryLabel(bucket, english: english)) {
-                                ForEach(options) { family in
-                                    Button(english ? family.labels.en : family.labels.ro) {
-                                        batch.setFamily(family.id, for: marked)
-                                        selectingRows = false
-                                        marked = []
-                                    }
-                                }
-                            }
+            Group {
+                if CanonicalGarmentTaxonomy.shared != nil {
+                    NavigationLink("Categorie pentru \(marked.count) piese") {
+                        GarmentFamilyPicker(title: "Categorie pentru lot", selectedID: nil,
+                                            preferredCategories: GarmentCategory.importCategories) { family in
+                            guard let family, !batch.isWorking else { return }
+                            batch.setFamily(family.id, for: marked)
+                            selectingRows = false
+                            marked = []
                         }
                     }
                 } else {
-                    ForEach(GarmentCategory.importCategories) { option in
-                        Button(option.title) {
-                            batch.setCategory(option, for: marked)
-                            selectingRows = false
-                            marked = []
+                    Menu("Categorie pentru \(marked.count) piese") {
+                        ForEach(GarmentCategory.importCategories) { option in
+                            Button(option.title) {
+                                batch.setCategory(option, for: marked)
+                                selectingRows = false
+                                marked = []
+                            }
                         }
                     }
                 }

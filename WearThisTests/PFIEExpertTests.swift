@@ -66,6 +66,68 @@ struct PFIEExpertTests {
         #expect(clash["wearer_reports_too_cold"] == .unknown)
     }
 
+    @Test func eachBundledCriticRuleHandlesVerifiedAbsentAndContradictoryEvidence() throws {
+        typealias RuleCase = (
+            id: String, pivot: String, triggering: ExpertValue, quiet: ExpertValue,
+            otherFacts: [String: ExpertValue], exception: (String, ExpertValue)?
+        )
+        let cases: [RuleCase] = [
+            ("C01", "focal_piece_count", .number(2), .number(1),
+             ["intent": .text("minimalist"), "intentional_complexity": .boolean(false)],
+             ("intentional_complexity", .boolean(true))),
+            ("C02", "optional_layer_count", .number(2), .number(1),
+             ["exposure": .text("indoor"), "thermal_need_extra_layer": .boolean(false), "user_requests_layer": .boolean(false)],
+             ("user_requests_layer", .boolean(true))),
+            ("C03", "layer_fit_conflict_verified", .boolean(true), .boolean(false), [:], nil),
+            ("C04", "shoe_allowed_by_explicit_code", .boolean(false), .boolean(true), [:], nil),
+            ("C05", "formality_gap", .number(2), .number(1),
+             ["contrast_intent": .boolean(false), "dress_code": .text(FashionDressCode.businessFormal.rawValue)],
+             ("dress_code", .text("casual"))),
+            ("C06", "rain_protection_verified", .boolean(false), .boolean(true),
+             ["rain": .boolean(true), "outdoor_exposure": .boolean(true)], nil),
+            ("C07", "wearer_reports_too_warm", .boolean(true), .boolean(false), [:], nil),
+            ("C08", "wearer_reports_too_cold", .boolean(true), .boolean(false), [:], nil),
+            ("C09", "dominant_pattern_count", .number(2), .number(1),
+             ["shared_pattern_anchor": .boolean(false), "intentional_complexity": .boolean(false)], nil),
+            ("C10", "focal_color_count", .number(3), .number(2),
+             ["intent": .text("classic"), "intentional_complexity": .boolean(false)], nil),
+            ("C11", "bottom_volume", .text("high"), .text("low"),
+             ["top_volume": .text("high"), "intent": .text("defined_waist"), "oversized_intent": .boolean(false)],
+             ("oversized_intent", .boolean(true))),
+            ("C12", "optional_accessory_count", .number(2), .number(1),
+             ["accessory_purpose_verified": .boolean(false), "intentional_complexity": .boolean(false)],
+             ("intentional_complexity", .boolean(true))),
+            ("C13", "all_garments_available", .boolean(false), .boolean(true), [:], nil),
+            ("C14", "coverage_requirement_met", .boolean(false), .boolean(true), [:], nil),
+            ("C15", "shoe_comfort_confirmed", .boolean(false), .boolean(true), ["long_walk": .boolean(true)], nil),
+            ("C16", "style_intent_supported", .boolean(false), .boolean(true), ["style_intent_known": .boolean(true)], nil),
+        ]
+        let rules = try #require(ExpertKnowledgePack.bundled).critic
+        #expect(Set(rules.map(\.id)).isSuperset(of: cases.map(\.id)))
+        for ruleCase in cases {
+            let rule = try #require(rules.first { $0.id == ruleCase.id })
+            let comment = Comment(rawValue: ruleCase.id)
+            var missing = ExpertEvidence()
+            for (key, value) in ruleCase.otherFacts { missing.record(key, value) }
+            #expect(rule.evaluate(missing) == .unknown, comment)
+            var silent = missing
+            silent.record(ruleCase.pivot, ruleCase.quiet)
+            #expect(rule.evaluate(silent) == .noHit, comment)
+            var matched = missing
+            matched.record(ruleCase.pivot, ruleCase.triggering)
+            #expect(rule.evaluate(matched) == .hit, comment)
+            matched.record(ruleCase.pivot, ruleCase.quiet)
+            #expect(rule.evaluate(matched) == .conflicting, comment)
+            if let (exception, value) = ruleCase.exception {
+                var excepted = ExpertEvidence()
+                for (key, value) in ruleCase.otherFacts where key != exception { excepted.record(key, value) }
+                excepted.record(ruleCase.pivot, ruleCase.triggering)
+                excepted.record(exception, value)
+                #expect(rule.evaluate(excepted) == .noHit, comment)
+            }
+        }
+    }
+
     @Test func unsupportedSubtypeAndUnverifiedActionAreNotInferred() throws {
         let bad = FashionPiece(Garment(name: "Cămașă", category: .shirts, color: .white, fashionAttributes: .init(subtype: .boots)))
         #expect(ExpertFeatureAdapter.confirmedSubtype(bad) == nil)
@@ -446,15 +508,20 @@ extension PFIEExpertTests {
     @Test func recallOnSmallWardrobeCanBeComparedWithFullEnumeration() throws {
         let categories: [(GarmentCategory, FashionSubtype)] = [(.shirts, .dressShirt), (.trousers, .tailoredTrousers), (.shoes, .loafers)]
         let palette: [GarmentColor] = [.white, .black, .navy, .beige, .brown]
-        let wardrobe = categories.flatMap { category, subtype in
-            palette.map { color in
-                Garment(name: color.title, category: category, color: color,
-                        fashionAttributes: .init(subtype: subtype, formality: .smartCasual))
+        let pieces: [FashionPiece] = categories.enumerated().flatMap { categoryIndex, group -> [FashionPiece] in
+            let (category, subtype) = group
+            return palette.enumerated().map { colorIndex, color in
+                let ordinal = categoryIndex * palette.count + colorIndex + 1
+                let bytes: uuid_t = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, UInt8(ordinal))
+                let garment = Garment(id: UUID(uuid: bytes), name: color.title, category: category, color: color,
+                                      fashionAttributes: .init(subtype: subtype, formality: .smartCasual))
+                return FashionPiece(garment)
             }
         }
-        let engine = OutfitRecommender(wardrobe: wardrobe, expertMode: .off)
-        let full = engine.result(for: .init(context: Self.context, limit: 5))
-        let bounded = engine.result(for: .init(context: Self.context, limit: 5, operationLimit: 80))
+        let full = FashionSearch(pieces: pieces, wear: [], taste: .empty,
+                                 request: .init(context: Self.context, limit: 5)).run()
+        let bounded = FashionSearch(pieces: pieces, wear: [], taste: .empty,
+                                    request: .init(context: Self.context, limit: 5, operationLimit: 80)).run()
         #expect(!full.approximate && full.operations == 125)
         #expect(bounded.approximate && bounded.operations <= 80)
         let actual = Set(bounded.candidates.map(\.id))

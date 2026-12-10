@@ -1,6 +1,14 @@
 import XCTest
 
 final class SmartImportFlowTests: XCTestCase {
+    private static let privateBeta: Bool = {
+        #if WEARTHIS_PRIVATE_BETA
+        true
+        #else
+        false
+        #endif
+    }()
+
     @MainActor func testSinglePhotoManualCorrectionAndSaveInLightMode() {
         let app = launch(style: "Light")
         openImport(app)
@@ -22,13 +30,13 @@ final class SmartImportFlowTests: XCTestCase {
         let type = app.buttons["garment-subtype"]
         XCTAssertEqual(type.value as? String, "Opțional")
         choose(.subtype, "Cămașă elegantă", in: app)
-        // The Beta keeps core predictions visible and groups the optional
-        // name and other edits behind progressive disclosure.
-        let details = app.buttons["Detaliile piesei"].firstMatch
-        XCTAssertTrue(details.waitForExistence(timeout: 5))
-        reveal(details, in: app, above: confirm)
-        XCTAssertTrue(details.isHittable)
-        details.tap()
+        if Self.privateBeta {
+            let details = app.buttons["Detaliile piesei"].firstMatch
+            XCTAssertTrue(details.waitForExistence(timeout: 5))
+            reveal(details, in: app, above: confirm)
+            XCTAssertTrue(details.isHittable)
+            details.tap()
+        }
         let name = app.textFields["garment-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         reveal(name, in: app, above: confirm)
@@ -88,7 +96,16 @@ final class SmartImportFlowTests: XCTestCase {
         let bulk = app.buttons["import-bulk-category"]
         XCTAssertTrue(bulk.isEnabled)
         bulk.tap()
-        app.buttons["Încălțăminte"].tap()
+        let familyPicker = app.navigationBars["Categorie pentru lot"]
+        XCTAssertTrue(familyPicker.waitForExistence(timeout: 5))
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.isHittable)
+        search.tap()
+        search.typeText("Încălțăminte")
+        let footwear = app.buttons["import-family-footwear"]
+        XCTAssertTrue(footwear.isHittable)
+        footwear.tap()
+        XCTAssertTrue(familyPicker.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["import-item-1"].label.contains("Încălțăminte"))
         XCTAssertFalse(app.buttons["import-item-2"].label.contains("Încălțăminte"))
         reveal(app.buttons["import-item-2"], in: app)
@@ -128,7 +145,8 @@ final class SmartImportFlowTests: XCTestCase {
         XCTAssertTrue(element("import-saved-confirmation", in: app).waitForExistence(timeout: 8))
     }
 
-    @MainActor func testBetaSequentialReviewCanSkipResumeAndSaveExactlyOnce() {
+    @MainActor func testBetaSequentialReviewCanSkipResumeAndSaveExactlyOnce() throws {
+        try XCTSkipUnless(Self.privateBeta, "Run this scenario with the WearThis Private Beta scheme.")
         let session = UUID().uuidString
         let args = ["-wearthis-qa-import-three", "-wearthis-qa-wardrobe=\(session)"]
         var app = launch(style: "Light", extra: args)

@@ -805,6 +805,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = ro.wearthis.ios.uitests;
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WEARTHIS_PRIVATE_BETA";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = WearThis;
 			};
@@ -1268,6 +1269,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = ro.wearthis.ios.uitests;
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WEARTHIS_PRIVATE_BETA";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = WearThis;
 			};
