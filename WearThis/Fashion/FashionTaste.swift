@@ -68,6 +68,14 @@ struct TasteFeedbackContext: Codable, Equatable, Sendable {
         seasonOverride = context.conditions.seasonOverride
     }
 
+    // Journal thermal feedback has an explicitly selected temperature bucket
+    // and exposure. Rain is not used by comfort/thermal scopes.
+    init(temperature: FashionTemperature, exposure: FashionExposure, rain: Bool) {
+        self.temperature = temperature
+        self.exposure = exposure
+        self.rain = rain
+    }
+
     fileprivate var feedbackKey: String {
         [exposure.rawValue, temperature?.rawValue ?? "unknown", rain ? "rain" : "dry",
          dressCode?.rawValue ?? "default", seasonOverride?.rawValue ?? "calendar"].joined(separator: "/")

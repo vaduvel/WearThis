@@ -30,7 +30,10 @@ struct WearThisData: Codable, Equatable {
         fashionProfiles = try container.decodeIfPresent([UUID: FashionImageProfile].self, forKey: .fashionProfiles) ?? [:]
         favoriteOutfits = try container.decodeIfPresent([FavoriteOutfit].self, forKey: .favoriteOutfits) ?? []
         taste = try container.decodeIfPresent(TasteHistory.self, forKey: .taste) ?? TasteHistory()
-        classification = (try? container.decodeIfPresent(GarmentCorrectionHistory.self, forKey: .classification)) ?? .init()
+        classification = try container.decodeIfPresent(GarmentCorrectionHistory.self, forKey: .classification) ?? .init()
+        guard Set(garments.map(\.id)).count == garments.count else {
+            throw DecodingError.dataCorruptedError(forKey: .garments, in: container, debugDescription: "Duplicate wardrobe IDs")
+        }
         classification.recover(garments: garments)
         wearJournal = try container.decodeIfPresent([WearJournalEntry].self, forKey: .wearJournal) ?? []
         if let recorded = try container.decodeIfPresent([WearRecord].self, forKey: .wearHistory) {
@@ -1120,6 +1123,20 @@ extension WardrobeStore {
         } else {
             updated.wearJournal.append(revised)
         }
+        // Unrelated note/photo edits must not resurrect reset or revoked feedback.
+        if existing?.feedback != revised.feedback || (revised.feedback != nil &&
+            revised.feedback?.reaction == .wrongFormality && existing?.occasion != revised.occasion) {
+            let source = "journal-feedback/" + revised.id.uuidString
+            for event in updated.taste.events.filter({ $0.sourceAction == source }) { updated.taste.revoke(event.id) }
+            if updated.taste.enabled, let feedback = revised.feedback, feedback.usable, let reaction = feedback.reaction,
+               revised.outfit.pieces.isSubset(of: Set(garments.map(\.id))) {
+                let features = tasteFeatures(revised.outfit)
+                updated.taste.record(TasteEvent(sourceAction: source, timestamp: Date(), day: revised.day,
+                    occasion: revised.occasion, signature: revised.outfit.fashionSignature,
+                    kind: reaction == .likedStyle ? .like : .dislike, features: features,
+                    targetDay: revised.day, reason: reaction.reason, context: feedback.recordedContext))
+            }
+        }
         do { try commit(updated) }
         catch {
             if let newPhotoURL { try? FileManager.default.removeItem(at: newPhotoURL) }
@@ -1134,6 +1151,9 @@ extension WardrobeStore {
         guard let entry = wearJournal.first(where: { $0.id == id }) else { return }
         var updated = data
         updated.wearJournal.removeAll { $0.id == id }
+        for event in updated.taste.events.filter({ $0.sourceAction == "journal-feedback/" + id.uuidString }) {
+            updated.taste.revoke(event.id)
+        }
         try commit(updated)
         if let photoID = entry.photoID { try? FileManager.default.removeItem(at: wearJournalPhotoURL(photoID)) }
     }
