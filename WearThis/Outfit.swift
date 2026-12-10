@@ -55,16 +55,25 @@ struct OutfitWearStyle: Codable, Equatable, Sendable {
     var tuck: Tuck?
     var closure: Closure?
     var sleevesRolled: Bool?
+    var sleevesPushed: Bool?
+    var draped: Bool?
+    var innerEdgeVisible: Bool?
+    var scarfLooselyWrapped: Bool?
     var trouserCuffs: Bool?
     var belted: Bool?
 
-    var isEmpty: Bool { tuck == nil && closure == nil && sleevesRolled == nil && trouserCuffs == nil && belted == nil }
+    var isEmpty: Bool { tuck == nil && closure == nil && sleevesRolled == nil && sleevesPushed == nil && draped == nil
+        && innerEdgeVisible == nil && scarfLooselyWrapped == nil && trouserCuffs == nil && belted == nil }
 
     var tokens: [String] {
         var result: [String] = []
         if let tuck { result.append("tuck=" + tuck.rawValue) }
         if let closure { result.append("closure=" + closure.rawValue) }
         if let sleevesRolled { result.append("sleeves_rolled=" + String(sleevesRolled)) }
+        if let sleevesPushed { result.append("sleeves_pushed=" + String(sleevesPushed)) }
+        if let draped { result.append("draped=" + String(draped)) }
+        if let innerEdgeVisible { result.append("layer_edges_visible=" + String(innerEdgeVisible)) }
+        if let scarfLooselyWrapped { result.append("scarf_loosely_wrapped=" + String(scarfLooselyWrapped)) }
         if let trouserCuffs { result.append("trouser_cuffs=" + String(trouserCuffs)) }
         if let belted { result.append("belted=" + String(belted)) }
         return result
@@ -97,6 +106,10 @@ struct Outfit: Codable, Equatable, Sendable {
         if let placements = layering, !placements.isEmpty {
             let arrangement = placements.map { "\($0.role.rawValue):\($0.garmentID.uuidString)" }.sorted()
             identity += "#layers:" + arrangement.joined(separator: "|")
+            let mids = placements.filter { $0.role == .midLayer }
+            if mids.count > 1 {
+                identity += "#mid-order:" + mids.map { $0.garmentID.uuidString }.joined(separator: "|")
+            }
         }
         if !wearStyleIdentity.isEmpty { identity += "#style:" + wearStyleIdentity }
         return identity

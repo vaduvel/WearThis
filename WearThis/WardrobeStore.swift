@@ -50,6 +50,17 @@ struct WearThisData: Codable, Equatable {
     }
 }
 
+struct MarqoBackfillCursor: Codable, Equatable, Sendable {
+    var lastVisited: UUID?
+
+    func page(in ids: [UUID], maximum: Int) -> [UUID] {
+        let sorted = ids.sorted { $0.uuidString < $1.uuidString }
+        guard !sorted.isEmpty, maximum > 0 else { return [] }
+        let start = lastVisited.flatMap { last in sorted.firstIndex { $0.uuidString > last.uuidString } } ?? 0
+        return Array((sorted[start...] + sorted[..<start]).prefix(maximum))
+    }
+}
+
 @MainActor
 @Observable
 final class WardrobeStore: TasteLearning {
@@ -65,6 +76,7 @@ final class WardrobeStore: TasteLearning {
     @ObservationIgnored private var tasteReplay: Task<Void, Never>?
     @ObservationIgnored private var photoAnalysis: Task<Void, Never>?
     @ObservationIgnored private var photoAnalysisRequested = false
+    @ObservationIgnored private var preparingWardrobeEmbeddings = false
     @ObservationIgnored private let semanticProvider: FashionCLIPProvider
     @ObservationIgnored private let importProvider: FashionCLIPProvider
     @ObservationIgnored private let betaProvider: MarqoBetaProvider?
@@ -204,15 +216,21 @@ final class WardrobeStore: TasteLearning {
         guard selection.outfit.isComplete(in: garments) else { throw SelectionError.incomplete }
         var updated = data
         updated.todayChoice = PlannedLook(day: day, selection: selection)
-        if !isWearing(selection, on: day) {
-            updated.wearHistory.append(WearRecord(day: day, outfit: selection.outfit))
+        let outfit = selection.outfit
+        let record = updated.wearHistory.firstIndex { $0.day == day && $0.outfit.pieces == outfit.pieces }
+        let previouslyWorn = record.map { updated.wearHistory[$0].outfit }
+        if previouslyWorn != outfit {
+            let wearRecord = WearRecord(day: day, outfit: outfit)
+            if let record { updated.wearHistory[record] = wearRecord }
+            else { updated.wearHistory.append(wearRecord) }
             if updated.taste.enabled {
-                let outfit = selection.outfit
+                if let previouslyWorn { updated.taste.removeWear(previouslyWorn, on: day) }
                 let source = TasteHistory.wearSource(for: outfit, day: day)
                 let features = tasteFeatures(outfit)
                 updated.taste.record(TasteEvent(sourceAction: source, timestamp: timestamp, day: day,
                                                 occasion: outfit.occasion, signature: outfit.fashionSignature, kind: .worn, features: features))
-                recordComparison(from: original, to: outfit, on: day, at: timestamp, source: source + "/edit", history: &updated.taste)
+                recordComparison(from: original ?? previouslyWorn, to: outfit, on: day, at: timestamp,
+                                 source: source + "/edit", history: &updated.taste)
             }
         }
         if selection.outfit.occasion == .office,
@@ -627,35 +645,62 @@ final class WardrobeStore: TasteLearning {
         var cancelled = false
     }
 
-    /// Explicit foreground action, not an automatic model sweep on launch.
-    /// Inspect at most the cache capacity and run at most 24 new attempts.
+    /// Optional work keeps its own cursor. It is not wardrobe data and does not
+    /// overwrite an owner's records or rely on derived vectors being backed up.
     func prepareWardrobeEmbeddings() async -> MarqoBackfillReport {
         var report = MarqoBackfillReport()
-        guard !storageUnavailable, let betaProvider, await betaProvider.isConfigured else { return report }
+        guard !storageUnavailable, !preparingWardrobeEmbeddings, let betaProvider else { return report }
+        preparingWardrobeEmbeddings = true
+        defer { preparingWardrobeEmbeddings = false }
+        guard await betaProvider.isConfigured else { return report }
         let targets = availableGarments.compactMap { item -> (UUID, UUID, URL)? in
             guard let revision = item.photoID, let url = photoURL(for: item, thumbnail: false) else { return nil }
             return (item.id, revision, url)
         }
+        let lookup = Dictionary(uniqueKeysWithValues: targets.map { ($0.0, ($0.1, $0.2)) })
+        let progressURL = directory.appending(path: "marqo-backfill-cursor.json")
+        var cursor = (try? Data(contentsOf: progressURL)).flatMap {
+            try? JSONDecoder().decode(MarqoBackfillCursor.self, from: $0)
+        } ?? .init()
+        func checkpoint() {
+            if let bytes = try? JSONEncoder().encode(cursor) {
+                try? bytes.write(to: progressURL, options: [.atomic, .completeFileProtection])
+            }
+        }
+
         report.eligible = targets.count
         var attempts = 0
-        for (id, photo, url) in targets.prefix(512) {
+        for id in cursor.page(in: targets.map(\.0), maximum: 96) {
             guard !Task.isCancelled, !storageUnavailable,
                   ProcessInfo.processInfo.thermalState != .serious,
                   ProcessInfo.processInfo.thermalState != .critical else { report.cancelled = true; break }
-            guard garments.contains(where: { $0.id == id && $0.photoID == photo && $0.isAvailable }) else { continue }
+            guard let (photo, url) = lookup[id],
+                  garments.contains(where: { $0.id == id && $0.photoID == photo && $0.isAvailable }) else {
+                cursor.lastVisited = id
+                continue
+            }
+            // Reaching the compute budget leaves the next miss at the head of
+            // the next page. A failed photo advances like any completed attempt.
             let status = await betaProvider.prepareCachedEmbedding(at: url, permitInference: attempts < 24)
             guard !Task.isCancelled else { report.cancelled = true; break }
-            // A deleted or replaced image is no longer evidence for this piece.
-            guard garments.contains(where: { $0.id == id && $0.photoID == photo && $0.isAvailable }) else { continue }
+            if case .deferred = status { break }
+            cursor.lastVisited = id
             report.inspected += 1
-            switch status {
-            case .cached: report.cached += 1
-            case .prepared: report.prepared += 1; attempts += 1
-            case .unavailable: report.unavailable += 1; attempts += 1
-            case .deferred: report.deferred += 1
+            if !garments.contains(where: { $0.id == id && $0.photoID == photo && $0.isAvailable }) {
+                if case .cached = status {} else { attempts += 1 }
+            } else {
+                switch status {
+                case .cached: report.cached += 1
+                case .prepared: report.prepared += 1; attempts += 1
+                case .unavailable: report.unavailable += 1; attempts += 1
+                case .deferred: break
+                }
             }
+            if report.inspected.isMultiple(of: 8) { checkpoint() }
             await Task.yield()
         }
+        report.deferred = max(0, report.eligible - report.inspected)
+        checkpoint()
         await betaProvider.unload()
         return report
     }

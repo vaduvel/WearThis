@@ -59,10 +59,32 @@ public enum FashionKnowledgeEngine {
         default: return .unknown
         }
     }
+    static let outfitCapacity = 12
+
+    /// A bag subtype identifies a function; a necklace and earrings occupy distinct slots.
+    static func accessorySlot(canonical: String?, legacy: String?) -> String? {
+        guard let canonical else { return legacy }
+        switch canonical {
+        case "sunglasses", "eyeglasses": return "eyewear"
+        case "tie", "bow_tie": return "neckwear"
+        default: break
+        }
+        if let legacy, legacy != "jewelry" { return legacy }
+        return canonical
+    }
+
+    static func compatibleAccessories(_ slots: [String?]) -> Bool {
+        guard slots.count > 1 else { return true }
+        let identified = slots.compactMap { $0 }
+        guard identified.count == slots.count, Set(identified).count == identified.count else { return false }
+        let jewelry: Set<String> = ["necklace", "earrings", "bracelet", "ring", "brooch"]
+        return !identified.contains("jewelry") || jewelry.isDisjoint(with: identified)
+    }
+
     // Input consists of already eligible and structurally valid candidates; this is NOT the hard constraint validator.
     public static func features(pieces: [[String:Any]], context: [String:Any]) throws -> [String:Any] {
         let ids = pieces.compactMap { str($0["id"]) }
-        guard ids.count == pieces.count, Set(ids).count == ids.count, pieces.allSatisfy({ p in
+        guard pieces.count <= outfitCapacity, ids.count == pieces.count, Set(ids).count == ids.count, pieces.allSatisfy({ p in
             guard let r = str(p["role"]) else { return false }; return singletonRoles.contains(r) || r == "accessory"
         }) else { throw Failure.invalidInput }
         var f = [String:Any]()
@@ -79,8 +101,8 @@ public enum FashionKnowledgeEngine {
         let present = Set(pieces.compactMap { str($0["role"]) })
         guard present.contains("footwear"), (present.contains("onePiece") ? (!present.contains("top") && !present.contains("bottom")) : (present.contains("top") && present.contains("bottom"))) else { throw Failure.invalidInput }
         let accessories = pieces.filter { str($0["role"]) == "accessory" }
-        let accessoryTypes = accessories.compactMap { str($0["subtype"]) }
-        guard accessories.count <= 2, accessories.count < 2 || (accessoryTypes.count == 2 && Set(accessoryTypes).count == 2) else { throw Failure.invalidInput }
+        let accessoryTypes = accessories.map { accessorySlot(canonical: str($0["canonicalType"]), legacy: str($0["subtype"])) }
+        guard compatibleAccessories(accessoryTypes) else { throw Failure.invalidInput }
         // Palette and focal counts cover all visible articles including accessories. If uncertain, skip affected rule.
         let primaries = pieces.compactMap { p -> String? in guard let c = str(p["primaryColor"]), knownColors.contains(c) else { return nil }; return c }
         let primaryComplete = primaries.count == pieces.count

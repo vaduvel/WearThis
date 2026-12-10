@@ -60,7 +60,7 @@ struct OutfitRecommender: OutfitRecommending {
         #if DEBUG && WEARTHIS_PRIVATE_BETA
         if neural {
             result = await NeuralAppRuntime.shared.rank(result, request: request, wardrobe: wardrobe,
-                                                       profiles: profiles, provider: betaProvider, photoURLs: neuralPhotoURLs)
+                                                       profiles: profiles, provider: betaProvider, photoURLs: neuralPhotoURLs, taste: taste)
         }
         #endif
         guard !Task.isCancelled else { return .init(issue: .cancelled) }
@@ -75,7 +75,9 @@ struct OutfitRecommender: OutfitRecommending {
             return HolisticStylist(arm: stylistArm, pack: pack, request: request, inventory: wardrobePieces,
                                    taste: taste, wear: wear).run()
         }
-        var result = FashionSearch(pieces: wardrobePieces, wear: wear, taste: taste, request: request).run()
+        let academy = FashionFeatures.pfieEnabled ? (expertPack ?? ExpertKnowledgePack.bundled) : nil
+        var result = FashionSearch(pieces: wardrobePieces, wear: wear, taste: taste,
+                                   request: request, academyPack: academy).run()
         if !request.intentionalLayering, expertMode != .off, let pack = expertPack ?? ExpertKnowledgePack.bundled, !Task.isCancelled {
             result.expertShadow = PFIEExpertExperiment(pack: pack).run(expertMode, result: result, pieces: wardrobePieces, profiles: profiles, taste: taste, request: request)
         }
@@ -83,15 +85,19 @@ struct OutfitRecommender: OutfitRecommending {
     }
 
     func guidedAlternatives(for current: OutfitSelection, request: RecommendationRequest) async -> [GuidedFashionAlternative] {
-        guard FashionFeatures.pfieEnabled, FashionFeatures.guidedFashionAlternativesEnabled, !Task.isCancelled else { return [] }
+        await guidedReview(for: current, request: request).alternatives
+    }
+
+    func guidedReview(for current: OutfitSelection, request: RecommendationRequest) async -> GuidedFashionReview {
+        guard FashionFeatures.pfieEnabled, FashionFeatures.guidedFashionAlternativesEnabled, !Task.isCancelled else { return .init() }
         let worker = Task.detached(priority: .userInitiated) {
-            guard let pack = self.expertPack ?? ExpertKnowledgePack.bundled else { return [GuidedFashionAlternative]() }
-            return PFIEExpertExperiment(pack: pack).guidedAlternatives(current: current, wardrobe: self.pieces,
-                                                                      taste: self.taste, request: request)
+            guard let pack = self.expertPack ?? ExpertKnowledgePack.bundled else { return GuidedFashionReview() }
+            return PFIEExpertExperiment(pack: pack).guidedReview(current: current, wardrobe: self.pieces,
+                                                                  taste: self.taste, request: request, wear: self.wear)
         }
         return await withTaskCancellationHandler {
             let result = await worker.value
-            return Task.isCancelled ? [] : result
+            return Task.isCancelled ? .init() : result
         } onCancel: { worker.cancel() }
     }
 

@@ -36,7 +36,7 @@ struct PFIEExpertTests {
         let expert = try #require(d.expertShadow)
         #expect(knowledge.appliedScoreDelta == 0 && expert.appliedScoreDelta == 0)
         #expect(knowledge.outfits.allSatisfy { $0.diagnostics.isEmpty && $0.baselinePrior != nil })
-        #expect(expert.outfits.allSatisfy { $0.diagnostics.count == 16 })
+        #expect(expert.outfits.allSatisfy { $0.diagnostics.count == ExpertKnowledgePack.bundled?.critic.count })
         #expect(!knowledge.recipeCandidates.isEmpty)
         for proposal in knowledge.recipeCandidates {
             #expect(proposal.ids.contains(Self.wardrobe[0].id))
@@ -238,4 +238,206 @@ struct PFIEExpertTests {
         #expect(ExpertFeatureAdapter.recipePiece(FashionPiece(dress))["verifiedConcepts"] == nil)
     }
 
+}
+
+extension PFIEExpertTests {
+    @Test func compoundPredicatePreservesThreeStateEvidence() throws {
+        let predicate = try JSONDecoder().decode(ExpertPredicate.self, from: Data("""
+        {"all":[{"feature":"formality_gap","op":"between","value":[1,3]},
+                {"any":[{"feature":"top_volume","op":"equalsFact","value":"bottom_volume"},
+                        {"not":{"feature":"intentional_complexity","op":"eq","value":true}}]}]}
+        """.utf8))
+        #expect(predicate.isValid)
+        var facts = ExpertEvidence()
+        #expect(predicate.evaluate(facts) == .unknown)
+        facts.record("formality_gap", .number(2))
+        facts.record("top_volume", .text("high"))
+        facts.record("bottom_volume", .text("high"))
+        #expect(predicate.evaluate(facts) == .hit)
+        facts.record("bottom_volume", .text("low"))
+        #expect(predicate.evaluate(facts) == .conflicting)
+        facts.record("intentional_complexity", .boolean(false))
+        #expect(predicate.evaluate(facts) == .hit)
+        var noMatch = ExpertEvidence()
+        noMatch.record("formality_gap", .number(9))
+        #expect(predicate.evaluate(noMatch) == .noHit)
+    }
+
+    @Test func actualWalkingComfortAndExplicitIntentReachCritic() throws {
+        let pack = try #require(ExpertKnowledgePack.bundled)
+        let engine = PFIEExpertExperiment(pack: pack)
+        let top = Garment(name: "Printed shirt", category: .shirts, color: .blue,
+                          fashionAttributes: .init(subtype: .dressShirt, pattern: .stripes, secondaryColors: [.white]))
+        let bottom = Garment(name: "Printed trousers", category: .trousers, color: .brown,
+                             fashionAttributes: .init(subtype: .tailoredTrousers, pattern: .checks, secondaryColors: [.yellow]))
+        var shoe = Garment(name: "Walking shoes", category: .shoes, color: .brown,
+                           fashionAttributes: .init(subtype: .loafers))
+        var request = RecommendationRequest(context: .init(day: Self.context.day, occasion: .errands,
+                                                           conditions: .init(activity: .longWalk, stylingGoal: .simple)))
+        func diagnostic(_ id: String) -> ExpertRuleState? {
+            engine.diagnostics([top, bottom, shoe].map { FashionPiece($0) }, request: request,
+                               mode: .verifiedOntologyShadow).first { $0.id == id }?.state
+        }
+        #expect(diagnostic("C09") == .hit)
+        #expect(diagnostic("C15") == .unknown)
+        shoe.fashionAttributes?.walkingComfort = false
+        #expect(diagnostic("C15") == .hit)
+        var context = request.context
+        context.conditions.stylingGoal = .expressive
+        request = .init(context: context)
+        #expect(diagnostic("C09") == .noHit)
+        shoe.fashionAttributes?.walkingComfort = true
+        #expect(diagnostic("C15") == .noHit)
+    }
+
+    @Test func fourCanonicalAccessoriesStayDistinctThroughGenerator() throws {
+        let top = Garment(name: "Top", category: .shirts)
+        let bottom = Garment(name: "Pantaloni", category: .trousers)
+        let shoes = Garment(name: "Pantofi", category: .shoes)
+        func accessory(_ type: String) -> Garment {
+            var item = Garment(name: type, category: .accessory)
+            item.ontology = .init(typeID: type, typeSource: .userConfirmed)
+            return item
+        }
+        let accessories = ["tote", "belt", "necklace", "earrings"].map(accessory)
+        let wardrobe = [top, bottom, shoes] + accessories
+        let request = RecommendationRequest(context: Self.context, requiredIDs: Set(accessories.map(\.id)))
+        let all = OutfitRecommender(wardrobe: wardrobe, expertMode: .off).result(for: request)
+        let result = try #require(all.candidates.first)
+        #expect(result.outfit.pieces == Set(wardrobe.map(\.id)))
+        #expect(result.outfit.isComplete(in: wardrobe))
+        let duplicate = accessories + [accessory("clutch")]
+        #expect(!FashionTemplate.canKeep(duplicate.map { FashionPiece($0) }))
+        let pack = try #require(ExpertKnowledgePack.bundled)
+        let score = try FashionKnowledgeEngine.score(
+            pieces: wardrobe.map { ExpertFeatureAdapter.baselinePiece(FashionPiece($0)) },
+            context: ExpertContextFact.context(Self.context), rulesData: pack.baselineRules, recipesData: pack.recipes
+        )
+        #expect(score.delta.isFinite)
+    }
+
+    @Test func backfillCursorSurvivesPersistenceAndReachesPast512() throws {
+        let ids = (1...1000).compactMap {
+            UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", $0))
+        }
+        var cursor = MarqoBackfillCursor()
+        var visited = Set<UUID>()
+        for _ in 0..<42 {
+            let page = cursor.page(in: Array(ids.reversed()), maximum: 24)
+            visited.formUnion(page)
+            cursor.lastVisited = page.last
+            cursor = try JSONDecoder().decode(MarqoBackfillCursor.self, from: JSONEncoder().encode(cursor))
+        }
+        #expect(visited.count == 1000)
+        let removed = MarqoBackfillCursor(lastVisited: ids[522])
+        #expect(removed.page(in: ids.filter { $0 != ids[522] }, maximum: 1) == [ids[523]])
+    }
+
+    @MainActor @Test func revisingWearStyleKeepsOneWearAndPersistsAcceptedVariant() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        let core = Array(Self.wardrobe.prefix(3))
+        for garment in core { try store.save(garment, photo: nil) }
+        let initial = Outfit(occasion: .office, garmentIDs: core.map(\.id))
+        let day = Self.context.day
+        try store.chooseToday(.init(outfit: initial), on: day)
+        var alternative = initial
+        alternative.setWearStyle(.init(tuck: .halfTucked, innerEdgeVisible: true), for: core[0].id)
+        try store.chooseToday(.init(outfit: alternative), on: day)
+        let reopened = WardrobeStore(directory: directory)
+        #expect(reopened.wearHistory.count == 1)
+        #expect(reopened.wearHistory.first?.outfit == alternative)
+        #expect(initial.feedbackSignature != alternative.feedbackSignature)
+        #expect(initial.fashionSignature == alternative.fashionSignature)
+        try reopened.undoWear(alternative, on: day)
+        #expect(reopened.wearHistory.isEmpty)
+    }
+
+    @Test func measuresSearchOnControlledWardrobeSizes() {
+        let configs: [(GarmentCategory, FashionSubtype)] = [(.shirts, .dressShirt), (.trousers, .tailoredTrousers),
+            (.shoes, .loafers), (.dress, .tailoredDress), (.outerwear, .blazer), (.accessory, .bag)]
+        for size in [25, 50, 100, 250, 500, 1000] {
+            let wardrobe = (0..<size).map { index in
+                let (category, subtype) = configs[index % configs.count]
+                return Garment(name: "QA \(index)", category: category,
+                    color: GarmentColor.allCases[index % (GarmentColor.allCases.count - 1)],
+                    fashionAttributes: .init(subtype: subtype, formality: .smartCasual))
+            }
+            let engine = OutfitRecommender(wardrobe: wardrobe, expertMode: .off)
+            let request = RecommendationRequest(context: Self.context, limit: 5)
+            let start = ContinuousClock.now
+            let result = engine.result(for: request)
+            let elapsed = start.duration(to: .now).components
+            let ms = Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15
+            #expect(!result.candidates.isEmpty)
+            #expect(result.operations <= FashionRules.operationsLimit)
+            #expect(result.candidates.allSatisfy { $0.outfit.isComplete(in: wardrobe) })
+            let distinct = Set(result.candidates.map(\.coreIDs)).count
+            print("CAPACITY_BENCH n=\(size) ms=\(ms) operations=\(result.operations) cores=\(distinct) outfits=\(result.candidates.count)")
+        }
+    }
+}
+
+extension PFIEExpertTests {
+    @Test func aRelevantLastRecipeGetsBudgetAmongHundreds() throws {
+        let baseline = try #require(ExpertKnowledgePack.bundled)
+        let file = try #require(Bundle.main.resourceURL)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        for item in try FileManager.default.contentsOfDirectory(at: file, includingPropertiesForKeys: nil)
+            where item.lastPathComponent.hasPrefix("pfie2-") {
+            try FileManager.default.copyItem(at: item, to: directory.appendingPathComponent(item.lastPathComponent))
+        }
+        let source: [String: String] = ["lessonID": "fixture", "imageID": "fixture",
+            "sha256": String(repeating: "1", count: 64), "presentation": "fixture", "confidence": "high"]
+        let keys = ["top", "bottom", "footwear"]
+        var recipes: [[String: Any]] = (1...240).map { number in
+            ["id": "academy-first-\(number)", "title": "Synthetic test recipe",
+             "required": keys, "optional": [], "sources": [source]]
+        }
+        recipes.append(["id": "academy-last", "title": "Explicit classic recipe", "required": keys + ["coat"],
+                        "optional": [], "style": "classic", "sources": [source]])
+        let selectors: [String: [String: String]] = ["top": ["role": "top"], "bottom": ["role": "bottom"],
+            "footwear": ["role": "footwear"], "coat": ["role": "outerwear"]]
+        let pack: [String: Any] = ["version": 1, "selectors": selectors, "recipes": recipes,
+                                    "critic": [], "actions": [], "corrections": []]
+        try JSONSerialization.data(withJSONObject: pack).write(to: directory.appendingPathComponent("FashionAcademy.json"))
+        let expanded = try ExpertKnowledgePack(resourceDirectory: directory)
+        #expect(expanded.critic.filter { !$0.id.hasPrefix("academy-") }.count
+            == baseline.critic.filter { !$0.id.hasPrefix("academy-") }.count)
+        let pieces = Array(Self.wardrobe.prefix(4)).map { FashionPiece($0) }
+        var context = Self.context
+        context.conditions.styleDirection = .classic
+        let request = RecommendationRequest(context: context, minimumQuality: 0.1)
+        let result = PFIEExpertExperiment(pack: expanded).recipeCandidates(
+            pieces, context: [:], request: request, taste: .empty, verifiedOntology: true,
+            academyOnly: true, sampleLimit: 1
+        ) { FashionTemplate.isComplete($0) }
+        #expect(result.first?.recipeID == "academy-last")
+        #expect(result.first?.ids.contains(Self.wardrobe[3].id) == true)
+    }
+
+    @Test func twoMidsRequireVerifiedCapacityAndPersistInOrder() throws {
+        let core = Array(Self.wardrobe.prefix(3))
+        var first = Garment(name: "Cardigan", category: .outerwear, fashionAttributes: .init(subtype: .cardigan))
+        first.ontology = .init(typeID: "cardigan", typeSource: .userConfirmed)
+        var second = Garment(name: "Sacou", category: .outerwear, fashionAttributes: .init(subtype: .blazer))
+        second.ontology = .init(typeID: "blazer", typeSource: .userConfirmed)
+        func outfit(_ middle: [Garment]) -> Outfit {
+            let placements = zip(core, [FashionRole.top, .bottom, .footwear]).map {
+                StyleLayering.Placement(garmentID: $0.0.id, role: $0.1)
+            } + middle.map { StyleLayering.Placement(garmentID: $0.id, role: .midLayer) }
+            return Outfit(occasion: .office, garmentIDs: placements.map(\.garmentID), layering: placements)
+        }
+        #expect(!outfit([first, second]).isComplete(in: core + [first, second]))
+        second.ontology?.attributes["layering_capacity"] = .init(value: .level(2), source: .userConfirmed)
+        let accepted = outfit([first, second])
+        let reversed = outfit([second, first])
+        #expect(accepted.isComplete(in: core + [first, second]))
+        #expect(!reversed.isComplete(in: core + [first, second]))
+        #expect(accepted.stylingIdentity != reversed.stylingIdentity)
+        #expect(try JSONDecoder().decode(Outfit.self, from: JSONEncoder().encode(accepted)) == accepted)
+    }
 }

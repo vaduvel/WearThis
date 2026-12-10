@@ -89,7 +89,7 @@ enum NeuralPFIEInput {
         }
     }
 
-    static func declaration(_ piece: FashionPiece, visual: Visual? = nil, wearStyle: OutfitWearStyle? = nil) -> NeuralStylistFeatureEncoder.Object? {
+    static func declaration(_ piece: FashionPiece, visual: Visual? = nil, wearStyle: OutfitWearStyle? = nil, layerPosition: Int? = nil) -> NeuralStylistFeatureEncoder.Object? {
         guard let role = role(piece) else { return nil }
         let item = piece.garment
         let intelligence = piece.intelligence
@@ -159,7 +159,7 @@ enum NeuralPFIEInput {
         }
 
         // Slot roles express intended garment order, not measured on-body geometry.
-        let position = piece.role == .midLayer ? 1 : (piece.role == .outerwear ? 2 : 0)
+        let position = layerPosition ?? (piece.role == .midLayer ? 1 : (piece.role == .outerwear ? 2 : 0))
         var state: NeuralStylistFeatureEncoder.Object = ["layer_position": position]
         if let wearStyle {
             state["tuck"] = wearStyle.tuck?.rawValue
@@ -187,6 +187,8 @@ enum NeuralPFIEInput {
         }
         row["season"] = context.season?.rawValue ?? "all_season"
         row["temperature_c"] = context.conditions.currentTemperature
+        row["activity"] = context.conditions.activity?.neuralValue
+        if let goal = context.conditions.stylingGoal { row["style_goals"] = [goal.rawValue] }
         switch context.conditions.dressCode {
         case .casual?: row["dress_code"] = "casual"
         case .smartCasual?: row["dress_code"] = "smart_casual"
@@ -222,14 +224,21 @@ enum NeuralPFIEInput {
             }
             pieces = arranged
         } else { pieces = picked }
-        guard FashionTemplate.isComplete(pieces), pieces.allSatisfy({ $0.garment.isAvailable && FashionEligibility.allows($0, in: request.context) }),
+        guard FashionTemplate.isComplete(pieces, stacked: candidate.outfit.layering != nil), pieces.allSatisfy({ $0.garment.isAvailable && FashionEligibility.allows($0, in: request.context) }),
               request.requiredIDs.isSubset(of: Set(pieces.map(\.id))),
               request.excludedIDs.isDisjoint(with: Set(pieces.map(\.id))),
               request.poolIDs.map({ Set(pieces.map(\.id)).isSubset(of: $0) }) ?? true
         else { throw NeuralStylistFeatureEncoder.ContractError.malformed("ineligible outfit") }
-        let rows = pieces.compactMap { declaration($0, visual: visual[$0.id], wearStyle: candidate.outfit.activeWearStyles[$0.id]) }
+        let placements = candidate.outfit.layering ?? []
+        let stacked = placements.filter { $0.role == .midLayer } + placements.filter { $0.role == .outerwear }
+        let positions = Dictionary(uniqueKeysWithValues: stacked.enumerated().map { ($1.garmentID, $0 + 1) })
+        let styles = candidate.outfit.activeWearStyles
+        let rows = pieces.compactMap { declaration($0, visual: visual[$0.id], wearStyle: styles[$0.id], layerPosition: positions[$0.id]) }
         guard rows.count == pieces.count else { throw NeuralStylistFeatureEncoder.ContractError.malformed("unknown role") }
-        return try encoder.encode(["id": candidate.id, "a": rows, "b": rows, "context": context(request.context)]).a
+        var relation: NeuralStylistFeatureEncoder.Object = [:]
+        if styles.values.contains(where: { $0.innerEdgeVisible == true }) { relation["layer_edges_visible"] = true }
+        return try encoder.encode(["id": candidate.id, "a": rows, "b": rows, "context": context(request.context),
+                                   "a_evidence": relation, "b_evidence": relation]).a
     }
 }
 
@@ -359,11 +368,12 @@ actor NeuralAppRuntime {
         let qualityPass: Bool
         let score: Int? // Legacy experiment only: never a hard eligibility constraint.
         let weather: Int?
+        let localTaste: Int?
     }
 
     func rank(_ baseline: RecommendationResult, request: RecommendationRequest, wardrobe: [Garment],
               profiles: [UUID: FashionImageProfile], provider: MarqoBetaProvider?,
-              photoURLs: [UUID: URL]) async -> RecommendationResult {
+              photoURLs: [UUID: URL], taste: TasteSnapshot = .empty) async -> RecommendationResult {
         var result = baseline
         result.neuralCandidates = []
         guard Self.enabled else { return result }
@@ -430,10 +440,18 @@ actor NeuralAppRuntime {
                 result.neuralTrace = "invalid_candidate"
                 return result
             }
+            let localTaste: Int?
+            if taste.personalWeight(in: request.context) > 0 {
+                let features = TasteFeatures(pieces: candidate.outfit.fashionPieces(in: wardrobe, profiles: profiles),
+                                             wearStyles: candidate.outfit.activeWearStyles)
+                let estimate = taste.estimate(features, in: request.context)
+                localTaste = Int((FashionRules.clamp(estimate.probability) * 20).rounded(.down))
+            } else { localTaste = nil }
             let b = Band(retained: candidate.outfit.pieces.intersection(request.preferredIDs).count,
                          limited: candidate.limited, qualityPass: candidate.quality.score >= request.minimumQuality,
                          score: Self.expandedRankingEnabled ? nil : Int((FashionRules.clamp(candidate.score) * 20).rounded(.down)),
-                         weather: candidate.quality.weather.map { Int((FashionRules.clamp($0) * 20).rounded(.down)) })
+                         weather: candidate.quality.weather.map { Int((FashionRules.clamp($0) * 20).rounded(.down)) },
+                         localTaste: localTaste)
             if Self.expandedRankingEnabled {
                 let bandID = bandIDs[b] ?? bandIDs.count
                 bandIDs[b] = bandID

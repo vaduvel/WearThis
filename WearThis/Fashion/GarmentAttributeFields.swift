@@ -212,6 +212,30 @@ struct GarmentAttributeFields: View {
         sourceLabel(for: .warmth)
         fieldPicker(.rainSuitable, selection: detailValue(\.rainSuitable),
                     choices: [(nil, "Necunoscut"), (true, "Da"), (false, "Nu")])
+        if !importing {
+            Picker("Piesă de accent", selection: detailValue(\.statementPiece)) {
+                Text("Nespecificat").tag(nil as Bool?)
+                Text("Da").tag(Optional(true))
+                Text("Nu").tag(Optional(false))
+            }
+            .accessibilityIdentifier("garment-statement-piece")
+        }
+        if !importing && garment.fashionRole == .accessory {
+            Picker("Accesoriu esențial", selection: detailValue(\.accessoryEssential)) {
+                Text("Nespecificat").tag(nil as Bool?)
+                Text("Da").tag(Optional(true))
+                Text("Nu").tag(Optional(false))
+            }
+            .accessibilityIdentifier("garment-essential-accessory")
+        }
+        if !importing && garment.fashionRole == .footwear {
+            Picker("Comodă la mers lung", selection: detailValue(\.walkingComfort)) {
+                Text("Necunoscut").tag(nil as Bool?)
+                Text("Da").tag(Optional(true))
+                Text("Nu").tag(Optional(false))
+            }
+            .accessibilityIdentifier("garment-walking-comfort")
+        }
         fieldPicker(.length, selection: detailValue(\.length),
                     choices: [(nil, "Necunoscută")] + FashionLength.allCases.map { (Optional($0), $0.title) })
         fieldPicker(.texture, selection: detailValue(\.texture),

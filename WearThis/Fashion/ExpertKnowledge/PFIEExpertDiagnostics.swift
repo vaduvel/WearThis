@@ -29,6 +29,47 @@ enum ExpertValue: Decodable, Equatable, Sendable {
     }
 }
 
+/// Shared predicate vocabulary. Undelivered evidence can be declared, but evaluates as unknown.
+private enum ExpertFactContract {
+    static let booleans: Set<String> = [
+        "accessory_optional", "accessory_locked", "all_garments_available", "accessory_purpose_verified",
+        "intentional_complexity", "shared_pattern_anchor", "contrast_intent", "user_requests_layer", "thermal_need_extra_layer",
+        "layer_fit_conflict_verified", "shoe_allowed_by_explicit_code", "rain", "outdoor_exposure",
+        "rain_protection_verified", "wearer_reports_too_warm", "wearer_reports_too_cold", "oversized_intent",
+        "coverage_requirement_met", "long_walk", "shoe_comfort_confirmed", "style_intent_supported", "style_intent_known",
+        "tuck_feasible", "waist_accessible", "untucked_feasible", "sleeve_roll_feasible", "sleeve_push_feasible",
+        "jacket_open_feasible", "jacket_close_feasible", "thermal_need_closed", "cardigan_open_feasible",
+        "cardigan_button_feasible", "belt_available", "belt_compatible", "cuff_feasible", "drape_feasible",
+        "layer_exposure_feasible", "scarf_available", "scarf_placement_feasible", "statement_accessory_available",
+        "focal_piece_count_zero_verified", "academy_print_anchor_missing", "academy_equal_waist_split",
+        "academy_waist_unmarked", "academy_hem_disrupted", "academy_neckline_overlap",
+        "academy_visual_weight_mismatch", "academy_shoe_hem_conflict", "academy_single_surface",
+        "academy_bag_option", "academy_has_explicit_action", "academy_unfastened_outer", "academy_layer_fit_conflict"
+    ]
+    static let numbers: Set<String> = [
+        "focal_piece_count", "optional_layer_count", "formality_gap", "dominant_pattern_count",
+        "focal_color_count", "optional_accessory_count"
+    ]
+    static let texts: [String: Set<String>] = [
+        "exposure": Set(FashionExposure.allCases.map(\.rawValue)),
+        "intent": Set(FashionStyle.allCases.map(\.rawValue)).union(["defined_waist"]),
+        "dress_code": Set(FashionDressCode.allCases.map(\.rawValue)),
+        "top_volume": ["low", "medium", "high"],
+        "bottom_volume": ["low", "medium", "high"],
+        "occasion": Set(Occasion.allCases.map(\.rawValue)),
+        "season": Set(WearSeason.allCases.map(\.rawValue))
+    ]
+
+    static func accepts(_ value: ExpertValue, for key: String) -> Bool {
+        switch value {
+        case .boolean: booleans.contains(key) || AcademyWearOperation.allCases.contains { $0.fact == key }
+        case .number: numbers.contains(key)
+        case .text(let value): texts[key]?.contains(value) ?? false
+        case .array: false
+        }
+    }
+}
+
 enum ExpertFact: Equatable, Sendable {
     case known(ExpertValue), unknown, conflicting
     var value: ExpertValue? { if case let .known(v) = self { v } else { nil } }
@@ -56,27 +97,107 @@ struct ExpertEvidence: Equatable, Sendable {
 
 enum ExpertRuleState: String, Equatable, Sendable { case hit, noHit, unknown, conflicting }
 
-struct ExpertPredicate: Decodable, Sendable {
-    enum Operation: String, Decodable, Sendable { case eq, `in`, gte }
-    let feature: String
-    let op: Operation
-    let value: ExpertValue
+indirect enum ExpertPredicate: Decodable, Sendable {
+    enum Operation: String, Decodable, Sendable { case eq, ne, `in`, gt, gte, lt, lte, between, equalsFact }
+    case comparison(feature: String, operation: Operation, value: ExpertValue)
+    case all([Self]), any([Self]), not(Self)
 
-    func evaluate(_ evidence: ExpertEvidence) -> ExpertRuleState {
-        switch evidence[feature] {
-        case .unknown: return .unknown
-        case .conflicting: return .conflicting
-        case .known(let actual):
+    private enum CodingKeys: String, CodingKey { case feature, op, value, all, any, not }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let keys = Set(c.allKeys)
+        switch keys {
+        case [.feature, .op, .value]: self = try .comparison(feature: c.decode(String.self, forKey: .feature),
+                                                             operation: c.decode(Operation.self, forKey: .op),
+                                                             value: c.decode(ExpertValue.self, forKey: .value))
+        case [.all]: self = try .all(c.decode([Self].self, forKey: .all))
+        case [.any]: self = try .any(c.decode([Self].self, forKey: .any))
+        case [.not]: self = try .not(c.decode(Self.self, forKey: .not))
+        default: throw FashionKnowledgeEngine.Failure.invalidPack
+        }
+    }
+
+    var isValid: Bool { valid(depth: 0) }
+
+    private func valid(depth: Int) -> Bool {
+        guard depth < 8 else { return false }
+        switch self {
+        case .all(let terms), .any(let terms):
+            return (1...24).contains(terms.count) && terms.allSatisfy { $0.valid(depth: depth + 1) }
+        case .not(let term): return term.valid(depth: depth + 1)
+        case let .comparison(feature, op, value):
             switch op {
-            case .eq: return actual == value ? .hit : .noHit
+            case .eq, .ne: return ExpertFactContract.accepts(value, for: feature)
+            case .gt, .gte, .lt, .lte:
+                return ExpertFactContract.numbers.contains(feature) && ExpertFactContract.accepts(value, for: feature)
             case .in:
-                guard case let .array(values) = value else { return .unknown }
-                return values.contains(actual) ? .hit : .noHit
-            case .gte:
-                guard case let .number(a) = actual, case let .number(b) = value, a.isFinite, b.isFinite else { return .unknown }
-                return a >= b ? .hit : .noHit
+                guard case let .array(values) = value else { return false }
+                return !values.isEmpty && values.allSatisfy { ExpertFactContract.accepts($0, for: feature) }
+            case .between:
+                guard case let .array(values) = value, values.count == 2,
+                      case let .number(low) = values[0], case let .number(high) = values[1] else { return false }
+                return ExpertFactContract.numbers.contains(feature) && low <= high
+            case .equalsFact:
+                guard case let .text(other) = value else { return false }
+                let booleans = ExpertFactContract.booleans.union(AcademyWearOperation.allCases.map(\.fact))
+                return (booleans.contains(feature) && booleans.contains(other))
+                    || (ExpertFactContract.numbers.contains(feature) && ExpertFactContract.numbers.contains(other))
+                    || (ExpertFactContract.texts[feature] != nil && ExpertFactContract.texts[feature] == ExpertFactContract.texts[other])
             }
         }
+    }
+
+    func evaluate(_ evidence: ExpertEvidence) -> ExpertRuleState {
+        func aggregate(_ terms: [Self], decisive: ExpertRuleState, fallback: ExpertRuleState) -> ExpertRuleState {
+            let states = terms.map { $0.evaluate(evidence) }
+            if states.contains(decisive) { return decisive }
+            if states.contains(.conflicting) { return .conflicting }
+            if states.contains(.unknown) { return .unknown }
+            return fallback
+        }
+        switch self {
+        case .all(let terms): return aggregate(terms, decisive: .noHit, fallback: .hit)
+        case .any(let terms): return aggregate(terms, decisive: .hit, fallback: .noHit)
+        case .not(let term):
+            let result = term.evaluate(evidence)
+            if result == .hit { return .noHit }
+            if result == .noHit { return .hit }
+            return result
+        case let .comparison(feature, op, value):
+            let observed = evidence[feature]
+            let target: ExpertFact
+            if op == .equalsFact, case let .text(other) = value { target = evidence[other] }
+            else { target = .known(value) }
+            if observed == .conflicting || target == .conflicting { return .conflicting }
+            guard let actual = observed.value, let expected = target.value else { return .unknown }
+            return compare(actual, to: expected, op: op)
+        }
+    }
+
+    private func compare(_ actual: ExpertValue, to expected: ExpertValue, op: Operation) -> ExpertRuleState {
+        let matches: Bool
+        switch op {
+        case .eq, .equalsFact: matches = actual == expected
+        case .ne: matches = actual != expected
+        case .in:
+            guard case let .array(values) = expected else { return .unknown }
+            matches = values.contains(actual)
+        case .between:
+            guard case let .number(value) = actual, case let .array(values) = expected, values.count == 2,
+                  case let .number(low) = values[0], case let .number(high) = values[1] else { return .unknown }
+            matches = value >= low && value <= high
+        case .gt, .gte, .lt, .lte:
+            guard case let .number(a) = actual, case let .number(b) = expected else { return .unknown }
+            switch op {
+            case .gt: matches = a > b
+            case .gte: matches = a >= b
+            case .lt: matches = a < b
+            case .lte: matches = a <= b
+            default: return .unknown
+            }
+        }
+        return matches ? .hit : .noHit
     }
 }
 
@@ -88,6 +209,23 @@ struct ExpertCriticRule: Decodable, Sendable {
     let severity: String
     let action: String
     let score_effect: Double
+    let dimension: AcademyDimension?
+    let sources: [AcademySource]?
+    let explanation: String?
+
+    private static let supportedActions: Set<String> = [
+        "remove_optional_focal", "remove_optional_layer", "replace_outer_or_inner", "replace_shoe",
+        "align_formality", "offer_verified_rain_layer", "add_functional_layer", "replace_one_pattern",
+        "try_waist_definition", "remove_optional_accessory", "replace_unavailable", "replace_for_coverage",
+        "align_style", "rebalance_volume", "compare_waist_position", "compare_hem_clearance",
+        "compare_necklace_length", "compare_bag", "compare_footwear", "compare_texture",
+        "repeat_print_color", "compare_single_accent", "preview_wear_instruction"
+    ]
+
+    var isValid: Bool {
+        !id.isEmpty && !title.isEmpty && Self.supportedActions.contains(action) && ["critical", "high", "medium", "low", "info"].contains(severity)
+            && score_effect == 0 && !when.isEmpty && (when + unless).allSatisfy(\.isValid)
+    }
 
     func evaluate(_ facts: ExpertEvidence) -> ExpertRuleState {
         let required = when.map { $0.evaluate(facts) }
@@ -104,6 +242,15 @@ struct ExpertStylingAction: Decodable, Sendable {
     let roles: [FashionRole]
     let requires: [String: ExpertValue]
     let visual_effect: String
+    let sources: [AcademySource]?
+    let operation: AcademyWearOperation?
+
+    var isValid: Bool {
+        !id.isEmpty && !visual_effect.isEmpty && !roles.isEmpty && !roles.contains(.unknown)
+            && Set(roles).count == roles.count && !requires.isEmpty
+            && requires.allSatisfy { ExpertFactContract.accepts($0.value, for: $0.key) }
+            && (operation.map { op in roles.allSatisfy(op.supports) && op.requirements.allSatisfy { requires[$0.key] == $0.value } } ?? true)
+    }
 
     func allowed(for role: FashionRole, facts: ExpertEvidence) -> Bool {
         roles.contains(role) && !requires.isEmpty && requires.allSatisfy { facts[$0.key] == .known($0.value) }
@@ -117,45 +264,40 @@ struct ExpertKnowledgePack: Sendable {
     let palettes: Data
     let critic: [ExpertCriticRule]
     let actions: [ExpertStylingAction]
+    let academy: FashionAcademy?
 
     private struct Rules: Decodable { let schema_version: Int; let rules: [ExpertCriticRule] }
     private struct Actions: Decodable { let schema_version: Int; let actions: [ExpertStylingAction] }
-    static let bundled: Self? = try? load { name in
-        guard let url = Bundle.main.url(forResource: name, withExtension: "json") else {
-            throw FashionKnowledgeEngine.Failure.invalidPack
+    static let bundled: Self? = {
+        guard let directory = Bundle.main.resourceURL else { return nil }
+        return (try? Self(resourceDirectory: directory)) ?? (try? Self(resourceDirectory: directory, includeAcademy: false))
+    }()
+
+    init(resourceDirectory: URL, includeAcademy: Bool = true) throws {
+        func data(_ name: String) throws -> Data {
+            try Data(contentsOf: resourceDirectory.appendingPathComponent("pfie2-" + name + ".json"))
         }
-        return try Data(contentsOf: url)
-    }
-
-    /// Private replay input; production uses the same loader and bundled assets.
-    init(resourceDirectory: URL) throws {
-        self = try Self.load { try Data(contentsOf: resourceDirectory.appendingPathComponent($0 + ".json")) }
-    }
-
-    private init(baselineRules: Data, recipes: Data, selectors: Data, palettes: Data,
-                 critic: [ExpertCriticRule], actions: [ExpertStylingAction]) {
-        self.baselineRules = baselineRules
-        self.recipes = recipes
-        self.selectors = selectors
-        self.palettes = palettes
-        self.critic = critic
-        self.actions = actions
-    }
-
-    private static func load(_ read: (String) throws -> Data) throws -> Self {
-        func data(_ key: String) throws -> Data { try read("pfie2-" + key) }
-
-        let critic = try JSONDecoder().decode(Rules.self, from: data("OUTFIT_CRITIC_KNOWLEDGE"))
-        let actions = try JSONDecoder().decode(Actions.self, from: data("STYLING_ACTIONS"))
-        guard critic.schema_version == 1, actions.schema_version == 1, critic.rules.count == 16,
-              actions.actions.count == 16, Set(critic.rules.map(\.id)).count == 16,
-              Set(actions.actions.map(\.id)).count == 16,
-              critic.rules.allSatisfy({ $0.score_effect == 0 && !$0.when.isEmpty })
+        let decoder = JSONDecoder()
+        let rules = try decoder.decode(Rules.self, from: data("OUTFIT_CRITIC_KNOWLEDGE"))
+        let styling = try decoder.decode(Actions.self, from: data("STYLING_ACTIONS"))
+        let academyURL = resourceDirectory.appendingPathComponent("FashionAcademy.json")
+        let extensionPack = includeAcademy && FileManager.default.fileExists(atPath: academyURL.path)
+            ? try decoder.decode(FashionAcademy.self, from: Data(contentsOf: academyURL)).validated() : nil
+        let allRules = rules.rules + (extensionPack?.critic ?? [])
+        let allActions = styling.actions + (extensionPack?.actions ?? [])
+        guard rules.schema_version == 1, styling.schema_version == 1,
+              Set(allRules.map(\.id)).count == allRules.count, Set(allActions.map(\.id)).count == allActions.count,
+              allRules.allSatisfy(\.isValid), allActions.allSatisfy(\.isValid)
         else { throw FashionKnowledgeEngine.Failure.invalidPack }
-        return try Self(baselineRules: data("fashion_rules"), recipes: data("outfit_recipes"),
-                        selectors: data("concept_selectors"), palettes: data("color_palettes"),
-                        critic: critic.rules, actions: actions.actions)
+        baselineRules = try data("fashion_rules")
+        recipes = try data("outfit_recipes")
+        selectors = try data("concept_selectors")
+        palettes = try data("color_palettes")
+        critic = allRules
+        actions = allActions
+        academy = extensionPack
     }
+
 }
 
 struct ExpertDiagnostic: Equatable, Sendable {
@@ -163,6 +305,28 @@ struct ExpertDiagnostic: Equatable, Sendable {
     let state: ExpertRuleState
     let explanation: String
     let action: String
+
+    var localizedExplanation: String {
+        switch id {
+        case "C01": "Mai multe piese marcate ca accent atrag atenția. Poți încerca să păstrezi un singur accent."
+        case "C02": "Pentru condițiile alese, poți încerca ținuta fără un strat opțional."
+        case "C03": "Două straturi au informații confirmate care indică un conflict de croi."
+        case "C04": "Încălțămintea diferă ca formalitate de codul vestimentar strict ales."
+        case "C05": "Piesele de bază au niveluri de formalitate diferite pentru direcția aleasă."
+        case "C06": "Ținuta are nevoie de un strat cu protecție verificată pentru ploaie."
+        case "C07": "Ai cerut o ținută mai răcoroasă. Încearcă un strat mai ușor."
+        case "C08": "Ai cerut o ținută mai călduroasă. Încearcă un strat funcțional."
+        case "C09": "Imprimeurile confirmate nu au o culoare comună în paletele salvate."
+        case "C10": "Ținuta are mai multe culori de accent decât direcția discretă aleasă."
+        case "C11": "Cele două volume pot ascunde talia pe care ai ales să o evidențiezi."
+        case "C12": "Poți simplifica ținuta eliminând un accesoriu opțional."
+        case "C13": "O piesă nu este disponibilă acum."
+        case "C14": "Piesele de bază au acoperire mai mică decât ai ales."
+        case "C15": "Ai ales mers lung, iar încălțămintea este marcată ca incomodă pentru el."
+        case "C16": "Atributele confirmate ale pieselor de bază nu includ direcția stilistică aleasă."
+        default: explanation
+        }
+    }
 }
 
 enum ExpertContextFact {
@@ -265,7 +429,11 @@ enum ExpertFeatureAdapter {
               ontology.typeSource?.isVerified == true, let id = ontology.typeID,
               let type = CanonicalGarmentTaxonomy.shared?.type(id: id), !type.restricted,
               !PFIETaxonomyBridge.excludedFromOrdinaryOutfits(garment) else { return row }
-        if let legacy = confirmedSubtype(piece), let mapped = type.legacySubtype, legacy != mapped { return row }
+        if let legacy = confirmedSubtype(piece), let mapped = type.legacySubtype, legacy != mapped {
+            row.removeValue(forKey: "subtype")
+            row.removeValue(forKey: "canonicalType")
+            return row
+        }
         if garment.fashionAttributes?.subtype == nil, let mapped = type.legacySubtype,
            mapped.definition.role == piece.role, FashionSubtype.options(for: garment.category).contains(mapped) {
             row["subtype"] = mapped.rawValue
@@ -292,9 +460,76 @@ enum ExpertFeatureAdapter {
             }
         }
         if context.conditions.rain { f.record("rain", .boolean(true)) }
+        if let layer = context.conditions.wantsAdditionalLayer {
+            f.record("user_requests_layer", .boolean(layer))
+        }
+        if let activity = context.conditions.activity {
+            f.record("long_walk", .boolean(activity == .longWalk))
+        }
+        if let shoe = pieces.first(where: { $0.role == .footwear }),
+           let comfortable = shoe.garment.fashionAttributes?.walkingComfort {
+            f.record("shoe_comfort_confirmed", .boolean(comfortable))
+        }
+        let focal = pieces.compactMap { $0.garment.fashionAttributes?.statementPiece }
+        if !pieces.isEmpty, focal.count == pieces.count {
+            let count = focal.filter { $0 }.count
+            f.record("focal_piece_count", .number(Double(count)))
+            f.record("focal_piece_count_zero_verified", .boolean(count == 0))
+        }
+        if context.conditions.asksForMoreCoverage == true {
+            let base = pieces.filter { $0.role == .top || $0.role == .onePiece || $0.role == .bottom }
+            let levels = base.compactMap { piece -> Int? in
+                guard case let .level(level)? = PFIETaxonomyBridge.fact("coverage", on: piece.garment)?.value else { return nil }
+                return level
+            }
+            if !base.isEmpty, levels.count == base.count {
+                f.record("coverage_requirement_met", .boolean(levels.allSatisfy { $0 >= 2 }))
+            }
+        }
+        let currentIDs = Set(pieces.map(\.id))
+        if let original = request.previous, original.pieces == currentIDs {
+            var warm: [Bool] = []
+            if request.refinement == .cooler { warm.append(true) }
+            if request.refinement == .warmer { warm.append(false) }
+            if request.currentOutfitFeedback == .tooWarm { warm.append(true) }
+            if request.currentOutfitFeedback == .tooCold { warm.append(false) }
+            for tooWarm in warm {
+                f.record("wearer_reports_too_warm", .boolean(tooWarm))
+                f.record("wearer_reports_too_cold", .boolean(!tooWarm))
+                f.record("thermal_need_extra_layer", .boolean(!tooWarm))
+            }
+        }
+        if let style = context.conditions.styleDirection {
+            f.record("style_intent_known", .boolean(true))
+            if context.conditions.stylingGoal != .definedWaist { f.record("intent", .text(style.rawValue)) }
+            let core = pieces.filter(\.role.isCore)
+            let saved = core.map { $0.garment.fashionAttributes?.styles }
+            if !saved.isEmpty, saved.allSatisfy({ $0?.isEmpty == false }) {
+                f.record("style_intent_supported", .boolean(saved.contains { $0?.contains(style) == true }))
+            }
+        }
+        if let volume = context.conditions.wantsOversizedVolume {
+            f.record("oversized_intent", .boolean(volume))
+        }
+        switch context.conditions.stylingGoal {
+        case .expressive:
+            f.record("intentional_complexity", .boolean(true))
+            f.record("contrast_intent", .boolean(true))
+        case .simple:
+            f.record("intentional_complexity", .boolean(false))
+            f.record("contrast_intent", .boolean(false))
+        case .definedWaist: f.record("intent", .text("defined_waist"))
+        case nil: break
+        }
         let optional = pieces.filter { !request.requiredIDs.contains($0.id) }
         f.record("optional_layer_count", .number(Double(optional.filter { $0.role == .midLayer || $0.role == .outerwear }.count)))
-        f.record("optional_accessory_count", .number(Double(optional.filter { $0.role == .accessory }.count)))
+        let accessories = optional.filter { $0.role == .accessory }
+        f.record("optional_accessory_count", .number(Double(accessories.count)))
+        if accessories.contains(where: { $0.garment.fashionAttributes?.accessoryEssential == false }) {
+            f.record("accessory_purpose_verified", .boolean(false))
+        } else if !accessories.isEmpty && accessories.allSatisfy({ $0.garment.fashionAttributes?.accessoryEssential == true }) {
+            f.record("accessory_purpose_verified", .boolean(true))
+        }
         let outer = pieces.first { $0.role == .outerwear }
         if outer == nil { f.record("rain_protection_verified", .boolean(false)) }
         if let known = outer?.garment.fashionAttributes?.rainSuitable { f.record("rain_protection_verified", .boolean(known)) }
@@ -339,7 +574,52 @@ enum ExpertFeatureAdapter {
         if forms.count == core.count, let hi = forms.max(), let lo = forms.min() {
             f.record("formality_gap", .number(hi - lo))
         }
+        let visible = pieces.filter { $0.role != .footwear }
+        let patterns = visible.compactMap { baselinePiece($0)["pattern"] as? String }
+        if !visible.isEmpty, patterns.count == visible.count {
+            let printed = zip(visible, patterns).filter { $0.1 != FashionPattern.solid.rawValue }.map(\.0)
+            f.record("dominant_pattern_count", .number(Double(printed.count)))
+            let palettes = printed.compactMap { piece -> Set<GarmentColor>? in
+                guard piece.garment.color != .other, let secondary = piece.garment.fashionAttributes?.secondaryColors,
+                      !secondary.contains(.other) else { return nil }
+                return secondary.union([piece.garment.color])
+            }
+            if palettes.count >= 2, palettes.count == printed.count {
+                f.record("shared_pattern_anchor", .boolean(!palettes.dropFirst().reduce(palettes[0]) { $0.intersection($1) }.isEmpty))
+            }
+        }
+        if pieces.allSatisfy({ $0.garment.color != .other }) {
+            let chromatic = pieces.filter { !$0.garment.color.isNeutral }
+            f.record("focal_color_count", .number(Double(Set(chromatic.map { $0.garment.color }).count)))
+        }
+        if mode == .verifiedOntologyShadow { academyEvidence(pieces, request: request, base: &f) }
         return f
+    }
+
+    private static func academyEvidence(_ pieces: [FashionPiece], request: RecommendationRequest,
+                                        base: inout ExpertEvidence) {
+        let context = request.context
+        if let occasion = context.occasion { base.record("occasion", .text(occasion.rawValue)) }
+        if let season = context.season { base.record("season", .text(season.rawValue)) }
+        let core = pieces.filter(\.role.isCore)
+        let separates = core.filter { $0.role != .footwear }
+        let rows = separates.map(baselinePiece)
+        if rows.count == 2, rows.allSatisfy({ $0["primaryColor"] != nil && $0["pattern"] != nil }),
+           let printed = rows.first(where: { $0["pattern"] as? String != "solid" }),
+           let solid = rows.first(where: { $0["pattern"] as? String == "solid" }),
+           let shade = solid["primaryColor"] as? String,
+           let primary = printed["primaryColor"] as? String,
+           let secondary = printed["secondaryColors"] as? [String] {
+            base.record("academy_print_anchor_missing", .boolean(!(secondary + [primary]).contains(shade)))
+        }
+        let textures = separates.compactMap { $0.garment.fashionAttributes?.texture }
+        if textures.count == 2 {
+            base.record("academy_single_surface", .boolean(Set(textures.map(\.rawValue)).count == 1))
+        }
+        if pieces.contains(where: { $0.garment.ontology != nil }),
+           PFIETaxonomyLayerPlanner.plan(pieces.map(PFIETaxonomyBridge.layerInput))?.evidence == .verifiedConflict {
+            base.record("academy_layer_fit_conflict", .boolean(true))
+        }
     }
 
     static func actionEvidence(_ piece: FashionPiece, request: RecommendationRequest, outfitFacts: ExpertEvidence) -> ExpertEvidence {

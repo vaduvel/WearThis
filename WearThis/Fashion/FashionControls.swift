@@ -152,6 +152,32 @@ struct FashionConditionsForm: View {
                 ForEach(FashionStyle.allCases) { Text($0.title).tag(Optional($0)) }
             }
             .accessibilityIdentifier("fashion-context-style-direction")
+            DisclosureGroup("Activitate și preferințe") {
+                Picker("Activitate", selection: $conditions.activity) {
+                    Text("Nespecificată").tag(nil as FashionActivity?)
+                    ForEach(FashionActivity.allCases) { Text($0.title).tag(Optional($0)) }
+                }
+                .accessibilityIdentifier("fashion-context-activity")
+                Picker("Ce vrei să evidențiezi", selection: $conditions.stylingGoal) {
+                    Text("Automat").tag(nil as FashionStylingGoal?)
+                    ForEach(FashionStylingGoal.allCases) { Text($0.title).tag(Optional($0)) }
+                }
+                .accessibilityIdentifier("fashion-context-goal")
+                Picker("Piese de bază acoperitoare", selection: $conditions.asksForMoreCoverage) {
+                    Text("Automat").tag(nil as Bool?)
+                    Text("Prefer acoperire mai mare").tag(Optional(true))
+                }
+                Picker("Volume ample", selection: $conditions.wantsOversizedVolume) {
+                    Text("Automat").tag(nil as Bool?)
+                    Text("Prefer volume ample").tag(Optional(true))
+                    Text("Prefer echilibru").tag(Optional(false))
+                }
+                Picker("Strat suplimentar", selection: $conditions.wantsAdditionalLayer) {
+                    Text("Automat").tag(nil as Bool?)
+                    Text("Prefer un strat").tag(Optional(true))
+                    Text("Prefer fără").tag(Optional(false))
+                }
+            }
             Text("Direcția este o preferință pentru această ținută, nu o regulă strictă.")
                 .font(.footnote).foregroundStyle(WearStyle.secondary)
         }
