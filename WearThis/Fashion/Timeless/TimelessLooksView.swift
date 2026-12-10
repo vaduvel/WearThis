@@ -12,6 +12,8 @@ struct TimelessToolEntry: View {
 }
 
 struct TimelessLooksView: View {
+    enum SectionMode { case all, signature }
+    var section: SectionMode = .all
     @Environment(WardrobeStore.self) private var store
     @Environment(\.locale) private var locale
     @State private var archive = SignatureLookArchive()
@@ -24,8 +26,8 @@ struct TimelessLooksView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                WearHeader(title: local("Clasice atemporale", "Timeless Classics"),
-                           detail: local("Combinații din hainele tale, verificate în funcție de context.", "Outfits from your own wardrobe, checked for the occasion."),
+                WearHeader(title: section == .signature ? local("Ținutele tale semnătură", "Your Signature Looks") : local("Clasice atemporale", "Timeless Classics"),
+                           detail: section == .signature ? local("Combinații care se conturează din alegerile tale.", "Outfits that reflect your choices.") : local("Combinații din hainele tale, verificate în funcție de context.", "Outfits from your own wardrobe, checked for the occasion."),
                            eyebrow: "WearThis")
                 Button {
                     showingFavoriteOutfits = true
@@ -40,7 +42,7 @@ struct TimelessLooksView: View {
 
                 if let catalog = TimelessCatalog.bundled {
                     signatureLooks
-                    collections(catalog)
+                    if section == .all { collections(catalog) }
                 } else {
                     Text(local("Colecțiile nu sunt disponibile.", "Collections are unavailable."))
                 }

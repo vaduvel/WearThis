@@ -1080,6 +1080,7 @@ struct WearOutfitBoard: View {
     var layering: [StyleLayering.Placement]? = nil
     var onTap: ((Garment) -> Void)? = nil
     var onToggleLock: ((Garment) -> Void)? = nil
+    var compact = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var columns: Int { typeSize.isAccessibilitySize ? 1 : 2 }
@@ -1112,7 +1113,7 @@ struct WearOutfitBoard: View {
     private func boardImage(_ garment: Garment) -> some View {
         GarmentPhoto(garment: garment, seamless: true)
             .overlay(alignment: .topTrailing) {
-                if onTap != nil {
+                if onTap != nil || keptIDs.contains(garment.id) {
                     Image(systemName: keptIDs.contains(garment.id) ? "lock.fill" : "arrow.left.arrow.right")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(WearStyle.editorialAccent)
@@ -1179,7 +1180,7 @@ struct WearOutfitBoard: View {
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 }
-                .aspectRatio(1.25, contentMode: .fit)
+                .aspectRatio(compact && onTap == nil ? 1.65 : 1.25, contentMode: .fit)
             }
             Text(occasion)
                 .font(.caption.weight(.medium))

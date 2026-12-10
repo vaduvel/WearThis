@@ -140,6 +140,7 @@ struct FashionToolsHome: View {
     @Environment(WardrobeStore.self) private var store
     @State private var clearing = false
     @State private var clearFailed = false
+    @State private var showingFavoriteOutfits = false
 
     private var observation: StyleObservation {
         StyleObservation(history: store.tasteHistory, endingOn: .today, windowDays: 30,
@@ -150,14 +151,14 @@ struct FashionToolsHome: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    WearHeader(title: "Stilul meu", detail: "Un stil care evoluează cu tine.", eyebrow: "Personal Fashion Intelligence")
+                    WearHeader(title: "Stilul meu.", detail: "Stilul rămâne. Trendurile sunt opționale.", eyebrow: "Personal Fashion Intelligence")
                     NavigationLink(destination: StyleEvolutionView()) {
                         profileCard
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("fashion-style-profile")
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Instrumentele tale").font(WearStyle.title)
+                        Text("Colecțiile tale").font(WearStyle.title)
                             .foregroundStyle(WearStyle.ink)
                             .accessibilityAddTraits(.isHeader)
                             .padding(.bottom, 8)
@@ -167,12 +168,28 @@ struct FashionToolsHome: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("fashion-timeless")
                         Divider()
+                        NavigationLink(destination: TimelessLooksView(section: .signature)) {
+                            WearToolRow(title: "Ținutele tale semnătură", detail: "Descoperă combinațiile care te reprezintă.", symbol: "person.crop.circle")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("fashion-signature")
+                        Divider()
+                        Button { showingFavoriteOutfits = true } label: {
+                            WearToolRow(title: "Ținute favorite", detail: "\(store.favoriteOutfits.count) ținute salvate", symbol: "heart")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("fashion-favorites")
+                        Divider()
                         NavigationLink(destination: WearJournalView()) {
                             WearToolRow(title: "Cum arăt", detail: "Amintiri private din ținutele purtate.", symbol: "photo.on.rectangle")
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("fashion-wear-journal")
-                        Divider()
+                    }
+                    .wearEditorialCard()
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Instrumentele tale").font(WearStyle.title)
+                            .accessibilityAddTraits(.isHeader)
                         NavigationLink(destination: WardrobeOptimizerView(styleGarment: styleGarment)) {
                             WearToolRow(title: "Redescoperă piese", detail: "Mai multe idei din dulapul tău.", symbol: "hanger")
                         }
@@ -190,7 +207,11 @@ struct FashionToolsHome: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("fashion-packing")
-                        Divider()
+                    }
+                    .wearEditorialCard()
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Date și analiză").font(WearStyle.title)
+                            .accessibilityAddTraits(.isHeader)
                         NavigationLink {
                             ClassificationSettings(styleGarment: styleGarment, reviewPlan: reviewPlan)
                         } label: {
@@ -210,6 +231,7 @@ struct FashionToolsHome: View {
                             .accessibilityIdentifier("wardrobe-backup")
                         }
                     }
+                    .wearEditorialCard()
                     if !store.fashionProfiles.isEmpty {
                         Button("Șterge analiza pozelor", role: .destructive) { clearing = true }
                             .frame(minHeight: 44)
@@ -230,6 +252,12 @@ struct FashionToolsHome: View {
                 if presentedAsSheet {
                     ToolbarItem(placement: .cancellationAction) { Button("Închide") { dismiss() } }
                 }
+            }
+            .sheet(isPresented: $showingFavoriteOutfits) {
+                FavoriteOutfitsView(openPlan: { day in
+                    showingFavoriteOutfits = false
+                    reviewPlan(day)
+                })
             }
             .confirmationDialog("Ștergi analiza pozelor?", isPresented: $clearing, titleVisibility: .visible) {
                 Button("Șterge analiza", role: .destructive) {

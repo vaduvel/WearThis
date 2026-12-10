@@ -182,7 +182,7 @@ struct TodayView: View {
                                 WearEyebrow(text: "Ținuta actuală")
                                 WearOutfitBoard(garments: current.outfit.garments(in: store.garments),
                                                occasion: current.outfit.occasion.title, keptIDs: current.keptIDs,
-                                               layering: current.outfit.layering)
+                                               layering: current.outfit.layering, compact: true)
                                 if !current.keptIDs.isEmpty {
                                     Label("\(current.keptIDs.count) piese păstrate", systemImage: "lock")
                                         .font(.footnote.weight(.medium)).foregroundStyle(WearStyle.secondary)
@@ -226,7 +226,7 @@ struct TodayView: View {
                                     WearEyebrow(text: candidate.limited ? "Potrivire limitată" : "Alternativă din dulap")
                                     WearOutfitBoard(garments: candidate.outfit.garments(in: store.garments),
                                                    occasion: candidate.outfit.occasion.title, keptIDs: selection?.keptIDs ?? [],
-                                                   layering: candidate.outfit.layering)
+                                                   layering: candidate.outfit.layering, compact: true)
                                     comparisonChanges(candidate.outfit)
                                     ForEach(Array(candidate.reasons.enumerated()), id: \.offset) { _, reason in
                                         Text(reason.title).font(.footnote).foregroundStyle(WearStyle.secondary)
@@ -257,7 +257,7 @@ struct TodayView: View {
                                         WearEyebrow(text: "Propunere stilizată")
                                         WearOutfitBoard(garments: proposal.outfit.garments(in: store.garments),
                                                        occasion: proposal.outfit.occasion.title, keptIDs: selection?.keptIDs ?? [],
-                                                       layering: proposal.outfit.layering)
+                                                       layering: proposal.outfit.layering, compact: true)
                                         comparisonChanges(proposal.outfit)
                                         Text(guidedSourceLabel(proposal.source)).font(.subheadline.weight(.semibold))
                                         Text(proposal.explanation).font(.footnote).foregroundStyle(WearStyle.secondary)
@@ -411,9 +411,13 @@ struct TodayView: View {
                     }
                 }
                 if let message {
-                    Text(message)
+                    Label(message, systemImage: "info.circle")
                         .foregroundStyle(WearStyle.secondary)
+                        .wearEditorialCard()
                         .accessibilityIdentifier("today-message")
+                }
+                if let tomorrow = store.plannedLook(on: date.adding(1)) {
+                    tomorrowCard(tomorrow)
                 }
             }
             .padding(.horizontal, WearStyle.gutter)
@@ -426,6 +430,28 @@ struct TodayView: View {
         .clipped()
         .contentShape(Rectangle())
         .accessibilityIdentifier("today-scroll")
+    }
+
+    private func tomorrowCard(_ look: PlannedLook) -> some View {
+        let blockers = store.careBlockedGarments(in: look.selection.outfit)
+        let complete = look.selection.outfit.isComplete(in: store.garments)
+        return VStack(alignment: .leading, spacing: 10) {
+            WearEyebrow(text: "The Weekly Edit")
+            Text("Pregătire pentru mâine").font(WearStyle.title).accessibilityAddTraits(.isHeader)
+            if blockers.isEmpty {
+                Text(complete ? "Ținuta este planificată și piesele sunt disponibile." : "Ținuta planificată necesită ajustare.")
+                    .font(.footnote).foregroundStyle(complete ? WearStyle.secondary : WearStyle.warning)
+            } else {
+                ForEach(blockers) { garment in
+                    Label(garment.title + " · " + garment.availabilityTitle(), systemImage: "exclamationmark.circle")
+                        .font(.footnote).foregroundStyle(WearStyle.warning)
+                }
+            }
+            Button(complete ? "Vezi planul" : "Ajustează planul", systemImage: "calendar") { openPlan(look.day) }
+                .buttonStyle(WearButton(primary: false))
+                .accessibilityIdentifier("today-tomorrow-plan")
+        }
+        .wearEditorialCard()
     }
 
     private var canCompare: Bool {
@@ -770,29 +796,12 @@ private struct StyleBuilderPicker: View {
                         WearHeader(title: "Pornește de la tine.", detail: "Alege piesele pe care vrei să le porți. Restul îl găsim în dulap.", eyebrow: "Style Builder")
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Ce vrei să obții?").font(WearStyle.title)
-                            ForEach([false, true], id: \.self) { option in
-                                Button {
-                                    layering = option
-                                } label: {
-                                    HStack {
-                                        Image(systemName: option ? "square.3.layers.3d" : "tshirt")
-                                            .foregroundStyle(WearStyle.editorialAccent).accessibilityHidden(true)
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(option ? "Ținută în straturi" : "Ținută completă").font(.subheadline.weight(.semibold))
-                                            Text(option ? "Construiește ordinea straturilor." : "Completează piesele pe care le alegi.")
-                                                .font(.caption).foregroundStyle(WearStyle.secondary)
-                                        }
-                                        Spacer()
-                                        Image(systemName: layering == option ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(WearStyle.editorialAccent).accessibilityHidden(true)
-                                    }
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityAddTraits(layering == option ? .isSelected : [])
-                                .accessibilityIdentifier(option ? "style-builder-layering" : "style-builder-complete")
-                            }
+                            Toggle("Creează o ținută în straturi", isOn: $layering)
+                                .tint(WearStyle.editorialAccent)
+                                .frame(minHeight: 44)
+                                .accessibilityIdentifier("style-builder-layering")
+                            Text(layering ? "Construim ordinea straturilor, păstrând selecția ta." : "Completăm o ținută din piesele pe care le alegi.")
+                                .font(.footnote).foregroundStyle(WearStyle.secondary)
                         }
                         .wearEditorialCard()
                         VStack(alignment: .leading, spacing: 6) {
