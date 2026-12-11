@@ -1115,7 +1115,17 @@ final class WardrobeStore: TasteLearning {
         } else {
             taste = .empty
         }
-        let generator = OutfitRecommender(wardrobe: updated.garments, profiles: updated.fashionProfiles, wear: updated.wearHistory, taste: taste)
+        let vectors: [UUID: [Float]]
+        if UnifiedRuntime.enabled, let betaProvider {
+            let urls = Dictionary(uniqueKeysWithValues: updated.garments.compactMap { item in
+                photoURL(for: item, thumbnail: false).map { (item.id, $0) }
+            })
+            vectors = betaProvider.persistedUnifiedVectors(for: updated.garments.filter(\.isAvailable), urls: urls)
+        } else {
+            vectors = [:]
+        }
+        let generator = OutfitRecommender(wardrobe: updated.garments, profiles: updated.fashionProfiles,
+                                          wear: updated.wearHistory, taste: taste, suppliedVectors: vectors)
         var planned = updated.plan.filter { !$0.recurring }
         let manualByDay = Dictionary(uniqueKeysWithValues: planned.map { ($0.day, $0) })
         let automatic = Dictionary(uniqueKeysWithValues: updated.plan.filter(\.recurring).map { ($0.day, $0) })

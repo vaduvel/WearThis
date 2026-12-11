@@ -15,6 +15,12 @@ cat > "$app/Info.plist" <<'XML'
 </dict></plist>
 XML
 cp WearThis/Fashion/{ExpertKnowledgeAssets,TaxonomyAssets}/*.json "$app/Resources/"
+academy=.build/fashion-academy/FashionAcademy.json
+if [[ -f "$academy" && ! -L "$academy" ]]; then
+    cp "$academy" "$app/Resources/FashionAcademy.json"
+else
+    rm -f "$app/Resources/FashionAcademy.json"
+fi
 awk '/^struct WearThisEnhancedSettingsCard: View/ { found=1; exit } { print } END { if (!found) exit 1 }' \
    WearThis/Fashion/WearThisEnhancedSettings.swift > "$destination/HostEnhancedSettings.swift"
 models=tools/neural-stylist-v2

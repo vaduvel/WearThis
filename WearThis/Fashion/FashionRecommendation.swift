@@ -41,16 +41,21 @@ enum OutfitRefinement: String, CaseIterable, Identifiable, Sendable {
         return 0.30 * direction * (measuresWarmth ? value / 3 - 0.5 : value - 0.5)
     }
 
-    func improvement(from before: [FashionPiece], to after: [FashionPiece]) -> Double? {
+    func improvement(from before: [FashionPiece], to after: [FashionPiece],
+                     warmth: ((FashionPiece) -> Int?)? = nil) -> Double? {
+        func evidence(_ piece: FashionPiece) -> Double? {
+            if measuresWarmth, let warmth { return warmth(piece).map(Double.init) }
+            return value(piece)
+        }
         let old = before.filter(measures)
         let new = after.filter(measures)
         let oldIDs = Set(old.map(\.id))
         let newIDs = Set(new.map(\.id))
         // Unknown attributes on a piece being added or removed cannot be used as evidence.
-        guard old.filter({ !newIDs.contains($0.id) }).allSatisfy({ value($0) != nil }),
-              new.filter({ !oldIDs.contains($0.id) }).allSatisfy({ value($0) != nil }) else { return nil }
-        let oldValues = old.compactMap(value)
-        let newValues = new.compactMap(value)
+        guard old.filter({ !newIDs.contains($0.id) }).allSatisfy({ evidence($0) != nil }),
+              new.filter({ !oldIDs.contains($0.id) }).allSatisfy({ evidence($0) != nil }) else { return nil }
+        let oldValues = old.compactMap(evidence)
+        let newValues = new.compactMap(evidence)
         guard !oldValues.isEmpty, !newValues.isEmpty else { return nil }
         let oldTotal = oldValues.reduce(0, +)
         let newTotal = newValues.reduce(0, +)

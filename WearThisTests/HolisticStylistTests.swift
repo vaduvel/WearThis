@@ -8,6 +8,71 @@ final class HolisticStylistTests: XCTestCase {
         Garment(category: category, color: color, fashionAttributes: .init(subtype: type))
     }
 
+    func testUnifiedEvidenceUsesFullPrecisionAndSeparatesMissingValues() {
+        XCTAssertEqual(UnifiedStylist.compareEvidence(0.691, 0.690), .orderedAscending)
+        XCTAssertEqual(UnifiedStylist.compareEvidence(0.10, nil), .orderedAscending)
+        XCTAssertEqual(UnifiedStylist.compareEvidence(nil, 0.10), .orderedDescending)
+        XCTAssertEqual(UnifiedStylist.compareEvidence(nil, nil), .orderedSame)
+        XCTAssertEqual(UnifiedStylist.compareEvidence(.nan, nil), .orderedSame)
+    }
+
+    func testUnifiedThermalEvidenceReconcilesConfirmedFactsAcrossLayers() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        var top = item(.tee, .shirts, .white)
+        top.fashionAttributes?.warmth = 1
+        var trousers = item(.jeans, .trousers, .gray)
+        trousers.fashionAttributes?.warmth = 1
+        var jacket = item(.coat, .outerwear, .gray)
+        jacket.fashionAttributes?.warmth = 1
+        let shoes = item(.boots, .shoes, .black)
+        var cold = context
+        cold.conditions.exposure = .outdoor
+        cold.conditions.temperatureCelsius = 3
+        func assess(_ wardrobe: [Garment]) throws -> UnifiedStylist.Evidence {
+            let inventory = wardrobe.map { FashionPiece($0) }
+            let engine = UnifiedStylist(inventory: inventory, request: .init(context: cold), taste: .empty, wear: [],
+                                        pack: pack, bank: nil, embeddings: [:])
+            return try XCTUnwrap(engine.reviewExisting([inventory]).first?.evidence)
+        }
+        let light = try assess([top, trousers, shoes, jacket])
+        XCTAssertEqual(light.thermal.guaranteedGap, 2)
+        XCTAssertEqual(light.thermal.fit, 0.5)
+        jacket.fashionAttributes?.warmth = 3
+        let ready = try assess([top, trousers, shoes, jacket])
+        XCTAssertEqual(ready.thermal.fit, 1)
+        trousers.fashionAttributes?.warmth = nil
+        let partial = try assess([top, trousers, shoes, jacket])
+        XCTAssertNil(partial.thermal.fit)
+        XCTAssertTrue(partial.unknown.contains("thermalProperties"))
+        trousers.fashionAttributes?.warmth = 1
+        jacket.fashionAttributes?.warmth = nil
+        jacket.ontology = .init(typeID: "trench_coat", typeSource: .userConfirmed,
+                                attributes: ["warmth": .init(value: .level(3), source: .userConfirmed)])
+        XCTAssertEqual(try assess([top, trousers, shoes, jacket]).thermal.fit, 1)
+        jacket.fashionAttributes?.warmth = 0
+        XCTAssertNil(try assess([top, trousers, shoes, jacket]).thermal.fit)
+    }
+
+    func testUnifiedSpecializedPathsUseSameContextualSelection() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let evening = item(.eveningDress, .dress, .black)
+        let business = item(.tailoredDress, .dress, .navy)
+        let old = item(.tailoredDress, .dress, .beige)
+        let shoes = item(.heels, .shoes, .black)
+        let recommender = OutfitRecommender(wardrobe: [evening, business, shoes], expertPack: pack, usesUnifiedStylist: true)
+        var office = context
+        office.conditions.dressCode = .businessFormal
+        office.conditions.strictDressCode = true
+        let request = RecommendationRequest(context: office, requiredIDs: [shoes.id], mode: .calendar)
+        let expected = Set([business.id, shoes.id])
+        XCTAssertEqual(recommender.result(for: request).candidates.first?.outfit.pieces, expected)
+        let invalid = OutfitSelection(outfit: .init(occasion: .office, garmentIDs: [old.id, shoes.id]), keptIDs: [shoes.id])
+        XCTAssertEqual(recommender.repair(invalid, context: office)?.outfit.pieces, expected)
+        let editor = OutfitRecommender(wardrobe: [old, evening, business, shoes], expertPack: pack, usesUnifiedStylist: true)
+        XCTAssertEqual(editor.replacements(for: old.id, in: invalid, context: office).first?.id, business.id)
+        XCTAssertTrue(editor.replacements(for: shoes.id, in: invalid, context: office).isEmpty)
+    }
+
     func testUnifiedSelectionDistinguishesOfficeFromEveningAtSimilarFormality() throws {
         let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
         let evening = item(.eveningDress, .dress, .black)

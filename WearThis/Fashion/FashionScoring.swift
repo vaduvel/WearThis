@@ -454,19 +454,22 @@ enum FashionScoring {
         guard let temperature = context.effectiveTemperature else {
             return context.conditions.rain ? rainFit(pieces) : nil
         }
-        let target: ClosedRange<Int>
-        switch temperature {
-        case 28...: target = 1...2
-        case 20..<28: target = 1...3
-        case 12..<20: target = 2...4
-        case 5..<12: target = 3...6
-        default: target = 5...8
-        }
+        let target = thermalWarmthRange(temperature)
         let sum = known.reduce(0, +)
         let distance = max(0, target.lowerBound - sum, sum - target.upperBound)
         let score = known.count * 2 <= warmth.count ? 0.60 : FashionRules.clamp(1 - Double(distance) / 4)
         if context.conditions.rain { return 0.70 * score + 0.30 * rainFit(pieces) }
         return score
+    }
+
+    static func thermalWarmthRange(_ temperature: Double) -> ClosedRange<Int> {
+        switch temperature {
+        case 28...: 1...2
+        case 20..<28: 1...3
+        case 12..<20: 2...4
+        case 5..<12: 3...6
+        default: 5...8
+        }
     }
 
     private static func rainFit(_ pieces: [FashionPiece]) -> Double {

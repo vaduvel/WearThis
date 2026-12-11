@@ -259,6 +259,7 @@ actor MarqoBetaProvider {
 
     private let assets: Assets?
     private var embeddings: MarqoLocalEmbeddingCache
+    private let embeddingCacheDirectory: URL?
 
     static var taxonomyShadowEnabled: Bool {
         #if DEBUG && WEARTHIS_PRIVATE_BETA
@@ -286,6 +287,7 @@ actor MarqoBetaProvider {
     /// command-line argument nor a test fixture enables this in another app.
     init(bundle: Bundle = .main, expectedBundleIdentifier: String = MarqoBetaProvider.betaBundleIdentifier,
          embeddingCacheDirectory: URL? = nil) {
+        self.embeddingCacheDirectory = embeddingCacheDirectory
         embeddings = MarqoLocalEmbeddingCache(directory: embeddingCacheDirectory)
         #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
         let verifiedBundle = expectedBundleIdentifier == Self.betaBundleIdentifier ||
@@ -391,6 +393,27 @@ actor MarqoBetaProvider {
         return cachedEmbedding(photoDigest: digest)
         #else
         return nil
+        #endif
+    }
+
+    /// Synchronous callers can read atomic, checksum-validated records from
+    /// the cache. Only the actor may warm it through Core ML inference.
+    nonisolated func persistedUnifiedVectors(for items: [Garment], urls: [UUID: URL]) -> [UUID: [Float]] {
+        #if DEBUG && WEARTHIS_UNIFIED && canImport(WTMarqoNative)
+        guard UnifiedRuntime.enabled, assets != nil, let embeddingCacheDirectory else { return [:] }
+        var cache = MarqoLocalEmbeddingCache(directory: embeddingCacheDirectory)
+        var vectors = [UUID: [Float]]()
+        for item in items where !Task.isCancelled {
+            guard let url = urls[item.id], url.isFileURL, let count = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                  (1...30 * 1024 * 1024).contains(count) else { continue }
+            // Wardrobe photo digests track immutable prepared JPEGs. Older
+            // manifests can lack that digest, so read their bytes once here.
+            let digest = item.photoDigest ?? Self.fileHash(url, count: count)
+            if let digest, let vector = cache.value(photoDigest: digest) { vectors[item.id] = vector }
+        }
+        return vectors
+        #else
+        return [:]
         #endif
     }
 

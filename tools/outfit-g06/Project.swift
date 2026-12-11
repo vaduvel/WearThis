@@ -113,9 +113,10 @@ struct Project {
                 }
                 let stylist = UnifiedStylist(inventory: inventory, request: scene.request(), taste: .empty, wear: [],
                                              pack: pack, bank: nil, embeddings: [:])
-                let reviewed = stylist.replay(input)
+                let reviewed = stylist.reviewExisting(input)
                 let selected = stylist.selectedReviews(reviewed)
                 try emit(["scenario": scene.id, "arm": frozen.arm, "input_count": input.count,
+                          "academy_recipes": pack.academy?.recipes.count ?? 0,
                           "reviewed_count": reviewed.count, "viable_count": reviewed.filter { $0.severity == 0 }.count,
                           "selected": selected.map { $0.pieces.compactMap { aliases[$0.id] } },
                           "selected_evidence": try selected.map { try object($0.evidence) }])

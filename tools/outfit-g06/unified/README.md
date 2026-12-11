@@ -11,3 +11,11 @@ Stage the pinned Marqo assets and native library using `tools/beta`. Run `export
 Build the Mac host with `tools/outfit-g06/build.sh` and point `benchmark.py` at the private probe and its existing Marqo shards. The host calls the same Swift `UnifiedStylist` used on iOS. The legacy contextual G06 branch uses the original Python G06 search and its native scoring projection. The additional context-only Unified arm isolates removal of the frozen retrieval lanes. The common ceiling charges one admissible successor considered and one complete candidate evaluated. Beam setup, quality checks and inference can incur different compute costs per operation. The comparison records actual use of the ceiling.
 
 `prepare_probe.py`, `qwen_reference.py` and `collages.py` operate on local-only photos and data. The Qwen reference generates its own proposals from the photos and a catalog. It never scores the approaches or supplies replacements. The collage script shows final choices and sampled alternatives for both engines. The samples cannot establish the best outfit in a full pool. The review key is stored outside the collage folder.
+
+## Final selection and local assets
+
+Unified keeps full-precision values and orders missing evidence explicitly. Thermal review reconciles confirmed wardrobe values with verified ontology attributes. It reports uncertainty when the range of possible warmth spans both adequate and inadequate values. Rain protection, foot and body coverage, and ventilation are separate evidence. A category label or fabric name does not assert an insulation rating or waterproofness.
+
+Calendar, repair, replacements, purchase, packing, and guided previews reuse the Unified engine or its evaluator. Synchronous requests read validated local embedding records. Asynchronous recommendations can also prepare missing records through the existing encoder. This preserves a contextual path for wardrobes with partial photo coverage.
+
+For the private release build, stage the reviewed `.build/fashion-academy/FashionAcademy.json` from the existing Fashion Academy integration. Both the iOS build and replay host pick up the same file. The packaged rules and actions remain separate from the raw lessons, photos and training sets. In Unified debug logs, `academyRecipes` reports how many recipes the validated bundle exposes.
