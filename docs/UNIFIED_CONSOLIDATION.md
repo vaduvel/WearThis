@@ -66,6 +66,7 @@ Formulele și corecțiile aplicabile furnizează candidați pentru evaluator. Co
 - Obiectivele de 85% ținute purtabile și 75% atrăgătoare necesită evaluare umană independentă. Rezultatele unitare, diagnosticul și capturile nu reprezintă aceste procente.
 - Suita completă UnifiedDebug a trecut 259 de intrări Swift Testing și 31 de teste XCTest, cu o reluare privată omisă. Au trecut și trei fluxuri de interfață în simulator pentru bagaj, salvarea și redeschiderea unei ciorne personale și importul selectiv în modul Întunecat.
 - A doua trecere de regresie UnifiedDebug a trecut 26 de teste XCTest și 22 de intrări Swift Testing, inclusiv lotul de 24 de fotografii cu Marqo real. Buildul UnifiedRelease iOS 8 a fost semnat separat și bundle-ul a fost verificat înainte de arhivarea IPA.
+- În UnifiedRelease au trecut 26 de teste XCTest și 21 de intrări Swift Testing selectate. Am reprodus în interfața Release din simulator atât alegerea cu un singur pulover, cât și mesajul de încălțăminte la −1 °C.
 
 [Trasabilitatea celor 105 cerințe și a celor 64 de rute](UNIFIED_FEATURE_TRACE.md)
 
@@ -91,7 +92,7 @@ Formulele și corecțiile aplicabile furnizează candidați pentru evaluator. Co
 | T16 | Mod local cu lipsa autorizării sau cu răspuns cloud indisponibil. |
 | T17 | Răspuns cu alias inexistent, apoi cu straturi incompatibile, respins prin același verdict. |
 | T18 | Ciornă personală salvată și redeschisă în simulator. Planificarea și backup-ul păstrează ținuta editată de utilizatoare. |
-| T19 | Configurații separate Debug și Release cu staging comun. Buildul Release a fost semnat și resursele bundle-ului au fost verificate. |
+| T19 | Configurații separate cu staging comun. Teste de motor și resurse trecute în Debug și Release. Cazul de iarnă a fost reprodus în interfața Release din simulator. |
 | T20 | Validarea fizică a buildului curent este amânată. Dovada inclusă provine din simulator. |
 | T21 | Fixture-uri locale de 24 de fotografii, cu duplicate, eșec parțial, corecție și persistare. |
 | T22 | Ancorele și excluderile se păstrează. Candidații de regenerare trebuie să treacă de eligibilitate și pragul stilistic. |
