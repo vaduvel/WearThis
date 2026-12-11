@@ -247,6 +247,7 @@ struct CanonicalGarmentTaxonomyTests {
         item.fashionAttributes?.silhouette = .fitted
         if item.fashionAttributes == nil { item.fashionAttributes = .init(silhouette: .fitted) }
         #expect(FashionPiece(item).silhouette == nil)
+        #expect(FashionPiece(item).intelligence.conflictingFields.contains("silhouette"))
         #expect(piece.withRole(.midLayer).intelligence.canonicalType == "sweater")
     }
 

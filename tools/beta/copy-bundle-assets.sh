@@ -9,10 +9,10 @@ if [[ -f "$academy" && ! -L "$academy" ]]; then
 elif [[ -f "$resource" ]]; then
   /bin/rm -f "$resource"
 fi
-if [[ "${CONFIGURATION:?}" == UnifiedDebug ]]; then
+if [[ "${CONFIGURATION:?}" == UnifiedDebug || "$CONFIGURATION" == UnifiedRelease ]]; then
   test "${PRODUCT_BUNDLE_IDENTIFIER:?}" = ro.wearthis.ios.unified
   if [[ ! -s "$resource" ]]; then
-    echo "error: UnifiedDebug requires the reviewed FashionAcademy.json in .build/fashion-academy/" >&2
+    echo "error: $CONFIGURATION requires the reviewed FashionAcademy.json in .build/fashion-academy/" >&2
     exit 1
   fi
   src="$SRCROOT/.build/beta-assets"

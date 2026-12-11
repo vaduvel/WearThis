@@ -16,6 +16,98 @@ final class HolisticStylistTests: XCTestCase {
         XCTAssertEqual(UnifiedStylist.compareEvidence(.nan, nil), .orderedSame)
     }
 
+    func testWeatherSourceDoesNotLeakIntoAnotherDaysConditions() {
+        let sample = FashionConditions(temperature: .cold, rain: true, weatherAppliedOn: context.day,
+                                       weatherRainAppliedOn: context.day)
+        let current = RecommendationContext(day: context.day, occasion: .office, conditions: sample)
+        let past = RecommendationContext(day: context.day.adding(-1), occasion: .office, conditions: sample)
+        XCTAssertEqual(current.conditions.temperatureSource, .appleWeather)
+        XCTAssertEqual(past.conditions.temperatureSource, .unspecified)
+        XCTAssertNil(past.conditions.currentTemperature)
+        XCTAssertFalse(past.conditions.rain)
+    }
+
+    func testWinterAtEighteenDegreesCanUseAnEvidenceSupportedSeasonalException() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        var winterTop = item(.sweater, .sweaters, .navy)
+        winterTop.seasons = [.winter]
+        winterTop.fashionAttributes?.warmth = 3
+        var summerTop = item(.blouse, .shirts, .beige)
+        summerTop.seasons = [.summer]
+        summerTop.fashionAttributes?.warmth = 1
+        var trousers = item(.tailoredTrousers, .trousers, .black)
+        trousers.fashionAttributes?.warmth = 2
+        let shoes = item(.loafers, .shoes, .black)
+        let wardrobe = [winterTop, summerTop, trousers, shoes]
+        var conditions = FashionConditions(seasonOverride: .winter, exposure: .outdoor)
+        let engine = OutfitRecommender(wardrobe: wardrobe, expertPack: pack, usesUnifiedStylist: true)
+        let seasonal = try XCTUnwrap(engine.result(for: .init(context: .init(day: context.day, occasion: .office, conditions: conditions))).candidates.first)
+        XCTAssertTrue(seasonal.outfit.pieces.contains(winterTop.id))
+        conditions.temperatureCelsius = 18
+        let adapted = try XCTUnwrap(engine.result(for: .init(context: .init(day: context.day, occasion: .office, conditions: conditions))).candidates.first)
+        XCTAssertTrue(adapted.outfit.pieces.contains(summerTop.id))
+        XCTAssertEqual(adapted.unifiedVerdict?.evidence.thermal.guaranteedGap, 0)
+    }
+
+    func testUnifiedSmallSearchMatchesIndependentEnumerationAndIgnoresRenaming() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let tops = [item(.blouse, .shirts, .beige), item(.tee, .shirts, .red)]
+        let bottoms = [item(.tailoredTrousers, .trousers, .navy), item(.jeans, .trousers, .blue)]
+        let shoes = [item(.loafers, .shoes, .black), item(.sneakers, .shoes, .white)]
+        let context = RecommendationContext(day: context.day, occasion: .office, conditions: .init(exposure: .indoor))
+        let request = RecommendationRequest(context: context, limit: 8)
+        let wardrobe = tops + bottoms + shoes
+        let combinations = tops.flatMap { top in
+            bottoms.flatMap { bottom in shoes.map { shoe in [FashionPiece(top), FashionPiece(bottom), FashionPiece(shoe)] } }
+        }
+        let engine = UnifiedStylist(inventory: wardrobe.map { FashionPiece($0) }, request: request,
+                                   taste: .empty, wear: [], pack: pack, bank: nil, embeddings: [:])
+        let expected = engine.rankReviews(engine.reviewExisting(combinations)).map { $0.result.outfit.pieces }
+        let actual = engine.run().result.candidates.map(\.outfit.pieces)
+        XCTAssertEqual(actual, expected)
+        var renamed = Array(wardrobe.reversed())
+        for index in renamed.indices {
+            renamed[index].name = "Articol \(index)"
+            renamed[index].id = UUID()
+        }
+        func types(_ outfit: Outfit, in wardrobe: [Garment]) -> [String] {
+            outfit.garments(in: wardrobe).compactMap { $0.fashionSubtype?.rawValue }.sorted()
+        }
+        let recommender = OutfitRecommender(wardrobe: renamed, expertPack: pack, usesUnifiedStylist: true)
+        let best = try XCTUnwrap(recommender.result(for: request).candidates.first)
+        let original = try XCTUnwrap(engine.run().result.candidates.first)
+        XCTAssertEqual(types(best.outfit, in: renamed), types(original.outfit, in: wardrobe))
+    }
+
+    func testEnhancedRejectsUnknownIDsAndClosedKnitStackWithSameReview() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let sweater = item(.sweater, .sweaters, .brown)
+        let second = item(.sweater, .sweaters, .beige)
+        let pants = item(.tailoredTrousers, .trousers, .black)
+        let shoes = item(.loafers, .shoes, .black)
+        let pieces = [sweater, second, pants, shoes].map { FashionPiece($0) }
+        let request = RecommendationRequest(context: context, requiredIDs: [sweater.id], minimumQuality: 0)
+        let inventory = try XCTUnwrap(GeminiStylingInventory(pieces: pieces, request: request, photoURLs: [:]))
+        let ids = Dictionary(uniqueKeysWithValues: inventory.byAlias.map { ($0.value.id, $0.key) })
+        let base: [GeminiOutfitReply.Proposal.Placement] = [
+            .init(id: try XCTUnwrap(ids[sweater.id]), role: .top, action: "open"),
+            .init(id: try XCTUnwrap(ids[pants.id]), role: .bottom, action: nil),
+            .init(id: try XCTUnwrap(ids[shoes.id]), role: .footwear, action: nil)
+        ]
+        let unknown = [base[0], base[1], .init(id: 950, role: .footwear, action: nil)]
+        let stacked = base + [.init(id: try XCTUnwrap(ids[second.id]), role: .midLayer, action: nil)]
+        let proposals = [unknown, stacked, base].map {
+            GeminiOutfitReply.Proposal(pieces: $0, explanation: nil, compromises: nil, uncertainties: nil)
+        }
+        let engine = UnifiedStylist(inventory: pieces, request: request, taste: .empty, wear: [],
+                                   pack: pack, bank: nil, embeddings: [:])
+        let result = OutfitRecommender.reviewEnhanced(proposals, inventory: inventory, engine: engine, local: [], request: request)
+        XCTAssertEqual(result.map(\.outfit.pieces), [[sweater.id, pants.id, shoes.id]])
+        XCTAssertEqual(result.first?.usesGemini, true)
+        XCTAssertTrue(result.first?.outfit.activeWearStyles.isEmpty == true)
+        XCTAssertFalse(inventory.input.inventory.contains(sweater.id.uuidString))
+    }
+
     func testUnifiedHonorsRepeatFeedbackAndPackingUsesItsVerdict() throws {
         let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
         let dress = item(.tailoredDress, .dress, .navy)
@@ -46,6 +138,32 @@ final class HolisticStylistTests: XCTestCase {
         requestContext.conditions.allSeasons = true
         XCTAssertEqual(Array(UnifiedRetrieval.contextVector(requestContext).prefix(WearSeason.allCases.count)),
                        Array(repeating: Float(0), count: WearSeason.allCases.count))
+    }
+
+    func testUnifiedReviewsClosedKnitOverClosedKnitBeforeUsingItAsAnExtraLayer() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let first = item(.sweater, .sweaters, .brown)
+        var second = item(.sweater, .sweaters, .gray)
+        let trousers = item(.tailoredTrousers, .trousers, .black)
+        let shoes = item(.loafers, .shoes, .black)
+        let coat = item(.coat, .outerwear, .gray)
+        let office = RecommendationContext(day: context.day, occasion: .office, conditions: .init(seasonOverride: .winter))
+        let outfit = Outfit(occasion: .office, garmentIDs: [first.id, second.id, trousers.id, shoes.id], layering: [
+            .init(garmentID: first.id, role: .top), .init(garmentID: second.id, role: .midLayer),
+            .init(garmentID: trousers.id, role: .bottom), .init(garmentID: shoes.id, role: .footwear)
+        ])
+        let engine = OutfitRecommender(wardrobe: [first, second, trousers, shoes, coat], expertPack: pack, usesUnifiedStylist: true)
+        let alternatives = engine.result(for: .init(context: office, requiredIDs: [first.id]))
+        let chosen = try XCTUnwrap(alternatives.candidates.first)
+        XCTAssertTrue(chosen.outfit.pieces.contains(coat.id))
+        XCTAssertFalse(alternatives.candidates.contains { $0.outfit.pieces.contains(second.id) })
+        XCTAssertEqual(engine.contextualIssue(for: .init(outfit: outfit), in: office), .layerFitUnconfirmed(.pulloverOverPullover))
+        XCTAssertEqual(engine.result(for: .init(context: office, requiredIDs: [first.id, second.id])).issue,
+                       .layerFitUnconfirmed(.pulloverOverPullover))
+        second.ontology = .init(typeID: "sweater", typeSource: .userConfirmed,
+                               attributes: ["layering_capacity": .init(value: .level(2), source: .userConfirmed)])
+        let confirmed = OutfitRecommender(wardrobe: [first, second, trousers, shoes], expertPack: pack, usesUnifiedStylist: true)
+        XCTAssertNil(confirmed.contextualIssue(for: .init(outfit: outfit), in: office))
     }
 
     func testUnifiedWinterOfficeUsesClosedFootwearAndSkipsUnverifiedPullover() throws {

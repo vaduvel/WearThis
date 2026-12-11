@@ -12,6 +12,7 @@ struct WearThisData: Codable, Equatable {
     var wearHistory: [WearRecord] = []
     var wearJournal: [WearJournalEntry] = []
     var favoriteOutfits: [FavoriteOutfit] = []
+    var personalOutfits: [PersonalOutfit]? = nil
     var fashionProfiles: [UUID: FashionImageProfile] = [:]
     var taste = TasteHistory()
     var classification = GarmentCorrectionHistory()
@@ -29,10 +30,14 @@ struct WearThisData: Codable, Equatable {
         recent = try container.decodeIfPresent([Outfit].self, forKey: .recent) ?? []
         fashionProfiles = try container.decodeIfPresent([UUID: FashionImageProfile].self, forKey: .fashionProfiles) ?? [:]
         favoriteOutfits = try container.decodeIfPresent([FavoriteOutfit].self, forKey: .favoriteOutfits) ?? []
+        personalOutfits = try container.decodeIfPresent([PersonalOutfit].self, forKey: .personalOutfits)
         taste = try container.decodeIfPresent(TasteHistory.self, forKey: .taste) ?? TasteHistory()
         classification = try container.decodeIfPresent(GarmentCorrectionHistory.self, forKey: .classification) ?? .init()
         guard Set(garments.map(\.id)).count == garments.count else {
             throw DecodingError.dataCorruptedError(forKey: .garments, in: container, debugDescription: "Duplicate wardrobe IDs")
+        }
+        if let personalOutfits, Set(personalOutfits.map(\.id)).count != personalOutfits.count {
+            throw DecodingError.dataCorruptedError(forKey: .personalOutfits, in: container, debugDescription: "Duplicate personal outfits")
         }
         classification.recover(garments: garments)
         wearJournal = try container.decodeIfPresent([WearJournalEntry].self, forKey: .wearJournal) ?? []
@@ -86,6 +91,7 @@ final class WardrobeStore: TasteLearning {
     private let manifest: URL
     private let tasteArchive: URL
     @ObservationIgnored private var tasteReplay: Task<Void, Never>?
+    @ObservationIgnored private var appliedTasteHistory: TasteHistory?
     @ObservationIgnored private var photoAnalysis: Task<Void, Never>?
     @ObservationIgnored private var photoAnalysisRequested = false
     @ObservationIgnored private var preparingWardrobeEmbeddings = false
@@ -141,16 +147,21 @@ final class WardrobeStore: TasteLearning {
         return days.mapValues { WearSummary(days: $0) }
     }
     var recommender: OutfitRecommender {
+        var includesVisuals = UnifiedRuntime.enabled
         #if DEBUG && WEARTHIS_PRIVATE_BETA
-        let urls: [UUID: URL] = (NeuralAppRuntime.enabled || UnifiedRuntime.enabled) ? Dictionary(uniqueKeysWithValues:
+        includesVisuals = includesVisuals || NeuralAppRuntime.enabled
+        #endif
+        let urls: [UUID: URL] = includesVisuals ? Dictionary(uniqueKeysWithValues:
             garments.compactMap { item in photoURL(for: item, thumbnail: false).map { (item.id, $0) } }) : [:]
+        let foregrounds: [UUID: URL] = UnifiedRuntime.enabled && WearThisEnhancedSettings.hasStylingConsent
+            ? Dictionary(uniqueKeysWithValues: garments.compactMap { item in
+                guard let id = item.photoID, item.photoShowsOriginal == false, hasPhotoCutout(for: item) else { return nil }
+                let url = cutoutURL(id: id, thumbnail: false, revision: item.cutoutRevision)
+                return (item.id, url)
+            }) : [:]
         return OutfitRecommender(wardrobe: garments, profiles: fashionProfiles, wear: wearHistory, taste: tasteSnapshot,
                                 cache: recommendationCache, revision: recommendationRevision, betaProvider: betaProvider,
-                                neuralPhotoURLs: urls)
-        #else
-        return OutfitRecommender(wardrobe: garments, profiles: fashionProfiles, wear: wearHistory, taste: tasteSnapshot,
-                                 cache: recommendationCache, revision: recommendationRevision)
-        #endif
+                                neuralPhotoURLs: urls, enhancedPhotoURLs: foregrounds)
     }
 
     var tasteHistory: TasteHistory { data.taste }
@@ -241,16 +252,17 @@ final class WardrobeStore: TasteLearning {
     }
 
     func chooseToday(_ selection: OutfitSelection, on day: CalendarDay = .today, editedFrom original: Outfit? = nil,
-                     conditions: FashionConditions? = nil, at timestamp: Date = Date()) throws {
+                     conditions: FashionConditions? = nil, at timestamp: Date = Date(), personalOutfitID: UUID? = nil) throws {
         guard selection.outfit.isComplete(in: garments) else { throw SelectionError.incomplete }
         var updated = data
         let sameLook = data.todayChoice?.day == day && data.todayChoice?.selection.outfit == selection.outfit
         let savedConditions = conditions ?? (sameLook ? data.todayChoice?.conditions : nil)
-        if UnifiedRuntime.enabled, let issue = recommender.contextualIssue(for: selection,
+        if UnifiedRuntime.enabled, personalOutfitID == nil, let issue = recommender.contextualIssue(for: selection,
             in: .init(day: day, occasion: selection.outfit.occasion, conditions: savedConditions ?? .init())) {
             throw SelectionError.contextual(issue)
         }
-        updated.todayChoice = PlannedLook(day: day, selection: selection, conditions: savedConditions)
+        updated.todayChoice = PlannedLook(day: day, selection: selection, conditions: savedConditions,
+                                          personalOutfitID: personalOutfitID)
         let outfit = selection.outfit
         let record = updated.wearHistory.firstIndex { $0.day == day && $0.outfit.pieces == outfit.pieces }
         let previouslyWorn = record.map { updated.wearHistory[$0].outfit }
@@ -272,7 +284,8 @@ final class WardrobeStore: TasteLearning {
            let index = updated.plan.firstIndex(where: { $0.day == day }),
            careBlockedGarments(in: updated.plan[index].selection.outfit).isEmpty {
             let planConditions = conditions ?? updated.plan[index].conditions
-            updated.plan[index] = PlannedLook(day: day, selection: selection, conditions: planConditions)
+            updated.plan[index] = PlannedLook(day: day, selection: selection, conditions: planConditions,
+                                             personalOutfitID: personalOutfitID)
         }
         if updated != data { try commit(updated) }
     }
@@ -353,8 +366,11 @@ final class WardrobeStore: TasteLearning {
 
     func storeDraftProposals(_ proposals: [PlannedLook], today: CalendarDay = .today) throws -> Set<CalendarDay> {
         var occupied = Set((plan + drafts).map(\.day))
+        let engine = recommender
         let suggestions = proposals.filter { look in
-            look.day >= today && look.selection.outfit.isComplete(in: garments) && occupied.insert(look.day).inserted
+            look.day >= today && look.selection.outfit.isComplete(in: garments)
+                && engine.contextualIssue(for: look.selection, in: .init(day: look.day, occasion: look.selection.outfit.occasion,
+                    conditions: look.conditions ?? .init())) == nil && occupied.insert(look.day).inserted
         }
         guard !suggestions.isEmpty else { return [] }
         var updated = data
@@ -410,10 +426,21 @@ final class WardrobeStore: TasteLearning {
         guard looks.allSatisfy({ $0.selection.outfit.isComplete(in: garments) }) else {
             throw SelectionError.incomplete
         }
+        if UnifiedRuntime.enabled {
+            let engine = recommender
+            for look in looks where look.personalOutfitID == nil {
+                if let issue = engine.contextualIssue(for: look.selection,
+                    in: .init(day: look.day, occasion: look.selection.outfit.occasion, conditions: look.conditions ?? .init())) {
+                    throw SelectionError.contextual(issue)
+                }
+            }
+        }
         var updated = data
         for look in looks {
             updated.plan.removeAll { $0.day == look.day }
-            updated.plan.append(PlannedLook(day: look.day, selection: look.selection, conditions: look.conditions))
+            var saved = look
+            saved.recurring = false
+            updated.plan.append(saved)
             updated.skippedDays.remove(look.day)
             recordCalendarComparison(look, original: original, history: &updated.taste)
         }
@@ -483,7 +510,8 @@ final class WardrobeStore: TasteLearning {
         }
         var updated = data
         updated.plan.removeAll { $0.day == source }
-        updated.plan.append(PlannedLook(day: destination, selection: movedSelection, conditions: look.conditions))
+        updated.plan.append(PlannedLook(day: destination, selection: movedSelection, conditions: look.conditions,
+                                       requiresCategoryReview: look.requiresCategoryReview, personalOutfitID: look.personalOutfitID))
         updated.plan.sort { $0.day < $1.day }
         updated.skippedDays.insert(source)
         updated.skippedDays.remove(destination)
@@ -821,8 +849,8 @@ final class WardrobeStore: TasteLearning {
         var alreadyRunning = false
     }
 
-    /// Backfill the current wardrobe only. Keep the saved garment and its photo
-    /// identity, re-read each item before merging, and publish one revision.
+    /// Keep confirmed fields and re-read the item after asynchronous photo work.
+    /// Committed batches survive an interrupted backfill without reprocessing.
     func enrichWardrobeFromPhotos(useEnhanced: Bool) async throws -> CanonicalBackfillReport {
         var report = CanonicalBackfillReport()
         guard UnifiedRuntime.enabled, !storageUnavailable, let taxonomy = CanonicalGarmentTaxonomy.shared else { return report }
@@ -843,7 +871,42 @@ final class WardrobeStore: TasteLearning {
                  item.ontology?.analyzedPhotoID != revision ||
                  (runtime != nil && item.ontology?.cloudAnalyzedPhotoID != revision))
         }
+        guard !eligible.isEmpty else { canonicalBackfillReport = report; return report }
+        let backup = LocalWardrobeBackup.forPrivateBuild
+        do {
+            if let backup, backup.roots[.wardrobe] == directory { try backup.protectBeforeCanonicalEnrichment() }
+        } catch {
+            canonicalBackfillFailed = true
+            throw error
+        }
         var observations: [UUID: (UUID, MarqoBetaObservation?, GarmentOntologyMetadata?)] = [:]
+        func publishBatch() throws {
+            var next = data
+            var updatedReport = report
+            let cloudStillAuthorized = runtime?.authorizationIsCurrent() == true
+            for index in next.garments.indices {
+                let item = next.garments[index]
+                guard let (revision, local, cloud) = observations[item.id], item.photoID == revision, !item.isSold else { continue }
+                let enhanced = cloudStillAuthorized ? cloud : nil
+                guard let ontology = taxonomy.mergingPhotoEvidence(for: item, revision: revision, local: local, cloud: enhanced)
+                else { updatedReport.unavailable += 1; continue }
+                guard ontology != item.ontology else { continue }
+                next.garments[index].ontology = ontology
+                updatedReport.enriched += 1
+                if ontology.typeSource == .marqo || ontology.colors?.primary?.source == .marqo
+                    || ontology.attributes.values.contains(where: { $0.source == .marqo }) { updatedReport.withMarqoEvidence += 1 }
+                if enhanced != nil { updatedReport.enhanced += 1 }
+            }
+            do {
+                if next != data { try commit(next) }
+                observations.removeAll(keepingCapacity: true)
+                report = updatedReport
+                canonicalBackfillReport = updatedReport
+            } catch {
+                canonicalBackfillFailed = true
+                throw error
+            }
+        }
         for item in eligible {
             if Task.isCancelled { break }
             guard let revision = item.photoID, let url = photoURL(for: item, thumbnail: false) else { continue }
@@ -869,29 +932,9 @@ final class WardrobeStore: TasteLearning {
             }
             guard !Task.isCancelled else { break }
             observations[item.id] = (revision, local, cloud)
+            if observations.count == 4 { try publishBatch() }
         }
-        var next = data
-        let cloudStillAuthorized = runtime?.authorizationIsCurrent() == true
-        for index in next.garments.indices {
-            let item = next.garments[index]
-            guard let (revision, local, cloud) = observations[item.id], item.photoID == revision else { continue }
-            let enhanced = cloudStillAuthorized ? cloud : nil
-            guard let ontology = taxonomy.mergingPhotoEvidence(for: item, revision: revision, local: local, cloud: enhanced)
-            else { report.unavailable += 1; continue }
-            guard ontology != item.ontology else { continue }
-            next.garments[index].ontology = ontology
-            report.enriched += 1
-            if ontology.typeSource == .marqo || ontology.colors?.primary?.source == .marqo
-                || ontology.attributes.values.contains(where: { $0.source == .marqo }) { report.withMarqoEvidence += 1 }
-            if enhanced != nil { report.enhanced += 1 }
-        }
-        do {
-            if next != data { try commit(next) }
-            canonicalBackfillReport = report
-        } catch {
-            canonicalBackfillFailed = true
-            throw error
-        }
+        try publishBatch()
         return report
     }
 
@@ -1075,11 +1118,17 @@ final class WardrobeStore: TasteLearning {
         let file = tasteArchive
         guard history.enabled, history.events.count >= TasteReplay.minimumHistorySize else {
             tasteSnapshot = TasteSnapshot(history: history)
+            appliedTasteHistory = history
             try? FileManager.default.removeItem(at: file)
             return
         }
 
-        tasteSnapshot = .empty
+        // A replay can take time. Appending evidence leaves the previous
+        // snapshot usable, while removal or replacement revokes it immediately.
+        if appliedTasteHistory?.enabled != true || !history.events.starts(with: appliedTasteHistory?.events ?? []) {
+            tasteSnapshot = .empty
+            appliedTasteHistory = nil
+        }
         tasteReplay = Task { [weak self] in
             let worker = Task.detached(priority: .utility) {
                 TasteReplay.restore(history, archive: try? Data(contentsOf: file, options: .mappedIfSafe))
@@ -1089,6 +1138,7 @@ final class WardrobeStore: TasteLearning {
             self.tasteReplay = nil
             guard let result else { return }
             self.tasteSnapshot = result.snapshot
+            self.appliedTasteHistory = history
             self.recommendationRevision &+= 1
             if let archive = result.archive {
                 try? archive.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -1244,8 +1294,10 @@ final class WardrobeStore: TasteLearning {
         let taste: TasteSnapshot
         if updated.taste == data.taste {
             taste = tasteSnapshot
-        } else if updated.taste.events.count < TasteReplay.minimumHistorySize {
+        } else if !updated.taste.enabled || updated.taste.events.count < TasteReplay.minimumHistorySize {
             taste = TasteSnapshot(history: updated.taste)
+        } else if appliedTasteHistory?.enabled == true, updated.taste.events.starts(with: appliedTasteHistory?.events ?? []) {
+            taste = tasteSnapshot
         } else {
             taste = .empty
         }
@@ -1276,12 +1328,14 @@ final class WardrobeStore: TasteLearning {
             guard updated.schedule.weekdays.contains(day.weekday),
                   !updated.skippedDays.contains(day), !draftDays.contains(day) else { continue }
             if var existing = automatic[day] {
-                if existing.requiresCategoryReview != true, !existing.selection.outfit.isComplete(in: updated.garments),
+                let context = RecommendationContext(day: day, occasion: .office, conditions: existing.conditions ?? .init())
+                let needsReevaluation = !existing.selection.outfit.isComplete(in: updated.garments)
+                    || generator.contextualIssue(for: existing.selection, in: context) != nil
+                if existing.requiresCategoryReview != true, needsReevaluation,
                    soldIDs.isDisjoint(with: existing.selection.outfit.pieces),
                    careBlockedIDs.isDisjoint(with: existing.selection.outfit.pieces),
                    let repaired = generator.repair(
-                       existing.selection, context: RecommendationContext(day: day, occasion: .office,
-                                                                           conditions: existing.conditions ?? .init()), avoiding: history
+                       existing.selection, context: context, avoiding: history
                    ) {
                     existing.selection = repaired
                 }

@@ -69,6 +69,19 @@ struct LocalWardrobeBackup: Sendable {
         }
     }
 
+    func protectBeforeCanonicalEnrichment() throws {
+        let recovery = working.appending(path: "before-canonical-enrichment.wearthis-backup")
+        if exists(recovery) {
+            _ = try inspect(recovery)
+            return
+        }
+        try FileManager.default.createDirectory(at: working, withIntermediateDirectories: true)
+        // Validate the existing export before pointing the recovery path at it.
+        let exported = try exportCurrent()
+        try FileManager.default.moveItem(at: exported, to: recovery)
+        try? FileManager.default.removeItem(at: exported.deletingLastPathComponent())
+    }
+
     func prepare(_ external: URL) throws -> Pending {
         let granted = external.startAccessingSecurityScopedResource()
         defer { if granted { external.stopAccessingSecurityScopedResource() } }

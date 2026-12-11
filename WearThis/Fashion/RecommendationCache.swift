@@ -24,11 +24,11 @@ actor RecommendationCache {
         return entry.value
     }
 
-    func insert(_ result: RecommendationResult, for key: String, now: Date = Date()) {
+    func insert(_ result: RecommendationResult, for key: String, now: Date = Date(), lifetime: TimeInterval = 30 * 60) {
         guard result.issue != .cancelled else { return }
         order.removeAll { $0 == key }
         order.append(key)
-        entries[key] = Entry(value: result, expires: now.addingTimeInterval(30 * 60))
+        entries[key] = Entry(value: result, expires: now.addingTimeInterval(lifetime))
         if order.count > capacity { entries.removeValue(forKey: order.removeFirst()) }
     }
 

@@ -688,7 +688,7 @@ final class GarmentImportBatch {
             return GarmentFileImport(
                 id: entry.id, category: entry.category, photoURL: photo.original.full, seasons: entry.seasons,
                 palette: photo.palette, paletteEstimated: photo.paletteEstimated,
-                reviewed: entry.draft.confirmed(), evidence: evidence, cutoutURL: photo.cutout?.full,
+                reviewed: entry.draft.confirmed(keepEstimates: UnifiedRuntime.enabled), evidence: evidence, cutoutURL: photo.cutout?.full,
                 originalSourceURL: photo.originalSourceURL, showsOriginal: entry.useOriginal
             )
         }

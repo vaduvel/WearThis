@@ -14,6 +14,11 @@ struct WearThisCloudDecision: Sendable, Equatable {
 protocol WearThisCloudRecognition: Sendable {
     func flash(image: Data) async -> WearThisCloudPrediction?
     func decide(image: Data, options: [String: [String]]) async -> [String: WearThisCloudDecision]
+    func outfits(_ input: GeminiOutfitInput) async -> GeminiOutfitReply?
+}
+
+extension WearThisCloudRecognition {
+    func outfits(_ input: GeminiOutfitInput) async -> GeminiOutfitReply? { nil }
 }
 
 /// Restricted to the two verified public endpoints. The caller must enforce consent and pass a
@@ -227,13 +232,17 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
     }
 
     private func post(_ path: String, payload: [String: Any], timeout: TimeInterval = 2) async -> Result {
+        guard let body = try? JSONSerialization.data(withJSONObject: payload) else { return .fail }
+        return await send(path, body: body, timeout: timeout)
+    }
+
+    private func send(_ path: String, body: Data?, timeout: TimeInterval) async -> Result {
         guard !Task.isCancelled, !apiKey.isEmpty,
-              let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/" + path),
-              let body = try? JSONSerialization.data(withJSONObject: payload) else { return .fail }
+              let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/" + path) else { return .fail }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
-        request.httpMethod = "POST"
+        request.httpMethod = body == nil ? "GET" : "POST"
         request.httpBody = body
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
         do {
             let (responseData, response) = try await session.data(for: request, delegate: NoRedirect())
@@ -243,6 +252,37 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
                   let object = (try? JSONSerialization.jsonObject(with: responseData)) as? [String: Any] else { return .fail }
             return .body(object)
         } catch { return .fail }
+    }
+
+    func verifyModel() async -> Bool {
+        let name = "models/" + photoModel.rawValue
+        guard case .body(let reply) = await send(name, body: nil, timeout: 4),
+              reply["name"] as? String == name else { return false }
+        return (reply["supportedGenerationMethods"] as? [String])?.contains("generateContent") == true
+    }
+
+    func outfits(_ input: GeminiOutfitInput) async -> GeminiOutfitReply? {
+        var parts: [[String: Any]] = [["text": GeminiOutfitInput.instructions + "\n" + input.inventory]]
+        for photo in input.photos {
+            guard Self.validPNG(photo.png) else { continue }
+            parts.append(["text": "Garment ID \(photo.id)"])
+            parts.append(["inline_data": ["mime_type": "image/png", "data": photo.png.base64EncodedString()]])
+        }
+        let payload: [String: Any] = [
+            "contents": [["parts": parts]],
+            "generationConfig": ["responseMimeType": "application/json", "responseSchema": GeminiOutfitInput.schema,
+                                 "maxOutputTokens": 4096]
+        ]
+        switch await post("models/\(photoModel.rawValue):generateContent", payload: payload, timeout: photoModel.deadline) {
+        case .fail: return nil
+        case .rateLimited: return .init(rateLimited: true)
+        case .body(let body):
+            guard let first = (body["candidates"] as? [[String: Any]])?.first,
+                  let content = first["content"] as? [String: Any], let parts = content["parts"] as? [[String: Any]],
+                  let text = parts.first(where: { $0["thought"] as? Bool != true })?["text"] as? String,
+                  let data = text.data(using: .utf8), data.count <= 64_000 else { return nil }
+            return try? JSONDecoder().decode(GeminiOutfitReply.self, from: data)
+        }
     }
 }
 

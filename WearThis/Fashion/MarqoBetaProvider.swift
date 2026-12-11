@@ -262,10 +262,11 @@ actor MarqoBetaProvider {
     private let embeddingCacheDirectory: URL?
 
     static var taxonomyShadowEnabled: Bool {
+        if UnifiedRuntime.enabled { return true }
         #if DEBUG && WEARTHIS_PRIVATE_BETA
-        UnifiedRuntime.enabled || ProcessInfo.processInfo.arguments.contains("-wearthis-taxonomy-recognition-shadow")
+        return ProcessInfo.processInfo.arguments.contains("-wearthis-taxonomy-recognition-shadow")
         #else
-        false
+        return false
         #endif
     }
     #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
@@ -399,7 +400,7 @@ actor MarqoBetaProvider {
     /// Synchronous callers can read atomic, checksum-validated records from
     /// the cache. Only the actor may warm it through Core ML inference.
     nonisolated func persistedUnifiedVectors(for items: [Garment], urls: [UUID: URL]) -> [UUID: [Float]] {
-        #if DEBUG && WEARTHIS_UNIFIED && canImport(WTMarqoNative)
+        #if WEARTHIS_UNIFIED && canImport(WTMarqoNative)
         guard UnifiedRuntime.enabled, assets != nil, let embeddingCacheDirectory else { return [:] }
         var cache = MarqoLocalEmbeddingCache(directory: embeddingCacheDirectory)
         var vectors = [UUID: [Float]]()

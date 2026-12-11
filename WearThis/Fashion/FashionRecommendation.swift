@@ -100,8 +100,10 @@ enum RecommendationIssue: Equatable, Sendable {
     case strictConstraintConflict
     case weatherOrActivityConflict
     case lockedContextConflict(piece: String, reason: String)
+    case layerFitUnconfirmed(StyleLayering.UnverifiedFit)
     case weatherFootwear(unknown: Bool)
     case weatherOuterwear
+    case rainProtectionMissing([FashionRole])
     case noQualityMatch
     case strictSeasonConflict(WearSeason)
     case searchLimit
@@ -124,11 +126,14 @@ enum RecommendationIssue: Equatable, Sendable {
         case .strictConstraintConflict: return "Codul vestimentar strict nu permite o combinație cu selecția curentă."
         case .weatherOrActivityConflict: return "Piesele disponibile intră în conflict cu vremea sau activitatea aleasă."
         case .lockedContextConflict(let piece, let reason): return "„\(piece)” este păstrată. \(reason)"
+        case .layerFitUnconfirmed(let finding): return finding.title
         case .weatherFootwear(let unknown):
             return unknown
                 ? "Pentru ieșirea pe frig, verifică dacă ai o pereche închisă, cu acoperire și izolație suficiente. Datele din dulap sunt incomplete."
                 : "Pentru ieșirea pe frig ai nevoie de încălțăminte închisă, cu acoperire și izolație."
         case .weatherOuterwear: return "Pentru exterior ai nevoie de un strat care să ofere căldură și protecție la vânt."
+        case .rainProtectionMissing(let roles):
+            return "Pentru ploaie verifică protecția pentru " + roles.map(\.title).joined(separator: " și ") + "."
         case .noQualityMatch: return "Nu am găsit o combinație care să treacă verificarea pentru cerința aleasă."
         case .strictSeasonConflict(let season): return "Filtrul de \(season.title.lowercased()) exclude o piesă păstrată sau nu lasă o ținută completă."
         case .searchLimit: return "Căutarea s-a oprit la limita de variante. Încearcă altă piesă de pornire."
@@ -146,6 +151,7 @@ enum RecommendationIssue: Equatable, Sendable {
         case .insufficientWardrobe(let roles, _): return roles
         case .weatherFootwear: return [.footwear]
         case .weatherOuterwear: return [.outerwear]
+        case .rainProtectionMissing(let roles): return roles
         default: return []
         }
     }
@@ -159,16 +165,19 @@ struct OutfitCandidate: Identifiable, Equatable, Sendable {
     let reasons: [FashionReason]
 
     var unifiedVerdict: UnifiedStylist.Verdict? = nil
+    var usesGemini = false
 
     var hasPracticalConflict: Bool { unifiedVerdict.map { !$0.isEligible } ?? false }
 
     func meetsQualityFloor(_ minimum: Double) -> Bool {
-        if let unifiedVerdict { return unifiedVerdict.isEligible && quality.aestheticScore >= minimum }
+        if let unifiedVerdict { return unifiedVerdict.isEligible && unifiedVerdict.hasStyleEvidence && quality.aestheticScore >= minimum }
         return quality.score >= minimum
     }
 
     func isStrongMatch(_ previousFloor: Double) -> Bool {
-        if let unifiedVerdict { return unifiedVerdict.isEligible && !unifiedVerdict.hasPracticalCompromise && unifiedVerdict.findingCount == 0 }
+        if let unifiedVerdict {
+            return meetsQualityFloor(previousFloor) && !unifiedVerdict.hasPracticalCompromise && unifiedVerdict.findingCount == 0
+        }
         return quality.score >= previousFloor
     }
 
@@ -194,6 +203,7 @@ struct RecommendationResult: Equatable, Sendable {
     var expertShadow: PFIEExpertShadow?
     var academySeedsRated = 0
     var neuralTrace: String? = nil
+    var unifiedStatus: UnifiedRunStatus? = nil
     // Transient, already eligible candidates; empty in ordinary recommendation paths.
     var neuralCandidates: [OutfitCandidate] = []
 }

@@ -29,6 +29,7 @@ struct OutfitEditor: View {
     @State private var choosingLocks = false
     @State private var draftLocks: Set<UUID> = []
     @State private var replacing: Garment?
+    @State private var enhancedReplacement: UUID?
     @State private var editingWearStyle: Garment?
     @State private var lockedAction: Garment?
     @State private var message: String?
@@ -113,12 +114,12 @@ struct OutfitEditor: View {
         } message: { garment in
             Text(garment.title)
         }
-        .sheet(item: $replacing) { current in
+        .sheet(item: $replacing, onDismiss: { enhancedReplacement = nil }) { current in
             GarmentChoiceSheet(
                 title: "Schimbă piesa",
                 garments: store.recommender.replacements(for: current.id, in: selection, context: context),
                 emptyMessage: "Adaugă o altă piesă din această categorie în Dulap.",
-                preferredSeason: context?.season
+                preferredSeason: context?.season, enhancedPick: enhancedReplacement
             ) { replacement in
                 guard store.recommender.replacements(for: current.id, in: selection, context: context)
                     .contains(where: { $0.id == replacement.id }) else {
@@ -128,6 +129,13 @@ struct OutfitEditor: View {
                 var updated = selection
                 updated.replace(current.id, with: replacement.id)
                 change(to: updated.outfit, manual: true)
+            }
+            .task(id: current.id) {
+                let original = selection
+                let engine = store.recommender
+                let id = await engine.recommendReplacement(for: current.id, in: original, context: context)
+                guard !Task.isCancelled, original == selection, engine.revision == store.recommendationRevision else { return }
+                enhancedReplacement = id
             }
         }
         .sheet(item: $editingWearStyle) { garment in
@@ -583,7 +591,7 @@ struct OutfitEditor: View {
                 if editorialBoard && FashionFeatures.pfieEnabled {
                     quickAdjustments
                 }
-                if !editorialBoard && (AppleOutfitChoice.isAvailable || choosingWithAI) {
+                if !UnifiedRuntime.enabled && !editorialBoard && (AppleOutfitChoice.isAvailable || choosingWithAI) {
                     Button {
                         Task { await pickWithAI() }
                     } label: {
@@ -603,7 +611,7 @@ struct OutfitEditor: View {
                     .disabled(choosingWithAI || regeneration != nil)
                     .accessibilityIdentifier("today-guided-entry")
             }
-            if editorialBoard && (AppleOutfitChoice.isAvailable || choosingWithAI) {
+            if !UnifiedRuntime.enabled && editorialBoard && (AppleOutfitChoice.isAvailable || choosingWithAI) {
                 Button {
                     Task { await pickWithAI() }
                 } label: {
@@ -821,7 +829,7 @@ struct OutfitEditor: View {
     }
 }
 
-private struct WearStyleEditor: View {
+struct WearStyleEditor: View {
     let garment: Garment
     let role: FashionRole
     let onSave: (OutfitWearStyle) -> Void
@@ -988,6 +996,7 @@ struct GarmentChoiceSheet: View {
     let garments: [Garment]
     let emptyMessage: String
     var preferredSeason: WearSeason? = nil
+    var enhancedPick: UUID? = nil
     let onPick: (Garment) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -996,7 +1005,11 @@ struct GarmentChoiceSheet: View {
 
     private var matches: [Garment] {
         let terms = search.split(whereSeparator: \.isWhitespace)
-        return garments.filter { $0.matchesSearch(terms) }
+        var picked = garments.filter { $0.matchesSearch(terms) }
+        if let index = picked.firstIndex(where: { $0.id == enhancedPick }), index > 0 {
+            picked.insert(picked.remove(at: index), at: 0)
+        }
+        return picked
     }
 
     var body: some View {

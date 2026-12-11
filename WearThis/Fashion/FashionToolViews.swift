@@ -121,6 +121,7 @@ private struct VersatilityView: View {
     let styleGarment: (Garment) -> Void
     @Environment(WardrobeStore.self) private var store
     @State private var result: FashionToolbox.Versatility?
+    @State private var enhancedExample: OutfitCandidate?
     @State private var choosingConditions = false
     @State private var override: FashionConditions?
 
@@ -156,6 +157,9 @@ private struct VersatilityView: View {
                 } else {
                     ProgressView("Căutăm combinații…")
                 }
+                if let enhancedExample {
+                    FashionLookRow(candidate: enhancedExample, wardrobe: store.garments)
+                }
                 Button("Pornește de la această piesă", systemImage: "pin") { styleGarment(item.garment) }
                     .buttonStyle(WearButton())
                 Button("Condiții pentru combinații", systemImage: "slider.horizontal.3") { choosingConditions = true }
@@ -171,11 +175,21 @@ private struct VersatilityView: View {
         }
         .task(id: SearchInput(conditions: conditions, revision: store.recommendationRevision)) {
             result = nil
+            enhancedExample = nil
             let engine = store.recommender
             let selection = conditions
             let worker = Task.detached(priority: .userInitiated) { FashionToolbox.versatility(of: item.id, in: engine, on: day, conditions: selection) }
             let value = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
-            if !Task.isCancelled { result = value }
+            guard !Task.isCancelled else { return }
+            result = value
+            if engine.usesUnifiedStylist, WearThisEnhancedSettings.hasStylingConsent {
+                let context = RecommendationContext(day: day, conditions: selection)
+                let response = await engine.recommend(.init(context: context, requiredIDs: [item.id],
+                    shown: Set(value.examples.map(\.outfit.pieces)), limit: 1, mode: .optimizer))
+                if !Task.isCancelled, engine.revision == store.recommendationRevision {
+                    enhancedExample = response.candidates.first { $0.usesGemini && $0.isStrongMatch(FashionRules.qualityFloor) }
+                }
+            }
         }
     }
 }
@@ -192,6 +206,7 @@ struct PurchasePreviewView: View {
     @State private var previewImage: UIImage?
     @State private var capture = false
     @State private var result: FashionToolbox.PurchaseAssessment?
+    @State private var enhancedExample: OutfitCandidate?
     @State private var loading: Task<Void, Never>?
     @State private var comparing: Task<Void, Never>?
     @State private var added = false
@@ -342,6 +357,9 @@ struct PurchasePreviewView: View {
                 ForEach(result.examples) { candidate in
                     FashionLookRow(candidate: candidate, wardrobe: store.garments + [garment], previewID: garment.id, previewImage: previewImage)
                 }
+            }
+            if let enhancedExample {
+                FashionLookRow(candidate: enhancedExample, wardrobe: store.garments + [garment], previewID: garment.id, previewImage: previewImage)
             }
         }
         Section {
@@ -565,6 +583,22 @@ struct PurchasePreviewView: View {
             guard !Task.isCancelled else { return }
             guard revision == store.recommendationRevision else { comparing = nil; return }
             result = value
+            if engine.usesUnifiedStylist, WearThisEnhancedSettings.hasStylingConsent {
+                var profiles = engine.profiles
+                if let id = preview.garment.photoID {
+                    profiles[preview.garment.id] = .init(photoID: id, fingerprint: "", palette: preview.photo.palette,
+                                                       status: preview.photo.paletteEstimated ? .partial : .ready)
+                }
+                let prospective = engine.neutralSearch(wardrobe: engine.wardrobe + [preview.garment], profiles: profiles, visualVectors: vectors)
+                let context = gap?.context ?? .init(day: day, conditions: .init(allSeasons: true))
+                let locks = (gap?.requiredIDs ?? []).union([preview.garment.id])
+                let advice = await prospective.recommend(.init(context: context, requiredIDs: locks,
+                    shown: Set(value.examples.map(\.outfit.pieces)), limit: 1, mode: .purchase))
+                if !Task.isCancelled, revision == store.recommendationRevision {
+                    enhancedExample = advice.candidates.first { $0.usesGemini && $0.isStrongMatch(FashionRules.qualityFloor) }
+                }
+            }
+            guard !Task.isCancelled else { return }
             comparing = nil
         }
     }
@@ -573,6 +607,7 @@ struct PurchasePreviewView: View {
         comparing?.cancel()
         comparing = nil
         result = nil
+        enhancedExample = nil
     }
 
     private func add() {

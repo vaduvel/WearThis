@@ -4,6 +4,7 @@ configs:
   Release: release
   BetaDebug: debug
   UnifiedDebug: debug
+  UnifiedRelease: release
   Beta: release
 options:
   developmentLanguage: ro
@@ -36,15 +37,22 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       configs:
-        UnifiedDebug:
+        UnifiedDebug: &unifiedSettings
+          "ARCHS[sdk=iphonesimulator*]": arm64
           PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.unified
-          CURRENT_PROJECT_VERSION: "7"
+          CURRENT_PROJECT_VERSION: "8"
           INFOPLIST_KEY_CFBundleDisplayName: WearThis Unified
           INFOPLIST_KEY_NSFaceIDUsageDescription: WearThis folosește Face ID pentru a proteja configurarea privată a inteligenței extinse.
+          INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: WearThis folosește locația doar la cererea ta pentru a verifica vremea.
+          INFOPLIST_KEY_WearThisWeatherKitEnabled: "$(WEARTHIS_ENABLE_WEATHERKIT)"
+          CODE_SIGN_ENTITLEMENTS: "$(WEARTHIS_UNIFIED_ENTITLEMENTS)"
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG WEARTHIS_PRIVATE_BETA WEARTHIS_UNIFIED"
           SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"
           LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)"
           ENABLE_USER_SCRIPT_SANDBOXING: NO
+        UnifiedRelease:
+          <<: *unifiedSettings
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "WEARTHIS_PRIVATE_BETA WEARTHIS_UNIFIED"
         BetaDebug:
           PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.beta
           MARKETING_VERSION: "1.0"
@@ -80,6 +88,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.tests
         GENERATE_INFOPLIST_FILE: YES
       configs:
+        UnifiedDebug: &unifiedTestSettings
+          "ARCHS[sdk=iphonesimulator*]": arm64
+          SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"
+          LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)"
+        UnifiedRelease:
+          <<: *unifiedTestSettings
         BetaDebug:
           SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"
           LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)"
@@ -103,6 +117,15 @@ schemes:
         WearThis: all
     run:
       config: UnifiedDebug
+    test:
+      config: UnifiedDebug
+      targets:
+        - WearThisTests
+        - WearThisUITests
+    profile:
+      config: UnifiedRelease
+    archive:
+      config: UnifiedRelease
   WearThis:
     build:
       targets:

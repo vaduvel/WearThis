@@ -52,6 +52,10 @@ struct OntologyFiberComponent: Codable, Equatable, Sendable {
 struct OntologyAttributeEvidence: Codable, Equatable, Sendable {
     var value: OntologyAttributeValue
     var source: OntologyEvidenceSource
+    var photoRevision: UUID? = nil
+    var modelVersion: String? = nil
+    var updatedAt: Date? = nil
+    var confidence: Double? = nil
     var isVerified: Bool { source.isVerified }
 }
 
@@ -509,9 +513,16 @@ struct CanonicalGarmentTaxonomy: Sendable {
                 if let localValue, let cloudValue, localValue.value != cloudValue.value {
                     disagreements.insert(key)
                     result.attributes.removeValue(forKey: key)
-                } else if let value = cloudValue ?? localValue {
+                } else if var value = cloudValue ?? localValue {
                     if localValue != nil && cloudValue != nil { disagreements.remove(key) }
-                    if !disagreements.contains(key) { result.attributes[key] = value }
+                    if !disagreements.contains(key) {
+                        let previous = result.attributes[key]
+                        value.photoRevision = revision
+                        value.modelVersion = value.source == .gemini ? WearThisGeminiTransport.PhotoModel.flash.rawValue : local?.modelRevision
+                        value.updatedAt = previous?.value == value.value && previous?.source == value.source &&
+                            previous?.photoRevision == revision ? previous?.updatedAt ?? Date() : Date()
+                        result.attributes[key] = value
+                    }
                 }
             }
         }

@@ -25,6 +25,7 @@ struct ExpertCounterfactual: Equatable, Sendable {
 struct GuidedFashionAlternative: Identifiable, Equatable, Sendable {
     enum Source: Equatable, Sendable {
         case construction
+        case gemini
         case recipe(id: String, title: String?)
         case refinement([String])
         case stylingAction(id: String)

@@ -1,8 +1,10 @@
 import SwiftUI
 
 struct PackingView: View {
+    var capsule = false
     @Environment(WardrobeStore.self) private var store
     @Environment(OfficeReminders.self) private var reminders
+    @Environment(PersonalCollectionsStore.self) private var collections
     @State private var start = CalendarDay.today.date
     @State private var dayCount = 3
     @State private var maxItems = 10
@@ -23,12 +25,17 @@ struct PackingView: View {
     @State private var work: Task<Void, Never>?
     @State private var result: PackingPlan?
     @State private var outcome: [PackingCalendarOutcome] = []
+    @State private var savingCapsule = false
+    @State private var capsuleMessage: String?
+
+    private var title: String { capsule ? "Garderobă capsulă" : "Bagaj de călătorie" }
+    private var defaultOccasion: Occasion { capsule ? .office : .vacation }
 
     private var days: [CalendarDay] { (0..<dayCount).map { CalendarDay(start).adding($0) } }
 
     private var request: PackingRequest {
         let contexts = days.map { day in
-            RecommendationContext(day: day, occasion: occasions[day] ?? .vacation, conditions: dayConditions[day] ?? conditions)
+            RecommendationContext(day: day, occasion: occasions[day] ?? defaultOccasion, conditions: dayConditions[day] ?? conditions)
         }
         var limits: [FashionRole: Int] = [.top: topUses, .onePiece: topUses, .bottom: bottomUses]
         if let shoeUses { limits[.footwear] = shoeUses }
@@ -41,20 +48,21 @@ struct PackingView: View {
     var body: some View {
         Form {
             Section {
-                WearHeader(title: "Bagaj de călătorie", detail: "Mai puține piese. Mai multe ținute.", eyebrow: "Smart Packing")
+                WearHeader(title: title, detail: "Mai puține piese. Mai multe ținute.",
+                           eyebrow: capsule ? "Colecțiile tale" : "Smart Packing")
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { tripSummary }
                     VStack(alignment: .leading, spacing: 12) { tripSummary }
                 }
             }
             .listRowBackground(WearStyle.canvas)
-            Section("Călătorie") {
-                TextField("Destinație (opțional)", text: $destination)
+            Section(capsule ? "Selecția ta" : "Călătorie") {
+                TextField(capsule ? "Denumirea colecției" : "Destinație (opțional)", text: $destination)
                     .accessibilityIdentifier("packing-destination")
                 DatePicker("Prima zi", selection: $start, in: CalendarDay.today.date..., displayedComponents: .date)
                 Stepper("\(dayCount) zile", value: $dayCount, in: 1...14)
                 Stepper("Maximum \(maxItems) piese", value: $maxItems, in: 3...30)
-                Button("Condiții pentru călătorie", systemImage: "slider.horizontal.3") { options = true }
+                Button(capsule ? "Condiții pentru capsulă" : "Condiții pentru călătorie", systemImage: "slider.horizontal.3") { options = true }
                     .frame(minHeight: 44)
                 NavigationLink {
                     PackingItemSelection(title: "Piese obligatorii", selected: $mustPack)
@@ -79,14 +87,14 @@ struct PackingView: View {
                     Button {
                         editing = day
                     } label: {
-                        LabeledContent(day.label.capitalizedFirst, value: (occasions[day] ?? .vacation).title)
+                        LabeledContent(day.label.capitalizedFirst, value: (occasions[day] ?? defaultOccasion).title)
                             .frame(minHeight: 44)
                     }
                     .accessibilityIdentifier("packing-day-\(day.id)")
                 }
             }
             Section {
-                Button("Pregătește bagajul", systemImage: "sparkles", action: generate)
+                Button(capsule ? "Construiește capsula" : "Pregătește bagajul", systemImage: "sparkles", action: generate)
                     .buttonStyle(WearButton())
                     .disabled(work != nil)
                     .accessibilityIdentifier("packing-generate")
@@ -96,7 +104,7 @@ struct PackingView: View {
         }
         .scrollContentBackground(.hidden)
         .background(WearStyle.canvas)
-        .navigationTitle("Bagaj de călătorie")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: request) { _, _ in invalidate() }
         .onChange(of: store.garments) { _, _ in invalidate() }
@@ -108,7 +116,7 @@ struct PackingView: View {
             FashionConditionsSheet(day: CalendarDay(start), onApply: { conditions = $0 }, conditions: conditions)
         }
         .sheet(item: $editing) { day in
-            PackingDayEditor(day: day, defaultConditions: conditions, occasion: value($occasions, day, default: .vacation),
+            PackingDayEditor(day: day, defaultConditions: conditions, occasion: value($occasions, day, default: defaultOccasion),
                              selected: value($lockedByDay, day, default: []), conditions: Binding {
                 dayConditions[day]
             } set: { dayConditions[day] = $0 })
@@ -151,7 +159,7 @@ struct PackingView: View {
     @ViewBuilder private var tripSummary: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(dayCount.formatted()).font(WearStyle.display).foregroundStyle(WearStyle.ink)
-            Text("Zile de călătorie").font(.footnote).foregroundStyle(WearStyle.secondary)
+            Text(capsule ? "Zile planificate" : "Zile de călătorie").font(.footnote).foregroundStyle(WearStyle.secondary)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,7 +174,7 @@ struct PackingView: View {
     }
 
     @ViewBuilder private func report(_ plan: PackingPlan) -> some View {
-        Section(request.destination.map { "Ținute pentru \($0)" } ?? "Ținute pentru călătorie") {
+        Section(request.destination.map { "Ținute pentru \($0)" } ?? (capsule ? "Ținute din capsulă" : "Ținute pentru călătorie")) {
             VStack(alignment: .leading, spacing: 8) {
                 WearEyebrow(text: "Planul tău")
                 Text("\(plan.outfits.count) din \(days.count) zile acoperite")
@@ -174,10 +182,27 @@ struct PackingView: View {
                     .accessibilityIdentifier("packing-coverage")
                 ProgressView(value: Double(plan.outfits.count), total: Double(max(1, days.count)))
                     .tint(WearStyle.editorialAccent)
-                Text("\(plan.checklist.count) piese în bagaj · limită \(maxItems)")
+                Text("\(plan.checklist.count) piese · limită \(maxItems)")
                     .font(.footnote).foregroundStyle(WearStyle.secondary)
             }
             .padding(.vertical, 8)
+            if capsule && !plan.outfits.isEmpty {
+                Button("Salvează selecția ca o colecție", systemImage: "folder.badge.plus") { savingCapsule = true }
+                    .frame(minHeight: 44)
+                    .confirmationDialog("Salvezi capsula în Dulap?", isPresented: $savingCapsule, titleVisibility: .visible) {
+                        Button("Salvează colecția") {
+                            let name = request.destination ?? "Capsulă de sezon"
+                            do {
+                                try collections.save(name: name, garmentIDs: plan.checklist)
+                                capsuleMessage = "Colecția este disponibilă în Dulap."
+                            } catch {
+                                capsuleMessage = "Alege o denumire unică, de maximum 40 de caractere."
+                            }
+                        }
+                        Button("Anulează", role: .cancel) {}
+                    }
+                if let capsuleMessage { Text(capsuleMessage).font(.footnote).foregroundStyle(WearStyle.secondary) }
+            }
             ForEach(days) { day in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(day.label.capitalizedFirst).font(.subheadline.weight(.semibold))
@@ -188,9 +213,11 @@ struct PackingView: View {
                                             occasion: candidate.outfit.occasion.title, layering: candidate.outfit.layering)
                         }
                         .accessibilityIdentifier("packing-outfit-board")
-
                     } else if let gap = plan.gaps[day] {
                         Text(gap.title).font(.footnote).foregroundStyle(WearStyle.secondary)
+                    }
+                    if let status = plan.statusByDay[day] {
+                        Text(status.title).font(.caption).foregroundStyle(WearStyle.secondary)
                     }
                 }
             }
@@ -227,9 +254,11 @@ struct PackingView: View {
         let input = request
         let engine = store.recommender
         work = Task {
-            let worker = Task.detached(priority: .userInitiated) { FashionPacking.plan(input, with: engine) }
-            let plan = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
-            guard !Task.isCancelled, request == input else { return }
+            let plan = await FashionPacking.recommend(input, with: engine)
+            guard !Task.isCancelled, request == input, engine.revision == store.recommendationRevision else {
+                if !Task.isCancelled { work = nil }
+                return
+            }
             result = plan
             work = nil
         }
@@ -240,6 +269,7 @@ struct PackingView: View {
         work = nil
         result = nil
         outcome = []
+        capsuleMessage = nil
     }
 }
 

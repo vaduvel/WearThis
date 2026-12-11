@@ -179,6 +179,14 @@ struct FashionToolsHome: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("fashion-favorites")
+                        if UnifiedRuntime.enabled {
+                            Divider()
+                            NavigationLink(destination: PersonalOutfitsView()) {
+                                WearToolRow(title: "Ținutele mele", detail: "Compune, salvează și planifică.", symbol: "square.on.square")
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("fashion-personal-outfits")
+                        }
                         Divider()
                         NavigationLink(destination: WearJournalView()) {
                             WearToolRow(title: "Cum arăt", detail: "Amintiri private din ținutele purtate.", symbol: "photo.on.rectangle")
@@ -207,11 +215,27 @@ struct FashionToolsHome: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("fashion-packing")
+                        if UnifiedRuntime.enabled {
+                            Divider()
+                            NavigationLink(destination: PackingView(capsule: true)) {
+                                WearToolRow(title: "Garderobă capsulă", detail: "Salvează o selecție de piese și combinațiile ei.", symbol: "square.grid.2x2")
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("fashion-capsule")
+                        }
                     }
                     .wearEditorialCard()
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Date și analiză").font(WearStyle.title)
                             .accessibilityAddTraits(.isHeader)
+                        if UnifiedRuntime.enabled {
+                            NavigationLink(destination: UnifiedProductSettings()) {
+                                WearToolRow(title: "Setările tale", detail: "Aspect, inteligență și confidențialitate.", symbol: "gearshape")
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("wearthis-settings")
+                            Divider()
+                        }
                         NavigationLink {
                             ClassificationSettings(styleGarment: styleGarment, reviewPlan: reviewPlan)
                         } label: {
@@ -327,6 +351,39 @@ struct FashionToolsHome: View {
                     .accessibilityLabel(color.title)
             }
         }
+    }
+}
+
+private struct UnifiedProductSettings: View {
+    @AppStorage(WearThisAppearance.preferenceKey) private var appearance: WearThisAppearance = .system
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                WearHeader(title: "Setările tale.", detail: "Alege cum folosești WearThis.", eyebrow: "WearThis")
+                Picker("Aspect", selection: $appearance) {
+                    ForEach(WearThisAppearance.allCases) { Text($0.title).tag($0) }
+                }
+                .tint(WearStyle.editorialAccent)
+                .wearEditorialCard()
+                WearThisEnhancedSettingsCard()
+                if let backup = LocalWardrobeBackup.forPrivateBuild {
+                    NavigationLink(destination: WardrobeBackupView(service: backup)) {
+                        WearToolRow(title: "Copie de siguranță", detail: "Exportă sau restaurează datele locale.", symbol: "externaldrive")
+                    }
+                    .buttonStyle(.plain)
+                    .wearEditorialCard()
+                }
+                NavigationLink(destination: StyleEvolutionView()) {
+                    WearToolRow(title: "Preferințe de stil", detail: "Alege ce învață aplicația.", symbol: "slider.horizontal.3")
+                }
+                .buttonStyle(.plain)
+                .wearEditorialCard()
+            }
+            .padding(WearStyle.gutter)
+        }
+        .background(WearStyle.canvas.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

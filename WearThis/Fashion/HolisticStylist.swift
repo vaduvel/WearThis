@@ -41,13 +41,14 @@ struct StylingIntent {
 
     init(request: RecommendationRequest, available: [FashionPiece], taste: TasteSnapshot) {
         let context = request.context
-        office = context.occasion == .office
+        office = context.conditions.dressCode?.professional == true || context.occasion == .office
         let code = context.conditions.dressCode ?? (office ? .smartCasual : nil)
         dressCode = code
         var preferred: Set<FashionStyle>
         switch code {
-        case .businessFormal, .event: preferred = [.business, .formal, .classic]
-        case .smartCasual: preferred = [.classic, .smartCasual]
+        case .businessFormal, .conservativeOffice, .interview: preferred = [.business, .formal, .classic]
+        case .event, .cocktail, .gala: preferred = [.formal, .classic]
+        case .smartCasual, .relaxedOffice, .businessCasual, .restaurant: preferred = [.classic, .smartCasual]
         case .sport: preferred = [.sporty, .casual]
         case .casual: preferred = [.casual, .streetwear]
         case nil: preferred = context.occasion == .event ? [.formal, .classic] : [.casual, .smartCasual]

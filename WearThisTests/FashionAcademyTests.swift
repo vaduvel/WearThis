@@ -79,6 +79,9 @@ struct FashionAcademyTests {
                         garment(.tailoredTrousers, .trousers, .black), garment(.heels, .shoes, .black),
                         garment(.bag, .accessory, .brown)]
         let request = RecommendationRequest(context: Self.context, requiredIDs: [tee.id], operationLimit: 160)
+        let plans = try #require(pack.academy)
+        #expect(plans.recipes.count == 105)
+        #expect(plans.corrections.count == 25)
         let run = UnifiedStylist(inventory: wardrobe.map { FashionPiece($0) }, request: request,
                                 taste: .empty, wear: [], pack: pack, bank: nil, embeddings: [:]).run()
         #expect(run.trace.academyRecipesRated > 0)
@@ -94,6 +97,35 @@ struct FashionAcademyTests {
                                        request: correctionRequest, taste: .empty, wear: [], pack: pack, bank: nil, embeddings: [:]).run()
         #expect(correction.trace.academyCorrectionIDs.contains("academy-edit-ft001-a01"))
         #expect(correction.generated.contains { $0.result.outfit.pieces == [dress.id, shoes.id, belt.id] })
+    }
+
+    @Test func absentAcademyKeepsTheUnifiedVerdictAndReportsDegradation() throws {
+        let pack = try ExpertKnowledgePack(resourceDirectory: #require(Bundle.main.resourceURL), includeAcademy: false)
+        let dress = garment(.tailoredDress, .dress, .navy)
+        let shoes = garment(.loafers, .shoes, .black)
+        let engine = OutfitRecommender(wardrobe: [dress, shoes], expertPack: pack, usesUnifiedStylist: true)
+        let result = engine.result(for: .init(context: Self.context))
+        #expect(result.candidates.first?.unifiedVerdict?.isEligible == true)
+        #expect(result.unifiedStatus?.academyAvailable == false)
+        #expect(result.unifiedStatus?.title.contains("Academy indisponibilă") == true)
+    }
+
+    @Test func unifiedRuntimeReportsCoverageForColdAndPreparedPhotoVectors() throws {
+        guard UnifiedRuntime.enabled else { return }
+        let pack = try #require(ExpertKnowledgePack.bundled)
+        var dress = garment(.tailoredDress, .dress, .navy)
+        let shoes = garment(.loafers, .shoes, .black)
+        dress.photoID = UUID()
+        let wardrobe = [dress, shoes]
+        let request = RecommendationRequest(context: Self.context)
+        let cold = OutfitRecommender(wardrobe: wardrobe, expertPack: pack).result(for: request)
+        let vector = [Float(1)] + Array(repeating: Float(0), count: 767)
+        let warm = OutfitRecommender(wardrobe: wardrobe, expertPack: pack, suppliedVectors: [dress.id: vector]).result(for: request)
+        #expect(cold.unifiedStatus?.checkpointAvailable == true)
+        #expect(cold.unifiedStatus?.analyzedPhotos == 0 && cold.unifiedStatus?.wardrobePhotos == 1)
+        #expect(warm.unifiedStatus?.analyzedPhotos == 1 && warm.unifiedStatus?.wardrobePhotos == 1)
+        #expect(cold.candidates.first?.unifiedVerdict?.isEligible == true)
+        #expect(warm.candidates.first?.unifiedVerdict?.isEligible == true)
     }
 
     @Test func unifiedAdaptsOnlyAnAvailableNeutralRecipeSlot() throws {

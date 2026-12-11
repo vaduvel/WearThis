@@ -382,6 +382,9 @@ enum FashionExposure: String, CaseIterable, Codable, Identifiable, Sendable {
 
 enum FashionDressCode: String, CaseIterable, Codable, Identifiable, Sendable {
     case casual, smartCasual, businessFormal, event, sport
+    case relaxedOffice, conservativeOffice, businessCasual, interview, restaurant, cocktail, gala
+
+    static var legacyChoices: [Self] { [.casual, .smartCasual, .businessFormal, .event, .sport] }
 
     var id: Self { self }
 
@@ -392,6 +395,13 @@ enum FashionDressCode: String, CaseIterable, Codable, Identifiable, Sendable {
         case .businessFormal: "Business formal"
         case .event: "Eveniment"
         case .sport: "Sport"
+        case .relaxedOffice: "Birou relaxat"
+        case .conservativeOffice: "Birou conservator"
+        case .businessCasual: "Business casual"
+        case .interview: "Interviu"
+        case .restaurant: "Restaurant"
+        case .cocktail: "Cocktail"
+        case .gala: "Gală"
         }
     }
 
@@ -402,8 +412,17 @@ enum FashionDressCode: String, CaseIterable, Codable, Identifiable, Sendable {
         case .businessFormal: 0.85
         case .event: 0.75
         case .sport: 0.15
+        case .relaxedOffice: 0.47
+        case .conservativeOffice: 0.76
+        case .businessCasual: 0.65
+        case .interview: 0.80
+        case .restaurant: 0.67
+        case .cocktail: 0.78
+        case .gala: 0.94
         }
     }
+
+    var professional: Bool { [.relaxedOffice, .conservativeOffice, .businessCasual, .businessFormal, .interview].contains(self) }
 }
 
 enum FashionActivity: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -442,6 +461,7 @@ enum FashionStylingGoal: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 struct FashionConditions: Codable, Equatable, Sendable {
+    enum TemperatureSource: String, Sendable { case measuredInput, category, appleWeather, unspecified }
     var seasonOverride: WearSeason?
     var allSeasons = false
     var temperature: FashionTemperature?
@@ -451,10 +471,13 @@ struct FashionConditions: Codable, Equatable, Sendable {
     var strictDressCode = false
     var strictSeason: Bool?
     var temperatureCelsius: Int?
+    var weatherAppliedOn: CalendarDay?
+    var weatherRainAppliedOn: CalendarDay?
     var warmthPreference: FashionWarmthPreference?
     // Explicit direction for this recommendation, not inferred permanent taste.
     var styleDirection: FashionStyle? = nil
     var activity: FashionActivity? = nil
+    var outdoorMinutes: Int? = nil
     var stylingGoal: FashionStylingGoal? = nil
     var wantsAdditionalLayer: Bool? = nil
     var wantsOversizedVolume: Bool? = nil
@@ -464,6 +487,14 @@ struct FashionConditions: Codable, Equatable, Sendable {
         if let temperatureCelsius, (-55...60).contains(temperatureCelsius) { return Double(temperatureCelsius) }
         return temperature?.celsius
     }
+
+    var temperatureSource: TemperatureSource {
+        if let temperatureCelsius, (-55...60).contains(temperatureCelsius) { return .measuredInput }
+        if weatherAppliedOn != nil && temperature != nil { return .appleWeather }
+        return temperature == nil ? .unspecified : .category
+    }
+
+    var needsWalkingComfort: Bool { [.longWalk, .travel].contains(activity) }
 }
 
 struct RecommendationContext: Codable, Equatable, Sendable {
@@ -471,6 +502,22 @@ struct RecommendationContext: Codable, Equatable, Sendable {
     var timeZoneID = TimeZone.current.identifier
     var occasion: Occasion?
     var conditions = FashionConditions()
+
+    init(day: CalendarDay, timeZoneID: String = TimeZone.current.identifier, occasion: Occasion? = nil,
+         conditions: FashionConditions = FashionConditions()) {
+        self.day = day
+        self.timeZoneID = timeZoneID
+        self.occasion = occasion
+        self.conditions = conditions
+        if let sourceDay = conditions.weatherAppliedOn, sourceDay != day {
+            self.conditions.weatherAppliedOn = nil
+            self.conditions.temperature = nil
+        }
+        if let sourceDay = conditions.weatherRainAppliedOn, sourceDay != day {
+            self.conditions.weatherRainAppliedOn = nil
+            self.conditions.rain = false
+        }
+    }
 
     var season: WearSeason? { conditions.allSeasons ? nil : conditions.seasonOverride ?? day.season }
     var requiredSeason: WearSeason? { conditions.strictSeason == true ? season : nil }
@@ -494,6 +541,9 @@ struct RecommendationContext: Codable, Equatable, Sendable {
 extension Garment {
     var fashionSubtype: FashionSubtype? {
         if let chosen = fashionAttributes?.subtype, FashionSubtype.options(for: category).contains(chosen) { return chosen }
+        if UnifiedRuntime.enabled, let ontology = resolvedOntology, ontology.typeSource?.isVerified == true,
+           let canonical = ontology.typeID.flatMap({ CanonicalGarmentTaxonomy.shared?.type(id: $0) }),
+           let subtype = canonical.legacySubtype, FashionSubtype.options(for: category).contains(subtype) { return subtype }
         return FashionSubtype.infer(name: name, category: category)
     }
 
@@ -663,9 +713,9 @@ enum PFIETaxonomyBridge {
         // The ordinary result may use a manually set legacy role. Preserve it;
         // allow a second role only when the relevant construction is explicit.
         var roles: [FashionRole] = role == .unknown ? [] : [role]
-        let opening = fact("opening", on: item)?.value
-        let closure = fact("closure", on: item)?.value
-        let layering = fact("layering_capacity", on: item)?.value
+        let opening = piece.intelligence.facts["opening"]?.value
+        let closure = piece.intelligence.facts["closure"]?.value
+        let layering = piece.intelligence.facts["layering_capacity"]?.value
         let front = opening == .choice("front")
         let canProposeOpen = front && (closure.map { [.choice("buttons"), .choice("zip"), .choice("open"), .choice("snap")].contains($0) } ?? false)
         let hasCapacity: Bool
@@ -677,7 +727,7 @@ enum PFIETaxonomyBridge {
                 // A cardigan doesn't become a stand-alone top just because the
                 // front can be zipped. Require known front + coverage.
                 if front && closure == .choice("buttons"),
-                   case let .level(level)? = fact("coverage", on: item)?.value,
+                   let level = piece.intelligence.level("coverage"),
                    (2...3).contains(level) { roles.append(candidate) }
             case .midLayer, .outerwear:
                 if hasCapacity || canProposeOpen { roles.append(candidate) }

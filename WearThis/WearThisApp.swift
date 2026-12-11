@@ -4,7 +4,9 @@ import SwiftUI
 struct WearThisApp: App {
     @UIApplicationDelegateAdaptor(WearThisDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(WearThisAppearance.preferenceKey) private var appearance: WearThisAppearance = .system
     @State private var store: WardrobeStore
+    @State private var collections = PersonalCollectionsStore()
     @State private var reminders = OfficeReminders()
     @State private var tab: Tab = .today
     @State private var requestedDay: String?
@@ -106,7 +108,7 @@ struct WearThisApp: App {
             return store
         }
         #endif
-        #if DEBUG && WEARTHIS_UNIFIED
+        #if WEARTHIS_UNIFIED
         if UnifiedRuntime.enabled {
             return WardrobeStore(directory: URL.applicationSupportDirectory.appending(path: "WearThisUnified", directoryHint: .isDirectory),
                                  importProvider: FashionCLIPProvider(enabled: false),
@@ -143,9 +145,9 @@ struct WearThisApp: App {
                 }
             } else {
                 #if DEBUG
-                tabs.preferredColorScheme(SmartImportQA.requestedAppearance)
+                tabs.preferredColorScheme(SmartImportQA.requestedAppearance ?? (UnifiedRuntime.enabled ? appearance.scheme : nil))
                 #else
-                tabs
+                tabs.preferredColorScheme(UnifiedRuntime.enabled ? appearance.scheme : nil)
                 #endif
             }
         }
@@ -164,16 +166,19 @@ struct WearThisApp: App {
             let vectors = UnifiedRuntime.enabled ? "WearThisUnifiedVectors" : "WearThisMarqoVectors-v1"
             try? FileManager.default.removeItem(at: URL.cachesDirectory.appending(path: vectors, directoryHint: .isDirectory))
             store = Self.makeStore()
+            collections = PersonalCollectionsStore()
             backupResult = "Copia a fost restaurată."
             backupBlocked = false
         case .recovered:
             store = Self.makeStore()
+            collections = PersonalCollectionsStore()
             backupResult = "Restaurarea nu s-a încheiat. Am revenit la datele dinainte."
             backupBlocked = false
         case .blocked:
             backupBlocked = true
         case .notNeeded:
             store = Self.makeStore()
+            collections = PersonalCollectionsStore()
             backupBlocked = false
         }
         restoringBackup = false
@@ -213,6 +218,7 @@ struct WearThisApp: App {
         .toolbarBackground(WearStyle.surface, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .environment(store)
+        .environment(collections)
         .environment(reminders)
         .alert("Copie de siguranță", isPresented: Binding(
             get: { backupResult != nil },

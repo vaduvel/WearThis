@@ -62,6 +62,7 @@ struct GarmentAttributeRecord: Codable, Equatable, Sendable {
     var source: GarmentAttributeSource
     var updatedAt: Date
     var original: GarmentAttributeProposal?
+    var explicitlyReviewed: Bool?
 }
 
 extension Garment {
@@ -413,14 +414,16 @@ struct GarmentAttributeDraft: Codable, Sendable {
         if field == .category || field == .subtype { clearRoutedIdentity() }
         garment.setAttribute(field, value: proposal.value)
         record(field, source: .userConfirmed, proposal: proposal, at: date)
+        if UnifiedRuntime.enabled { garment.attributeProvenance?[field]?.explicitlyReviewed = true }
         if field == .category { clearIncompatibleSubtype() }
         if field == .category || field == .subtype { refreshSuggestions(compareOnly: false, at: date) }
     }
 
-    func confirmed(at date: Date = Date()) -> Garment {
+    func confirmed(at date: Date = Date(), keepEstimates: Bool = false) -> Garment {
         var result = garment
         guard var records = result.attributeProvenance else { return result }
         for (field, entry) in records where !entry.source.isUserValue {
+            if keepEstimates && field != .category { continue }
             records[field] = .init(source: .userConfirmed, updatedAt: date, original: entry.original)
         }
         result.attributeProvenance = records

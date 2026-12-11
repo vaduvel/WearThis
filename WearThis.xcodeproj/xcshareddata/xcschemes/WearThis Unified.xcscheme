@@ -39,7 +39,9 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
-         <TestableReference skipped = "NO" parallelizable = "NO">
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "B3A8F16B93A64FFFC564C7CA"
@@ -48,7 +50,9 @@
                ReferencedContainer = "container:WearThis.xcodeproj">
             </BuildableReference>
          </TestableReference>
-         <TestableReference skipped = "NO" parallelizable = "NO">
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "95CA3B6C4007C9F996C5D13C"
@@ -58,6 +62,8 @@
             </BuildableReference>
          </TestableReference>
       </Testables>
+      <CommandLineArguments>
+      </CommandLineArguments>
    </TestAction>
    <LaunchAction
       buildConfiguration = "UnifiedDebug"
@@ -83,7 +89,7 @@
       </CommandLineArguments>
    </LaunchAction>
    <ProfileAction
-      buildConfiguration = "UnifiedDebug"
+      buildConfiguration = "UnifiedRelease"
       shouldUseLaunchSchemeArgsEnv = "YES"
       savedToolIdentifier = ""
       useCustomWorkingDirectory = "NO"
@@ -98,12 +104,14 @@
             ReferencedContainer = "container:WearThis.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
+      <CommandLineArguments>
+      </CommandLineArguments>
    </ProfileAction>
    <AnalyzeAction
-      buildConfiguration = "UnifiedDebug">
+      buildConfiguration = "Debug">
    </AnalyzeAction>
    <ArchiveAction
-      buildConfiguration = "UnifiedDebug"
+      buildConfiguration = "UnifiedRelease"
       revealArchiveInOrganizer = "YES">
    </ArchiveAction>
 </Scheme>

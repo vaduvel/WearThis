@@ -351,6 +351,31 @@ enum FashionColor {
         return FashionRules.clamp(dominance * pair(a, b) + (1 - dominance) * blend / mass + accentBonus)
     }
 
+    /// Organize known colors by their outfit role. No estimate of the
+    /// proportion visible on the body is derived from product photographs.
+    static func ensembleHarmony(_ pieces: [FashionPiece], pairHarmony: Double) -> Double {
+        let clothing = pieces.filter { $0.role != .accessory && $0.role != .footwear }
+        let dominant = clothing.compactMap { $0.paletteVerified ? $0.palette.first : nil }
+        guard dominant.count >= 2 else { return pairHarmony }
+        let saturated = dominant.filter { !$0.color.isNeutral && $0.lab.chroma > 0.12 }
+        let hueGroups = Set(saturated.map(\.color))
+        let uniqueHueSupport = hueGroups.count == 1 && dominant.count > saturated.count
+        let echo = dominant.contains { clothing in
+            pieces.contains { accessory in
+                accessory.role == .accessory && accessory.paletteVerified
+                    && accessory.palette.first?.color == clothing.color && !clothing.color.isNeutral
+            }
+        }
+        // A deliberate triad is distinct from three unrelated strong colors.
+        let saturatedHues = saturated.compactMap(\.lab.hue)
+        let triad = saturatedHues.count == 3 && saturatedHues.enumerated().allSatisfy { index, hue in
+            saturatedHues.dropFirst(index + 1).allSatisfy { abs(hueDistance(hue, $0) - 120) <= 23 }
+        }
+        let competition = hueGroups.count >= 3 && saturated.count == dominant.count && !triad
+        let support = uniqueHueSupport ? 0.04 : 0
+        return FashionRules.clamp(pairHarmony + support + (echo ? 0.03 : 0) - (competition ? 0.09 : 0))
+    }
+
     static func extract(from image: CGImage) -> [FashionSwatch] {
         guard let bitmap = bitmap(from: image, maxDimension: 256) else { return [] }
         let count = bitmap.width * bitmap.height

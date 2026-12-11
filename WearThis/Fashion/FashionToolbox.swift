@@ -169,7 +169,8 @@ enum FashionToolbox {
         let baselineCores = Set(baseline.candidates.filter { $0.isStrongMatch(strongMatch) }.map(\.coreIDs))
         let matching = Set(matchingCandidates.flatMap { $0.outfit.garmentIDs }).subtracting([hypothetical.id])
         let resolvesGap = gap.map { gap in
-            baseline.candidates.isEmpty && !found.candidates.isEmpty && gap.issue.gapRoles.contains(prospective.role)
+            !baseline.candidates.contains { $0.isStrongMatch(strongMatch) }
+                && !matchingCandidates.isEmpty && gap.issue.gapRoles.contains(prospective.role)
         }
         return PurchaseAssessment(examples: Array(examples.prefix(5)), combinationCount: cores.count,
                                   matchingOwnedIDs: matching, baselineCount: baselineCores.count,

@@ -16,7 +16,7 @@ struct WardrobeView: View {
     @State private var canonicalFamilyFilter: String?
     @State private var choosingCanonicalTypeFilter = false
     @State private var collection: SmartCollection = .all
-    @State private var personalCollections = PersonalCollectionsStore()
+    @Environment(PersonalCollectionsStore.self) private var personalCollections
     @State private var personalSelection: UUID?
     @State private var showingPersonalCollections = false
     @State private var collectionError: String?
