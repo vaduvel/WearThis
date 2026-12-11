@@ -45,10 +45,10 @@ CASES = (
      ("autumn", "formal elegant", "formal gala"), "onePiece", "black", ("footwear", "bag", "accessory"), "evening"),
     ("museum", "Toamnă, 15 °C. Muzeu și cafea, mult mers. Păstrează blugii albaștri.",
      ("autumn", "casual relaxed", "casual daily"), "bottom", "blue", ("top", "footwear", "midLayer", "bag"), "walk"),
-    ("cold", "Iarnă, 1 °C. Mai multe opriri afară. Păstrează ghetele negre, adaugă straturi calde.",
-     ("winter", "casual", "outdoor"), "footwear", "black", ("bottom", "top", "outerwear", "scarf"), "cold"),
-    ("lunch", "Vară, 28 °C. Prânz pe terasă. Pornește de la tricoul alb, cu o ținută lejeră.",
-     ("summer", "casual", "casual daytime"), "top", "white", ("bottom", "footwear", "bag"), "warm"),
+    ("cold", "Iarnă, 1 °C. Mai multe opriri afară. Păstrează ghetele maro, adaugă straturi calde.",
+     ("winter", "casual", "outdoor"), "footwear", "brown", ("bottom", "top", "outerwear", "scarf"), "cold"),
+    ("lunch", "Vară, 28 °C. Prânz pe terasă. Pornește de la tricoul roz, cu o ținută lejeră.",
+     ("summer", "casual", "casual daytime"), "top", "pink", ("bottom", "footwear", "bag"), "warm"),
     ("travel", "Primăvară, 16 °C. Călătorie cu trenul. Păstrează geanta maro și alege pantofi comozi.",
      ("spring", "casual", "travel"), "bag", "brown", ("bottom", "top", "footwear", "midLayer"), "walk"),
     ("dinner", "Toamnă, cină în interior. Păstrează bluza roșie ca accent într-o ținută bine legată.",
@@ -126,7 +126,7 @@ def selections(data, trained, output):
         item = project_catalog(model, bank)
         model_inputs[arm] = model, item, normalize(item, dim=-1)
 
-    rng = random.Random(147)
+    rng = random.Random(38409)
     anonymous, key = {}, {}
     for tag, request, condition, anchor_role, color, wanted, exposure in CASES:
         available = [code for code, meta in wardrobe.items() if role(meta) == anchor_role and color == meta["color"].lower()]
@@ -160,7 +160,7 @@ def selections(data, trained, output):
         rng.shuffle(options)
         anonymous[tag] = {"request": request, "options": {chr(65+i): list(codes) for i, (codes, _) in enumerate(options)}}
         key[tag] = {chr(65+i): arms for i, (_, arms) in enumerate(options)}
-    (output / "key.private.json").write_text(json.dumps(key, indent=2) + "\n")
+    (output.parent / f"{output.name}_key.private.json").write_text(json.dumps(key, indent=2) + "\n")
     return anonymous, private["photos"]
 
 
