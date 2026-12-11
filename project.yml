@@ -40,7 +40,7 @@ targets:
         UnifiedDebug: &unifiedSettings
           "ARCHS[sdk=iphonesimulator*]": arm64
           PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.unified
-          CURRENT_PROJECT_VERSION: "9"
+          CURRENT_PROJECT_VERSION: "10"
           INFOPLIST_KEY_CFBundleDisplayName: WearThis Unified
           INFOPLIST_KEY_NSFaceIDUsageDescription: WearThis folosește Face ID pentru a proteja configurarea privată a inteligenței extinse.
           INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: WearThis folosește locația doar la cererea ta pentru a verifica vremea.

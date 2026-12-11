@@ -79,17 +79,30 @@ struct WearThisEnhancedImportTests {
             ])
             return String(decoding: envelope, as: UTF8.self)
         }
-        let unpaidUnified = try signed(unified)
-        #expect(WearThisEnhancedSettings.verify(unpaidUnified, apiKey: key, issuer: pub, now: now,
-                                               audience: UnifiedRuntime.bundleID) == nil)
-        unified["purpose"] = "google-gemini-paid"
-        unified["billingEnabledVerified"] = true
-        unified.removeValue(forKey: "billingDisabledVerified")
-        unified.removeValue(forKey: "freeTierVerified")
-        let uncheckedQuota = try signed(unified)
-        #expect(WearThisEnhancedSettings.verify(uncheckedQuota, apiKey: key, issuer: pub, now: now,
+        let uncheckedFreeQuota = try signed(unified)
+        #expect(WearThisEnhancedSettings.verify(uncheckedFreeQuota, apiKey: key, issuer: pub, now: now,
                                                audience: UnifiedRuntime.bundleID) == nil)
         unified["modelQuotaVerified"] = true
+        unified["billingEnabledVerified"] = false
+        let freeUnified = try signed(unified)
+        #expect(WearThisEnhancedSettings.verify(freeUnified, apiKey: key, issuer: pub, now: now,
+                                               audience: UnifiedRuntime.bundleID)?.flashRequestsPerDay == 500)
+        #expect(WearThisEnhancedSettings.verify(freeUnified, apiKey: key, issuer: pub, now: now) == nil)
+        #expect(WearThisEnhancedSettings.verify(freeUnified, apiKey: key + "-wrong", issuer: pub, now: now,
+                                               audience: UnifiedRuntime.bundleID) == nil)
+        unified.removeValue(forKey: "billingEnabledVerified")
+        unified.removeValue(forKey: "billingDisabledVerified")
+        let freeWithoutBillingFields = try signed(unified)
+        #expect(WearThisEnhancedSettings.verify(freeWithoutBillingFields, apiKey: key, issuer: pub, now: now,
+                                               audience: UnifiedRuntime.bundleID) != nil)
+        unified["imageProcessingPermitted"] = false
+        let noImagePermission = try signed(unified)
+        #expect(WearThisEnhancedSettings.verify(noImagePermission, apiKey: key, issuer: pub, now: now,
+                                               audience: UnifiedRuntime.bundleID) == nil)
+        unified["imageProcessingPermitted"] = true
+        unified["purpose"] = "google-gemini-paid"
+        unified["billingEnabledVerified"] = true
+        unified.removeValue(forKey: "freeTierVerified")
         let paidUnified = try signed(unified)
         #expect(WearThisEnhancedSettings.verify(paidUnified, apiKey: key, issuer: pub, now: now) == nil)
         #expect(WearThisEnhancedSettings.verify(paidUnified, apiKey: key, issuer: pub, now: now,

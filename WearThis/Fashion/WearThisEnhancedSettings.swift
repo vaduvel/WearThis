@@ -195,8 +195,8 @@ enum WearThisEnhancedSettings {
             guard result.purpose == "google-gemini-free-tier", result.freeTierVerified == true,
                   result.billingDisabledVerified == true, result.billingEnabledVerified != true else { return nil }
         case UnifiedRuntime.bundleID:
-            guard result.purpose == "google-gemini-paid", result.billingEnabledVerified == true,
-                  result.billingDisabledVerified != true, result.modelQuotaVerified == true else { return nil }
+            guard ["google-gemini-free-tier", "google-gemini-paid"].contains(result.purpose),
+                  result.modelQuotaVerified == true else { return nil }
         default:
             return nil
         }
