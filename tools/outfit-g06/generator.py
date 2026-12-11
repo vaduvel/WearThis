@@ -1,4 +1,4 @@
-"""Bounded progressive search. No model, exam identifiers, or historical answers enter the pool."""
+"""Bounded progressive search with optional experimental guidance on partial outfits."""
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 import math
@@ -237,10 +237,14 @@ class Search:
                 cost -= .13 * direction * (measure - self.expected_refine) * scale
         return cost
 
+    def expansion_costs(self, candidates):
+        return [self.prior(row) for row in candidates]
+
     def retain(self, candidates, width, role):
         # Allocate representation to each item in the newly added slot before
         # filling remaining capacity with the best prefixes. No item ban or cap.
-        ordered = sorted(candidates, key=lambda row: (self.prior(row), self.signature(row)))
+        ordered = [row for row, _ in sorted(zip(candidates, self.expansion_costs(candidates), strict=True),
+                                            key=lambda pair: (pair[1], self.signature(pair[0])))]
         if len(ordered) <= width:
             return ordered
         representatives = {}
