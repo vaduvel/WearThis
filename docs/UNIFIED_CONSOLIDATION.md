@@ -67,6 +67,7 @@ Formulele și corecțiile aplicabile furnizează candidați pentru evaluator. Co
 - Suita completă UnifiedDebug a trecut 259 de intrări Swift Testing și 31 de teste XCTest, cu o reluare privată omisă. Au trecut și trei fluxuri de interfață în simulator pentru bagaj, salvarea și redeschiderea unei ciorne personale și importul selectiv în modul Întunecat.
 - A doua trecere de regresie UnifiedDebug a trecut 26 de teste XCTest și 22 de intrări Swift Testing, inclusiv lotul de 24 de fotografii cu Marqo real. Buildul UnifiedRelease iOS 8 a fost semnat separat și bundle-ul a fost verificat înainte de arhivarea IPA.
 - În UnifiedRelease au trecut 26 de teste XCTest și 21 de intrări Swift Testing selectate. Am reprodus în interfața Release din simulator atât alegerea cu un singur pulover, cât și mesajul de încălțăminte la −1 °C.
+- Alte cinci trasee de interfață Unified au trecut în simulator. Testele au verificat previzualizarea ghidată, construcția cu mai multe ancore și straturi, refuzul garderobei insuficiente, rezultatele Timeless și Signature din piese existente și confirmarea purtării urmată de jurnal.
 
 [Trasabilitatea celor 105 cerințe și a celor 64 de rute](UNIFIED_FEATURE_TRACE.md)
 
