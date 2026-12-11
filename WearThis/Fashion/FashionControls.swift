@@ -279,8 +279,9 @@ struct FashionLookRow: View {
             Text(candidate.outfit.garments(in: wardrobe).map(\.title).joined(separator: " · "))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(WearStyle.ink)
-            if candidate.usesGemini {
-                Label("Gemini · validare locală", systemImage: "sparkle")
+            if candidate.isGeminiAssisted {
+                Label(candidate.comparedByGemini ? "Comparată vizual cu Gemini" : "Propusă de Gemini · selecție Unified",
+                      systemImage: "sparkle")
                     .font(.caption).foregroundStyle(WearStyle.secondary)
             }
             ForEach(candidate.reasons.prefix(2).map(\.title), id: \.self) { reason in

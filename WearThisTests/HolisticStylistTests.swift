@@ -101,11 +101,89 @@ final class HolisticStylistTests: XCTestCase {
         }
         let engine = UnifiedStylist(inventory: pieces, request: request, taste: .empty, wear: [],
                                    pack: pack, bank: nil, embeddings: [:])
-        let result = OutfitRecommender.reviewEnhanced(proposals, inventory: inventory, engine: engine, local: [], request: request)
-        XCTAssertEqual(result.map(\.outfit.pieces), [[sweater.id, pants.id, shoes.id]])
-        XCTAssertEqual(result.first?.usesGemini, true)
-        XCTAssertTrue(result.first?.outfit.activeWearStyles.isEmpty == true)
+        let result = OutfitRecommender.rankEnhanced(proposals, inventory: inventory, engine: engine, local: [])
+        XCTAssertEqual(result.map(\.result.outfit.pieces), [[sweater.id, pants.id, shoes.id]])
+        XCTAssertEqual(result.first?.result.usesGemini, true)
+        XCTAssertTrue(result.first?.result.outfit.activeWearStyles.isEmpty == true)
         XCTAssertFalse(inventory.input.inventory.contains(sweater.id.uuidString))
+    }
+
+    func testEnhancedRanksBothSourcesAndKeepsOnlyOneCopyOfAnOutfit() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let top = item(.dressShirt, .shirts, .white)
+        let bottom = item(.tailoredTrousers, .trousers, .black)
+        let indoor = item(.loafers, .shoes, .black)
+        let outdoor = item(.ankleBoots, .shoes, .black)
+        let pieces = [top, bottom, indoor, outdoor].map { FashionPiece($0) }
+        let context = RecommendationContext(day: context.day, occasion: .office, conditions: .init(allSeasons: true, exposure: .indoor))
+        let request = RecommendationRequest(context: context, limit: 3, minimumQuality: 0)
+        let engine = UnifiedStylist(inventory: pieces, request: request, taste: .empty, wear: [],
+                                    pack: pack, bank: nil, embeddings: [:])
+        let onlyTwo = engine.rankReviews(engine.reviewExisting([[pieces[0], pieces[1], pieces[2]],
+                                                                  [pieces[0], pieces[1], pieces[3]]]))
+        XCTAssertEqual(onlyTwo.count, 2)
+        let stronger = try XCTUnwrap(onlyTwo.first)
+        let weaker = try XCTUnwrap(onlyTwo.last)
+        let inventory = try XCTUnwrap(GeminiStylingInventory(pieces: pieces, request: request, photoURLs: [:]))
+        let aliases = Dictionary(uniqueKeysWithValues: inventory.byAlias.map { ($0.value.id, $0.key) })
+        func proposal(_ row: UnifiedStylist.Reviewed) throws -> GeminiOutfitReply.Proposal {
+            try .init(pieces: row.pieces.map { .init(id: try XCTUnwrap(aliases[$0.id]), role: $0.role, action: nil) },
+                      explanation: nil, compromises: nil, uncertainties: nil)
+        }
+        let strongerProposal = try proposal(stronger)
+        let weakerProposal = try proposal(weaker)
+        let localWins = OutfitRecommender.rankEnhanced([weakerProposal, weakerProposal], inventory: inventory,
+                                                      engine: engine, local: [stronger])
+        let cloudWins = OutfitRecommender.rankEnhanced([strongerProposal, weakerProposal], inventory: inventory,
+                                                      engine: engine, local: [weaker])
+        let expected = [stronger, weaker].map(\.result.outfit.pieces)
+        XCTAssertEqual(localWins.map(\.result.outfit.pieces), expected)
+        XCTAssertEqual(cloudWins.map(\.result.outfit.pieces), expected)
+        XCTAssertFalse(try XCTUnwrap(localWins.first).result.usesGemini)
+        XCTAssertTrue(try XCTUnwrap(cloudWins.first).result.usesGemini)
+    }
+
+    func testVisualComparisonCanRankALocalFinalistAndCannotPromoteAWeatherCompromise() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let top = item(.dressShirt, .shirts, .white)
+        let bottom = item(.tailoredTrousers, .trousers, .black)
+        let firstBoot = item(.ankleBoots, .shoes, .black)
+        let secondBoot = item(.ankleBoots, .shoes, .brown)
+        let pieces = [top, bottom, firstBoot, secondBoot].map { FashionPiece($0) }
+        let context = RecommendationContext(day: context.day, occasion: .office, conditions: .init(allSeasons: true, exposure: .indoor))
+        let request = RecommendationRequest(context: context, minimumQuality: 0)
+        let engine = UnifiedStylist(inventory: pieces, request: request, taste: .empty, wear: [],
+                                    pack: pack, bank: nil, embeddings: [:])
+        var eligible = engine.rankReviews(engine.reviewExisting([[pieces[0], pieces[1], pieces[2]],
+                                                                  [pieces[0], pieces[1], pieces[3]]]))
+        XCTAssertEqual(eligible.count, 2)
+        guard eligible.count == 2 else { return }
+        eligible[0].result.usesGemini = true
+        let reverse = eligible.reversed().map(\.result.outfit.pieces)
+        let result = OutfitRecommender.applyVisualOrder(reverse, to: eligible, engine: engine)
+        XCTAssertEqual(result.map(\.result.outfit.pieces), reverse)
+        XCTAssertTrue(result.allSatisfy(\.result.comparedByGemini))
+        XCTAssertFalse(try XCTUnwrap(result.first).result.usesGemini)
+        let invalid = OutfitRecommender.applyVisualOrder([reverse[0], reverse[0]], to: eligible, engine: engine)
+        XCTAssertEqual(invalid.map(\.result), eligible.map(\.result))
+
+        let winter = RecommendationContext(day: context.day, occasion: .office,
+                                           conditions: .init(seasonOverride: .winter, temperatureCelsius: -1))
+        let winterRequest = RecommendationRequest(context: winter, minimumQuality: 0)
+        let closed = item(.pufferJacket, .outerwear, .black)
+        let exposed = item(.sandals, .shoes, .brown)
+        let coldPieces = [top, bottom, firstBoot, exposed, closed].map { FashionPiece($0) }
+        let winterEngine = UnifiedStylist(inventory: coldPieces, request: winterRequest, taste: .empty, wear: [],
+                                          pack: pack, bank: nil, embeddings: [:])
+        let winterRank = winterEngine.rankReviews(winterEngine.reviewExisting([
+            [coldPieces[0], coldPieces[1], coldPieces[2], coldPieces[4]],
+            [coldPieces[0], coldPieces[1], coldPieces[3], coldPieces[4]]
+        ]))
+        XCTAssertFalse(winterRank.contains { $0.result.outfit.pieces.contains(exposed.id) })
+        let applicable = OutfitRecommender.applyVisualOrder([[top.id, bottom.id, exposed.id, closed.id],
+                                                            [top.id, bottom.id, firstBoot.id, closed.id]],
+                                                            to: winterRank, engine: winterEngine)
+        XCTAssertEqual(applicable.map(\.result), winterRank.map(\.result))
     }
 
     func testUnifiedHonorsRepeatFeedbackAndPackingUsesItsVerdict() throws {

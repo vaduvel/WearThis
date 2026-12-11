@@ -79,6 +79,10 @@ struct OutfitRecommender: OutfitRecommending {
     }
 
     func recommend(_ request: RecommendationRequest) async -> RecommendationResult {
+        await recommend(request, including: [])
+    }
+
+    private func recommend(_ request: RecommendationRequest, including alternatives: [Outfit]) async -> RecommendationResult {
         guard !Task.isCancelled else { return .init(issue: .cancelled) }
         if usesUnifiedStylist {
             guard let pack = unifiedPack else {
@@ -106,7 +110,7 @@ struct OutfitRecommender: OutfitRecommending {
             let vectorIDs = vectors.keys.map(\.uuidString).sorted().joined(separator: ",")
             let fingerprint = "unified-" + request.fingerprint(revision: revision) + "-" + vectorIDs
                 + "-" + (authorization?.generation.uuidString ?? (requestedCloud ? "cloud-unavailable" : "local"))
-            let canCache = expertPack == nil && suppliedVectors.isEmpty
+            let canCache = expertPack == nil && suppliedVectors.isEmpty && alternatives.isEmpty
             if canCache, let cached = await cache?.value(for: fingerprint), !Task.isCancelled {
                 if let authorization {
                     if WearThisEnhancedSettings.isCurrent(authorization, projectID: authorization.primary.projectID, styling: true) {
@@ -128,26 +132,21 @@ struct OutfitRecommender: OutfitRecommending {
             result.unifiedStatus = unifiedStatus(for: request, pack: pack, vectors: vectors)
             result.inputFingerprint = fingerprint
             if let authorization {
-                let selected = await enhancedCandidates(for: request, engine: engine, local: result.candidates,
-                                                        key: fingerprint, authorization: authorization)
+                let ranking = await enhancedRanking(for: request, engine: engine, local: run.generated,
+                                                    alternatives: alternatives, key: fingerprint, authorization: authorization)
                 guard !Task.isCancelled else { return .init(issue: .cancelled) }
-                if !selected.isEmpty, WearThisEnhancedSettings.isCurrent(authorization,
+                if let ranking, WearThisEnhancedSettings.isCurrent(authorization,
                     projectID: authorization.primary.projectID, styling: true) {
-                    if request.mode == .packing {
-                        var seen = Set<Set<UUID>>()
-                        result.candidates = (selected + result.candidates)
-                            .filter { seen.insert($0.outfit.pieces).inserted }
-                            .enumerated().sorted { left, right in
-                                let order = left.element.compareStyle(to: right.element)
-                                return order == .orderedSame ? left.offset < right.offset : order == .orderedAscending
-                            }.prefix(request.limit).map(\.element)
-                    } else {
+                    let selected = engine.selectFromRanking(ranking).map(engine.presentation)
+                    if let first = selected.first {
                         result.candidates = selected
+                        result.issue = nil
+                        result.unifiedStatus?.comparedFinalists = first.comparedByGemini
+                        result.unifiedStatus?.advice = first.isGeminiAssisted
+                            ? .gemini : .localFallback("Unified a selectat varianta locală")
                     }
-                    result.issue = nil
-                    result.unifiedStatus?.advice = .gemini
                 } else {
-                    result.unifiedStatus?.advice = .localFallback("Gemini nu a furnizat o variantă validată")
+                    result.unifiedStatus?.advice = .localFallback("Gemini nu a răspuns în această cerere")
                 }
             } else if requestedCloud {
                 result.unifiedStatus?.advice = .localFallback("Gemini indisponibil")
@@ -197,9 +196,11 @@ struct OutfitRecommender: OutfitRecommending {
         return result
     }
 
-    private func enhancedCandidates(for request: RecommendationRequest, engine: UnifiedStylist, local: [OutfitCandidate],
-                                    key: String, authorization: WearThisEnhancedSettings.Authorization) async -> [OutfitCandidate] {
-        guard request.limit > 0 else { return [] }
+    private func enhancedRanking(for request: RecommendationRequest, engine: UnifiedStylist, local: [UnifiedStylist.Reviewed],
+                                 alternatives: [Outfit], key: String,
+                                 authorization: WearThisEnhancedSettings.Authorization) async -> [UnifiedStylist.Reviewed]? {
+        guard request.limit > 0, request.operationLimit > 0 else { return nil }
+        let service = WearThisEnhancedImport.service(authorization, styling: true)
         let pieces = self.pieces
         let photos = enhancedPhotoURLs
         let preparation = Task.detached(priority: .userInitiated) {
@@ -209,27 +210,52 @@ struct OutfitRecommender: OutfitRecommending {
                                                                onCancel: { preparation.cancel() }),
               !Task.isCancelled,
               WearThisEnhancedSettings.isCurrent(authorization, projectID: authorization.primary.projectID, styling: true),
-              let reply = await WearThisEnhancedStylingRequests.shared.send(inventory.input, key: key, authorization: authorization,
-                 service: WearThisEnhancedImport.service(authorization, styling: true)),
-              let proposals = reply.proposals, !Task.isCancelled else { return [] }
-        return Self.reviewEnhanced(proposals, inventory: inventory, engine: engine, local: local, request: request)
+              let reply = await WearThisEnhancedStylingRequests.shared.send(inventory.input, key: key,
+                  authorization: authorization, service: service), let proposals = reply.proposals,
+              !Task.isCancelled, WearThisEnhancedSettings.isCurrent(authorization,
+                projectID: authorization.primary.projectID, styling: true) else { return nil }
+        let previews = alternatives.compactMap { outfit in placedPieces(for: outfit).map { ($0, outfit.activeWearStyles) } }
+        let ranked = Self.rankEnhanced(proposals, inventory: inventory, engine: engine,
+                                       local: local + engine.evaluateExisting(previews))
+        let finalists = engine.visualFinalists(in: ranked, limit: GeminiOutfitComparison.maximum)
+        guard finalists.count >= 2 else { return ranked }
+        let photosTask = Task.detached(priority: .userInitiated) {
+            GeminiOutfitComparison(finalists, request: request, photoURLs: photos, taste: taste)
+        }
+        guard let comparison = await withTaskCancellationHandler(operation: { await photosTask.value },
+                                                                onCancel: { photosTask.cancel() }),
+              !Task.isCancelled, WearThisEnhancedSettings.isCurrent(authorization,
+                projectID: authorization.primary.projectID, styling: true),
+              let response = await WearThisEnhancedStylingRequests.shared.compare(comparison, key: key,
+                authorization: authorization, service: service),
+              !Task.isCancelled, WearThisEnhancedSettings.isCurrent(authorization,
+                projectID: authorization.primary.projectID, styling: true),
+              let order = comparison.resolve(response) else { return ranked }
+        return Self.applyVisualOrder(order, to: ranked, engine: engine)
     }
 
-    static func reviewEnhanced(_ proposals: [GeminiOutfitReply.Proposal], inventory: GeminiStylingInventory,
-                               engine: UnifiedStylist, local: [OutfitCandidate], request: RecommendationRequest) -> [OutfitCandidate] {
-        let candidates = engine.evaluateExisting(proposals.prefix(8).compactMap(inventory.resolve))
-        var seen = Set<Set<UUID>>()
-        return Array(candidates.filter { row in
-            guard row.verdict.isEligible, row.result.meetsQualityFloor(request.minimumQuality) else { return false }
-            if let best = local.first?.unifiedVerdict, row.verdict.comparePractical(to: best) == .orderedDescending {
-                return false
-            }
-            return seen.insert(row.result.outfit.pieces).inserted
-        }.prefix(max(0, request.limit))).map {
-            var candidate = engine.presentation($0)
-            candidate.usesGemini = true
-            return candidate
+    static func rankEnhanced(_ proposals: [GeminiOutfitReply.Proposal], inventory: GeminiStylingInventory,
+                             engine: UnifiedStylist, local: [UnifiedStylist.Reviewed]) -> [UnifiedStylist.Reviewed] {
+        let candidates = engine.evaluateExisting(proposals.prefix(8).compactMap(inventory.resolve)).map { review in
+            var result = review
+            result.result.usesGemini = true
+            return result
         }
+        return engine.rankReviews(local + candidates)
+    }
+
+    static func applyVisualOrder(_ order: [Set<UUID>], to ranked: [UnifiedStylist.Reviewed],
+                                 engine: UnifiedStylist) -> [UnifiedStylist.Reviewed] {
+        guard (2...GeminiOutfitComparison.maximum).contains(order.count) else { return ranked }
+        let finalists = engine.visualFinalists(in: ranked, limit: order.count)
+        let byOutfit = Dictionary(uniqueKeysWithValues: finalists.map { ($0.result.outfit.pieces, $0) })
+        guard order.count == byOutfit.count, Set(order) == Set(byOutfit.keys) else { return ranked }
+        let reviewed = order.compactMap { ids -> UnifiedStylist.Reviewed? in
+            guard var row = byOutfit[ids] else { return nil }
+            row.result.comparedByGemini = true
+            return row
+        }
+        return reviewed + ranked.dropFirst(order.count)
     }
 
     func result(for request: RecommendationRequest) -> RecommendationResult {
@@ -337,12 +363,16 @@ struct OutfitRecommender: OutfitRecommending {
         preview.wearStyleReference = current.outfit
         preview.shown.insert(current.outfit.pieces)
         preview.intentionalLayering = preview.intentionalLayering || current.outfit.requiresLayer(inUnified: true)
-        let advice = await recommend(preview)
-        guard !Task.isCancelled, let candidate = advice.candidates.first(where: \.usesGemini) else { return review }
-        let option = GuidedFashionAlternative(outfit: candidate.outfit, source: .gemini,
-                                               explanation: candidate.reasons.first?.title ?? "Construită din piesele disponibile și verificată local.")
-        review.alternatives.removeAll { $0.id == option.id }
-        review.alternatives = Array(([option] + review.alternatives).prefix(min(3, request.limit)))
+        let actions = review.alternatives.filter { $0.outfit.pieces == current.outfit.pieces }
+        let combinations = review.alternatives.filter { $0.outfit.pieces != current.outfit.pieces }
+        let advice = await recommend(preview, including: combinations.map(\.outfit))
+        guard !Task.isCancelled, advice.candidates.contains(where: \.isGeminiAssisted) else { return review }
+        let options = advice.candidates.map { candidate in
+            combinations.first { $0.id == candidate.outfit.stylingIdentity }
+                ?? GuidedFashionAlternative(outfit: candidate.outfit, source: candidate.usesGemini ? .gemini : .construction,
+                                             explanation: candidate.reasons.first?.title ?? "Alternativă pentru condițiile alese.")
+        }
+        review.alternatives = Array((actions + options).prefix(min(3, request.limit)))
         return review
     }
 
@@ -402,8 +432,10 @@ struct OutfitRecommender: OutfitRecommending {
                                             intentionalLayering: selection.outfit.requiresLayer(inUnified: true),
                                             wearStyleReference: selection.outfit)
         let result = await recommend(request)
-        for candidate in result.candidates where candidate.usesGemini && candidate.outfit.pieces.count == selection.outfit.pieces.count {
-            guard let replacement = candidate.outfit.pieces.subtracting(retained).first, substitutes.contains(replacement) else { continue }
+        guard result.candidates.contains(where: \.isGeminiAssisted) else { return nil }
+        for candidate in result.candidates where candidate.outfit.pieces.count == selection.outfit.pieces.count {
+            guard let replacement = candidate.outfit.pieces.subtracting(retained).first, substitutes.contains(replacement),
+                  candidate.outfit.activeWearStyles[replacement] == nil else { continue }
             if let original = selection.outfit.layering {
                 let expected = original.map { $0.garmentID == id ? StyleLayering.Placement(garmentID: replacement, role: $0.role) : $0 }
                 let updated = candidate.outfit.layering ?? []

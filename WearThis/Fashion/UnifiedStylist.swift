@@ -27,13 +27,14 @@ struct UnifiedRunStatus: Equatable, Sendable {
     let analyzedPhotos: Int
     let wardrobePhotos: Int
     var advice: Advice = .local
+    var comparedFinalists = false
 
     var title: String {
         guard rulesAvailable else { return "Resursele de stil sunt indisponibile" }
         let source: String
         switch advice {
         case .local: source = "Inteligență locală"
-        case .gemini: source = "Gemini · validare locală"
+        case .gemini: source = comparedFinalists ? "Gemini · comparație vizuală" : "Gemini · selecție Unified"
         case .localFallback(let reason): source = "Local · " + reason
         }
         if !academyAvailable { return source + " · Academy indisponibilă" }
@@ -226,7 +227,7 @@ struct UnifiedStylist {
 
     struct Reviewed {
         let pieces: [FashionPiece]
-        let result: OutfitCandidate
+        var result: OutfitCandidate
         let verdict: Verdict
         let findings: Set<String>
         let source: String?
@@ -616,7 +617,9 @@ struct UnifiedStylist {
     private func better(_ a: Reviewed, _ b: Reviewed) -> Bool {
         let order = a.verdict.compare(b.verdict)
         if order != .orderedSame { return order == .orderedAscending }
-        return stableKey(a.pieces) < stableKey(b.pieces)
+        let leftKey = stableKey(a.pieces), rightKey = stableKey(b.pieces)
+        if leftKey != rightKey { return leftKey < rightKey }
+        return a.result.outfit.stylingIdentity < b.result.outfit.stylingIdentity
     }
 
     func rankReviews(_ reviewed: [Reviewed]) -> [Reviewed] {
@@ -636,8 +639,11 @@ struct UnifiedStylist {
     }
 
     func selectedReviews(_ reviewed: [Reviewed]) -> [Reviewed] {
+        selectFromRanking(rankReviews(reviewed))
+    }
+
+    func selectFromRanking(_ ranked: [Reviewed]) -> [Reviewed] {
         let limit = max(0, min(50, request.limit))
-        let ranked = rankReviews(reviewed)
         guard request.mode == .packing, limit > 0 else { return Array(ranked.prefix(limit)) }
         let qualified = ranked.filter { $0.result.meetsQualityFloor(request.minimumQuality) }
         // A trip needs alternatives with different pieces to respect per-item
@@ -652,6 +658,17 @@ struct UnifiedStylist {
         }
         for index in qualified.indices where indices.count < limit { indices.insert(index) }
         return indices.sorted().map { qualified[$0] }
+    }
+
+    func visualFinalists(in ranked: [Reviewed], limit: Int) -> [Reviewed] {
+        guard let best = ranked.first else { return [] }
+        return Array(ranked.prefix(limit).prefix { candidate in
+            candidate.verdict.comparePractical(to: best.verdict) == .orderedSame &&
+                candidate.evidence.contextConcerns == best.evidence.contextConcerns &&
+                candidate.result.limited == best.result.limited &&
+                candidate.verdict.repeatPenalty == best.verdict.repeatPenalty &&
+                candidate.verdict.retained == best.verdict.retained
+        })
     }
 
     private func review(_ input: [FashionPiece], intent: StylingIntent, critic: PFIEExpertExperiment,
@@ -797,7 +814,8 @@ struct UnifiedStylist {
         )
         return OutfitCandidate(outfit: candidate.outfit, coreIDs: candidate.coreIDs, quality: candidate.quality,
                                score: candidate.score, reasons: candidate.reasons + suggestions.map { .styling($0.explanation) },
-                               unifiedVerdict: row.verdict)
+                               unifiedVerdict: row.verdict, usesGemini: candidate.usesGemini,
+                               comparedByGemini: candidate.comparedByGemini)
     }
 
     func reviewExisting(_ candidates: [[FashionPiece]], includingConflicts: Bool = false) -> [Reviewed] {

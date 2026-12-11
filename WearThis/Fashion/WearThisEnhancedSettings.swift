@@ -476,7 +476,7 @@ struct WearThisEnhancedSettingsCard: View {
             Button("Permite") { perform { try WearThisEnhancedSettings.setStyling(true) } }
             Button("Renunță", role: .cancel) {}
         } message: {
-            Text("Pentru fiecare cerere compatibilă, Google primește cerința de ținută, direcțiile stilistice, atributele pieselor eligibile și câteva decupaje ale hainelor. WearThis validează local propunerile. Poți opri trimiterea oricând.")
+            Text("Google primește cerința de ținută, direcțiile stilistice, atributele pieselor eligibile și decupaje ale hainelor. Poate propune ținute și compara vizual finalistele. WearThis verifică local condițiile de purtare. Poți opri trimiterea oricând.")
         }
     }
 

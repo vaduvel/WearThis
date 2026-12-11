@@ -166,6 +166,9 @@ struct OutfitCandidate: Identifiable, Equatable, Sendable {
 
     var unifiedVerdict: UnifiedStylist.Verdict? = nil
     var usesGemini = false
+    var comparedByGemini = false
+
+    var isGeminiAssisted: Bool { usesGemini || comparedByGemini }
 
     var hasPracticalConflict: Bool { unifiedVerdict.map { !$0.isEligible } ?? false }
 

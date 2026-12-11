@@ -3,22 +3,26 @@ import Foundation
 struct WearThisCloudPrediction: Sendable, Equatable {
     let fields: [String: String]
     var rateLimited: Bool = false
+    var retryAt: Date? = nil
 }
 
 struct WearThisCloudDecision: Sendable, Equatable {
     let value: String?
     var confidence: Double? = nil
     var rateLimited: Bool = false
+    var retryAt: Date? = nil
 }
 
 protocol WearThisCloudRecognition: Sendable {
     func flash(image: Data) async -> WearThisCloudPrediction?
     func decide(image: Data, options: [String: [String]]) async -> [String: WearThisCloudDecision]
     func outfits(_ input: GeminiOutfitInput) async -> GeminiOutfitReply?
+    func compareOutfits(_ input: GeminiOutfitComparison) async -> GeminiOutfitComparisonReply?
 }
 
 extension WearThisCloudRecognition {
     func outfits(_ input: GeminiOutfitInput) async -> GeminiOutfitReply? { nil }
+    func compareOutfits(_ input: GeminiOutfitComparison) async -> GeminiOutfitComparisonReply? { nil }
 }
 
 /// Restricted to the two verified public endpoints. The caller must enforce consent and pass a
@@ -135,7 +139,7 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
             ]
         ]
         switch await post("models/\(photoModel.rawValue):generateContent", payload: payload, timeout: photoModel.deadline) {
-        case .rateLimited: return .init(fields: [:], rateLimited: true)
+        case .rateLimited(let retryAt): return .init(fields: [:], rateLimited: true, retryAt: retryAt)
         case .fail: return nil
         case let .body(body):
             let candidate = (body["candidates"] as? [[String: Any]])?.first
@@ -196,8 +200,8 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
             "questions": questions
         ]
         switch await post("decisions", payload: payload) {
-        case .rateLimited:
-            return questions.mapValues { _ in .init(value: nil, rateLimited: true) }
+        case .rateLimited(let retryAt):
+            return questions.mapValues { _ in .init(value: nil, rateLimited: true, retryAt: retryAt) }
         case .fail: return [:]
         case let .body(body):
             guard let answers = body["answers"] as? [String: Any] else { return [:] }
@@ -228,7 +232,44 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
     }
 
     private enum Result {
-        case body([String: Any]), rateLimited, fail
+        case body([String: Any]), rateLimited(Date), fail
+    }
+
+    static var quotaCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles") ?? .gmt
+        return calendar
+    }
+
+    static func rateLimitRetryDate(retryAfter: String?, payload: Data, now: Date = Date()) -> Date {
+        let body = payload.count <= 64_000 ? (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any] : nil
+        let details = (body?["error"] as? [String: Any])?["details"] as? [[String: Any]] ?? []
+        func seconds(_ value: String?) -> Double? {
+            guard let value, let result = Double(value), result.isFinite, result > 0 else { return nil }
+            return result
+        }
+        let providerDelay = details.compactMap { detail -> Double? in
+            guard let value = detail["retryDelay"] as? String, value.hasSuffix("s") else { return nil }
+            return seconds(String(value.dropLast()))
+        }.max()
+        var retry = now.addingTimeInterval(max(seconds(retryAfter) ?? 0, providerDelay ?? 0, 60))
+        if let retryAfter, seconds(retryAfter) == nil {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = .gmt
+            formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+            if let date = formatter.date(from: retryAfter) { retry = max(retry, date) }
+        }
+        let daily = details.contains { detail in
+            let violations = detail["violations"] as? [[String: Any]] ?? []
+            return violations.contains { violation in
+                ["quotaId", "quotaMetric"].contains { key in
+                    (violation[key] as? String)?.lowercased().filter(\.isLetter).contains("perday") == true
+                }
+            }
+        }
+        if daily, let reset = quotaCalendar.dateInterval(of: .day, for: now)?.end { retry = max(retry, reset) }
+        return retry
     }
 
     private func post(_ path: String, payload: [String: Any], timeout: TimeInterval = 2) async -> Result {
@@ -247,7 +288,9 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
         do {
             let (responseData, response) = try await session.data(for: request, delegate: NoRedirect())
             guard !Task.isCancelled, let http = response as? HTTPURLResponse else { return .fail }
-            if http.statusCode == 429 { return .rateLimited }
+            if http.statusCode == 429 {
+                return .rateLimited(Self.rateLimitRetryDate(retryAfter: http.value(forHTTPHeaderField: "Retry-After"), payload: responseData))
+            }
             guard http.statusCode == 200, responseData.count <= 512_000,
                   let object = (try? JSONSerialization.jsonObject(with: responseData)) as? [String: Any] else { return .fail }
             return .body(object)
@@ -262,30 +305,51 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
     }
 
     func outfits(_ input: GeminiOutfitInput) async -> GeminiOutfitReply? {
-        var parts: [[String: Any]] = [["text": GeminiOutfitInput.instructions + "\n" + input.inventory]]
-        for photo in input.photos {
-            guard Self.validPNG(photo.png) else { continue }
-            parts.append(["text": "Garment ID \(photo.id)"])
-            parts.append(["inline_data": ["mime_type": "image/png", "data": photo.png.base64EncodedString()]])
-        }
-        let payload: [String: Any] = [
-            "contents": [["parts": parts]],
-            "generationConfig": ["responseMimeType": "application/json", "responseSchema": GeminiOutfitInput.schema,
-                                 "maxOutputTokens": 4096]
-        ]
-        switch await post("models/\(photoModel.rawValue):generateContent", payload: payload, timeout: photoModel.deadline) {
+        switch await outfitRequest(instructions: GeminiOutfitInput.instructions, brief: input.inventory,
+                                   photos: input.photos, schema: GeminiOutfitInput.schema, tokens: 4096) {
         case .fail: return nil
-        case .rateLimited: return .init(rateLimited: true)
+        case .rateLimited(let retryAt): return .init(rateLimited: true, retryAt: retryAt)
         case .body(let body):
-            guard let first = (body["candidates"] as? [[String: Any]])?.first,
-                  let content = first["content"] as? [String: Any], let parts = content["parts"] as? [[String: Any]],
-                  let text = parts.first(where: { $0["thought"] as? Bool != true })?["text"] as? String,
-                  let data = text.data(using: .utf8), data.count <= 64_000 else { return nil }
+            guard let data = Self.structuredOutfitData(body) else { return nil }
             return try? JSONDecoder().decode(GeminiOutfitReply.self, from: data)
         }
     }
-}
 
+    func compareOutfits(_ input: GeminiOutfitComparison) async -> GeminiOutfitComparisonReply? {
+        guard !input.photos.isEmpty, input.photos.allSatisfy({ Self.validPNG($0.png) }) else { return nil }
+        switch await outfitRequest(instructions: GeminiOutfitComparison.instructions, brief: input.brief,
+                                   photos: input.photos, schema: GeminiOutfitComparison.schema, tokens: 1024) {
+        case .fail: return nil
+        case .rateLimited(let retryAt): return .init(ranked: [], rateLimited: true, retryAt: retryAt)
+        case .body(let body):
+            guard let data = Self.structuredOutfitData(body) else { return nil }
+            return try? JSONDecoder().decode(GeminiOutfitComparisonReply.self, from: data)
+        }
+    }
+
+    private func outfitRequest(instructions: String, brief: String, photos: [GeminiOutfitInput.Photo],
+                               schema: [String: Any], tokens: Int) async -> Result {
+        var parts: [[String: Any]] = [["text": instructions + "\n" + brief]]
+        for photo in photos where Self.validPNG(photo.png) {
+            parts.append(["text": "Garment photo \(photo.id)"])
+            parts.append(["inlineData": ["mimeType": "image/png", "data": photo.png.base64EncodedString()]])
+        }
+        let payload: [String: Any] = [
+            "contents": [["role": "user", "parts": parts]],
+            "generationConfig": ["responseMimeType": "application/json", "responseSchema": schema,
+                                 "thinkingConfig": ["thinkingLevel": "LOW"], "maxOutputTokens": tokens]
+        ]
+        return await post("models/\(photoModel.rawValue):generateContent", payload: payload, timeout: photoModel.deadline)
+    }
+
+    private static func structuredOutfitData(_ body: [String: Any]) -> Data? {
+        guard let first = (body["candidates"] as? [[String: Any]])?.first,
+              first["finishReason"] as? String == "STOP",
+              let content = first["content"] as? [String: Any], let parts = content["parts"] as? [[String: Any]] else { return nil }
+        let data = Data(parts.filter { $0["thought"] as? Bool != true }.compactMap { $0["text"] as? String }.joined().utf8)
+        return data.count <= 64_000 ? data : nil
+    }
+}
 
 /// Project the single, original WearThis ontology into optional cloud fields.
 /// No additional network request, new required field, or model endpoint.

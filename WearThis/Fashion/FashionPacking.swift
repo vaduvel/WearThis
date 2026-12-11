@@ -124,7 +124,8 @@ enum FashionPacking {
             var previous: OutfitCandidate?
             var rank = 0
             for candidate in eligible where candidate.unifiedVerdict != nil {
-                if let previous, candidate.compareStyle(to: previous) != .orderedSame { rank += 1 }
+                if let previous, candidate.compareStyle(to: previous) != .orderedSame ||
+                    (previous.comparedByGemini && candidate.comparedByGemini) { rank += 1 }
                 styleRanks[context.day, default: [:]][candidate.id] = rank
                 previous = candidate
             }
@@ -227,8 +228,10 @@ enum FashionPacking {
         for day in days where best.assignments[day] == nil && gaps[day] == nil {
             gaps[day] = transitions >= transitionLimit ? .searchBudget : .limits
         }
-        for (day, status) in statusByDay where status.advice == .gemini && best.assignments[day]?.usesGemini != true {
-            statusByDay[day]?.advice = .local
+        for (day, status) in statusByDay where status.advice == .gemini {
+            let selection = best.assignments[day]
+            statusByDay[day]?.comparedFinalists = selection?.comparedByGemini == true
+            if selection?.isGeminiAssisted != true { statusByDay[day]?.advice = .local }
         }
         return PackingPlan(outfits: best.assignments, checklist: best.items, gaps: gaps, transitions: transitions,
                            approximate: true, itemsSavedByRefinement: initialCount - best.items.count, statusByDay: statusByDay)

@@ -187,7 +187,7 @@ private struct VersatilityView: View {
                 let response = await engine.recommend(.init(context: context, requiredIDs: [item.id],
                     shown: Set(value.examples.map(\.outfit.pieces)), limit: 1, mode: .optimizer))
                 if !Task.isCancelled, engine.revision == store.recommendationRevision {
-                    enhancedExample = response.candidates.first { $0.usesGemini && $0.isStrongMatch(FashionRules.qualityFloor) }
+                    enhancedExample = response.candidates.first { $0.isStrongMatch(FashionRules.qualityFloor) }
                 }
             }
         }
@@ -595,7 +595,7 @@ struct PurchasePreviewView: View {
                 let advice = await prospective.recommend(.init(context: context, requiredIDs: locks,
                     shown: Set(value.examples.map(\.outfit.pieces)), limit: 1, mode: .purchase))
                 if !Task.isCancelled, revision == store.recommendationRevision {
-                    enhancedExample = advice.candidates.first { $0.usesGemini && $0.isStrongMatch(FashionRules.qualityFloor) }
+                    enhancedExample = advice.candidates.first { $0.isStrongMatch(FashionRules.qualityFloor) }
                 }
             }
             guard !Task.isCancelled else { return }
