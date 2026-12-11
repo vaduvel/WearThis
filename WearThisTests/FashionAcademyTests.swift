@@ -62,13 +62,38 @@ struct FashionAcademyTests {
                       garment(.heels, .shoes, .black), garment(.bag, .accessory, .brown)]
         let wardrobe = [tee, jeans, shoes, blazer, forbidden] + extras
         let request = RecommendationRequest(context: Self.context, requiredIDs: [tee.id], operationLimit: 160)
-        let old = OutfitRecommender(wardrobe: wardrobe, expertMode: .off, expertPack: baseline).result(for: request)
-        let new = OutfitRecommender(wardrobe: wardrobe, expertMode: .off, expertPack: pack).result(for: request)
+        let old = OutfitRecommender(wardrobe: wardrobe, expertMode: .off, expertPack: baseline, usesUnifiedStylist: false).result(for: request)
+        let new = OutfitRecommender(wardrobe: wardrobe, expertMode: .off, expertPack: pack, usesUnifiedStylist: false).result(for: request)
         #expect(!new.candidates.isEmpty && old.academySeedsRated == 0 && new.academySeedsRated > 0)
         #expect(new.operations <= request.operationLimit && new.academySeedsRated <= 8)
         #expect(new.candidates.allSatisfy {
             $0.outfit.pieces.contains(tee.id) && !$0.outfit.pieces.contains(forbidden.id) && $0.outfit.isComplete(in: wardrobe)
         })
+    }
+
+    @Test func unifiedRatesAcademyFormulasAndCorrectionsWithinItsBudget() throws {
+        let pack = try #require(ExpertKnowledgePack.bundled)
+        let tee = garment(.tee, .shirts, .white)
+        let wardrobe = [tee, garment(.jeans, .trousers, .blue), garment(.sneakers, .shoes, .white),
+                        garment(.blazer, .outerwear, .beige), garment(.sweater, .shirts, .beige),
+                        garment(.tailoredTrousers, .trousers, .black), garment(.heels, .shoes, .black),
+                        garment(.bag, .accessory, .brown)]
+        let request = RecommendationRequest(context: Self.context, requiredIDs: [tee.id], operationLimit: 160)
+        let run = UnifiedStylist(inventory: wardrobe.map { FashionPiece($0) }, request: request,
+                                taste: .empty, wear: [], pack: pack, bank: nil, embeddings: [:]).run()
+        #expect(run.trace.academyRecipesRated > 0)
+        #expect(run.trace.academyRecipeIDs.isSubset(of: Set(try #require(pack.academy).recipes.map(\.id))))
+        #expect(run.result.operations <= request.operationLimit)
+        #expect(run.result.candidates.allSatisfy { $0.outfit.pieces.contains(tee.id) && $0.unifiedVerdict != nil })
+
+        let dress = garment(.casualDress, .dress, .navy)
+        let shoes = garment(.loafers, .shoes, .black)
+        let belt = garment(.belt, .accessory, .brown)
+        let correctionRequest = RecommendationRequest(context: Self.context, requiredIDs: [dress.id, shoes.id])
+        let correction = UnifiedStylist(inventory: [dress, shoes, belt].map { FashionPiece($0) },
+                                       request: correctionRequest, taste: .empty, wear: [], pack: pack, bank: nil, embeddings: [:]).run()
+        #expect(correction.trace.academyCorrectionIDs.contains("academy-edit-ft001-a01"))
+        #expect(correction.generated.contains { $0.result.outfit.pieces == [dress.id, shoes.id, belt.id] })
     }
 
     @Test func criticUsesRecordedPrintColorsAndAbstainsWithUnknownColorsOrIntent() throws {

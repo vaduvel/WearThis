@@ -15,7 +15,7 @@ struct ClassificationSettings: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SmartImportHeading(title: "Clasificare inteligentă")
-                if WearThisEnhancedSettings.isBeta { WearThisEnhancedSettingsCard() }
+                if WearThisEnhancedSettings.availableInBuild { WearThisEnhancedSettingsCard() }
                 SmartImportCard {
                     Toggle("Înregistrează corecturile", isOn: Binding {
                         store.classificationHistory.enabled
@@ -85,7 +85,6 @@ struct ClassificationSettings: View {
                             Text("Verificate: \(report.inspected)/\(report.eligible) · existente: \(report.cached) · noi: \(report.prepared)")
                             Text("Indisponibile: \(report.unavailable) · amânate: \(report.deferred)")
                             if report.cancelled { Text("Analiza a fost oprită.") }
-                            if report.eligible > 512 { Text("Această sesiune acoperă primele 512 fotografii eligibile.") }
                         }
                     }
                 }

@@ -75,3 +75,11 @@ The owner selected **Marqo FashionSigLIP FP16 original + Semantic Color** as the
 - Retain original Marqo FP16 / Semantic Color and Apple Vision; the expanded canonical prototype bank is still off for ordinary builds, optional for BetaDebug with integrity-locked staging. Manual canonical selectors remain available. No research runner or expanded weights required in a shipping build.
 - Existing consent/eligibility, authorization checks and API budget bound Enhanced; neither setup nor provider failure may interrupt local import. Beta 13 has an independent multiple-piece Decision check on eligible Enhanced imports in addition to selective field conflict handling. Do not silently mislabel network behavior as conflict-only.
 - The additional verified ontology diagnostics remain default-off at reconciliation. No network during ordinary outfit creation, no experimental rank promotion without results, no production dependency on Apple Intelligence.
+
+## Unified integration — PR #13
+
+| Build | Runtime and resources |
+| --- | --- |
+| `WearThis Unified`, `UnifiedDebug`, `ro.wearthis.ios.unified` | On-device Unified recommendation, checked Academy and frozen Marqo retrieval assets, Apple local photo processing. The separate wardrobe and backup directories remain inside the Unified container. |
+| Enhanced in Unified | Owner-only setup, signed issuer and receipt for the Unified audience, and separate opt-in. Uses the existing restricted photo-import flow and local fallback. |
+| Existing Beta 14 and standard app | Keep their bundle IDs and existing runtime selection. The Beta 14 source and installed build are separate from this PR. |

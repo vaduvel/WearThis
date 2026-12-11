@@ -67,6 +67,7 @@ enum FashionPacking {
         var assignments: [CalendarDay: OutfitCandidate] = [:]
         var sets: Set<Set<UUID>> = []
         var score = 0.0
+        var dailyStyleRanks: [CalendarDay: Int] = [:]
         var key = ""
     }
 
@@ -92,12 +93,20 @@ enum FashionPacking {
             Bag.Use(item: id, laundryPeriod: washable.contains(id) ? periods[day, default: 0] : 0)
         }
         var candidates: [CalendarDay: [OutfitCandidate]] = [:]
+        var styleRanks: [CalendarDay: [String: Int]] = [:]
         var gaps: [CalendarDay: PackingPlan.Gap] = [:]
         for context in request.days {
             if Task.isCancelled { return blocked(.recommendation(.cancelled)) }
             let result = engine.result(for: .init(context: context, requiredIDs: request.lockedByDay[context.day] ?? [], limit: 30, mode: .packing))
-            let eligible = result.candidates.filter { $0.quality.score >= FashionRules.qualityFloor }
+            let eligible = result.candidates.filter { $0.meetsQualityFloor(FashionRules.qualityFloor) }
             candidates[context.day] = eligible
+            var previous: OutfitCandidate?
+            var rank = 0
+            for candidate in eligible where candidate.unifiedVerdict != nil {
+                if let previous, candidate.compareStyle(to: previous) != .orderedSame { rank += 1 }
+                styleRanks[context.day, default: [:]][candidate.id] = rank
+                previous = candidate
+            }
             if eligible.isEmpty { gaps[context.day] = result.issue.map(PackingPlan.Gap.recommendation) ?? .noQualityMatch }
         }
         let ordering = days.sorted { a, b in
@@ -114,7 +123,12 @@ enum FashionPacking {
             edited.assignments[day] = candidate
             for id in ids { edited.uses[useKey(id, day), default: 0] += 1 }
             let isNew = edited.sets.insert(ids).inserted
-            edited.score += candidate.score - 0.12 * Double(merged.count - bag.items.count) - (isNew ? 0 : 0.08)
+            if let rank = styleRanks[day]?[candidate.id] {
+                edited.dailyStyleRanks[day] = rank
+            } else {
+                edited.score += candidate.score
+            }
+            edited.score -= 0.12 * Double(merged.count - bag.items.count) + (isNew ? 0 : 0.08)
             edited.key += key + ";"
             return edited
         }
@@ -147,7 +161,7 @@ enum FashionPacking {
                 let values = bag.assignments.keys.sorted().compactMap { bag.assignments[$0]?.quality.score }
                 return values.reduce(0, +) / Double(max(1, values.count))
             }
-            let minimum = meanQuality(best) - 0.05
+            let minimum = best.dailyStyleRanks.isEmpty ? meanQuality(best) - 0.05 : nil
             let refinedUntil = min(transitionLimit, transitions + 420)
             for _ in 0..<2 {
                 let removable = best.items.subtracting(protected).sorted { $0.uuidString < $1.uuidString }
@@ -177,8 +191,14 @@ enum FashionPacking {
                         }
                         trial = substitutions.min(by: better)
                     }
-                    guard let trial, trial.assignments.count == best.assignments.count, trial.items.count < best.items.count,
-                          meanQuality(trial) >= minimum else { continue }
+                    guard let trial, trial.assignments.count == best.assignments.count, trial.items.count < best.items.count else { continue }
+                    if let minimum {
+                        guard meanQuality(trial) >= minimum else { continue }
+                    } else {
+                        guard best.dailyStyleRanks.allSatisfy({ day, rank in
+                            trial.dailyStyleRanks[day].map { $0 <= rank } ?? false
+                        }) else { continue }
+                    }
                     if let current = improvement, !better(trial, current) { continue }
                     improvement = trial
                 }
@@ -196,6 +216,9 @@ enum FashionPacking {
 
     private static func better(_ first: Bag, _ second: Bag) -> Bool {
         if first.assignments.count != second.assignments.count { return first.assignments.count > second.assignments.count }
+        let a = first.dailyStyleRanks.values.sorted(by: >)
+        let b = second.dailyStyleRanks.values.sorted(by: >)
+        if a != b { return a.lexicographicallyPrecedes(b) }
         if first.score != second.score { return first.score > second.score }
         if first.items.count != second.items.count { return first.items.count < second.items.count }
         return first.key < second.key

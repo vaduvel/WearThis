@@ -62,19 +62,22 @@ enum WearThisEnhancedSettings {
         case ineligible, keyMismatch, locked, storage
     }
 
-    private static let service = "ro.wearthis.ios.beta.enhanced"
     private static let account = "google-config-v1"
 
-    static var isBeta: Bool {
+    private static var authorizedAudience: String? {
         #if WEARTHIS_PRIVATE_BETA
-        Bundle.main.bundleIdentifier == bundleID
-        #else
-        false
+        if Bundle.main.bundleIdentifier == bundleID { return bundleID }
+        #if WEARTHIS_UNIFIED
+        if UnifiedRuntime.enabled { return UnifiedRuntime.bundleID }
         #endif
+        #endif
+        return nil
     }
 
+    static var availableInBuild: Bool { authorizedAudience != nil }
+
     private static var trustedIssuer: Data? {
-        guard isBeta,
+        guard availableInBuild,
               let value = Bundle.main.object(forInfoDictionaryKey: issuerInfoKey) as? String,
               let bytes = Data(base64Encoded: value), bytes.count == 32 else { return nil }
         return bytes
@@ -84,9 +87,9 @@ enum WearThisEnhancedSettings {
     /// request, and recheck it before submitting and before using a late reply.
     /// No API key is returned in Local mode or on any eligibility failure.
     static func snapshot() -> Authorization? {
-        guard let issuer = trustedIssuer, let config = load(),
+        guard let audience = authorizedAudience, let issuer = trustedIssuer, let config = load(),
               config.consent == consentVersion,
-              let receipt = verify(config.signedReceipt, apiKey: config.key, issuer: issuer) else { return nil }
+              let receipt = verify(config.signedReceipt, apiKey: config.key, issuer: issuer, audience: audience) else { return nil }
         return .init(apiKey: config.key, projectID: receipt.projectID,
                      flashRequestsPerDay: receipt.flashRequestsPerDay,
                      decisionRequestsPerDay: receipt.decisionRequestsPerDay, generation: config.generation)
@@ -98,7 +101,7 @@ enum WearThisEnhancedSettings {
     }
 
     private static var bundledReceipt: String? {
-        guard isBeta else { return nil }
+        guard availableInBuild else { return nil }
         return Bundle.main.object(forInfoDictionaryKey: receiptInfoKey) as? String
     }
     static var hasTrustedIssuer: Bool { trustedIssuer != nil }
@@ -106,17 +109,17 @@ enum WearThisEnhancedSettings {
     static var hasSavedConsent: Bool { load()?.consent == consentVersion }
 
     static func state() -> State {
-        guard let issuer = trustedIssuer else { return .unavailable }
+        guard let audience = authorizedAudience, let issuer = trustedIssuer else { return .unavailable }
         guard let config = load() else { return .local }
-        guard verify(config.signedReceipt, apiKey: config.key, issuer: issuer) != nil else { return .unavailable }
+        guard verify(config.signedReceipt, apiKey: config.key, issuer: issuer, audience: audience) != nil else { return .unavailable }
         return config.consent == consentVersion ? .enhanced : .ready
     }
 
     /// Pure verifier test seam. The runtime always gets its trust anchor from the
-    /// exact compiled Beta bundle, never from imported receipt data or the UI.
+    /// exact compiled bundle, never from imported receipt data or the UI.
     static func verify(_ envelope: String, apiKey: String, issuer: Data,
-                       now: Date = Date()) -> Eligibility? {
-        guard let eligibility = verifiedEligibility(envelope, issuer: issuer, now: now),
+                       now: Date = Date(), audience: String = bundleID) -> Eligibility? {
+        guard let eligibility = verifiedEligibility(envelope, issuer: issuer, audience: audience, now: now),
               matchesKey(apiKey, eligibility: eligibility) else { return nil }
         return eligibility
     }
@@ -126,7 +129,7 @@ enum WearThisEnhancedSettings {
             && eligibility.keySHA256 == SHA256.hash(data: Data(apiKey.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func verifiedEligibility(_ envelope: String, issuer: Data, now: Date = Date()) -> Eligibility? {
+    private static func verifiedEligibility(_ envelope: String, issuer: Data, audience: String, now: Date = Date()) -> Eligibility? {
         guard envelope.utf8.count <= 16_384,
               let data = envelope.data(using: .utf8),
               let signed = try? JSONDecoder().decode(SignedReceipt.self, from: data),
@@ -135,7 +138,7 @@ enum WearThisEnhancedSettings {
               let key = try? Curve25519.Signing.PublicKey(rawRepresentation: issuer),
               key.isValidSignature(signature, for: payload),
               let result = try? JSONDecoder().decode(Eligibility.self, from: payload),
-              result.version == 1, result.purpose == "google-gemini-free-tier", result.audience == bundleID,
+              result.version == 1, result.purpose == "google-gemini-free-tier", result.audience == audience,
               result.projectID.range(of: #"^[a-z][a-z0-9-]{4,28}[a-z0-9]$"#, options: .regularExpression) != nil,
               result.region.range(of: #"^[A-Z]{2}$"#, options: .regularExpression) != nil,
               (1...10_000).contains(result.flashRequestsPerDay),
@@ -150,7 +153,7 @@ enum WearThisEnhancedSettings {
     }
 
     @MainActor static func authenticateOwner() async -> Bool {
-        guard isBeta else { return false }
+        guard availableInBuild else { return false }
         let context = LAContext()
         context.localizedCancelTitle = "Renunță"
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return false }
@@ -163,20 +166,20 @@ enum WearThisEnhancedSettings {
     @MainActor fileprivate static func saveCredentials(key: String, receipt: String) throws {
         let candidateKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
         let candidateReceipt = bundledReceipt ?? receipt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let issuer = trustedIssuer,
-              let verified = verifiedEligibility(candidateReceipt, issuer: issuer) else { throw Failure.ineligible }
+        guard let audience = authorizedAudience, let issuer = trustedIssuer,
+              let verified = verifiedEligibility(candidateReceipt, issuer: issuer, audience: audience) else { throw Failure.ineligible }
         guard matchesKey(candidateKey, eligibility: verified) else { throw Failure.keyMismatch }
         try store(.init(key: candidateKey, signedReceipt: candidateReceipt, consent: nil, generation: UUID()))
     }
 
     @MainActor fileprivate static func setEnhanced(_ enable: Bool) async throws {
-        guard isBeta, await authenticateOwner() else { throw Failure.locked }
+        guard let audience = authorizedAudience, await authenticateOwner() else { throw Failure.locked }
         guard var config = load() else {
             if enable { throw Failure.ineligible }
             return
         }
         if enable {
-            guard let issuer = trustedIssuer, verify(config.signedReceipt, apiKey: config.key, issuer: issuer) != nil
+            guard let issuer = trustedIssuer, verify(config.signedReceipt, apiKey: config.key, issuer: issuer, audience: audience) != nil
             else { throw Failure.ineligible }
         }
         config.consent = enable ? consentVersion : nil
@@ -186,13 +189,13 @@ enum WearThisEnhancedSettings {
 
     private static var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: service,
+         kSecAttrService as String: (authorizedAudience ?? bundleID) + ".enhanced",
          kSecAttrAccount as String: account,
          kSecAttrSynchronizable as String: false]
     }
 
     private static func load() -> Configuration? {
-        guard isBeta else { return nil }
+        guard availableInBuild else { return nil }
         var copy = query
         copy[kSecReturnData as String] = true
         copy[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -203,7 +206,7 @@ enum WearThisEnhancedSettings {
     }
 
     private static func store(_ config: Configuration) throws {
-        guard isBeta else { throw Failure.ineligible }
+        guard availableInBuild else { throw Failure.ineligible }
         let bytes = try JSONEncoder().encode(config)
         let update = [kSecValueData as String: bytes]
         let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)

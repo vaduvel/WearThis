@@ -136,6 +136,25 @@ struct OutfitCandidate: Identifiable, Equatable, Sendable {
     let score: Double
     let reasons: [FashionReason]
 
+    var unifiedVerdict: UnifiedStylist.Verdict? = nil
+
+    func meetsQualityFloor(_ minimum: Double) -> Bool {
+        if let unifiedVerdict { return !unifiedVerdict.hasPracticalCompromise }
+        return quality.score >= minimum
+    }
+
+    func isStrongMatch(_ previousFloor: Double) -> Bool {
+        if let unifiedVerdict { return !unifiedVerdict.hasPracticalCompromise && unifiedVerdict.findingCount == 0 }
+        return quality.score >= previousFloor
+    }
+
+    func compareStyle(to other: Self) -> ComparisonResult {
+        if let lhs = unifiedVerdict, let rhs = other.unifiedVerdict { return lhs.compare(rhs) }
+        if unifiedVerdict != nil { return .orderedAscending }
+        if other.unifiedVerdict != nil { return .orderedDescending }
+        return score == other.score ? .orderedSame : (score > other.score ? .orderedAscending : .orderedDescending)
+    }
+
     var id: String { outfit.feedbackSignature }
     var limited: Bool { reasons.contains(.limitedMatch) }
 }

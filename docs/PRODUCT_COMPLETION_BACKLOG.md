@@ -194,3 +194,8 @@ Use the stable WT-PER-01–12 IDs in the [Master Feature Registry](MASTER_FEATUR
 - Physical isolated replay and wardrobe digest validation passed. Complete native tap-to-render, actual airplane-mode and sustained thermal checks before enabling the experimental default.
 - Verify individual entry points beyond native Today, Style Builder and Compare smoke; investigate photo-vs-metadata disagreements without altering confirmed labels automatically.
 - See [root-cause analysis and evidence](pfie/pfie21/PFIE21_ROOT_CAUSE_ANALYSIS.md).
+
+## Unified integration — PR #13
+
+- **WT-PFIE-01–12, WT-PFIE-14, WT-PI-01/02/05, WT-TOOL-01–06** — Integrated in `UnifiedDebug` 0.1.0 (3). Simulator regression covers the recommendation, constraints, Academy proposals, recording a repeat, edits and packing. Independent human comparison on a real wardrobe remains a separate quality acceptance step.
+- **WT-IMP-06/07/09/10, WT-PHOTO-01/03–09, WT-WARD-12, WT-REL-05/07** — Unified uses its own wardrobe, backup, persistent imports, vector cache and Enhanced authorization. Validate actual cloud calls only with a provisioned Unified receipt and explicit consent. Physical wardrobe restoration is pending owner-selected data and explicit consent to restore.

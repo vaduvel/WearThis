@@ -16,6 +16,38 @@ final class HolisticStylistTests: XCTestCase {
         XCTAssertEqual(UnifiedStylist.compareEvidence(.nan, nil), .orderedSame)
     }
 
+    func testUnifiedHonorsRepeatFeedbackAndPackingUsesItsVerdict() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let dress = item(.tailoredDress, .dress, .navy)
+        let first = item(.loafers, .shoes, .black)
+        let second = item(.loafers, .shoes, .black)
+        let wardrobe = [dress, first, second]
+        let request = RecommendationRequest(context: context, requiredIDs: [dress.id])
+        let plain = OutfitRecommender(wardrobe: wardrobe, expertPack: pack, usesUnifiedStylist: true)
+        let repeated = try XCTUnwrap(plain.result(for: request).candidates.first)
+        var history = TasteHistory(enabled: true)
+        let worn = wardrobe.filter { repeated.outfit.pieces.contains($0.id) }.map { FashionPiece($0) }
+        history.setVote(.dislike, outfit: repeated.outfit, day: context.day, at: Date(),
+                        features: TasteFeatures(pieces: worn), reason: .alreadyWorn)
+        let engine = OutfitRecommender(wardrobe: wardrobe, taste: TasteSnapshot(history: history),
+                                       expertPack: pack, usesUnifiedStylist: true)
+        let options = engine.result(for: request).candidates
+        let winner = try XCTUnwrap(options.first)
+        let displaced = try XCTUnwrap(options.first { $0.id == repeated.id })
+        XCTAssertNotEqual(winner.id, repeated.id)
+        XCTAssertEqual(displaced.unifiedVerdict?.repeatPenalty, 0.045)
+        XCTAssertEqual(winner.compareStyle(to: displaced), .orderedAscending)
+        let packing = FashionPacking.plan(.init(days: [context], lockedByDay: [context.day: [dress.id]]), with: engine)
+        XCTAssertEqual(packing.outfits[context.day]?.outfit.pieces, winner.outfit.pieces)
+    }
+
+    func testUnifiedAllSeasonsLeavesTheRetrievalSeasonUnspecified() {
+        var requestContext = context
+        requestContext.conditions.allSeasons = true
+        XCTAssertEqual(Array(UnifiedRetrieval.contextVector(requestContext).prefix(WearSeason.allCases.count)),
+                       Array(repeating: Float(0), count: WearSeason.allCases.count))
+    }
+
     func testUnifiedThermalEvidenceReconcilesConfirmedFactsAcrossLayers() throws {
         let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
         var top = item(.tee, .shirts, .white)

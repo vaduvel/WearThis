@@ -19,9 +19,16 @@ struct LocalWardrobeBackup: Sendable {
 
     enum StartupResult: Sendable { case notNeeded, restored, recovered, blocked }
 
-    @MainActor static var privateBeta: Self? {
+    @MainActor static var forPrivateBuild: Self? {
         #if WEARTHIS_PRIVATE_BETA
-        guard Bundle.main.bundleIdentifier == "ro.wearthis.ios.beta" else { return nil }
+        let namespace: String
+        if UnifiedRuntime.enabled {
+            namespace = "WearThisUnified"
+        } else if Bundle.main.bundleIdentifier == "ro.wearthis.ios.beta" {
+            namespace = "WearThisPrivateBeta"
+        } else {
+            return nil
+        }
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         guard !args.contains(where: {
@@ -30,10 +37,10 @@ struct LocalWardrobeBackup: Sendable {
         #endif
         let support = URL.applicationSupportDirectory
         return .init(roots: [
-            .wardrobe: support.appending(path: "WearThisPrivateBeta", directoryHint: .isDirectory),
+            .wardrobe: support.appending(path: namespace, directoryHint: .isDirectory),
             .collections: support.appending(path: "WearThis", directoryHint: .isDirectory),
-            .drafts: support.appending(path: "WearThisPrivateBetaImport", directoryHint: .isDirectory)
-        ], working: support.appending(path: "WearThisPrivateBetaBackup", directoryHint: .isDirectory))
+            .drafts: support.appending(path: namespace + "Import", directoryHint: .isDirectory)
+        ], working: support.appending(path: namespace + "Backup", directoryHint: .isDirectory))
         #else
         return nil
         #endif

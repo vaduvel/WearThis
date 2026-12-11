@@ -11,12 +11,20 @@ elif [[ -f "$resource" ]]; then
 fi
 if [[ "${CONFIGURATION:?}" == UnifiedDebug ]]; then
   test "${PRODUCT_BUNDLE_IDENTIFIER:?}" = ro.wearthis.ios.unified
+  if [[ ! -s "$resource" ]]; then
+    echo "error: UnifiedDebug requires the reviewed FashionAcademy.json in .build/fashion-academy/" >&2
+    exit 1
+  fi
   src="$SRCROOT/.build/beta-assets"
   dst="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
   /usr/bin/python3 "$SRCROOT/tools/beta/verify-assets.py" "$SRCROOT/tools/beta/model-lock.json" "$src"
   for name in MarqoFashionSigLIP-FP16.mlmodelc MarqoFashionSigLIP-prototypes.json MarqoColor-v2-candidate.json WearThisModelNotices; do
     /usr/bin/ditto "$src/$name" "$dst/$name"
   done
+  if [[ "$(/usr/bin/shasum -a 256 "$SRCROOT/.build/unified/UnifiedRetrieval.json" | /usr/bin/cut -d ' ' -f 1)" != "$(/usr/bin/tr -d '[:space:]' < "$SRCROOT/.build/unified/UnifiedRetrieval.sha256")" ]]; then
+    echo "error: Unified retrieval checkpoint checksum mismatch" >&2
+    exit 1
+  fi
   for name in UnifiedRetrieval.json UnifiedRetrieval.sha256; do
     /usr/bin/ditto "$SRCROOT/.build/unified/$name" "$dst/$name"
   done

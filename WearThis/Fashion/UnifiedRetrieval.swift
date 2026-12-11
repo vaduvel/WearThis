@@ -122,7 +122,7 @@ struct UnifiedRetrieval: Decodable, Sendable {
 
     static func contextVector(_ context: RecommendationContext) -> [Float] {
         var result = Array(repeating: Float(0), count: 21)
-        if let season = WearSeason.allCases.firstIndex(of: context.season ?? context.day.season) { result[season] = 1 }
+        if let season = context.season, let index = WearSeason.allCases.firstIndex(of: season) { result[index] = 1 }
         switch context.conditions.styleDirection {
         case .minimalist: result[4] = 1
         case .classic, .business: result[5] = 1

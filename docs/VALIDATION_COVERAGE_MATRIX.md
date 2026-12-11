@@ -129,3 +129,9 @@ The manual owner and physical acceptance gates remain open. See the [native regr
 
 ### Physical Beta 14 update
 The signed candidate was later installed and tested on the iPhone 13 Pro. The [device report](release/PHYSICAL_BETA14_EVIDENCE.md) supersedes this section’s earlier “not installed” status while preserving the original simulator scope. The upgrade, batch analysis, selective review, layering, compare, favorites, journal, care and Timeless/Signature results are verified as scoped. Full acceptance remains open.
+
+## Unified integration — PR #13
+
+- The isolated `UnifiedDebug` 0.1.0 (3) build is signed for the registered iPhone 13 Pro. Bundled Fashion Academy and the visual and hybrid checkpoint bank were compared with the staged originals. The build rejects missing Academy or a mismatched checkpoint checksum.
+- The Standard simulator suite passed 249 Swift Testing cases and 22 XCTest cases, with one XCTest skipped. The Unified simulator checks exercise authored proposals, context, thermal uncertainty, unified ordering, repair, replacements, repeat feedback and independent Enhanced receipt audiences. The installed phones and human outfit quality have their own acceptance gates.
+- The first physical install attempt found all three free developer slots occupied. iOS returned the limit before installing Unified. Beta 14 and the standard app remain separately installed. The Enhanced tests use local mocks and test credentials only.

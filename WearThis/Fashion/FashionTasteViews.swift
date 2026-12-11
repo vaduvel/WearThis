@@ -219,7 +219,7 @@ struct FashionToolsHome: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("classification-settings")
-                        if let backup = LocalWardrobeBackup.privateBeta {
+                        if let backup = LocalWardrobeBackup.forPrivateBuild {
                             Divider()
                             NavigationLink {
                                 WardrobeBackupView(service: backup)

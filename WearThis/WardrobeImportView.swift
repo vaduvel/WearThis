@@ -40,10 +40,16 @@ struct WardrobeImportView: View {
 
     init(onFirstOutfit: (() -> Void)? = nil) {
         self.onFirstOutfit = onFirstOutfit
+        let unified = UnifiedRuntime.enabled
+        let persistent = unified || Bundle.main.bundleIdentifier == MarqoBetaProvider.betaBundleIdentifier
+        let unifiedDrafts = unified
+            ? URL.applicationSupportDirectory.appending(path: "WearThisUnifiedImport", directoryHint: .isDirectory)
+            : nil
+        let qa = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-wearthis-qa-") }
         _batch = State(initialValue: GarmentImportBatch(
             requiresDuplicateReview: true,
-            persistent: Bundle.main.bundleIdentifier == MarqoBetaProvider.betaBundleIdentifier,
-            draftDirectory: Self.qaDraftDirectory
+            persistent: persistent && (!unified || !qa || Self.qaDraftDirectory != nil),
+            draftDirectory: Self.qaDraftDirectory ?? unifiedDrafts
         ))
     }
 

@@ -51,11 +51,16 @@ struct OutfitRecommender: OutfitRecommending {
         wardrobe.filter { $0.isAvailable && !request.excludedIDs.contains($0.id) && (request.poolIDs?.contains($0.id) ?? true) }
     }
 
+    private func cachedVectors(for request: RecommendationRequest) -> [UUID: [Float]] {
+        let cached = betaProvider?.persistedUnifiedVectors(for: unifiedInventory(for: request), urls: neuralPhotoURLs) ?? [:]
+        return cached.merging(suppliedVectors) { _, supplied in supplied }
+    }
+
     func neutralSearch(wardrobe: [Garment], profiles: [UUID: FashionImageProfile],
                        visualVectors: [UUID: [Float]] = [:]) -> OutfitRecommender {
         OutfitRecommender(wardrobe: wardrobe, profiles: profiles, expertMode: expertMode, expertPack: expertPack,
                           stylistArm: stylistArm, betaProvider: betaProvider, neuralPhotoURLs: neuralPhotoURLs,
-                          usesUnifiedStylist: usesUnifiedStylist, suppliedVectors: visualVectors)
+                          usesUnifiedStylist: usesUnifiedStylist, suppliedVectors: suppliedVectors.merging(visualVectors) { _, recent in recent })
     }
 
     func recommend(_ request: RecommendationRequest) async -> RecommendationResult {
@@ -83,7 +88,7 @@ struct OutfitRecommender: OutfitRecommending {
             let run = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
             #if WEARTHIS_UNIFIED
             Logger(subsystem: UnifiedRuntime.bundleID, category: "OutfitConstruction").notice(
-                "candidates=\(run.generated.count, privacy: .public) selected=\(run.result.candidates.count, privacy: .public) embeddings=\(vectors.count, privacy: .public) visual=\(run.trace.visualExtensions, privacy: .public) hybrid=\(run.trace.hybridExtensions, privacy: .public) academyRecipes=\(pack.academy?.recipes.count ?? 0, privacy: .public)")
+                "candidates=\(run.generated.count, privacy: .public) selected=\(run.result.candidates.count, privacy: .public) embeddings=\(vectors.count, privacy: .public) visual=\(run.trace.visualExtensions, privacy: .public) hybrid=\(run.trace.hybridExtensions, privacy: .public) academyRecipes=\(pack.academy?.recipes.count ?? 0, privacy: .public) academyRated=\(run.trace.academyRecipesRated, privacy: .public) academyEditsRated=\(run.trace.academyCorrectionsRated, privacy: .public)")
             #endif
             return run.result
         }
@@ -125,8 +130,7 @@ struct OutfitRecommender: OutfitRecommending {
 
     func result(for request: RecommendationRequest) -> RecommendationResult {
         if let pack = unifiedPack {
-            let cached = betaProvider?.persistedUnifiedVectors(for: unifiedInventory(for: request), urls: neuralPhotoURLs) ?? [:]
-            return unifiedEngine(for: request, pack: pack, vectors: cached.merging(suppliedVectors) { _, supplied in supplied }).run().result
+            return unifiedEngine(for: request, pack: pack, vectors: cachedVectors(for: request)).run().result
         }
         let wardrobePieces = pieces
         if stylistArm != .baseline, let pack = expertPack ?? ExpertKnowledgePack.bundled {
@@ -150,45 +154,66 @@ struct OutfitRecommender: OutfitRecommending {
         guard FashionFeatures.pfieEnabled, FashionFeatures.guidedFashionAlternativesEnabled, !Task.isCancelled else { return .init() }
         let worker = Task.detached(priority: .userInitiated) {
             guard let pack = self.expertPack ?? ExpertKnowledgePack.bundled else { return GuidedFashionReview() }
-            let academy = PFIEExpertExperiment(pack: pack).guidedReview(current: current, wardrobe: self.pieces,
-                                                                        taste: self.taste, request: request, wear: self.wear)
-            guard let unifiedPack = self.unifiedPack, request.limit > 0 else { return academy }
+            guard let unifiedPack = self.unifiedPack, request.limit > 0 else {
+                return PFIEExpertExperiment(pack: pack).guidedReview(current: current, wardrobe: self.pieces,
+                                                                     taste: self.taste, request: request, wear: self.wear)
+            }
             var preview = request
             preview.requiredIDs.formUnion(current.keptIDs)
             preview.wearStyleReference = current.outfit
             preview.shown.insert(current.outfit.pieces)
             preview.intentionalLayering = preview.intentionalLayering || current.outfit.layering != nil
-            let engine = self.unifiedEngine(for: preview, pack: unifiedPack)
-            let original = self.placedPieces(for: current.outfit)
-            let findings = original.map { PFIEExpertExperiment(pack: unifiedPack)
-                .diagnostics($0, request: preview, mode: .verifiedOntologyShadow).filter { $0.state == .hit } } ?? academy.findings
-            let proposed = self.result(for: preview).candidates.map { row in
-                GuidedFashionAlternative(outfit: row.outfit, source: .refinement([]),
-                                         explanation: row.reasons.first?.title ?? "Alternativă pentru condițiile alese.")
+
+            let critic = PFIEExpertExperiment(pack: unifiedPack)
+            let engine = self.unifiedEngine(for: preview, pack: unifiedPack, vectors: self.cachedVectors(for: preview))
+            let run = engine.run()
+            let recipeTitles = Dictionary(uniqueKeysWithValues: (unifiedPack.academy?.recipes ?? []).map { ($0.id, $0.title) })
+            let selectedRows = engine.selectedReviews(run.generated)
+            var combinations: [(UnifiedStylist.Reviewed, GuidedFashionAlternative.Source, String)] = selectedRows.map { row in
+                if let id = row.source, let title = recipeTitles[id] {
+                    return (row, .recipe(id: id, title: title), "Formulă Academy adaptată la piesele disponibile.")
+                }
+                return (row, .construction, row.result.reasons.first?.title ?? "Alternativă pentru condițiile alese.")
             }
-            let options = academy.alternatives + proposed
-            let placements = options.compactMap { self.placedPieces(for: $0.outfit) }
-            let reviews = engine.selectedReviews(engine.reviewExisting(placements))
-            var results = [GuidedFashionAlternative]()
-            var seen = Set<String>()
-            // Keep the explicit Academy wear actions on the current pieces.
-            // Existing validation is supplemented by Unified eligibility.
-            var originalRequest = preview
-            originalRequest.shown.remove(current.outfit.pieces)
-            originalRequest.previous = nil
-            let originalEngine = self.unifiedEngine(for: originalRequest, pack: unifiedPack)
-            if let original, originalEngine.reviewExisting([original]).first?.severity == 0 {
-                results = academy.alternatives.filter {
-                    if case .stylingAction = $0.source { return seen.insert($0.id).inserted }
-                    return false
+            var actions: [GuidedFashionAlternative] = []
+            var findings: [ExpertDiagnostic] = []
+            if let original = self.placedPieces(for: current.outfit) {
+                findings = critic.diagnostics(original, request: preview, mode: .verifiedOntologyShadow,
+                                             wearStyles: current.outfit.activeWearStyles).filter { $0.state == .hit }
+                let originalCandidate = self.unifiedAssessment(of: current.outfit, context: preview.context,
+                                                                keeping: current.keptIDs)
+                if originalCandidate?.limited == false {
+                    actions = critic.stylingAlternatives(current.outfit, original: original, wear: self.wear,
+                                                        request: preview, limit: min(2, preview.limit))
+                }
+                let available = self.pieces.filter { $0.garment.isAvailable }.sorted { $0.garment.title < $1.garment.title }
+                var edits = 0
+                critic.academyEdits(from: original, available: available, request: preview,
+                                    requiresWeatherEvidenceForLayer: false, canContinue: { edits < 25 }) { items, _, _ in
+                    guard edits < 25 else { return }
+                    edits += 1
+                    guard let row = engine.reviewExisting([items]).first, row.severity == 0 else { return }
+                    let revised = critic.diagnostics(row.pieces, request: preview, mode: .verifiedOntologyShadow,
+                                                     wearStyles: row.result.outfit.activeWearStyles)
+                    let resolved = findings.map(\.id).filter { id in revised.contains { $0.id == id && $0.state == .noHit } }
+                    guard originalCandidate.map({ row.result.compareStyle(to: $0) != .orderedDescending }) ?? true
+                            || !resolved.isEmpty && !row.verdict.hasPracticalCompromise else { return }
+                    combinations.append((row, .refinement(resolved),
+                                         "Corecție Academy pentru ținuta curentă, cu piesele păstrate."))
                 }
             }
-            for row in reviews {
-                if let option = options.first(where: { $0.outfit.pieces == row.result.outfit.pieces }), seen.insert(option.id).inserted {
-                    results.append(.init(outfit: row.result.outfit, source: option.source, explanation: option.explanation))
-                }
+            combinations.sort {
+                let order = $0.0.result.compareStyle(to: $1.0.result)
+                if order != .orderedSame { return order == .orderedAscending }
+                if $0.0.result.id != $1.0.result.id { return $0.0.result.id < $1.0.result.id }
+                return $0.1 != .construction && $1.1 == .construction
             }
-            return GuidedFashionReview(findings: findings, alternatives: Array(results.prefix(min(3, request.limit))))
+            var seen = Set<Set<UUID>>()
+            let alternatives = actions + combinations.compactMap { row, source, explanation in
+                guard seen.insert(row.result.outfit.pieces).inserted else { return nil }
+                return .init(outfit: row.result.outfit, source: source, explanation: explanation)
+            }
+            return GuidedFashionReview(findings: findings, alternatives: Array(alternatives.prefix(min(3, request.limit))))
         }
         return await withTaskCancellationHandler {
             let result = await worker.value
@@ -316,12 +341,14 @@ struct OutfitRecommender: OutfitRecommending {
         return FashionTemplate.isComplete(items) ? items : nil
     }
 
+    func unifiedAssessment(of outfit: Outfit, context: RecommendationContext, keeping: Set<UUID> = []) -> OutfitCandidate? {
+        guard let pack = unifiedPack, let selected = placedPieces(for: outfit) else { return nil }
+        let request = RecommendationRequest(context: context, requiredIDs: keeping, wearStyleReference: outfit)
+        return unifiedEngine(for: request, pack: pack).reviewExisting([selected]).first?.result
+    }
+
     func explain(_ outfit: Outfit, context: RecommendationContext, keeping: Set<UUID> = []) -> [FashionReason] {
-        if let pack = unifiedPack, let selected = placedPieces(for: outfit) {
-            let request = RecommendationRequest(context: context, requiredIDs: keeping, wearStyleReference: outfit)
-            let engine = unifiedEngine(for: request, pack: pack)
-            return engine.reviewExisting([selected]).first?.result.reasons ?? []
-        }
+        if unifiedPack != nil { return unifiedAssessment(of: outfit, context: context, keeping: keeping)?.reasons ?? [] }
         let pieces = outfit.garments(in: wardrobe).map { FashionPiece($0, profile: profiles[$0.id]) }
         let selected: [FashionPiece]
         if let layering = outfit.layering {

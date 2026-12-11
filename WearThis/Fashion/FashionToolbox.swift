@@ -73,7 +73,7 @@ enum FashionToolbox {
         let context = RecommendationContext(day: day, conditions: conditions)
         let neutral = recommender.neutralSearch(wardrobe: recommender.wardrobe, profiles: recommender.profiles)
         let found = neutral.result(for: .init(context: context, requiredIDs: [id], limit: 30, minimumQuality: strongMatch, mode: .optimizer))
-        let qualified = found.candidates.filter { $0.quality.score >= strongMatch }
+        let qualified = found.candidates.filter { $0.isStrongMatch(strongMatch) }
         return Versatility(count: qualified.count, examples: Array(qualified.prefix(3)), issue: found.issue,
                            approximate: found.approximate || qualified.count == 30)
     }
@@ -126,8 +126,18 @@ enum FashionToolbox {
         let current = active.map { FashionPiece($0, profile: profiles[$0.id]) }
         let pieces = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
         let qualifying = found.candidates.filter { candidate in
-            guard candidate.quality.score >= strongMatch else { return false }
+            guard candidate.isStrongMatch(strongMatch) else { return false }
             if prospective.role.isCore { return true }
+            if candidate.unifiedVerdict != nil {
+                var base = candidate.outfit
+                base.garmentIDs.removeAll { $0 == hypothetical.id }
+                base.layering?.removeAll { $0.garmentID == hypothetical.id }
+                if base.layering?.contains(where: { $0.role == .midLayer || $0.role == .outerwear }) != true {
+                    base.layering = nil
+                }
+                guard let without = search.unifiedAssessment(of: base, context: context) else { return false }
+                return candidate.compareStyle(to: without) == .orderedAscending
+            }
             let sameBase = candidate.outfit.garmentIDs.compactMap { pieces[$0] }
             let without = FashionScoring.quality(sameBase, context: context)
             return candidate.quality.score - without.score >= 0.02
@@ -146,7 +156,7 @@ enum FashionToolbox {
         let similar = comparable.filter { $0.similarity >= 0.68 }
         let matching = Set(qualifying.flatMap { $0.outfit.garmentIDs }).subtracting([hypothetical.id])
         return PurchaseAssessment(examples: Array(qualifying.prefix(5)), combinationCount: qualifying.count,
-                                  matchingOwnedIDs: matching, baselineCount: baseline.candidates.filter { $0.quality.score >= strongMatch }.count,
+                                  matchingOwnedIDs: matching, baselineCount: baseline.candidates.filter { $0.isStrongMatch(strongMatch) }.count,
                                   similar: Array(similar.prefix(5)), redundancy: redundancy,
                                   lowerBound: found.approximate || found.candidates.count == 50, issue: found.issue)
     }

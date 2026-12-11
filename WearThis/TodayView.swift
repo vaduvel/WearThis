@@ -13,6 +13,7 @@ struct TodayView: View {
     @State private var occasion: Occasion = .office
     @State private var choosingOccasion = false
     @State private var selection: OutfitSelection?
+    @State private var generatedSelection: OutfitSelection?
     @State private var choosingAnchor = false
     @State private var choosingWithAI = false
     @State private var showingHistory = false
@@ -103,7 +104,13 @@ struct TodayView: View {
             if let pendingAction { suggest(pendingAction) }
             else {
                 alternatives = []
-                updateIfNeeded()
+                if UnifiedRuntime.enabled, !showingAlternatives, let selection, selection == generatedSelection,
+                   store.savedToday(occasion, on: date) == nil {
+                    suggest(.init(kept: selection.keptIDs, preserveOnFailure: true,
+                                  intentionalLayering: selection.outfit.layering != nil))
+                } else {
+                    updateIfNeeded()
+                }
             }
         }
         .onChange(of: store.plannedLook(on: date)) { _, _ in
@@ -346,6 +353,7 @@ struct TodayView: View {
 
     private func guidedSourceLabel(_ source: GuidedFashionAlternative.Source) -> String {
         switch source {
+        case .construction: "Combinație din dulap"
         case .recipe(_, let title): title.map { "Formulă · \($0)" } ?? "Formulă de ținută"
         case .refinement: "Ajustare pentru condițiile alese"
         case .stylingAction: "Sugestie de purtare"
@@ -359,6 +367,7 @@ struct TodayView: View {
         let kept = selection?.keptIDs ?? []
         guard kept.isSubset(of: outfit.pieces) else { return }
         selection = OutfitSelection(outfit: outfit, keptIDs: kept)
+        generatedSelection = nil
         if !reduceMotion { selectedAlternativeFeedback &+= 1 }
         comparison = nil
         editorID = UUID()
@@ -580,6 +589,7 @@ struct TodayView: View {
         } set: { edited in
             guard editorID == id, selection != nil else { return }
             selection = edited
+            generatedSelection = nil
         }
     }
 
@@ -708,6 +718,7 @@ struct TodayView: View {
         comparison = nil
         message = nil
         editorID = UUID()
+        generatedSelection = nil
         selection = store.savedToday(occasion, on: date)
         if selection == nil {
             let available = Set(store.availableGarments.map(\.id))
@@ -761,6 +772,7 @@ struct TodayView: View {
                 alternatives = available
                 if !action.previewOnly {
                     selection = OutfitSelection(outfit: outfit, keptIDs: action.kept)
+                    generatedSelection = selection
                     comparison = nil
                     editorID = UUID()
                 }

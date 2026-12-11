@@ -702,6 +702,7 @@ final class WardrobeStore: TasteLearning {
         report.deferred = max(0, report.eligible - report.inspected)
         checkpoint()
         await betaProvider.unload()
+        if UnifiedRuntime.enabled, report.prepared > 0 { recommendationRevision &+= 1 }
         return report
     }
 

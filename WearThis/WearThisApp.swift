@@ -16,7 +16,7 @@ struct WearThisApp: App {
     private enum Tab { case today, wardrobe, plan, style }
 
     @MainActor init() {
-        let pending = LocalWardrobeBackup.privateBeta?.hasStartupWork == true
+        let pending = LocalWardrobeBackup.forPrivateBuild?.hasStartupWork == true
         _restoringBackup = State(initialValue: pending)
         // Do not open the active store while a queued restore or rollback is
         // being checked; its initializer can refresh and write its taste cache.
@@ -152,7 +152,7 @@ struct WearThisApp: App {
     }
 
     private func completeStartupBackup() async {
-        guard let backup = LocalWardrobeBackup.privateBeta else {
+        guard let backup = LocalWardrobeBackup.forPrivateBuild else {
             store = Self.makeStore()
             restoringBackup = false
             return
@@ -161,7 +161,8 @@ struct WearThisApp: App {
         switch result {
         case .restored:
             // Derived vectors from the previous wardrobe are not part of backup.
-            try? FileManager.default.removeItem(at: URL.cachesDirectory.appending(path: "WearThisMarqoVectors-v1", directoryHint: .isDirectory))
+            let vectors = UnifiedRuntime.enabled ? "WearThisUnifiedVectors" : "WearThisMarqoVectors-v1"
+            try? FileManager.default.removeItem(at: URL.cachesDirectory.appending(path: vectors, directoryHint: .isDirectory))
             store = Self.makeStore()
             backupResult = "Copia a fost restaurată."
             backupBlocked = false

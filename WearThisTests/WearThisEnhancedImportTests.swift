@@ -68,6 +68,18 @@ struct WearThisEnhancedImportTests {
         let pub = issuer.publicKey.rawRepresentation
         let now = Date(timeIntervalSince1970: Double(timestamp + 1))
         #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key, issuer: pub, now: now)?.flashRequestsPerDay == 500)
+        #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key, issuer: pub, now: now, audience: UnifiedRuntime.bundleID) == nil)
+        var unified = try #require(JSONSerialization.jsonObject(with: payload) as? [String: Any])
+        unified["audience"] = UnifiedRuntime.bundleID
+        let unifiedPayload = try JSONSerialization.data(withJSONObject: unified)
+        let unifiedEnvelope = try JSONSerialization.data(withJSONObject: [
+            "payload": unifiedPayload.base64EncodedString(),
+            "signature": try issuer.signature(for: unifiedPayload).base64EncodedString()
+        ])
+        let unifiedReceipt = String(decoding: unifiedEnvelope, as: UTF8.self)
+        #expect(WearThisEnhancedSettings.verify(unifiedReceipt, apiKey: key, issuer: pub, now: now) == nil)
+        #expect(WearThisEnhancedSettings.verify(unifiedReceipt, apiKey: key, issuer: pub, now: now,
+                                               audience: UnifiedRuntime.bundleID)?.flashRequestsPerDay == 500)
         #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key + "-wrong", issuer: pub, now: now) == nil)
         #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key, issuer: pub,
                                                now: Date(timeIntervalSince1970: Double(timestamp + 3600))) == nil)
