@@ -374,7 +374,7 @@ enum ExpertFeatureAdapter {
         if let size = detail?.silhouette { result["silhouette"] = size.rawValue }
         if let length = detail?.length { result["length"] = length.rawValue }
         if let material = FashionMaterial.confirmed(by: detail?.material) { result["material"] = String(describing: material) }
-        if let warmth = detail?.warmth, (0...3).contains(warmth) { result["warmth"] = warmth }
+        if let warmth = piece.intelligence.verifiedWarmth { result["warmth"] = warmth }
         if let rain = detail?.rainSuitable { result["rainSuitable"] = rain }
         if let formality = detail?.formality { result["formality"] = (5 * formality.value).rounded() }
 
@@ -403,11 +403,6 @@ enum ExpertFeatureAdapter {
         reconcile("pattern", verifiedChoice("pattern", matching: Set(FashionPattern.allCases.map(\.rawValue))))
         reconcile("silhouette", verifiedChoice("silhouette", matching: Set(FashionSilhouette.allCases.map(\.rawValue))))
         reconcile("length", verifiedChoice("length", matching: Set(FashionLength.allCases.map(\.rawValue))))
-        if case let .level(level)? = PFIETaxonomyBridge.fact("warmth", on: garment)?.value,
-           (0...3).contains(level) {
-            if let old = result["warmth"] as? Int, old != level { result.removeValue(forKey: "warmth") }
-            else { result["warmth"] = level }
-        }
         return result
     }
 
@@ -443,7 +438,8 @@ enum ExpertFeatureAdapter {
     }
 
     static func evidence(_ pieces: [FashionPiece], request: RecommendationRequest,
-                         mode: PFIEExpertMode = .criticRefinerShadow) -> ExpertEvidence {
+                         mode: PFIEExpertMode = .criticRefinerShadow,
+                         wearStyles: [UUID: OutfitWearStyle] = [:]) -> ExpertEvidence {
         var f = ExpertEvidence()
         let context = request.context
         f.record("all_garments_available", .boolean(pieces.allSatisfy(\.garment.isAvailable)))
@@ -592,12 +588,12 @@ enum ExpertFeatureAdapter {
             let chromatic = pieces.filter { !$0.garment.color.isNeutral }
             f.record("focal_color_count", .number(Double(Set(chromatic.map { $0.garment.color }).count)))
         }
-        if mode == .verifiedOntologyShadow { academyEvidence(pieces, request: request, base: &f) }
+        if mode == .verifiedOntologyShadow { academyEvidence(pieces, request: request, wearStyles: wearStyles, base: &f) }
         return f
     }
 
     private static func academyEvidence(_ pieces: [FashionPiece], request: RecommendationRequest,
-                                        base: inout ExpertEvidence) {
+                                        wearStyles: [UUID: OutfitWearStyle], base: inout ExpertEvidence) {
         let context = request.context
         if let occasion = context.occasion { base.record("occasion", .text(occasion.rawValue)) }
         if let season = context.season { base.record("season", .text(season.rawValue)) }
@@ -612,7 +608,7 @@ enum ExpertFeatureAdapter {
            let secondary = printed["secondaryColors"] as? [String] {
             base.record("academy_print_anchor_missing", .boolean(!(secondary + [primary]).contains(shade)))
         }
-        let textures = separates.compactMap { $0.garment.fashionAttributes?.texture }
+        let textures = separates.compactMap(\.texture)
         if textures.count == 2 {
             base.record("academy_single_surface", .boolean(Set(textures.map(\.rawValue)).count == 1))
         }
@@ -620,6 +616,27 @@ enum ExpertFeatureAdapter {
            PFIETaxonomyLayerPlanner.plan(pieces.map(PFIETaxonomyBridge.layerInput))?.evidence == .verifiedConflict {
             base.record("academy_layer_fit_conflict", .boolean(true))
         }
+        let styling = pieces.compactMap { wearStyles[$0.id] }
+        if styling.contains(where: { !$0.isEmpty }) {
+            base.record("academy_has_explicit_action", .boolean(true))
+        }
+        let top = separates.first { $0.role == .top }
+        if styling.contains(where: { $0.belted == true })
+            || top.flatMap({ wearStyles[$0.id]?.tuck }).map({ $0 != .untucked }) == true {
+            base.record("academy_waist_unmarked", .boolean(false))
+        } else if let top, top.length == .longline, wearStyles[top.id]?.tuck == .untucked,
+                  separates.contains(where: { $0.role == .bottom }), !pieces.contains(where: { FashionTemplate.accessorySlot($0) == "belt" }) {
+            base.record("academy_waist_unmarked", .boolean(true))
+        }
+        if context.occasion == .event,
+           let dress = separates.first(where: { $0.role == .onePiece }),
+           let bag = pieces.first(where: { FashionTemplate.accessorySlot($0) == "bag" }),
+           let bagFocal = bag.garment.fashionAttributes?.statementPiece,
+           let dressFocal = dress.garment.fashionAttributes?.statementPiece {
+            base.record("academy_visual_weight_mismatch", .boolean(bagFocal && dressFocal))
+        }
+        // The waist split, hem-to-shoe clearance and jewelry overlap require
+        // worn geometry. Garment categories and measurements alone do not provide it.
     }
 
     static func actionEvidence(_ piece: FashionPiece, request: RecommendationRequest, outfitFacts: ExpertEvidence) -> ExpertEvidence {

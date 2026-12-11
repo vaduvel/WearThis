@@ -68,6 +68,45 @@ struct WearThisEnhancedImportTests {
         let pub = issuer.publicKey.rawRepresentation
         let now = Date(timeIntervalSince1970: Double(timestamp + 1))
         #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key, issuer: pub, now: now)?.flashRequestsPerDay == 500)
+        #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key, issuer: pub, now: now, audience: UnifiedRuntime.bundleID) == nil)
+        var unified = try #require(JSONSerialization.jsonObject(with: payload) as? [String: Any])
+        unified["audience"] = UnifiedRuntime.bundleID
+        func signed(_ fields: [String: Any]) throws -> String {
+            let bytes = try JSONSerialization.data(withJSONObject: fields)
+            let envelope = try JSONSerialization.data(withJSONObject: [
+                "payload": bytes.base64EncodedString(),
+                "signature": try issuer.signature(for: bytes).base64EncodedString()
+            ])
+            return String(decoding: envelope, as: UTF8.self)
+        }
+        let uncheckedFreeQuota = try signed(unified)
+        #expect(WearThisEnhancedSettings.verify(uncheckedFreeQuota, apiKey: key, issuer: pub, now: now,
+                                               audience: UnifiedRuntime.bundleID) == nil)
+        unified["modelQuotaVerified"] = true
+        unified["billingEnabledVerified"] = false
+        let freeUnified = try signed(unified)
+        #expect(WearThisEnhancedSettings.verify(freeUnified, apiKey: key, issuer: pub, now: now,
+                                               audience: UnifiedRuntime.bundleID)?.flashRequestsPerDay == 500)
+        #expect(WearThisEnhancedSettings.verify(freeUnified, apiKey: key, issuer: pub, now: now) == nil)
+        #expect(WearThisEnhancedSettings.verify(freeUnified, apiKey: key + "-wrong", issuer: pub, now: now,
+                                               audience: UnifiedRuntime.bundleID) == nil)
+        unified.removeValue(forKey: "billingEnabledVerified")
+        unified.removeValue(forKey: "billingDisabledVerified")
+        let freeWithoutBillingFields = try signed(unified)
+        #expect(WearThisEnhancedSettings.verify(freeWithoutBillingFields, apiKey: key, issuer: pub, now: now,
+                                               audience: UnifiedRuntime.bundleID) != nil)
+        unified["imageProcessingPermitted"] = false
+        let noImagePermission = try signed(unified)
+        #expect(WearThisEnhancedSettings.verify(noImagePermission, apiKey: key, issuer: pub, now: now,
+                                               audience: UnifiedRuntime.bundleID) == nil)
+        unified["imageProcessingPermitted"] = true
+        unified["purpose"] = "google-gemini-paid"
+        unified["billingEnabledVerified"] = true
+        unified.removeValue(forKey: "freeTierVerified")
+        let paidUnified = try signed(unified)
+        #expect(WearThisEnhancedSettings.verify(paidUnified, apiKey: key, issuer: pub, now: now) == nil)
+        #expect(WearThisEnhancedSettings.verify(paidUnified, apiKey: key, issuer: pub, now: now,
+                                               audience: UnifiedRuntime.bundleID)?.flashRequestsPerDay == 500)
         #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key + "-wrong", issuer: pub, now: now) == nil)
         #expect(WearThisEnhancedSettings.verify(encoded, apiKey: key, issuer: pub,
                                                now: Date(timeIntervalSince1970: Double(timestamp + 3600))) == nil)

@@ -129,3 +129,10 @@ The manual owner and physical acceptance gates remain open. See the [native regr
 
 ### Physical Beta 14 update
 The signed candidate was later installed and tested on the iPhone 13 Pro. The [device report](release/PHYSICAL_BETA14_EVIDENCE.md) supersedes this section’s earlier “not installed” status while preserving the original simulator scope. The upgrade, batch analysis, selective review, layering, compare, favorites, journal, care and Timeless/Signature results are verified as scoped. Full acceptance remains open.
+
+## Unified integration — PR #13
+
+- The isolated `UnifiedDebug` 0.1.0 (3) build is signed for the registered iPhone 13 Pro. Bundled Fashion Academy and the visual and hybrid checkpoint bank were compared with the staged originals. The build rejects missing Academy or a mismatched checkpoint checksum.
+- The Standard simulator suite passed 249 Swift Testing cases and 22 XCTest cases, with one XCTest skipped. Unified passed 22 selected logic tests and four UI flows. The Academy wear-action UI passed in an isolated retry after the test runner exited during the combined session. The fixture exercised Academy in 12 of 12 Unified requests, evaluated 177 Academy candidates and changed the shortlist in five requests compared with the same search without the Academy resource.
+- On the registered iPhone 13 Pro, the first install encountered the free profile slot limit. With owner approval, the MobAI test bridge was stopped and its runner was removed. Unified 0.1.0 (3) then installed and launched. The process was observed running, and the original WearThis 0.1.0 (8) and WearThis Beta 1.0 (14) inventories matched before and after. The test did not access either app's data container. Testing outfits against the owner's wardrobe is a separate acceptance step.
+- Enhanced receipt and import tests use local mocks and test credentials. Live Enhanced requires a separately provisioned Unified receipt and opt-in.

@@ -43,6 +43,9 @@ struct WearJournalEditor: View {
     @State private var busy = false
     @State private var failureText: String?
     @State private var deleteConfirmation = false
+    @State private var review: [FashionReason] = []
+    @State private var alternative: OutfitCandidate?
+    @State private var stylingTask: Task<Void, Never>?
     let initial: WearJournalEntry
 
     init(entry: WearJournalEntry) {
@@ -127,6 +130,19 @@ struct WearJournalEditor: View {
                         Text(draft.garmentNames[id] ?? "Piesă din garderobă")
                     }
                 }
+                if UnifiedRuntime.enabled {
+                    Section("Analiza combinației") {
+                        Button("Analizează piesele purtate", systemImage: "sparkles") {
+                            let context = stylingContext
+                            review = store.recommender.explain(draft.outfit, context: context)
+                        }
+                        Button("Propune o altă combinație", systemImage: "hanger") { suggestAlternative() }
+                            .disabled(stylingTask != nil)
+                        if stylingTask != nil { ProgressView("Căutăm o variantă…") }
+                        ForEach(Array(review.enumerated()), id: \.offset) { _, reason in Text(reason.title) }
+                        if let alternative { FashionLookRow(candidate: alternative, wardrobe: store.garments) }
+                    }
+                }
                 if let failureText {
                     Text(failureText).foregroundStyle(WearStyle.danger)
                         .accessibilityIdentifier("wear-journal-error")
@@ -137,6 +153,7 @@ struct WearJournalEditor: View {
             }
             .navigationTitle("Cum arăt")
             .navigationBarTitleDisplayMode(.inline)
+            .onDisappear { stylingTask?.cancel() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Închide") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -170,6 +187,24 @@ struct WearJournalEditor: View {
                 }
                 Button("Anulează", role: .cancel) {}
             } message: { Text("Purtarea rămâne în istoric.") }
+        }
+    }
+
+    private var stylingContext: RecommendationContext {
+        .init(day: draft.day, occasion: draft.occasion,
+              conditions: .init(temperature: draft.feedback?.temperature, exposure: draft.feedback?.exposure ?? .mixed))
+    }
+
+    private func suggestAlternative() {
+        let input = stylingContext
+        let outfit = draft.outfit
+        let engine = store.recommender
+        stylingTask = Task {
+            let result = await engine.recommend(.init(context: input, previous: outfit, preferredIDs: outfit.pieces, limit: 1))
+            guard !Task.isCancelled else { return }
+            stylingTask = nil
+            guard input == stylingContext, engine.revision == store.recommendationRevision else { return }
+            alternative = result.candidates.first
         }
     }
 

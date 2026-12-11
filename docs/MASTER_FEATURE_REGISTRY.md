@@ -239,3 +239,16 @@ All 93 original table IDs and the subsequent Taxonomy/PFIE IDs above remain stab
 ## PFIE 2.1 holistic recommendation (development)
 
 Experimental local arms, isolated from the default PFIE; see [runtime coverage](pfie/pfie21/PFIE21_RUNTIME_COVERAGE.md). Simulator and physical iPhone 13 Pro replay evidence is available. Blinded preference and native device acceptance remain open. No recognition or wardrobe change.
+
+### Unified integration — PR #13, `UnifiedDebug` 0.1.0 (3)
+
+All 105 stable IDs remain in place. This evidence applies to the isolated Unified build alongside Beta 14.
+
+| Stable IDs | Integrated behavior |
+| --- | --- |
+| WT-PFIE-01–12, WT-PFIE-14 | Authored Academy combinations and corrections enter the normal bounded search. Complete outfits carry one contextual and stylistic verdict through generation, critique, repair, selection and specialized ordering. The existing frozen visual and hybrid heads still propose complementary items. Unknown fit, protection and worn proportions remain unknown. |
+| WT-PI-01, WT-PI-02, WT-PI-05 | Unified incorporates dated repeat feedback and condition-specific preferences. Fresh evidence refreshes an automatic unsaved suggestion while saved choices and deliberate edits retain their status. |
+| WT-TOOL-01–06 | Packing, Optimizer, Before You Buy, Timeless and signature suggestions consume the Unified verdict. Packing retains item and laundry constraints. The purchase assessment still checks redundancy and verifies the incremental contribution of an accessory or layer. |
+| WT-IMP-06/07/09/10, WT-PHOTO-01/03–09, WT-WARD-12, WT-REL-05/07 | Unified connects reviewed garment facts and reuses photo editing, persistent drafts and local backup within its own container. Enhanced uses a receipt for the exact build and independent opt-in. Ordinary recommendation runs on-device. |
+
+See the [completion backlog](PRODUCT_COMPLETION_BACKLOG.md#unified-integration--pr-13) for the remaining acceptance work and the [validation matrix](VALIDATION_COVERAGE_MATRIX.md#unified-integration--pr-13) for build-specific evidence.

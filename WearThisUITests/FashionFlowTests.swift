@@ -2,6 +2,38 @@ import XCTest
 
 final class FashionFlowTests: XCTestCase {
 
+    @MainActor func testUnifiedPersonalDraftCanBeSavedAndReopened() throws {
+        let app = launch("-wearthis-qa-seasonal-fixture")
+        app.tabBars.buttons["Stilul meu"].tap()
+        let library = app.buttons["fashion-personal-outfits"]
+        guard library.waitForExistence(timeout: 5) else { throw XCTSkip("Personal Outfits is a Unified route.") }
+        scrollTo(library, in: app)
+        library.tap()
+        let create = app.buttons["personal-outfit-new"]
+        XCTAssertTrue(create.waitForExistence(timeout: 8))
+        create.tap()
+        let name = app.textFields["Denumire"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Birou personal")
+        let add = app.buttons["personal-outfit-add"]
+        scrollTo(add, in: app)
+        add.tap()
+        let shirt = app.buttons["Cămașă albă"].firstMatch
+        XCTAssertTrue(shirt.waitForExistence(timeout: 8))
+        scrollTo(shirt, in: app)
+        shirt.tap()
+        let save = app.buttons["personal-outfit-save-draft"]
+        scrollTo(save, in: app)
+        XCTAssertTrue(save.isHittable)
+        save.tap()
+        app.navigationBars.buttons["Închide"].tap()
+        let saved = app.buttons.containing(.staticText, identifier: "Birou personal").firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 8))
+        saved.tap()
+        XCTAssertTrue(app.staticTexts["Cămașă albă"].firstMatch.waitForExistence(timeout: 8))
+    }
+
     @MainActor func testEditorialComparisonShowsCurrentOutfitWithoutRecordingWear() {
         let app = launch("-wearthis-qa-seasonal-fixture")
         XCTAssertTrue(element("editorial-outfit-board", in: app).waitForExistence(timeout: 12))

@@ -100,6 +100,7 @@ struct PlannedLook: Codable, Equatable, Identifiable, Sendable {
     var recurring = false
     var conditions: FashionConditions?
     var requiresCategoryReview: Bool?
+    var personalOutfitID: UUID?
 
     var id: CalendarDay { day }
 }

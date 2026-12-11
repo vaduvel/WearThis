@@ -85,6 +85,11 @@ struct Outfit: Codable, Equatable, Sendable {
     var garmentIDs: [UUID]
     var layering: [StyleLayering.Placement]? = nil
     var wearStyles: [UUID: OutfitWearStyle]? = nil
+    var requestedLayering: Bool? = nil
+
+    func requiresLayer(inUnified: Bool = UnifiedRuntime.enabled) -> Bool {
+        inUnified ? requestedLayering == true : layering != nil
+    }
 
     var pieces: Set<UUID> { Set(garmentIDs) }
 

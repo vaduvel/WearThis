@@ -1,4 +1,26 @@
 import SwiftUI
+
+enum WearThisAppearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    static let preferenceKey = "wearthis-unified-appearance"
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .system: "Ca în sistem"
+        case .light: "Luminos"
+        case .dark: "Întunecat"
+        }
+    }
+
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
 import ImageIO
 
 enum WearStyle {

@@ -126,7 +126,10 @@ struct PrivateWardrobeArchiveTests {
         for item in [top, bottom, shoes] { try store.save(item, photo: nil) }
         var outfit = Outfit(occasion: .office, garmentIDs: [top.id, bottom.id, shoes.id])
         outfit.setWearStyle(.init(tuck: .halfTucked, sleevesRolled: true), for: top.id)
-        try store.chooseToday(.init(outfit: outfit))
+        var personal = PersonalOutfit(name: "Ținuta mea de birou", collection: "Birou", selection: .init(outfit: outfit))
+        personal = try store.savePersonalOutfit(personal, draft: false)
+        try store.planPersonalOutfit(personal, on: CalendarDay.today.adding(1))
+        try store.chooseToday(.init(outfit: outfit), personalOutfitID: personal.id)
         let initial = store.wearJournalDraft(for: try #require(store.wearHistory.first))
         var draft = initial
         draft.feedback = .init(reaction: .tooWarm)
@@ -150,6 +153,9 @@ struct PrivateWardrobeArchiveTests {
         #expect(reopened.wearHistory.first?.outfit == outfit)
         #expect(reopened.wearJournal.first?.feedback == store.wearJournal.first?.feedback)
         #expect(reopened.tasteHistory.events == store.tasteHistory.events)
+        #expect(reopened.personalOutfits == [personal])
+        #expect(reopened.plan.first?.personalOutfitID == personal.id)
+        #expect(reopened.plan.first?.selection.outfit == personal.selection.outfit)
         #expect(importer.hasSafetyArchive)
     }
 

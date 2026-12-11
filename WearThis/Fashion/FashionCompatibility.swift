@@ -6,6 +6,7 @@ enum FashionCompatibility {
         var complementaryRoles = false
         var balancedProportions = false
         var coordinatedMaterials = false
+        var coreCoherence: Double?
     }
 
     private static let complements: [FashionSubtype: [FashionSubtype: Double]] = [
@@ -208,9 +209,21 @@ enum PFIETaxonomyLayerPlanner {
 /// existing single-role search. A construction-compatible plan is a proposal,
 /// not a promise of fit on a person.
 enum StyleLayering {
-    struct Placement: Codable, Equatable, Sendable {
+    struct Placement: Codable, Hashable, Sendable {
         let garmentID: UUID
         let role: FashionRole
+    }
+
+    enum UnverifiedFit: String, Sendable {
+        case pulloverOverJumpsuit = "jumpsuitPulloverFit"
+        case pulloverOverPullover = "stackedPulloverFit"
+
+        var title: String {
+            switch self {
+            case .pulloverOverJumpsuit: "Verifică dacă puloverul are loc peste salopetă sau încearcă un strat cu deschidere în față."
+            case .pulloverOverPullover: "Pentru a purta două pulovere suprapuse trebuie verificat dacă puloverul exterior are suficient loc."
+            }
+        }
     }
 
     private static let knownMids: Set<FashionSubtype> = [.sweater, .cardigan, .blazer]
@@ -229,12 +242,41 @@ enum StyleLayering {
         return item.fashionAttributes?.subtype
     }
 
-    private static func opensInFront(_ item: Garment) -> Bool {
-        let opening = PFIETaxonomyBridge.fact("opening", on: item)?.value
-        guard opening == .choice("front"),
-              let closure = PFIETaxonomyBridge.fact("closure", on: item)?.value else { return false }
-        let openings: [OntologyAttributeValue] = [.choice("buttons"), .choice("zip"), .choice("open"), .choice("snap")]
-        return openings.contains(closure)
+    static func opensInFront(_ item: FashionPiece) -> Bool {
+        guard item.intelligence.choice("opening") == "front", let closure = item.intelligence.choice("closure") else { return false }
+        return ["buttons", "zip", "open", "snap"].contains(closure)
+    }
+
+    static func unverifiedFit(in pieces: [FashionPiece]) -> UnverifiedFit? {
+        guard let base = pieces.first(where: { $0.role == .top || $0.role == .onePiece }) else { return nil }
+        let stack = [base] + pieces.filter { $0.role == .midLayer } + pieces.filter { $0.role == .outerwear }
+        for (inner, outer) in zip(stack, stack.dropFirst()) {
+            guard isPullover(outer), !opensInFront(outer) else { continue }
+            let capacity = outer.intelligence.level("layering_capacity") ?? 0
+            if inner.subtype == .jumpsuit && capacity < 1 { return .pulloverOverJumpsuit }
+            if isPullover(inner) && capacity < 2 { return .pulloverOverPullover }
+        }
+        return nil
+    }
+
+    static func unverifiedFit(betweenLocked pieces: [FashionPiece]) -> UnverifiedFit? {
+        let pullovers = pieces.filter(isPullover)
+        if pullovers.count > 1, pullovers.allSatisfy({
+            !opensInFront($0) && ($0.intelligence.level("layering_capacity") ?? 0) < 2
+        }) {
+            return .pulloverOverPullover
+        }
+        if pieces.contains(where: { $0.subtype == .jumpsuit }), pullovers.contains(where: {
+            !opensInFront($0) && ($0.intelligence.level("layering_capacity") ?? 0) < 1
+        }) {
+            return .pulloverOverJumpsuit
+        }
+        return nil
+    }
+
+    private static func isPullover(_ item: FashionPiece) -> Bool {
+        item.subtype == .sweater || item.subtype == .hoodie
+            || item.intelligence.canonicalType == "sweater" || item.intelligence.canonicalType == "hoodie"
     }
 
     static func roles(for piece: FashionPiece) -> [FashionRole] {
@@ -244,13 +286,21 @@ enum StyleLayering {
         let saved = savedSubtype(item)
         let type = confirmedType(item)
         let construction = PFIETaxonomyBridge.layerInput(piece)
-        let userConfirmedOpening = opensInFront(item)
+        let userConfirmedOpening = opensInFront(piece)
         let mid = saved.map(knownMids.contains) == true || type.map(canonicalMids.contains) == true
             || (userConfirmedOpening && (item.category == .shirts || construction.roles.contains(.midLayer)))
         let outer = saved.map(knownOuters.contains) == true || type.map(canonicalOuters.contains) == true
             || (userConfirmedOpening && construction.roles.contains(.outerwear) && item.category != .shirts)
-        if mid { result.append(.midLayer) }
-        if outer { result.append(.outerwear) }
+        let familyIsConfirmed = PFIETaxonomyBridge.verifiedFamilyID(item) != nil
+        let primary = item.fashionRole
+        let hasMidRole = mid || (primary == .midLayer && familyIsConfirmed)
+        if hasMidRole { result.append(.midLayer) }
+        // A saved outerwear category establishes a position. Fit is checked
+        // separately from the verified shape and capacity of the actual layers.
+        if outer || (item.category == .outerwear && (primary == .outerwear || !hasMidRole))
+            || (primary == .outerwear && familyIsConfirmed) {
+            result.append(.outerwear)
+        }
         return result
     }
 
@@ -273,8 +323,7 @@ enum StyleLayering {
         if mids.count > 1 {
             // An additional position can be used only when the outer mid
             // layer has a verified capacity to accommodate another layer.
-            guard case let .level(capacity)? = PFIETaxonomyBridge.fact("layering_capacity", on: mids[1].garment)?.value,
-                  capacity >= 2 else { return nil }
+            guard mids[1].intelligence.level("layering_capacity").map({ $0 >= 2 }) == true else { return nil }
         }
         let innerToOuter = [base] + mids + (outer.map { [$0] } ?? [])
         guard zip(innerToOuter, innerToOuter.dropFirst()).allSatisfy({ fits(above: $0, outer: $1) }) else { return nil }
@@ -283,27 +332,28 @@ enum StyleLayering {
             let warmth = innerToOuter.compactMap(\.warmth)
             if warmth.count >= 2, warmth.reduce(0, +) >= (temperature >= 28 ? 4 : 5) { return nil }
         }
-        return FashionTemplate.sorted(positioned)
+        // Absolute garment IDs must not reorder two verified mid-layers.
+        var ordered = FashionTemplate.sorted(positioned)
+        var verifiedMids = mids.makeIterator()
+        for index in ordered.indices where ordered[index].role == .midLayer {
+            if let mid = verifiedMids.next() { ordered[index] = mid }
+        }
+        return ordered
     }
 
     private static func fits(above inner: FashionPiece, outer: FashionPiece) -> Bool {
         let outerItem = outer.garment
-        let innerItem = inner.garment
-        if PFIETaxonomyBridge.fact("layering_capacity", on: outerItem)?.value == .level(0) { return false }
-        let innerShape = PFIETaxonomyBridge.fact("silhouette", on: innerItem)?.value
-        let innerFit = PFIETaxonomyBridge.fact("fit", on: innerItem)?.value
-        let outerFit = PFIETaxonomyBridge.fact("fit", on: outerItem)?.value
-        if (inner.silhouette == .voluminous || innerShape == .choice("voluminous") || innerFit == .choice("oversized"))
-            && (outer.silhouette == .fitted || outerFit == .choice("fitted") || outerFit == .choice("slim")) { return false }
-        let innerLength = PFIETaxonomyBridge.fact("length", on: innerItem)?.value
-        let outerLength = PFIETaxonomyBridge.fact("length", on: outerItem)?.value
-        if (inner.length == .longline || innerLength == .choice("longline")),
-           (outer.length == .cropped || outerLength == .choice("cropped")), inner.role != .onePiece { return false }
-        let innerNeck = PFIETaxonomyBridge.fact("neckline", on: innerItem)?.value
-        let outerNeck = PFIETaxonomyBridge.fact("neckline", on: outerItem)?.value
-        if innerNeck == .choice("turtleneck"), outerNeck == .choice("turtleneck"), !opensInFront(outerItem) { return false }
+        if outer.intelligence.level("layering_capacity") == 0 { return false }
+        let innerShape = inner.intelligence.verifiedShape
+        let outerShape = outer.intelligence.verifiedShape
+        if innerShape == .voluminous && outerShape == .fitted { return false }
+        if inner.intelligence.verifiedLength == .longline,
+           outer.intelligence.verifiedLength == .cropped, inner.role != .onePiece { return false }
+        let innerNeck = inner.intelligence.choice("neckline")
+        let outerNeck = outer.intelligence.choice("neckline")
+        if innerNeck == "turtleneck", outerNeck == "turtleneck", !opensInFront(outer) { return false }
         // A button-up shirt is only an over-layer when front opening is confirmed.
-        if outerItem.category == .shirts, !opensInFront(outerItem) { return false }
+        if outerItem.category == .shirts, !opensInFront(outer) { return false }
         return true
     }
 }

@@ -64,7 +64,7 @@ struct AcademySelector: Decodable, Sendable {
             && (positivePlatform == nil || (positivePlatform == true && role == .footwear))
     }
 
-    func matches(_ item: FashionPiece, mapped: [String: Any]) -> Bool {
+    func matches(_ item: FashionPiece, mapped: [String: Any], allowNeutralVariation: Bool = false) -> Bool {
         guard item.role == role else { return false }
         if let subtypes {
             guard let raw = mapped["subtype"] as? String, let subtype = FashionSubtype(rawValue: raw),
@@ -92,7 +92,15 @@ struct AcademySelector: Decodable, Sendable {
             guard case let .millimeters(height)? = PFIETaxonomyBridge.fact("platform_height_mm", on: item.garment)?.value,
                   height > 0 else { return false }
         }
-        return colors?.contains(item.garment.color) ?? true
+        guard let colors, !colors.contains(item.garment.color) else { return true }
+        // Keep the intended type or construction and preserve light/dark contrast.
+        // Exact shade/family and construction predicates above still apply.
+        guard allowNeutralVariation, subtypes != nil || canonicalTypes != nil || role == .footwear,
+              colors.allSatisfy(\.isNeutral), item.garment.color.isNeutral,
+              let actual = item.palette.first?.lab.lightness else { return false }
+        return colors.contains { color in
+            FashionColor.labeled(color).first.map { abs($0.lab.lightness - actual) < 0.20 } ?? false
+        }
     }
 }
 
@@ -178,7 +186,7 @@ struct FashionAcademy: Decodable, Sendable {
     }
 
     func seeds(available: [FashionPiece], mapped: [[String: Any]], context: RecommendationContext,
-               intent: StylingIntent?) -> [(String, [FashionKnowledgeEngine.RecipeSlot])] {
+               intent: StylingIntent?, adaptNeutralPalette: Bool = false) -> [(String, [FashionKnowledgeEngine.RecipeSlot])] {
         let eligible = Dictionary(uniqueKeysWithValues: selectors.map { key, selector in
             (key, zip(available, mapped).compactMap { item, facts in
                 selector.matches(item, mapped: facts) ? item.id.uuidString : nil
@@ -190,9 +198,19 @@ struct FashionAcademy: Decodable, Sendable {
             return first == second ? a.id < b.id : first
         }
         return ordered.compactMap { row in
-            guard row.required.allSatisfy({ !(eligible[$0] ?? []).isEmpty }) else { return nil }
+            let missing = row.required.filter { eligible[$0]?.isEmpty != false }
+            var adapted = [String]()
+            if !missing.isEmpty {
+                // A single neutral substitution yields a new candidate for evaluation.
+                guard adaptNeutralPalette, missing.count == 1, let selector = selectors[missing[0]] else { return nil }
+                adapted = zip(available, mapped).compactMap { item, facts in
+                    selector.matches(item, mapped: facts, allowNeutralVariation: true) ? item.id.uuidString : nil
+                }
+                guard !adapted.isEmpty else { return nil }
+            }
             let slots = (row.required + row.optional).compactMap { key -> FashionKnowledgeEngine.RecipeSlot? in
-                guard let selector = selectors[key], let ids = eligible[key] else { return nil }
+                guard let selector = selectors[key], let exact = eligible[key] else { return nil }
+                let ids = key == missing.first ? adapted : exact
                 return .init(role: selector.role.rawValue, candidateIDs: ids, required: row.required.contains(key))
             }
             return (row.id, slots)

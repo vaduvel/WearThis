@@ -236,7 +236,7 @@ struct FashionEngineTests {
         let shoes = Garment(name: "Mocasini", category: .shoes)
         let sandals = Garment(name: "Sandale", category: .shoes, seasons: [.summer])
         let boots = Garment(name: "Ghete", category: .shoes, seasons: [.winter])
-        let engine = OutfitRecommender(wardrobe: [shirt, pants, shoes, sandals, boots])
+        let engine = OutfitRecommender(wardrobe: [shirt, pants, shoes, sandals, boots], usesUnifiedStylist: false)
         let selection = OutfitSelection(outfit: Outfit(occasion: .office, garmentIDs: [shirt.id, pants.id, shoes.id]))
         var context = RecommendationContext(day: fashionDay("2027-01-15"), occasion: .office)
         let soft = engine.replacements(for: shoes.id, in: selection, context: context)
@@ -250,7 +250,7 @@ struct FashionEngineTests {
     }
 
 
-    @Test func regenerationQualityGateProtectsGoodAlternativesAndRetainsFallback() {
+    @Test func regenerationQualityGateOnlyReturnsQualifiedAlternativesWhenActive() {
         // A very different candidate must not conceal a better, less novel one.
         let qualities = [0.42, 0.79, 0.56]
         let normal = FashionRegenerationQualityGate.select(qualities, active: true,
@@ -258,7 +258,7 @@ struct FashionEngineTests {
         #expect(normal == [0.79, 0.56])
         let fallback = FashionRegenerationQualityGate.select(qualities, active: true,
                                                             minimumQuality: 0.90, quality: { $0 })
-        #expect(fallback == qualities)
+        #expect(fallback.isEmpty)
         let unchanged = FashionRegenerationQualityGate.select(qualities, active: false,
                                                              minimumQuality: 0.55, quality: { $0 })
         #expect(unchanged == qualities)
@@ -400,14 +400,14 @@ struct FashionEngineTests {
         let shown = Set(tops.prefix(20).flatMap { top in bottoms.map { Set([top.id, $0.id, shoe.id]) } })
         let context = RecommendationContext(day: fashionDay("2027-07-07"), occasion: .office)
         let request = RecommendationRequest(context: context, requiredIDs: [shoe.id], shown: shown, mode: .regenerate)
-        let result = OutfitRecommender(wardrobe: wardrobe).result(for: request)
+        let result = OutfitRecommender(wardrobe: wardrobe, usesUnifiedStylist: false).result(for: request)
         let candidate = try #require(result.candidates.first)
         #expect(!shown.contains(candidate.outfit.pieces))
         #expect(candidate.outfit.pieces.contains(shoe.id))
         #expect(candidate.outfit.isComplete(in: wardrobe))
         #expect(result.approximate)
         #expect(result.operations <= FashionRules.operationsLimit)
-        #expect(result == OutfitRecommender(wardrobe: wardrobe.reversed()).result(for: request))
+        #expect(result == OutfitRecommender(wardrobe: wardrobe.reversed(), usesUnifiedStylist: false).result(for: request))
     }
 
     @Test func recoveryCanUseAnAccessoryOutsideTheInitialExpansion() throws {
@@ -624,7 +624,8 @@ struct FashionEngineTests {
         let unready = OutfitRecommender(wardrobe: [dress]).result(for: .init(context: context))
         #expect(unready.issue == .insufficientWardrobe([.footwear], season: nil))
         #expect(unready.candidates.isEmpty)
-        let result = OutfitRecommender(wardrobe: [dress, shoe, Garment(category: .dress)]).result(for: .init(context: context, minimumQuality: 1))
+        let result = OutfitRecommender(wardrobe: [dress, shoe, Garment(category: .dress)], usesUnifiedStylist: false)
+            .result(for: .init(context: context, minimumQuality: 1))
         let best = try #require(result.candidates.first)
         #expect(best.limited)
         #expect(best.quality.weather == nil)

@@ -78,7 +78,9 @@ struct GarmentOntologyAttributesView: View {
                 "\($0.percentage.formatted())% \(GarmentOntologyUI.choiceLabel($0.fiberID, english: english))"
             }.joined(separator: ", ")
         }
-        return evidence.source == .modelSuggested ? label + (english ? " · Suggested" : " · Sugerat") : label
+        if evidence.source == .gemini { return label + " · Gemini" }
+        if evidence.source == .marqo { return label + " · Marqo" }
+        return evidence.source.isPhotoEstimate ? label + (english ? " · Suggested" : " · Sugerat") : label
     }
 }
 

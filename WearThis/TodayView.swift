@@ -13,6 +13,7 @@ struct TodayView: View {
     @State private var occasion: Occasion = .office
     @State private var choosingOccasion = false
     @State private var selection: OutfitSelection?
+    @State private var generatedSelection: OutfitSelection?
     @State private var choosingAnchor = false
     @State private var choosingWithAI = false
     @State private var showingHistory = false
@@ -20,6 +21,9 @@ struct TodayView: View {
     @State private var showingStarterImport = false
     @State private var date = CalendarDay.today
     @State private var message: String?
+    @State private var showingWardrobeGap = false
+    @State private var showingPersonalOutfits = false
+    @State private var runStatus: UnifiedRunStatus?
     @State private var editorID = UUID()
     @State private var conditions = FashionConditions()
     @State private var showingConditions = false
@@ -60,9 +64,19 @@ struct TodayView: View {
 
     private var context: RecommendationContext { .init(day: date, occasion: occasion, conditions: conditions) }
 
+    private var selectionIssue: RecommendationIssue? {
+        guard UnifiedRuntime.enabled, let selection else { return nil }
+        return store.recommender.contextualIssue(for: selection, in: context)
+    }
+
     private var calendarLook: PlannedLook? {
         guard let look = store.plannedLook(on: date), look.selection.outfit.occasion == occasion else { return nil }
         return look
+    }
+
+    private var personalOutfitID: UUID? {
+        guard let saved = store.savedLook(occasion, on: date), saved.selection.outfit == selection?.outfit else { return nil }
+        return saved.personalOutfitID
     }
 
     private var comparisonAlternatives: [OutfitCandidate] {
@@ -79,10 +93,11 @@ struct TodayView: View {
         // a scrollable action with another tappable surface.
         VStack(spacing: 0) {
             todayScroll
-            if let selection, pendingRequest == nil {
+            if let selection, pendingRequest == nil, selectionIssue == nil || personalOutfitID != nil || store.isWearing(selection, on: date) {
                 WearActionBar {
                     OutfitWearControl(selection: selection, day: date, choosingWithAI: choosingWithAI) {
-                        try store.chooseToday(selection, on: date, editedFrom: comparison)
+                        try store.chooseToday(selection, on: date, editedFrom: comparison,
+                                              conditions: UnifiedRuntime.enabled ? conditions : nil, personalOutfitID: personalOutfitID)
                         if !reduceMotion { confirmedOutfitFeedback &+= 1 }
                         comparison = nil
                         message = nil
@@ -98,12 +113,33 @@ struct TodayView: View {
         .sheet(isPresented: $showingStarterImport, onDismiss: { updateIfNeeded() }) {
             WardrobeImportView(onFirstOutfit: { updateIfNeeded() })
         }
+        .sheet(isPresented: $showingWardrobeGap) {
+            NavigationStack {
+                WardrobeOptimizerView(styleGarment: { garment in
+                    showingWardrobeGap = false
+                    anchor(garment)
+                })
+                .toolbar { Button("Închide") { showingWardrobeGap = false } }
+            }
+        }
+        .sheet(isPresented: $showingPersonalOutfits) {
+            NavigationStack {
+                PersonalOutfitsView()
+                    .toolbar { Button("Închide") { showingPersonalOutfits = false } }
+            }
+        }
         .onAppear { updateIfNeeded() }
         .onChange(of: store.recommendationRevision) { _, _ in
             if let pendingAction { suggest(pendingAction) }
             else {
                 alternatives = []
-                updateIfNeeded()
+                if UnifiedRuntime.enabled, !showingAlternatives, let selection, selection == generatedSelection,
+                   store.savedToday(occasion, on: date) == nil {
+                    suggest(.init(kept: selection.keptIDs, preserveOnFailure: true,
+                                  intentionalLayering: selection.outfit.requiresLayer()))
+                } else {
+                    updateIfNeeded()
+                }
             }
         }
         .onChange(of: store.plannedLook(on: date)) { _, _ in
@@ -111,6 +147,11 @@ struct TodayView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { updateIfNeeded() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: WearThisEnhancedSettings.configurationDidChange)) { _ in
+            guard UnifiedRuntime.enabled else { return }
+            if let pendingAction { suggest(pendingAction) }
+            else if selection == generatedSelection { changeOccasion() }
         }
         .onDisappear {
             pendingRequest?.cancel()
@@ -128,7 +169,7 @@ struct TodayView: View {
         .sheet(isPresented: $choosingAnchor) {
             StyleBuilderPicker(garments: store.availableGarments,
                                existingLocks: selection?.keptIDs ?? [], context: context,
-                               initiallyLayered: selection?.outfit.layering != nil) { ids, layering, draft in
+                               initiallyLayered: selection?.outfit.requiresLayer() == true) { ids, layering, draft in
                 occasion = draft.occasion ?? occasion
                 conditions = draft.conditions
                 suggest(SuggestionAction(kept: ids, preserveOnFailure: true, intentionalLayering: layering))
@@ -195,7 +236,7 @@ struct TodayView: View {
                             .accessibilityIdentifier("today-comparison-current")
                         }
                         if FashionFeatures.pfieEnabled, FashionFeatures.guidedFashionAlternativesEnabled,
-                           let selection, selection.outfit.layering == nil {
+                           let selection, UnifiedRuntime.enabled || selection.outfit.layering == nil {
                             Button("Caută alternative stilizate", systemImage: "sparkle.magnifyingglass") { loadGuidedPreview() }
                                 .buttonStyle(WearButton(primary: false))
                                 .disabled(guidedTask != nil)
@@ -323,7 +364,7 @@ struct TodayView: View {
     }
 
     private func loadGuidedPreview() {
-        guard let original = selection, original.outfit.layering == nil else { return }
+        guard let original = selection, UnifiedRuntime.enabled || original.outfit.layering == nil else { return }
         clearGuidedPreview()
         let recommender = store.recommender
         let conditions = context
@@ -346,6 +387,8 @@ struct TodayView: View {
 
     private func guidedSourceLabel(_ source: GuidedFashionAlternative.Source) -> String {
         switch source {
+        case .construction: "Combinație din dulap"
+        case .gemini: "Gemini · validare locală"
         case .recipe(_, let title): title.map { "Formulă · \($0)" } ?? "Formulă de ținută"
         case .refinement: "Ajustare pentru condițiile alese"
         case .stylingAction: "Sugestie de purtare"
@@ -359,6 +402,7 @@ struct TodayView: View {
         let kept = selection?.keptIDs ?? []
         guard kept.isSubset(of: outfit.pieces) else { return }
         selection = OutfitSelection(outfit: outfit, keptIDs: kept)
+        generatedSelection = nil
         if !reduceMotion { selectedAlternativeFeedback &+= 1 }
         comparison = nil
         editorID = UUID()
@@ -406,10 +450,22 @@ struct TodayView: View {
                 if pendingRequest != nil {
                     ProgressView("Căutăm în dulap…")
                 }
+                if let runStatus, pendingRequest == nil {
+                    Label(runStatus.title, systemImage: runStatus.rulesAvailable ? "sparkle" : "exclamationmark.circle")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(runStatus.rulesAvailable ? WearStyle.secondary : WearStyle.warning)
+                        .accessibilityIdentifier("today-engine-status")
+                }
                 if selection == nil && pendingRequest == nil {
                     setupCard
                 } else {
                     if let visibleSelection = selection {
+                        if let issue = selectionIssue {
+                            Label(issue.title, systemImage: "exclamationmark.circle")
+                                .foregroundStyle(WearStyle.warning)
+                                .wearEditorialCard()
+                                .accessibilityIdentifier("today-context-conflict")
+                        }
                         if let calendarLook, calendarLook.selection.outfit == visibleSelection.outfit {
                             Label(occasion == .office ? "Din planul de birou" : "Din calendar", systemImage: "calendar")
                                 .font(.footnote.weight(.medium))
@@ -424,11 +480,21 @@ struct TodayView: View {
                             .disabled(pendingRequest != nil)
                     }
                 }
-                if let message {
+                if let message, selection != nil {
                     Label(message, systemImage: "info.circle")
                         .foregroundStyle(WearStyle.secondary)
                         .wearEditorialCard()
                         .accessibilityIdentifier("today-message")
+                }
+                if let gap = store.contextualWardrobeGap, gap.context == context, pendingRequest == nil {
+                    Button("Vezi ce lipsește din dulap", systemImage: "hanger") { showingWardrobeGap = true }
+                        .buttonStyle(WearButton(primary: false))
+                        .accessibilityIdentifier("today-wardrobe-gap")
+                }
+                if UnifiedRuntime.enabled {
+                    Button("Compune ținuta ta", systemImage: "plus.circle") { showingPersonalOutfits = true }
+                        .buttonStyle(WearButton(primary: false))
+                        .accessibilityIdentifier("today-personal-outfits")
                 }
                 if let tomorrow = store.plannedLook(on: date.adding(1)) {
                     tomorrowCard(tomorrow)
@@ -475,7 +541,7 @@ struct TodayView: View {
 
     private var canGuide: Bool {
         FashionFeatures.pfieEnabled && FashionFeatures.guidedFashionAlternativesEnabled
-            && selection != nil && selection?.outfit.layering == nil
+            && selection != nil && (UnifiedRuntime.enabled || selection?.outfit.layering == nil)
     }
 
     private func openComparison(guided: Bool) {
@@ -487,7 +553,7 @@ struct TodayView: View {
             loadGuidedPreview()
         } else if comparisonAlternatives.isEmpty {
             suggest(SuggestionAction(kept: current.keptIDs, preserveOnFailure: true,
-                                     intentionalLayering: current.outfit.layering != nil, previewOnly: true))
+                                     intentionalLayering: current.outfit.requiresLayer(), previewOnly: true))
         }
     }
 
@@ -512,7 +578,7 @@ struct TodayView: View {
         conditions = updated
         alternatives = []
         suggest(SuggestionAction(kept: selection?.keptIDs ?? [], preserveOnFailure: selection != nil,
-                                 intentionalLayering: selection?.outfit.layering != nil))
+                                 intentionalLayering: selection?.outfit.requiresLayer() == true))
     }
 
     private var outfitOptions: some View {
@@ -580,6 +646,7 @@ struct TodayView: View {
         } set: { edited in
             guard editorID == id, selection != nil else { return }
             selection = edited
+            generatedSelection = nil
         }
     }
 
@@ -708,12 +775,25 @@ struct TodayView: View {
         comparison = nil
         message = nil
         editorID = UUID()
-        selection = store.savedToday(occasion, on: date)
+        generatedSelection = nil
+        let saved = store.savedLook(occasion, on: date)
+        selection = saved?.selection
+        if UnifiedRuntime.enabled, let savedContext = saved?.conditions ?? calendarLook?.conditions {
+            conditions = savedContext
+        }
+        if let issue = selectionIssue, let selection, saved?.personalOutfitID == nil, !store.isWearing(selection, on: date) {
+            suggest(SuggestionAction(kept: selection.keptIDs, preserveOnFailure: true,
+                                     intentionalLayering: selection.outfit.requiresLayer()))
+            store.recordWardrobeGap(issue, in: context, keeping: selection.keptIDs)
+            return
+        }
         if selection == nil {
             let available = Set(store.availableGarments.map(\.id))
             let preferred = calendarLook?.selection.outfit.pieces.intersection(available) ?? []
             let kept = calendarLook?.selection.keptIDs ?? []
             suggest(SuggestionAction(kept: kept, preferred: preferred))
+        } else {
+            store.recordWardrobeGap(nil, in: context, keeping: [])
         }
     }
 
@@ -723,12 +803,12 @@ struct TodayView: View {
             return
         }
         suggest(SuggestionAction(kept: pinned, preserveOnFailure: true,
-                                 intentionalLayering: selection?.outfit.layering != nil))
+                                 intentionalLayering: selection?.outfit.requiresLayer() == true))
     }
 
     private func anchor(_ garment: Garment) {
         suggest(SuggestionAction(kept: (selection?.keptIDs ?? []).union([garment.id]), preserveOnFailure: true,
-                                 intentionalLayering: selection?.outfit.layering != nil))
+                                 intentionalLayering: selection?.outfit.requiresLayer() == true))
     }
 
     private func suggest(_ action: SuggestionAction) {
@@ -736,6 +816,7 @@ struct TodayView: View {
         if store.storageUnavailable {
             pendingRequest = nil
             pendingAction = nil
+            runStatus = nil
             message = RecommendationIssue.storageUnavailable.title
             return
         }
@@ -754,22 +835,33 @@ struct TodayView: View {
             guard recommender.revision == store.recommendationRevision else { suggest(action); return }
             pendingRequest = nil
             pendingAction = nil
+            if !action.previewOnly { runStatus = result.unifiedStatus }
             let available = result.candidates.filter {
                 action.kept.isSubset(of: $0.outfit.pieces) && $0.outfit.isComplete(in: store.garments)
             }
             if let outfit = available.first?.outfit {
                 alternatives = available
                 if !action.previewOnly {
+                    store.recordWardrobeGap(nil, in: request.context, keeping: [])
                     selection = OutfitSelection(outfit: outfit, keptIDs: action.kept)
+                    generatedSelection = selection
                     comparison = nil
                     editorID = UUID()
                 }
             } else {
+                if UnifiedRuntime.enabled, !action.previewOnly, let current = selection,
+                   current == generatedSelection, selectionIssue != nil, current.keptIDs.isEmpty,
+                   !store.isWearing(current, on: date) {
+                    selection = nil
+                    generatedSelection = nil
+                }
                 if !action.preserveOnFailure { selection = nil }
                 let issue = result.issue?.title ?? "Piesele disponibile nu formează o ținută completă."
                 if action.previewOnly { comparisonIssue = issue }
-                else { message = action.preserveOnFailure && selection != nil
-                    ? issue + " Ținuta anterioară a rămas neschimbată." : issue }
+                else {
+                    store.recordWardrobeGap(result.issue, in: request.context, keeping: action.kept)
+                    message = issue
+                }
             }
         }
     }

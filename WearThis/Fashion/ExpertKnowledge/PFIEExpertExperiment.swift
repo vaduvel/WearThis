@@ -24,6 +24,8 @@ struct ExpertCounterfactual: Equatable, Sendable {
 /// Explicit user preview only; never used to order the ordinary PFIE list.
 struct GuidedFashionAlternative: Identifiable, Equatable, Sendable {
     enum Source: Equatable, Sendable {
+        case construction
+        case gemini
         case recipe(id: String, title: String?)
         case refinement([String])
         case stylingAction(id: String)
@@ -85,8 +87,9 @@ struct PFIEExpertExperiment {
         let optional: [String: [String]]
     }
 
-    func diagnostics(_ outfit: [FashionPiece], request: RecommendationRequest, mode: PFIEExpertMode) -> [ExpertDiagnostic] {
-        let evidence = ExpertFeatureAdapter.evidence(outfit, request: request, mode: mode)
+    func diagnostics(_ outfit: [FashionPiece], request: RecommendationRequest, mode: PFIEExpertMode,
+                     wearStyles: [UUID: OutfitWearStyle] = [:]) -> [ExpertDiagnostic] {
+        let evidence = ExpertFeatureAdapter.evidence(outfit, request: request, mode: mode, wearStyles: wearStyles)
         return pack.critic.map { .init(id: $0.id, state: $0.evaluate(evidence), explanation: $0.explanation ?? $0.title, action: $0.action) }
     }
 
@@ -222,7 +225,7 @@ struct PFIEExpertExperiment {
         return results
     }
 
-    private func stylingAlternatives(_ outfit: Outfit, original: [FashionPiece], wear: [WearRecord],
+    func stylingAlternatives(_ outfit: Outfit, original: [FashionPiece], wear: [WearRecord],
                                      request: RecommendationRequest, limit: Int) -> [GuidedFashionAlternative] {
         let baseline = ExpertFeatureAdapter.evidence(original, request: request, mode: .verifiedOntologyShadow)
         var variants = [GuidedFashionAlternative]()
@@ -278,7 +281,9 @@ struct PFIEExpertExperiment {
 
     func recipeCandidates(_ available: [FashionPiece], context: [String: Any], request: RecommendationRequest,
                                   taste: TasteSnapshot, verifiedOntology: Bool, intent: StylingIntent? = nil,
-                                  academyOnly: Bool = false, sampleLimit: Int = 96, reserveSample: () -> Bool = { true }, validate: ([FashionPiece]) -> Bool) -> [ExpertRecipeCandidate] {
+                                  academyOnly: Bool = false, adaptNeutralPalette: Bool = false,
+                                  sampleLimit: Int = 96, reserveSample: () -> Bool = { true },
+                                  submit: ((String, [FashionPiece]) -> Void)? = nil, validate: ([FashionPiece]) -> Bool) -> [ExpertRecipeCandidate] {
         let byID = Dictionary(available.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         let locked = available.filter { request.requiredIDs.contains($0.id) }
         let mapped = available.map(verifiedOntology ? ExpertFeatureAdapter.recipePiece : ExpertFeatureAdapter.baselinePiece)
@@ -315,7 +320,8 @@ struct PFIEExpertExperiment {
             }
         }
         let academySeeds = verifiedOntology
-            ? (pack.academy?.seeds(available: available, mapped: mapped, context: request.context, intent: intent) ?? []) : []
+            ? (pack.academy?.seeds(available: available, mapped: mapped, context: request.context, intent: intent,
+                                 adaptNeutralPalette: adaptNeutralPalette) ?? []) : []
         seeds += advanced.map { ($0.id, $0.slots) }
         seeds += academySeeds
         let context = request.context
@@ -386,6 +392,7 @@ struct PFIEExpertExperiment {
                       validate(items), seen.insert(key).inserted, reserveSample() else { return }
                 sampled += 1
                 let ordered = FashionTemplate.sorted(items)
+                if let submit { submit(recipeID, items); return }
                 let assessed = evaluate(ordered, context: request.context, taste: taste)
                 guard assessed.quality.score >= request.minimumQuality else { return }
                 results.append((.init(recipeID: recipeID, ids: ordered.map(\.id), pfieQuality: assessed.quality.score), assessed.personalRank))
@@ -421,6 +428,62 @@ struct PFIEExpertExperiment {
             if $0.1 != $1.1 { return $0.1 > $1.1 }
             return $0.0.ids.map(\.uuidString).joined() < $1.0.ids.map(\.uuidString).joined()
         }.prefix(8).map { $0.0 }
+    }
+
+    /// Authored corrections supply concrete edits to the caller's own evaluator.
+    func academyEdits(from original: [FashionPiece], available: [FashionPiece], request: RecommendationRequest,
+                      requiresWeatherEvidenceForLayer: Bool = true, canContinue: () -> Bool, submit: ([FashionPiece], ExpertEdit, String) -> Void) {
+        guard let academy = pack.academy, canContinue() else { return }
+        let originalIDs = Set(original.map(\.id))
+        let eligibleNew = available.filter { !originalIDs.contains($0.id) }
+        let occupied = Set(original.map(\.role))
+        let mapped = Dictionary(uniqueKeysWithValues: (original + eligibleNew).map { ($0.id, ExpertFeatureAdapter.recipePiece($0)) })
+        func pool(_ key: String?, _ items: [FashionPiece]) -> [FashionPiece] {
+            guard let key, let selector = academy.selectors[key] else { return [] }
+            return items.filter { selector.matches($0, mapped: mapped[$0.id] ?? [:]) }
+        }
+        func anchorsMatch(_ selectors: ArraySlice<String>, used: Set<UUID> = []) -> Bool {
+            guard let selector = selectors.first else { return true }
+            return pool(selector, original).contains { item in
+                !used.contains(item.id) && anchorsMatch(selectors.dropFirst(), used: used.union([item.id]))
+            }
+        }
+        for row in academy.corrections {
+            if !canContinue() || Task.isCancelled { break }
+            let contextFits = row.occasions.map { allowed in
+                request.context.occasion.map(allowed.contains) ?? false
+            } ?? true
+            guard contextFits, anchorsMatch(row.anchors[...]) else { continue }
+            let targets = pool(row.to, eligibleNew).prefix(3)
+            switch row.operation {
+            case .replace, .remove:
+                for current in pool(row.from, original) where !request.requiredIDs.contains(current.id) {
+                    let remaining = original.filter { $0.id != current.id }
+                    if row.operation == .remove {
+                        guard current.garment.fashionAttributes?.accessoryEssential != true else { continue }
+                        submit(remaining, .remove(current.id), row.id)
+                    } else {
+                        for target in targets {
+                            submit(remaining + [target], .replace(old: current.id, new: target.id), row.id)
+                        }
+                    }
+                }
+            case .addAccessory:
+                for target in targets {
+                    submit(original + [target], .addAccessory(target.id), row.id)
+                }
+            case .addLayer:
+                for target in targets where !occupied.contains(target.role) {
+                    let evidence = ExpertFeatureAdapter.baselinePiece(target)
+                    let forCold = request.context.conditions.exposure != .indoor
+                        && (request.context.effectiveTemperature ?? 99) <= 15 && (evidence["warmth"] as? Int ?? 0) > 0
+                    let forRain = request.context.conditions.rain && target.role == .outerwear && (evidence["rainSuitable"] as? Bool == true)
+                    if !requiresWeatherEvidenceForLayer || forCold || forRain {
+                        submit(original + [target], .addLayer(target.id), row.id)
+                    }
+                }
+            }
+        }
     }
 
     private func counterfactuals(from original: [FashionPiece], available: [FashionPiece], taste: TasteSnapshot,
@@ -475,51 +538,10 @@ struct PFIEExpertExperiment {
         // Try functional layers first so substitutions cannot consume the entire budget.
         let layers: Set<FashionRole> = [.midLayer, .outerwear]
         let occupied = Set(original.map(\.role))
-        if mode == .verifiedOntologyShadow, let academy = pack.academy {
-            let mapped = Dictionary(uniqueKeysWithValues: (original + eligibleNew).map { ($0.id, ExpertFeatureAdapter.recipePiece($0)) })
-            func pool(_ key: String?, _ items: [FashionPiece]) -> [FashionPiece] {
-                guard let key, let selector = academy.selectors[key] else { return [] }
-                return items.filter { selector.matches($0, mapped: mapped[$0.id] ?? [:]) }
-            }
-            // Reserve at least half the edit budget for the ordinary refiner.
-            func anchorsMatch(_ selectors: ArraySlice<String>, used: Set<UUID> = []) -> Bool {
-                guard let selector = selectors.first else { return true }
-                return pool(selector, original).contains { item in
-                    !used.contains(item.id) && anchorsMatch(selectors.dropFirst(), used: used.union([item.id]))
-                }
-            }
-            for row in academy.corrections {
-                if trace.attempted >= 25 || Task.isCancelled { break }
-                let contextFits = row.occasions.map { allowed in
-                    request.context.occasion.map(allowed.contains) ?? false
-                } ?? true
-                guard contextFits, anchorsMatch(row.anchors[...]) else { continue }
-                let targets = pool(row.to, eligibleNew).prefix(3)
-                switch row.operation {
-                case .replace, .remove:
-                    for current in pool(row.from, original) where !request.requiredIDs.contains(current.id) {
-                        let remaining = original.filter { $0.id != current.id }
-                        if row.operation == .remove {
-                            consider(remaining, .remove(current.id), academyID: row.id)
-                        } else {
-                            for target in targets {
-                                consider(remaining + [target], .replace(old: current.id, new: target.id), academyID: row.id)
-                            }
-                        }
-                    }
-                case .addAccessory:
-                    for target in targets {
-                        consider(original + [target], .addAccessory(target.id), academyID: row.id)
-                    }
-                case .addLayer:
-                    for target in targets where !occupied.contains(target.role) {
-                        let evidence = ExpertFeatureAdapter.baselinePiece(target)
-                        let forCold = request.context.conditions.exposure != .indoor
-                            && (request.context.effectiveTemperature ?? 99) <= 15 && (evidence["warmth"] as? Int ?? 0) > 0
-                        let forRain = request.context.conditions.rain && target.role == .outerwear && (evidence["rainSuitable"] as? Bool == true)
-                        if forCold || forRain { consider(original + [target], .addLayer(target.id), academyID: row.id) }
-                    }
-                }
+        if mode == .verifiedOntologyShadow {
+            academyEdits(from: original, available: eligibleNew, request: request,
+                         canContinue: { trace.attempted < 25 }) { items, edit, id in
+                consider(items, edit, academyID: id)
             }
         }
         for layer in eligibleNew.filter({ layers.contains($0.role) && !occupied.contains($0.role) }).prefix(12) {

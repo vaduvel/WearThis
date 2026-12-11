@@ -106,10 +106,23 @@ struct TimelessLooksView: View {
             let recurring = SignatureLookArchive.recurring(from: store.wearHistory).filter {
                 !existing.contains(SignatureLook.combination($0)) && $0.isComplete(in: store.garments)
             }
-            if archive.looks.isEmpty && recurring.isEmpty {
+            let personallyMade = UnifiedRuntime.enabled ? store.personalOutfits.filter { !$0.isDraft } : []
+            if archive.looks.isEmpty && recurring.isEmpty && personallyMade.isEmpty {
                 Text(local("Fixează o ținută care te reprezintă. Aici apar și combinațiile purtate în cel puțin trei zile diferite.",
                            "Pin a look that feels like you. Outfits worn on at least three different days also appear here."))
                     .foregroundStyle(WearStyle.secondary)
+            }
+            ForEach(personallyMade) { authored in
+                NavigationLink {
+                    PersonalOutfitsView(initial: authored)
+                } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SignatureLookImages(outfit: authored.selection.outfit)
+                        Text(authored.name)
+                        Text("Compusă de tine").font(.caption).foregroundStyle(WearStyle.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
             }
             ForEach(archive.looks.sorted { first, second in
                 first.pinned != second.pinned ? first.pinned : first.id < second.id
@@ -356,7 +369,8 @@ private struct TimelessSavedLookView: View {
                         OutfitWearControl(selection: editable, day: current.day,
                                           choosingWithAI: editingAI || validatedWear != editable.outfit) {
                             guard validatedWear == editable.outfit else { throw WearFailure.noLongerEligible }
-                            try store.chooseToday(editable, on: current.day, editedFrom: look.outfit)
+                            try store.chooseToday(editable, on: current.day, editedFrom: look.outfit,
+                                                  conditions: UnifiedRuntime.enabled ? current.conditions : nil)
                         }
                         .task(id: [editable.outfit.fashionSignature, String(store.recommendationRevision)]) {
                             validatedWear = nil

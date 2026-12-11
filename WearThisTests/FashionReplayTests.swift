@@ -4,6 +4,25 @@ import Testing
 @testable import WearThis
 
 struct FashionReplayTests {
+    @MainActor
+    @Test func storeKeepsSnapshotWhileAppendingAndDiscardsItOnRevocation() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = WardrobeStore(directory: directory)
+        var data = store.data
+        let events = fixture(count: TasteReplay.minimumHistorySize + 1)
+        data.taste = TasteHistory(events: Array(events.dropLast()))
+        try store.commit(data)
+        await store.waitForTasteReplay()
+        let previous = store.tasteSnapshot
+        #expect(previous.eventCount > 0)
+        data.taste = TasteHistory(events: events)
+        try store.commit(data)
+        #expect(store.tasteSnapshot == previous)
+        try store.resetTaste()
+        await store.waitForTasteReplay()
+        #expect(store.tasteSnapshot.eventCount == 0)
+    }
     @Test func longHistoriesRecoverIdenticallyAfterRestartEditsAndCorruption() throws {
         let clock = ContinuousClock()
         var usage = rusage()

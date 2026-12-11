@@ -16,6 +16,18 @@ struct WardrobeOptimizerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 WearHeader(title: "Redescoperă piese", detail: "O garderobă cu mai multe posibilități.", eyebrow: "Wardrobe Optimizer")
+                if let gap = store.contextualWardrobeGap {
+                    SmartImportCard {
+                        Text("Ce lipsește pentru ținuta cerută").font(.headline)
+                            .accessibilityIdentifier("optimizer-wardrobe-gap")
+                        WardrobeGapSummary(gap: gap)
+                        NavigationLink(destination: PurchasePreviewView(gap: gap)) {
+                            Label("Verifică o piesă înainte să o cumperi", systemImage: "bag")
+                                .frame(minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityIdentifier("optimizer-check-gap-purchase")
+                    }
+                }
                 SmartImportCard {
                     WearEyebrow(text: "Ultimele 30 de zile")
                     Text("\(summary.recordedDays) zile")
@@ -85,6 +97,23 @@ struct WardrobeOptimizerView: View {
     }
 }
 
+private struct WardrobeGapSummary: View {
+    let gap: ContextualWardrobeGap
+
+    var body: some View {
+        let context = gap.context
+        let temperature = context.conditions.temperatureCelsius.map { "\($0) °C" }
+            ?? context.conditions.temperature?.title
+        let labels = [context.occasion?.title, context.season?.title, temperature, context.conditions.exposure.title]
+            .compactMap { $0 }
+        VStack(alignment: .leading, spacing: 6) {
+            Text(labels.joined(separator: " · ")).font(.footnote.weight(.semibold))
+            Text(gap.issue.title).font(.subheadline)
+        }
+        .foregroundStyle(WearStyle.secondary)
+    }
+}
+
 private struct VersatilityView: View {
     let item: FashionToolbox.WardrobeOpportunity
     let day: CalendarDay
@@ -92,8 +121,14 @@ private struct VersatilityView: View {
     let styleGarment: (Garment) -> Void
     @Environment(WardrobeStore.self) private var store
     @State private var result: FashionToolbox.Versatility?
+    @State private var enhancedExample: OutfitCandidate?
     @State private var choosingConditions = false
     @State private var override: FashionConditions?
+
+    private struct SearchInput: Equatable {
+        let conditions: FashionConditions
+        let revision: UInt64
+    }
 
     private var conditions: FashionConditions { override ?? .init(allSeasons: !seasonal) }
 
@@ -122,6 +157,9 @@ private struct VersatilityView: View {
                 } else {
                     ProgressView("Căutăm combinații…")
                 }
+                if let enhancedExample {
+                    FashionLookRow(candidate: enhancedExample, wardrobe: store.garments)
+                }
                 Button("Pornește de la această piesă", systemImage: "pin") { styleGarment(item.garment) }
                     .buttonStyle(WearButton())
                 Button("Condiții pentru combinații", systemImage: "slider.horizontal.3") { choosingConditions = true }
@@ -135,18 +173,29 @@ private struct VersatilityView: View {
         .sheet(isPresented: $choosingConditions) {
             FashionConditionsSheet(day: day, onApply: { override = $0 }, conditions: conditions)
         }
-        .task(id: conditions) {
+        .task(id: SearchInput(conditions: conditions, revision: store.recommendationRevision)) {
             result = nil
+            enhancedExample = nil
             let engine = store.recommender
             let selection = conditions
             let worker = Task.detached(priority: .userInitiated) { FashionToolbox.versatility(of: item.id, in: engine, on: day, conditions: selection) }
             let value = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
-            if !Task.isCancelled { result = value }
+            guard !Task.isCancelled else { return }
+            result = value
+            if engine.usesUnifiedStylist, WearThisEnhancedSettings.hasStylingConsent {
+                let context = RecommendationContext(day: day, conditions: selection)
+                let response = await engine.recommend(.init(context: context, requiredIDs: [item.id],
+                    shown: Set(value.examples.map(\.outfit.pieces)), limit: 1, mode: .optimizer))
+                if !Task.isCancelled, engine.revision == store.recommendationRevision {
+                    enhancedExample = response.candidates.first { $0.isStrongMatch(FashionRules.qualityFloor) }
+                }
+            }
         }
     }
 }
 
 struct PurchasePreviewView: View {
+    var gap: ContextualWardrobeGap?
     @Environment(WardrobeStore.self) private var store
     @State private var picker: PhotosPickerItem?
     @State private var preview: PurchasePreview?
@@ -157,10 +206,13 @@ struct PurchasePreviewView: View {
     @State private var previewImage: UIImage?
     @State private var capture = false
     @State private var result: FashionToolbox.PurchaseAssessment?
+    @State private var enhancedExample: OutfitCandidate?
     @State private var loading: Task<Void, Never>?
     @State private var comparing: Task<Void, Never>?
     @State private var added = false
     @State private var message: String?
+
+    private var targetGap: ContextualWardrobeGap? { gap ?? store.contextualWardrobeGap }
 
     var body: some View {
         let photoPickerTitle = preview == nil ? "Alege o poză" : "Alege altă poză"
@@ -169,6 +221,12 @@ struct PurchasePreviewView: View {
                 WearHeader(title: "Înainte să cumperi", detail: "O piesă nouă. Se potrivește garderobei tale?", eyebrow: "Before You Buy")
             }
             .listRowBackground(WearStyle.canvas)
+            if let targetGap {
+                Section("Ce verificăm") {
+                    WardrobeGapSummary(gap: targetGap)
+                }
+                .accessibilityIdentifier("purchase-wardrobe-gap")
+            }
             Section {
                 if let previewImage {
                     Image(uiImage: previewImage).resizable().scaledToFit().frame(maxHeight: 260)
@@ -180,6 +238,10 @@ struct PurchasePreviewView: View {
                     if let preview, let purchaseDraft {
                         betaPhotoDetails(preview: preview, draft: purchaseDraft)
                             .disabled(added || loading != nil)
+                        if let targetGap, targetGap.issue.gapRoles.contains(preview.garment.fashionRole) {
+                            verifiedFitDetails(preview: preview)
+                                .disabled(added || loading != nil)
+                        }
                     }
                     #endif
                 } else {
@@ -256,7 +318,8 @@ struct PurchasePreviewView: View {
             if let selected { picker = nil; prepare(.library(selected)) }
         }
         .onChange(of: preview?.garment) { _, _ in invalidateComparison() }
-        .onChange(of: store.garments) { _, _ in invalidateComparison() }
+        .onChange(of: store.recommendationRevision) { _, _ in invalidateComparison() }
+        .onChange(of: targetGap) { _, _ in invalidateComparison() }
         .onDisappear {
             loading?.cancel()
             loading = nil
@@ -277,6 +340,12 @@ struct PurchasePreviewView: View {
 
     @ViewBuilder private func results(_ result: FashionToolbox.PurchaseAssessment, garment: Garment) -> some View {
         Section("Previzualizare cu piesa nouă") {
+            if let resolves = result.resolvesGap {
+                Label(resolves ? "Piesa permite o combinație pentru cerința de mai sus."
+                      : "Comparația nu a demonstrat că piesa rezolvă lipsa din dulap.",
+                      systemImage: resolves ? "checkmark.circle" : "info.circle")
+                    .accessibilityIdentifier("purchase-gap-verdict")
+            }
             if result.combinationCount == 0 {
                 Text("Nu am găsit combinații potrivite cu dulapul actual.").accessibilityIdentifier("purchase-count")
                 if let issue = result.issue { Text(issue.title).font(.footnote).foregroundStyle(WearStyle.secondary) }
@@ -288,6 +357,9 @@ struct PurchasePreviewView: View {
                 ForEach(result.examples) { candidate in
                     FashionLookRow(candidate: candidate, wardrobe: store.garments + [garment], previewID: garment.id, previewImage: previewImage)
                 }
+            }
+            if let enhancedExample {
+                FashionLookRow(candidate: enhancedExample, wardrobe: store.garments + [garment], previewID: garment.id, previewImage: previewImage)
             }
         }
         Section {
@@ -315,6 +387,27 @@ struct PurchasePreviewView: View {
     }
 
     #if WEARTHIS_PRIVATE_BETA
+    @ViewBuilder private func verifiedFitDetails(preview: PurchasePreview) -> some View {
+        if UnifiedRuntime.enabled, let taxonomy = CanonicalGarmentTaxonomy.shared,
+           let metadata = preview.garment.resolvedOntology, let type = metadata.typeID {
+            let keys: Set<String> = ["coverage", "warmth", "wind_protection", "rain_protection", "shaft_height"]
+            let attributes = taxonomy.applicableAttributes(for: type).filter { keys.contains($0.id) }
+            if !attributes.isEmpty {
+                Text("Completează doar detaliile pe care le poți verifica la probă sau din descrierea produsului.")
+                    .font(.footnote).foregroundStyle(WearStyle.secondary)
+                GarmentOntologyAttributesView(attributes: attributes, value: { metadata.attributes[$0] }) { key, evidence in
+                    let binding = previewBinding(for: preview)
+                    var edited = binding.wrappedValue
+                    guard var facts = edited.resolvedOntology, facts.typeID == type else { return }
+                    facts.attributes[key] = evidence
+                    facts.conflictingPhotoFields?.remove(key)
+                    edited.ontology = facts
+                    binding.wrappedValue = edited
+                }
+            }
+        }
+    }
+
     @ViewBuilder private func betaPhotoDetails(preview: PurchasePreview, draft: GarmentAttributeDraft) -> some View {
         let garment = previewBinding(for: preview)
         let category = draft.garment.category
@@ -435,6 +528,11 @@ struct PurchasePreviewView: View {
                 }).value, !Task.isCancelled, activeLoadID == loadID {
                     let assessment = await context.assess(staged)
                     guard !Task.isCancelled, activeLoadID == loadID else { return }
+                    if UnifiedRuntime.enabled {
+                        var revised = draft.garment
+                        revised.photoID = assessment.evidence.photoRevision
+                        draft.edit(revised)
+                    }
                     draft.updateAssessment(assessment, apply: true)
                     if assessment.modelFailed {
                         message = "Recunoașterea automată nu e disponibilă pentru această poză. Poți completa detaliile manual."
@@ -472,18 +570,35 @@ struct PurchasePreviewView: View {
         let engine = store.recommender
         let day = CalendarDay.today
         let revision = store.recommendationRevision
+        let gap = targetGap
         comparing = Task {
             let vectors = await store.cachedPurchaseVectors(for: preview)
             guard !Task.isCancelled else { return }
             guard revision == store.recommendationRevision else { comparing = nil; return }
             let worker = Task.detached(priority: .userInitiated) {
                 FashionToolbox.assess(preview.garment, palette: preview.photo.palette, paletteEstimated: preview.photo.paletteEstimated,
-                                      in: engine, on: day, visualVectors: vectors)
+                                      in: engine, on: day, visualVectors: vectors, gap: gap)
             }
             let value = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
             guard !Task.isCancelled else { return }
             guard revision == store.recommendationRevision else { comparing = nil; return }
             result = value
+            if engine.usesUnifiedStylist, WearThisEnhancedSettings.hasStylingConsent {
+                var profiles = engine.profiles
+                if let id = preview.garment.photoID {
+                    profiles[preview.garment.id] = .init(photoID: id, fingerprint: "", palette: preview.photo.palette,
+                                                       status: preview.photo.paletteEstimated ? .partial : .ready)
+                }
+                let prospective = engine.neutralSearch(wardrobe: engine.wardrobe + [preview.garment], profiles: profiles, visualVectors: vectors)
+                let context = gap?.context ?? .init(day: day, conditions: .init(allSeasons: true))
+                let locks = (gap?.requiredIDs ?? []).union([preview.garment.id])
+                let advice = await prospective.recommend(.init(context: context, requiredIDs: locks,
+                    shown: Set(value.examples.map(\.outfit.pieces)), limit: 1, mode: .purchase))
+                if !Task.isCancelled, revision == store.recommendationRevision {
+                    enhancedExample = advice.candidates.first { $0.isStrongMatch(FashionRules.qualityFloor) }
+                }
+            }
+            guard !Task.isCancelled else { return }
             comparing = nil
         }
     }
@@ -492,6 +607,7 @@ struct PurchasePreviewView: View {
         comparing?.cancel()
         comparing = nil
         result = nil
+        enhancedExample = nil
     }
 
     private func add() {

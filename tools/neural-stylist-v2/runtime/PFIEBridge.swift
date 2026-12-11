@@ -195,6 +195,7 @@ enum NeuralPFIEInput {
         case .businessFormal?: row["dress_code"] = "business_formal"
         case .sport?: row["dress_code"] = "athletic"
         case .event?: row["dress_code"] = "dressy"
+        case .relaxedOffice?, .conservativeOffice?, .businessCasual?, .interview?, .restaurant?, .cocktail?, .gala?: break
         case nil: break
         }
         // Forward only explicit directions with an exact schema token.

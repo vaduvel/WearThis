@@ -23,6 +23,13 @@ struct StylingIntent {
     let office: Bool
     let allowsSport: Bool
 
+    func officeSportFootwear(_ shoes: FashionPiece) -> Bool {
+        guard office, !allowsSport, shoes.subtype == .sneakers else { return false }
+        let verifiedRunningShoe = shoes.intelligence.canonicalType == "running_shoes"
+        let accent = shoes.garment.color != .other && !shoes.garment.color.isNeutral
+        return verifiedRunningShoe || accent || dressCode == .businessFormal
+    }
+
     func matchesRecipeStyle(_ key: String?) -> Bool {
         switch key {
         case "minimal": return styles.contains(.minimalist)
@@ -34,13 +41,14 @@ struct StylingIntent {
 
     init(request: RecommendationRequest, available: [FashionPiece], taste: TasteSnapshot) {
         let context = request.context
-        office = context.occasion == .office
+        office = context.conditions.dressCode?.professional == true || context.occasion == .office
         let code = context.conditions.dressCode ?? (office ? .smartCasual : nil)
         dressCode = code
         var preferred: Set<FashionStyle>
         switch code {
-        case .businessFormal, .event: preferred = [.business, .formal, .classic]
-        case .smartCasual: preferred = [.classic, .smartCasual]
+        case .businessFormal, .conservativeOffice, .interview: preferred = [.business, .formal, .classic]
+        case .event, .cocktail, .gala: preferred = [.formal, .classic]
+        case .smartCasual, .relaxedOffice, .businessCasual, .restaurant: preferred = [.classic, .smartCasual]
         case .sport: preferred = [.sporty, .casual]
         case .casual: preferred = [.casual, .streetwear]
         case nil: preferred = context.occasion == .event ? [.formal, .classic] : [.casual, .smartCasual]
@@ -97,11 +105,7 @@ struct StylistAssessment {
             let removed = pieces.filter { $0.id != middle.id }
             needsKnit = weather > (FashionScoring.quality(removed, context: context).weather ?? weather) + 0.02
         }
-        let confirmedShoe = shoes?.garment.resolvedOntology
-        let runningShoe = confirmedShoe?.typeSource?.isVerified == true && confirmedShoe?.typeID == "running_shoes"
-        let footwearIsAccent = shoes.map { !$0.garment.color.isNeutral && $0.garment.color != .other } ?? false
-        let officeSport = intent.office && !intent.allowsSport && shoes?.subtype == .sneakers
-            && (footwearIsAccent || runningShoe || intent.dressCode == .businessFormal)
+        let officeSport = shoes.map(intent.officeSportFootwear) ?? false
         let hasIndoorOuter = indoor && outer != nil && (outer?.warmth ?? 0) >= 2
         let competingLayers = duplicateKnit && !needsKnit
         let innerConflict = under?.silhouette == .voluminous && outer?.silhouette == .fitted

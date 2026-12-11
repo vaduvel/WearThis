@@ -6,14 +6,14 @@ import UIKit
 /// Hosted app integration, not Photos permissions, a physical-device check,
 /// or a classification accuracy benchmark. Every photo is generated in-process.
 struct MarqoBetaBatchIntegrationTests {
-    @MainActor @Test(.enabled(if: Bundle.main.bundleIdentifier == "ro.wearthis.ios.beta"))
+    @MainActor @Test(.enabled(if: ["ro.wearthis.ios.beta", UnifiedRuntime.bundleID].contains(Bundle.main.bundleIdentifier ?? "")))
     func hostedBetaBatchRunsTwentyFourNativeInferencesWithRetryReviewAndPersistence() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appending(path: "wearthis-beta-batch-test-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
 
-        let provider = MarqoBetaProvider()
+        let provider = MarqoBetaProvider(expectedBundleIdentifier: try #require(Bundle.main.bundleIdentifier))
         let configured = await provider.isConfigured
         try #require(configured, "Real app host must include the verified Core ML + prototype bundles.")
         let store = WardrobeStore(directory: directory, betaProvider: provider)

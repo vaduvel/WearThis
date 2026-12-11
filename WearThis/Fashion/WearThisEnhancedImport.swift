@@ -5,30 +5,47 @@ import UniformTypeIdentifiers
 struct WearThisEnhancedImport: Sendable {
     let recognizer: any WearThisCloudRecognition
     let authorizationIsCurrent: @Sendable () -> Bool
-    var reserve: @Sendable (Bool) async -> Bool = { _ in true }
-    var quotaExhausted: @Sendable () async -> Void = {}
 
     static func configured() -> Self? {
         #if DEBUG && WEARTHIS_PRIVATE_BETA
         if ProcessInfo.processInfo.arguments.contains("-wearthis-taxonomy-qa-native-marqo") { return nil }
         #endif
         guard let authorization = WearThisEnhancedSettings.snapshot() else { return nil }
-        return .init(recognizer: WearThisGeminiTransport(apiKey: authorization.apiKey),
-                     authorizationIsCurrent: { WearThisEnhancedSettings.isCurrent(authorization) },
-                     reserve: { decision in
-                         await WearThisEnhancedBudget.shared.reserve(project: authorization.projectID, decision: decision,
-                             limit: decision ? min(24, authorization.decisionRequestsPerDay) : min(24, authorization.flashRequestsPerDay))
-                     }, quotaExhausted: { await WearThisEnhancedBudget.shared.stop(project: authorization.projectID) })
+        return .init(recognizer: service(authorization),
+                     authorizationIsCurrent: {
+                         WearThisEnhancedSettings.isCurrent(authorization, projectID: authorization.primary.projectID)
+                     })
+    }
+
+    static func service(_ authorization: WearThisEnhancedSettings.Authorization, styling: Bool = false) -> WearThisGeminiFailover {
+        func project(_ credential: WearThisEnhancedSettings.Project) -> WearThisGeminiFailover.Project {
+            .init(recognizer: WearThisGeminiTransport(apiKey: credential.apiKey, photoModel: credential.photoModel),
+                  isCurrent: { WearThisEnhancedSettings.isCurrent(authorization, projectID: credential.projectID, styling: styling) },
+                  reserve: { decision in
+                      await WearThisEnhancedBudget.shared.reserve(project: credential.projectID, decision: decision,
+                          limit: min(24, decision ? credential.decisionRequestsPerDay : credential.flashRequestsPerDay),
+                          unified: credential.photoModel == .flash)
+                  },
+                  stop: { retryAt in
+                      await WearThisEnhancedBudget.shared.stop(project: credential.projectID, retryAt: retryAt,
+                                                               unified: credential.photoModel == .flash)
+                  })
+        }
+        return .init(primary: project(authorization.primary), backup: authorization.backup.map(project))
     }
 
     /// The caller passes only its locally validated, bounded Vision foreground.
     /// No source bytes, EXIF, filenames, lookup IDs or user labels are uploaded.
     static func sanitizedImage(_ foreground: Data) -> Data? {
+        sanitizedImage(foreground, maxPixelSize: 900)
+    }
+
+    static func sanitizedImage(_ foreground: Data, maxPixelSize: Int) -> Data? {
         guard let source = CGImageSourceCreateWithData(foreground as CFData, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 900
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
               ] as CFDictionary),
               let data = CFDataCreateMutable(nil, 0),
               let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
@@ -39,10 +56,8 @@ struct WearThisEnhancedImport: Sendable {
     }
 
     func flash(_ image: Data) async -> WearThisCloudPrediction? {
-        guard !Task.isCancelled, authorizationIsCurrent(), await reserve(false),
-              !Task.isCancelled, authorizationIsCurrent() else { return nil }
-        guard let result = await recognizer.flash(image: image) else { return nil }
-        if result.rateLimited { await quotaExhausted(); return result }
+        guard !Task.isCancelled, authorizationIsCurrent() else { return nil }
+        let result = await recognizer.flash(image: image)
         return !Task.isCancelled && authorizationIsCurrent() ? result : nil
     }
 
@@ -51,15 +66,82 @@ struct WearThisEnhancedImport: Sendable {
         let fields = flash?.fields ?? [:]
         let candidates = WearThisEnhancedProposal.questions(fields, local: local)
         var verdicts: [String: WearThisCloudDecision] = [:]
-        if !candidates.isEmpty, await reserve(true), !Task.isCancelled, authorizationIsCurrent() {
+        if !candidates.isEmpty {
             verdicts = await recognizer.decide(image: image, options: candidates)
-            if verdicts.values.contains(where: \.rateLimited) {
-                await quotaExhausted()
-                verdicts = [:]
-            }
+            if verdicts.values.contains(where: \.rateLimited) { verdicts = [:] }
         }
         guard !Task.isCancelled, authorizationIsCurrent() else { return nil }
         return WearThisEnhancedProposal.fuse(fields, decisions: verdicts, local: local)
+    }
+}
+
+/// Sends only the same bounded request on fallback. Each verified project has its own budget.
+struct WearThisGeminiFailover: WearThisCloudRecognition {
+    enum Reservation: Sendable, Equatable { case allowed, limitReached, providerStopped }
+
+    struct Project: Sendable {
+        let recognizer: any WearThisCloudRecognition
+        let isCurrent: @Sendable () -> Bool
+        let reserve: @Sendable (Bool) async -> Reservation
+        let stop: @Sendable (Date?) async -> Void
+    }
+
+    let primary: Project
+    let backup: Project?
+
+    func flash(image: Data) async -> WearThisCloudPrediction? {
+        await request(decision: false, limited: { ($0.rateLimited, $0.retryAt) }) { await $0.flash(image: image) }
+    }
+
+    func decide(image: Data, options: [String: [String]]) async -> [String: WearThisCloudDecision] {
+        await request(decision: true, limited: { reply in
+            let limited = reply.values.filter(\.rateLimited)
+            return (!limited.isEmpty, limited.compactMap(\.retryAt).max())
+        }) {
+            await $0.decide(image: image, options: options)
+        } ?? [:]
+    }
+
+    func outfits(_ input: GeminiOutfitInput) async -> GeminiOutfitReply? {
+        await request(decision: false, limited: { ($0.rateLimited, $0.retryAt) }) { await $0.outfits(input) }
+    }
+
+    func compareOutfits(_ input: GeminiOutfitComparison) async -> GeminiOutfitComparisonReply? {
+        await request(decision: false, limited: { ($0.rateLimited, $0.retryAt) }) { await $0.compareOutfits(input) }
+    }
+
+    private func request<Reply: Sendable>(
+        decision: Bool,
+        limited: (Reply) -> (exhausted: Bool, retryAt: Date?),
+        send: (any WearThisCloudRecognition) async -> Reply?
+    ) async -> Reply? {
+        guard !Task.isCancelled, primary.isCurrent() else { return nil }
+        let reservation = await primary.reserve(decision)
+        guard !Task.isCancelled, primary.isCurrent() else { return nil }
+
+        var primaryReply: Reply?
+        switch reservation {
+        case .limitReached: return nil
+        case .providerStopped: break
+        case .allowed:
+            primaryReply = await send(primary.recognizer)
+            guard !Task.isCancelled, primary.isCurrent() else { return nil }
+            guard let primaryReply else { return nil }
+            let limit = limited(primaryReply)
+            guard limit.exhausted else { return primaryReply }
+            await primary.stop(limit.retryAt)
+        }
+
+        guard let backup, !Task.isCancelled, backup.isCurrent() else { return primaryReply }
+        guard await backup.reserve(decision) == .allowed,
+              !Task.isCancelled, backup.isCurrent() else { return primaryReply }
+        let reply = await send(backup.recognizer)
+        guard !Task.isCancelled, backup.isCurrent() else { return nil }
+        if let reply {
+            let limit = limited(reply)
+            if limit.exhausted { await backup.stop(limit.retryAt) }
+        }
+        return reply ?? primaryReply
     }
 }
 
@@ -81,24 +163,41 @@ actor WearThisEnhancedLane {
     func leave() { active -= 1 }
 }
 
-/// A non-waiting budget: no network request delays the UI or waits for a slot.
-/// UTC daily ceilings also survive restart. A 429 stops both calls for the day.
+/// A persistent, non-waiting budget per verified project.
 private actor WearThisEnhancedBudget {
     static let shared = WearThisEnhancedBudget()
     private let defaults = UserDefaults.standard
-    private func key(_ project: String) -> String {
-        "wearthis.enhanced.\(project).\(Int(Date().timeIntervalSince1970 / 86_400))"
+    private func key(_ project: String, unified: Bool, now: Date) -> String {
+        if unified {
+            let day = WearThisGeminiTransport.quotaCalendar.startOfDay(for: now)
+            return "wearthis.enhanced.\(project).pacific.\(Int(day.timeIntervalSince1970))"
+        }
+        return "wearthis.enhanced.\(project).\(Int(now.timeIntervalSince1970 / 86_400))"
     }
-    func reserve(project: String, decision: Bool, limit: Int) -> Bool {
-        let prefix = key(project)
-        guard limit > 0, !defaults.bool(forKey: prefix + ".stopped") else { return false }
+    func reserve(project: String, decision: Bool, limit: Int, unified: Bool) -> WearThisGeminiFailover.Reservation {
+        let now = Date()
+        let prefix = key(project, unified: unified, now: now)
+        if unified {
+            if defaults.double(forKey: "wearthis.enhanced.\(project).retryAt") > now.timeIntervalSince1970 {
+                return .providerStopped
+            }
+        } else if defaults.bool(forKey: prefix + ".stopped") { return .providerStopped }
+        guard limit > 0 else { return .limitReached }
         let counter = prefix + (decision ? ".decision" : ".flash")
         let count = defaults.integer(forKey: counter)
-        guard count < limit else { return false }
+        guard count < limit else { return .limitReached }
         defaults.set(count + 1, forKey: counter)
-        return true
+        return .allowed
     }
-    func stop(project: String) { defaults.set(true, forKey: key(project) + ".stopped") }
+    func stop(project: String, retryAt: Date?, unified: Bool) {
+        if unified {
+            let key = "wearthis.enhanced.\(project).retryAt"
+            let until = retryAt ?? Date().addingTimeInterval(60)
+            defaults.set(max(defaults.double(forKey: key), until.timeIntervalSince1970), forKey: key)
+        } else {
+            defaults.set(true, forKey: key(project, unified: false, now: Date()) + ".stopped")
+        }
+    }
 }
 
 struct WearThisEnhancedProposal: Sendable {

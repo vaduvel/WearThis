@@ -170,14 +170,14 @@ struct TimelessEngine: Sendable {
                 case .supported:
                     let key = SignatureLook.combination(candidate.outfit)
                     if let former = matches[key] {
-                        let best = former.candidate.score >= candidate.score ? former.candidate : candidate
+                        let best = former.candidate.compareStyle(to: candidate) != .orderedDescending ? former.candidate : candidate
                         matches[key] = .init(candidate: best, recipeIDs: former.recipeIDs.union([recipe.id]))
                     } else { matches[key] = .init(candidate: candidate, recipeIDs: [recipe.id]) }
                 case .uncertain:
                     sawUncertain = true
                     let key = SignatureLook.combination(candidate.outfit)
                     if let previous = uncertainMatches[key] {
-                        let best = previous.candidate.score >= candidate.score ? previous.candidate : candidate
+                        let best = previous.candidate.compareStyle(to: candidate) != .orderedDescending ? previous.candidate : candidate
                         uncertainMatches[key] = .init(candidate: best, recipeIDs: previous.recipeIDs.union([recipe.id]))
                     } else { uncertainMatches[key] = .init(candidate: candidate, recipeIDs: [recipe.id]) }
                 case .partial: sawMissing = true
@@ -188,9 +188,10 @@ struct TimelessEngine: Sendable {
         let limit = max(1, min(50, request.limit))
         func sorted(_ options: [Match]) -> [Match] {
             Array(options.sorted {
-                $0.candidate.score == $1.candidate.score
+                let order = $0.candidate.compareStyle(to: $1.candidate)
+                return order == .orderedSame
                     ? SignatureLook.combination($0.candidate.outfit) < SignatureLook.combination($1.candidate.outfit)
-                    : $0.candidate.score > $1.candidate.score
+                    : order == .orderedAscending
             }.prefix(limit))
         }
         let previews = sorted(uncertainMatches.filter { matches[$0.key] == nil }.map(\.value))
@@ -218,6 +219,9 @@ struct TimelessEngine: Sendable {
     static func canWear(_ outfit: Outfit, in recommender: OutfitRecommender,
                         context: RecommendationContext) async -> Bool {
         guard Set(outfit.garmentIDs).count == outfit.garmentIDs.count, !outfit.garmentIDs.isEmpty else { return false }
+        if recommender.usesUnifiedStylist {
+            return recommender.unifiedAssessment(of: outfit, context: context)?.unifiedVerdict?.isEligible == true
+        }
         var request = RecommendationRequest(context: context, requiredIDs: outfit.pieces, poolIDs: outfit.pieces, limit: 1)
         if let layer = outfit.layering {
             let pieces = outfit.garments(in: recommender.wardrobe).map { FashionPiece($0, profile: recommender.profiles[$0.id]) }

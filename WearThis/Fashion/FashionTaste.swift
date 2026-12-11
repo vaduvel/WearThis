@@ -490,6 +490,15 @@ struct TasteSnapshot: Codable, Sendable, Equatable {
         return (0...3).contains { days.contains(context.day.adding(-$0)) } ? 0.045 : 0
     }
 
+    func contextualPreference(_ features: TasteFeatures, in context: RecommendationContext) -> Double? {
+        let scopes = matchingScopes(context)
+        guard !scopes.isEmpty else { return nil }
+        return scopes.reduce(0.5) { score, scope in
+            let mix = 0.5 * scope.evidence / (scope.evidence + 4)
+            return (1 - mix) * score + mix * scope.probability(features)
+        }
+    }
+
     private func matchingScopes(_ context: RecommendationContext) -> [Scope] {
         guard !contexts.isEmpty else { return [] }
         let key = TasteFeedbackContext(context)

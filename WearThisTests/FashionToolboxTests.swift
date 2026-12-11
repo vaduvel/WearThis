@@ -203,7 +203,7 @@ struct FashionToolboxTests {
         let day = fashionDay("2027-07-07")
         let events = RecommendationContext(day: day, occasion: .event, conditions: .init(dressCode: .businessFormal))
         let errands = RecommendationContext(day: day.adding(1), occasion: .errands, conditions: .init(dressCode: .sport))
-        let engine = OutfitRecommender(wardrobe: wardrobe)
+        let engine = OutfitRecommender(wardrobe: wardrobe, usesUnifiedStylist: false)
         let request = PackingRequest(days: [events, errands], maxItems: 4, mustPack: [wardrobe[2].id],
                                      lockedByDay: [day: [wardrobe[3].id]])
         let initial = FashionPacking.plan(request, with: engine, refine: false)

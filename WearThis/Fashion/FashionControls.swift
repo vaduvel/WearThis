@@ -69,6 +69,8 @@ private struct SeasonSelectionView: View {
 struct FashionConditionsForm: View {
     @Binding var conditions: FashionConditions
     let day: CalendarDay
+    @State private var enteringTemperature = false
+    @State private var temperatureText: String?
 
     private enum SeasonSelection: Hashable {
         case date, all, fixed(WearSeason)
@@ -94,8 +96,23 @@ struct FashionConditionsForm: View {
     }
 
     private var exactTemperature: Binding<Bool> {
-        Binding { conditions.temperatureCelsius != nil } set: { enabled in
-            conditions.temperatureCelsius = enabled ? Int(conditions.currentTemperature ?? 20) : nil
+        Binding { conditions.temperatureCelsius != nil || enteringTemperature } set: { enabled in
+            enteringTemperature = enabled
+            if !enabled {
+                conditions.temperatureCelsius = nil
+                temperatureText = nil
+            }
+        }
+    }
+
+    private var enteredDegrees: Binding<String> {
+        Binding {
+            temperatureText ?? conditions.temperatureCelsius.map { String($0) } ?? ""
+        } set: { value in
+            temperatureText = value
+            conditions.weatherAppliedOn = nil
+            conditions.temperatureCelsius = Int(value.trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: "−", with: "-"))
         }
     }
 
@@ -116,15 +133,22 @@ struct FashionConditionsForm: View {
                     .accessibilityIdentifier("fashion-context-strict-season")
             }
             Toggle("Introdu temperatura în grade", isOn: exactTemperature)
-            if let temperature = conditions.temperatureCelsius {
-                Stepper("\(temperature) °C", value: Binding {
-                    conditions.temperatureCelsius ?? temperature
-                } set: {
-                    conditions.temperatureCelsius = $0
-                }, in: -55...60)
-                .accessibilityIdentifier("fashion-context-temperature")
+            if exactTemperature.wrappedValue {
+                LabeledContent("Temperatura °C") {
+                    TextField("Nespecificată", text: enteredDegrees)
+                        .multilineTextAlignment(.trailing)
+                        .keyboardType(.numbersAndPunctuation)
+                        .accessibilityIdentifier("fashion-context-temperature")
+                }
+                if !enteredDegrees.wrappedValue.isEmpty,
+                   conditions.temperatureCelsius.map({ (-55...60).contains($0) }) != true {
+                    Text("Introdu o temperatură între −55 și 60 °C.").foregroundStyle(WearStyle.warning)
+                }
             } else {
-                Picker("Cum e afară", selection: $conditions.temperature) {
+                Picker("Cum e afară", selection: Binding(get: { conditions.temperature }, set: {
+                    conditions.temperature = $0
+                    conditions.weatherAppliedOn = nil
+                })) {
                     Text("Nespecificat").tag(FashionTemperature?.none)
                     ForEach(FashionTemperature.allCases) { Text($0.title).tag(Optional($0)) }
                 }
@@ -135,14 +159,35 @@ struct FashionConditionsForm: View {
             Picker("Unde mergi", selection: $conditions.exposure) {
                 ForEach(FashionExposure.allCases) { Text($0.title).tag($0) }
             }
-            Toggle("Ploaie", isOn: $conditions.rain)
+            Toggle("Ploaie", isOn: Binding(get: { conditions.rain }, set: {
+                conditions.rain = $0
+                conditions.weatherRainAppliedOn = nil
+            }))
+            if FashionFeatures.weatherIntegrationEnabled && day == CalendarDay.today {
+                CurrentOutfitWeatherControl { estimate, rain in
+                    temperatureText = nil
+                    enteringTemperature = false
+                    conditions.temperatureCelsius = nil
+                    conditions.temperature = estimate
+                    conditions.rain = rain
+                    conditions.weatherAppliedOn = day
+                    conditions.weatherRainAppliedOn = day
+                }
+            }
         } footer: {
-            Text("Aplicația folosește condițiile alese aici.")
+            switch conditions.temperatureSource {
+            case .measuredInput: Text("Temperatură introdusă manual.")
+            case .category: Text("Condiții termice estimate din categoria aleasă.")
+            case .appleWeather: Text("Categorie termică estimată din Apple Weather pentru ziua de azi.")
+            case .unspecified: Text("Temperatura este necunoscută. Recomandarea folosește anotimpul și condițiile selectate.")
+            }
         }
         Section {
             Picker("Cod vestimentar", selection: $conditions.dressCode) {
                 Text("După ocazie").tag(FashionDressCode?.none)
-                ForEach(FashionDressCode.allCases) { Text($0.title).tag(Optional($0)) }
+                ForEach(UnifiedRuntime.enabled ? FashionDressCode.allCases : FashionDressCode.legacyChoices) {
+                    Text($0.title).tag(Optional($0))
+                }
             }
             if conditions.dressCode != nil {
                 Toggle("Aplică strict", isOn: $conditions.strictDressCode)
@@ -158,6 +203,14 @@ struct FashionConditionsForm: View {
                     ForEach(FashionActivity.allCases) { Text($0.title).tag(Optional($0)) }
                 }
                 .accessibilityIdentifier("fashion-context-activity")
+                if UnifiedRuntime.enabled && conditions.exposure != .indoor {
+                    LabeledContent("Minute estimate afară") {
+                        TextField("Nespecificate", value: $conditions.outdoorMinutes, format: .number)
+                            .multilineTextAlignment(.trailing)
+                            .keyboardType(.numberPad)
+                            .accessibilityIdentifier("fashion-context-outdoor-minutes")
+                    }
+                }
                 Picker("Ce vrei să evidențiezi", selection: $conditions.stylingGoal) {
                     Text("Automat").tag(nil as FashionStylingGoal?)
                     ForEach(FashionStylingGoal.allCases) { Text($0.title).tag(Optional($0)) }
@@ -226,6 +279,11 @@ struct FashionLookRow: View {
             Text(candidate.outfit.garments(in: wardrobe).map(\.title).joined(separator: " · "))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(WearStyle.ink)
+            if candidate.isGeminiAssisted {
+                Label(candidate.comparedByGemini ? "Comparată vizual cu Gemini" : "Propusă de Gemini · selecție Unified",
+                      systemImage: "sparkle")
+                    .font(.caption).foregroundStyle(WearStyle.secondary)
+            }
             ForEach(candidate.reasons.prefix(2).map(\.title), id: \.self) { reason in
                 Text(reason).font(.footnote).foregroundStyle(WearStyle.secondary)
             }

@@ -41,6 +41,7 @@ struct PackingPlan: Sendable {
     let transitions: Int
     let approximate: Bool
     var itemsSavedByRefinement = 0
+    var statusByDay: [CalendarDay: UnifiedRunStatus] = [:]
 
     func plannedLooks(for request: PackingRequest) -> [PlannedLook] {
         let contexts = Dictionary(grouping: request.days, by: \.day)
@@ -67,10 +68,29 @@ enum FashionPacking {
         var assignments: [CalendarDay: OutfitCandidate] = [:]
         var sets: Set<Set<UUID>> = []
         var score = 0.0
+        var dailyStyleRanks: [CalendarDay: Int] = [:]
         var key = ""
     }
 
-    static func plan(_ request: PackingRequest, with engine: OutfitRecommender, refine: Bool = true) -> PackingPlan {
+    private static func recommendation(on context: RecommendationContext, for trip: PackingRequest) -> RecommendationRequest {
+        .init(context: context, requiredIDs: trip.lockedByDay[context.day] ?? [], limit: 30, mode: .packing)
+    }
+
+    static func recommend(_ request: PackingRequest, with engine: OutfitRecommender) async -> PackingPlan {
+        var choices: [CalendarDay: RecommendationResult] = [:]
+        if engine.usesUnifiedStylist, (1...14).contains(request.days.count), (3...30).contains(request.maxItems),
+           WearThisEnhancedSettings.hasStylingConsent {
+            for context in request.days where !Task.isCancelled {
+                choices[context.day] = await engine.recommend(recommendation(on: context, for: request))
+            }
+        }
+        let prepared = choices
+        let worker = Task.detached(priority: .userInitiated) { plan(request, with: engine, prepared: prepared) }
+        return await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+    }
+
+    static func plan(_ request: PackingRequest, with engine: OutfitRecommender, refine: Bool = true,
+                     prepared: [CalendarDay: RecommendationResult] = [:]) -> PackingPlan {
         let days = Set(request.days.map(\.day))
         let pieces = Dictionary(uniqueKeysWithValues: engine.wardrobe.map { ($0.id, $0) })
         let available = Set(pieces.values.filter { $0.isAvailable && $0.fashionRole != .unknown }.map(\.id))
@@ -92,12 +112,23 @@ enum FashionPacking {
             Bag.Use(item: id, laundryPeriod: washable.contains(id) ? periods[day, default: 0] : 0)
         }
         var candidates: [CalendarDay: [OutfitCandidate]] = [:]
+        var statusByDay: [CalendarDay: UnifiedRunStatus] = [:]
+        var styleRanks: [CalendarDay: [String: Int]] = [:]
         var gaps: [CalendarDay: PackingPlan.Gap] = [:]
         for context in request.days {
             if Task.isCancelled { return blocked(.recommendation(.cancelled)) }
-            let result = engine.result(for: .init(context: context, requiredIDs: request.lockedByDay[context.day] ?? [], limit: 30, mode: .packing))
-            let eligible = result.candidates.filter { $0.quality.score >= FashionRules.qualityFloor }
+            let result = prepared[context.day] ?? engine.result(for: recommendation(on: context, for: request))
+            statusByDay[context.day] = result.unifiedStatus
+            let eligible = result.candidates.filter { $0.meetsQualityFloor(FashionRules.qualityFloor) }
             candidates[context.day] = eligible
+            var previous: OutfitCandidate?
+            var rank = 0
+            for candidate in eligible where candidate.unifiedVerdict != nil {
+                if let previous, candidate.compareStyle(to: previous) != .orderedSame ||
+                    (previous.comparedByGemini && candidate.comparedByGemini) { rank += 1 }
+                styleRanks[context.day, default: [:]][candidate.id] = rank
+                previous = candidate
+            }
             if eligible.isEmpty { gaps[context.day] = result.issue.map(PackingPlan.Gap.recommendation) ?? .noQualityMatch }
         }
         let ordering = days.sorted { a, b in
@@ -114,7 +145,12 @@ enum FashionPacking {
             edited.assignments[day] = candidate
             for id in ids { edited.uses[useKey(id, day), default: 0] += 1 }
             let isNew = edited.sets.insert(ids).inserted
-            edited.score += candidate.score - 0.12 * Double(merged.count - bag.items.count) - (isNew ? 0 : 0.08)
+            if let rank = styleRanks[day]?[candidate.id] {
+                edited.dailyStyleRanks[day] = rank
+            } else {
+                edited.score += candidate.score
+            }
+            edited.score -= 0.12 * Double(merged.count - bag.items.count) + (isNew ? 0 : 0.08)
             edited.key += key + ";"
             return edited
         }
@@ -147,7 +183,7 @@ enum FashionPacking {
                 let values = bag.assignments.keys.sorted().compactMap { bag.assignments[$0]?.quality.score }
                 return values.reduce(0, +) / Double(max(1, values.count))
             }
-            let minimum = meanQuality(best) - 0.05
+            let minimum = best.dailyStyleRanks.isEmpty ? meanQuality(best) - 0.05 : nil
             let refinedUntil = min(transitionLimit, transitions + 420)
             for _ in 0..<2 {
                 let removable = best.items.subtracting(protected).sorted { $0.uuidString < $1.uuidString }
@@ -177,8 +213,10 @@ enum FashionPacking {
                         }
                         trial = substitutions.min(by: better)
                     }
-                    guard let trial, trial.assignments.count == best.assignments.count, trial.items.count < best.items.count,
-                          meanQuality(trial) >= minimum else { continue }
+                    guard let trial, trial.assignments.count == best.assignments.count, trial.items.count < best.items.count else { continue }
+                    if let minimum {
+                        guard meanQuality(trial) >= minimum else { continue }
+                    }
                     if let current = improvement, !better(trial, current) { continue }
                     improvement = trial
                 }
@@ -190,12 +228,25 @@ enum FashionPacking {
         for day in days where best.assignments[day] == nil && gaps[day] == nil {
             gaps[day] = transitions >= transitionLimit ? .searchBudget : .limits
         }
+        for (day, status) in statusByDay where status.advice == .gemini {
+            let selection = best.assignments[day]
+            statusByDay[day]?.comparedFinalists = selection?.comparedByGemini == true
+            if selection?.isGeminiAssisted != true { statusByDay[day]?.advice = .local }
+        }
         return PackingPlan(outfits: best.assignments, checklist: best.items, gaps: gaps, transitions: transitions,
-                           approximate: true, itemsSavedByRefinement: initialCount - best.items.count)
+                           approximate: true, itemsSavedByRefinement: initialCount - best.items.count, statusByDay: statusByDay)
     }
 
     private static func better(_ first: Bag, _ second: Bag) -> Bool {
         if first.assignments.count != second.assignments.count { return first.assignments.count > second.assignments.count }
+        let a = first.dailyStyleRanks.values.sorted(by: >)
+        let b = second.dailyStyleRanks.values.sorted(by: >)
+        // The Unified suitability gate runs before packing. Within the feasible
+        // choices, fit the trip into a smaller bag before breaking ties by style.
+        if !a.isEmpty || !b.isEmpty {
+            if first.items.count != second.items.count { return first.items.count < second.items.count }
+        }
+        if a != b { return a.lexicographicallyPrecedes(b) }
         if first.score != second.score { return first.score > second.score }
         if first.items.count != second.items.count { return first.items.count < second.items.count }
         return first.key < second.key

@@ -41,16 +41,21 @@ enum OutfitRefinement: String, CaseIterable, Identifiable, Sendable {
         return 0.30 * direction * (measuresWarmth ? value / 3 - 0.5 : value - 0.5)
     }
 
-    func improvement(from before: [FashionPiece], to after: [FashionPiece]) -> Double? {
+    func improvement(from before: [FashionPiece], to after: [FashionPiece],
+                     warmth: ((FashionPiece) -> Int?)? = nil) -> Double? {
+        func evidence(_ piece: FashionPiece) -> Double? {
+            if measuresWarmth, let warmth { return warmth(piece).map(Double.init) }
+            return value(piece)
+        }
         let old = before.filter(measures)
         let new = after.filter(measures)
         let oldIDs = Set(old.map(\.id))
         let newIDs = Set(new.map(\.id))
         // Unknown attributes on a piece being added or removed cannot be used as evidence.
-        guard old.filter({ !newIDs.contains($0.id) }).allSatisfy({ value($0) != nil }),
-              new.filter({ !oldIDs.contains($0.id) }).allSatisfy({ value($0) != nil }) else { return nil }
-        let oldValues = old.compactMap(value)
-        let newValues = new.compactMap(value)
+        guard old.filter({ !newIDs.contains($0.id) }).allSatisfy({ evidence($0) != nil }),
+              new.filter({ !oldIDs.contains($0.id) }).allSatisfy({ evidence($0) != nil }) else { return nil }
+        let oldValues = old.compactMap(evidence)
+        let newValues = new.compactMap(evidence)
         guard !oldValues.isEmpty, !newValues.isEmpty else { return nil }
         let oldTotal = oldValues.reduce(0, +)
         let newTotal = newValues.reduce(0, +)
@@ -93,9 +98,17 @@ enum RecommendationIssue: Equatable, Sendable {
     case invalidLockCombination
     case needsCategory
     case strictConstraintConflict
+    case weatherOrActivityConflict
+    case lockedContextConflict(piece: String, reason: String)
+    case layerFitUnconfirmed(StyleLayering.UnverifiedFit)
+    case weatherFootwear(unknown: Bool)
+    case weatherOuterwear
+    case rainProtectionMissing([FashionRole])
+    case noQualityMatch
     case strictSeasonConflict(WearSeason)
     case searchLimit
     case storageUnavailable
+    case stylistUnavailable
     case exhausted
     case noRefinementMatch
     case noIntentionalLayering
@@ -111,13 +124,35 @@ enum RecommendationIssue: Equatable, Sendable {
         case .invalidLockCombination: return "Piesele păstrate au roluri care se suprapun."
         case .needsCategory: return "Alege categoria piesei în Dulap ca să o poți folosi într-o ținută."
         case .strictConstraintConflict: return "Codul vestimentar strict nu permite o combinație cu selecția curentă."
+        case .weatherOrActivityConflict: return "Piesele disponibile intră în conflict cu vremea sau activitatea aleasă."
+        case .lockedContextConflict(let piece, let reason): return "„\(piece)” este păstrată. \(reason)"
+        case .layerFitUnconfirmed(let finding): return finding.title
+        case .weatherFootwear(let unknown):
+            return unknown
+                ? "Pentru ieșirea pe frig, verifică dacă ai o pereche închisă, cu acoperire și izolație suficiente. Datele din dulap sunt incomplete."
+                : "Pentru ieșirea pe frig ai nevoie de încălțăminte închisă, cu acoperire și izolație."
+        case .weatherOuterwear: return "Pentru exterior ai nevoie de un strat care să ofere căldură și protecție la vânt."
+        case .rainProtectionMissing(let roles):
+            return "Pentru ploaie verifică protecția pentru " + roles.map(\.title).joined(separator: " și ") + "."
+        case .noQualityMatch: return "Nu am găsit o combinație care să treacă verificarea pentru cerința aleasă."
         case .strictSeasonConflict(let season): return "Filtrul de \(season.title.lowercased()) exclude o piesă păstrată sau nu lasă o ținută completă."
         case .searchLimit: return "Căutarea s-a oprit la limita de variante. Încearcă altă piesă de pornire."
         case .storageUnavailable: return "Dulapul salvat nu a putut fi deschis."
+        case .stylistUnavailable: return "Motorul de stil nu a putut încărca pachetul de reguli."
         case .exhausted: return "Ai parcurs combinațiile disponibile pentru această selecție."
         case .noRefinementMatch: return "Nu am găsit o variantă potrivită pentru această ajustare. Ținuta a rămas neschimbată."
         case .noIntentionalLayering: return "Nu am găsit straturi compatibile cu piesele păstrate și condițiile alese. Poți încerca fără straturi, poți elibera o piesă sau poți alege alt strat."
         case .cancelled: return "Căutarea a fost oprită."
+        }
+    }
+
+    var gapRoles: [FashionRole] {
+        switch self {
+        case .insufficientWardrobe(let roles, _): return roles
+        case .weatherFootwear: return [.footwear]
+        case .weatherOuterwear: return [.outerwear]
+        case .rainProtectionMissing(let roles): return roles
+        default: return []
         }
     }
 }
@@ -128,6 +163,33 @@ struct OutfitCandidate: Identifiable, Equatable, Sendable {
     let quality: FashionQuality
     let score: Double
     let reasons: [FashionReason]
+
+    var unifiedVerdict: UnifiedStylist.Verdict? = nil
+    var usesGemini = false
+    var comparedByGemini = false
+
+    var isGeminiAssisted: Bool { usesGemini || comparedByGemini }
+
+    var hasPracticalConflict: Bool { unifiedVerdict.map { !$0.isEligible } ?? false }
+
+    func meetsQualityFloor(_ minimum: Double) -> Bool {
+        if let unifiedVerdict { return unifiedVerdict.isEligible && unifiedVerdict.hasStyleEvidence && quality.aestheticScore >= minimum }
+        return quality.score >= minimum
+    }
+
+    func isStrongMatch(_ previousFloor: Double) -> Bool {
+        if let unifiedVerdict {
+            return meetsQualityFloor(previousFloor) && !unifiedVerdict.hasPracticalCompromise && unifiedVerdict.findingCount == 0
+        }
+        return quality.score >= previousFloor
+    }
+
+    func compareStyle(to other: Self) -> ComparisonResult {
+        if let lhs = unifiedVerdict, let rhs = other.unifiedVerdict { return lhs.compare(rhs) }
+        if unifiedVerdict != nil { return .orderedAscending }
+        if other.unifiedVerdict != nil { return .orderedDescending }
+        return score == other.score ? .orderedSame : (score > other.score ? .orderedAscending : .orderedDescending)
+    }
 
     var id: String { outfit.feedbackSignature }
     var limited: Bool { reasons.contains(.limitedMatch) }
@@ -144,6 +206,7 @@ struct RecommendationResult: Equatable, Sendable {
     var expertShadow: PFIEExpertShadow?
     var academySeedsRated = 0
     var neuralTrace: String? = nil
+    var unifiedStatus: UnifiedRunStatus? = nil
     // Transient, already eligible candidates; empty in ordinary recommendation paths.
     var neuralCandidates: [OutfitCandidate] = []
 }
@@ -533,6 +596,9 @@ struct FashionSearch {
             retained, active: request.mode == .regenerate && request.refinement == nil,
             minimumQuality: request.minimumQuality, quality: { $0.quality.score }
         )
+        guard !eligibleForChangeRanking.isEmpty else {
+            return .init(issue: .noQualityMatch, approximate: budget.approximate, operations: budget.spent)
+        }
         let preferredChange = eligibleForChangeRanking.min(by: ranksBefore)?.changed ?? best.changed
         let feasible = eligibleForChangeRanking.filter { request.refinement != nil || $0.changed == preferredChange }
         let qualifying = feasible.filter { $0.quality.score >= request.minimumQuality }
@@ -864,7 +930,6 @@ enum FashionRegenerationQualityGate {
     static func select<T>(_ eligible: [T], active: Bool, minimumQuality: Double,
                           quality: (T) -> Double) -> [T] {
         guard active else { return eligible }
-        let qualifying = eligible.filter { quality($0) >= minimumQuality }
-        return qualifying.isEmpty ? eligible : qualifying
+        return eligible.filter { quality($0) >= minimumQuality }
     }
 }

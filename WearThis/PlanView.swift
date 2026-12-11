@@ -534,8 +534,7 @@ struct PlanView: View {
         let snapshot = store.draftSnapshot(for: requested, conditions: conditions)
         feedback = nil
         generation = Task {
-            let worker = Task.detached(priority: .userInitiated) { snapshot.generate() }
-            let proposals = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+            let proposals = await snapshot.recommend()
             guard !Task.isCancelled else { return }
             defer { generation = nil }
             guard snapshot.generator.revision == store.recommendationRevision else {
@@ -616,6 +615,7 @@ private struct PlannedLookEditor: View {
     @State private var conditions = FashionConditions()
     @State private var savedConditions = FashionConditions()
     @State private var comparison: Outfit?
+    @State private var pendingRepair: Task<Void, Never>?
 
     private var context: RecommendationContext {
         .init(day: edit.look.day, occasion: selection.outfit.occasion, conditions: conditions)
@@ -640,7 +640,15 @@ private struct PlannedLookEditor: View {
     private var expired: Bool { edit.isDraft && edit.look.day < CalendarDay.today }
     private var complete: Bool { selection.outfit.isComplete(in: store.garments) }
     private var changed: Bool { selection != savedSelection || conditions != savedConditions }
-    private var canWearToday: Bool { complete && !edit.isDraft && edit.look.day == CalendarDay.today }
+    private var contextIssue: RecommendationIssue? {
+        guard complete, UnifiedRuntime.enabled else { return nil }
+        return store.recommender.contextualIssue(for: selection, in: context)
+    }
+
+    private var canWearToday: Bool {
+        complete && !edit.isDraft && edit.look.day == CalendarDay.today
+            && (contextIssue == nil || edit.look.personalOutfitID != nil || store.isWearing(selection, on: edit.look.day))
+    }
 
     var body: some View {
         NavigationStack {
@@ -651,6 +659,11 @@ private struct PlannedLookEditor: View {
                         Text("Data a trecut. Poți elimina propunerea.")
                             .foregroundStyle(WearStyle.secondary)
                     } else {
+                        if let issue = contextIssue {
+                            Label(issue.title, systemImage: "exclamationmark.circle")
+                                .foregroundStyle(WearStyle.warning)
+                                .accessibilityIdentifier("plan-context-conflict")
+                        }
                         lookControls
                     }
                     if !edit.isDraft, edit.look.day >= CalendarDay.today {
@@ -666,6 +679,7 @@ private struct PlannedLookEditor: View {
                     if let message {
                         Text(message).font(.footnote).foregroundStyle(WearStyle.secondary)
                     }
+                    if pendingRepair != nil { ProgressView("Verificăm piesele disponibile…") }
                 }
                 .padding(WearStyle.gutter)
             }
@@ -688,7 +702,7 @@ private struct PlannedLookEditor: View {
                 if !expired {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(edit.isDraft ? "Aplică" : "Salvează", action: commit)
-                            .disabled(!complete || !changed || choosingWithAI)
+                            .disabled(!complete || !changed || choosingWithAI || (edit.look.personalOutfitID == nil && contextIssue != nil))
                             .accessibilityLabel(edit.isDraft ? "Aplică modificările" : "Salvează modificările")
                             .accessibilityIdentifier("plan-apply-look")
                     }
@@ -715,6 +729,7 @@ private struct PlannedLookEditor: View {
             .sheet(isPresented: $editingConditions) {
                 FashionConditionsSheet(day: edit.look.day, onApply: { conditions = $0 }, conditions: conditions)
             }
+            .onDisappear { pendingRepair?.cancel() }
         }
         .interactiveDismissDisabled(changed)
     }
@@ -840,7 +855,8 @@ private struct PlannedLookEditor: View {
     }
 
     private func wear() throws {
-        try store.chooseToday(selection, on: edit.look.day, editedFrom: comparison)
+        try store.chooseToday(selection, on: edit.look.day, editedFrom: comparison,
+                              conditions: UnifiedRuntime.enabled ? conditions : nil, personalOutfitID: edit.look.personalOutfitID)
         comparison = nil
         savedSelection = selection
         message = nil
@@ -848,15 +864,38 @@ private struct PlannedLookEditor: View {
 
     private func commit() {
         do {
-            try onSave(PlannedLook(day: edit.look.day, selection: selection, conditions: conditions == FashionConditions() ? nil : conditions), comparison)
+            try onSave(PlannedLook(day: edit.look.day, selection: selection, conditions: conditions == FashionConditions() ? nil : conditions,
+                                   personalOutfitID: edit.look.personalOutfitID), comparison)
             dismiss()
         } catch {
-            message = "Ținuta nu a putut fi salvată. Încearcă din nou."
+            message = (error as? WardrobeStore.SelectionError)?.errorDescription ?? "Ținuta nu a putut fi salvată. Încearcă din nou."
         }
     }
 
     private func repair(allowingUnavailableLocks: Bool = false) {
+        pendingRepair?.cancel()
         let care = store.careBlockedGarments(in: selection.outfit)
+        if care.isEmpty && UnifiedRuntime.enabled {
+            let original = selection
+            let input = context
+            let engine = store.recommender
+            pendingRepair = Task {
+                let result = await engine.recommendRepair(original, context: input, avoiding: avoiding)
+                guard !Task.isCancelled else { return }
+                pendingRepair = nil
+                guard input == context, original == selection, engine.revision == store.recommendationRevision else { return }
+                if let proposal = result.candidates.first {
+                    selection = OutfitRecommender.repaired(proposal.outfit, original: original)
+                    comparison = nil
+                    repairBlocked = false
+                    message = result.unifiedStatus?.title
+                } else {
+                    repairBlocked = store.canDress && !original.keptIDs.isEmpty
+                    message = result.issue?.title
+                }
+            }
+            return
+        }
         let candidate = care.isEmpty ? store.recommender.repair(selection, context: context, avoiding: avoiding)
             : store.previewCareRepair(selection, context: context, avoiding: avoiding,
                                       allowingUnavailableLocks: allowingUnavailableLocks)
