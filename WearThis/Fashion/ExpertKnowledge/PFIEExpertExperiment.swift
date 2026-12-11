@@ -222,7 +222,7 @@ struct PFIEExpertExperiment {
         return results
     }
 
-    private func stylingAlternatives(_ outfit: Outfit, original: [FashionPiece], wear: [WearRecord],
+    func stylingAlternatives(_ outfit: Outfit, original: [FashionPiece], wear: [WearRecord],
                                      request: RecommendationRequest, limit: Int) -> [GuidedFashionAlternative] {
         let baseline = ExpertFeatureAdapter.evidence(original, request: request, mode: .verifiedOntologyShadow)
         var variants = [GuidedFashionAlternative]()

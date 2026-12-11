@@ -288,9 +288,10 @@ actor MarqoBetaProvider {
          embeddingCacheDirectory: URL? = nil) {
         embeddings = MarqoLocalEmbeddingCache(directory: embeddingCacheDirectory)
         #if WEARTHIS_PRIVATE_BETA && canImport(WTMarqoNative)
-        if expectedBundleIdentifier == Self.betaBundleIdentifier,
-           Bundle.main.bundleIdentifier == Self.betaBundleIdentifier,
-           bundle.bundleIdentifier == Self.betaBundleIdentifier,
+        let verifiedBundle = expectedBundleIdentifier == Self.betaBundleIdentifier ||
+            (UnifiedRuntime.enabled && expectedBundleIdentifier == UnifiedRuntime.bundleID)
+        if verifiedBundle, Bundle.main.bundleIdentifier == expectedBundleIdentifier,
+           bundle.bundleIdentifier == expectedBundleIdentifier,
            let model = bundle.url(forResource: "MarqoFashionSigLIP-FP16", withExtension: "mlmodelc"),
            let recognition = bundle.url(forResource: "MarqoFashionSigLIP-prototypes", withExtension: "json"),
            let colors = bundle.url(forResource: "MarqoColor-v2-candidate", withExtension: "json") {

@@ -1,4 +1,7 @@
 import Foundation
+#if WEARTHIS_UNIFIED
+import OSLog
+#endif
 
 struct OutfitRecommender: OutfitRecommending {
     let wardrobe: [Garment]
@@ -33,6 +36,36 @@ struct OutfitRecommender: OutfitRecommending {
 
     func recommend(_ request: RecommendationRequest) async -> RecommendationResult {
         guard !Task.isCancelled else { return .init(issue: .cancelled) }
+        if UnifiedRuntime.enabled, let pack = expertPack ?? ExpertKnowledgePack.bundled {
+            let bank = UnifiedRuntime.bank
+            var vectors = [UUID: [Float]]()
+            if bank != nil, let betaProvider {
+                var warmupSlots = 6
+                for item in wardrobe.sorted(by: { request.requiredIDs.contains($0.id) && !request.requiredIDs.contains($1.id) }) where item.isAvailable && !request.excludedIDs.contains(item.id)
+                    && (request.poolIDs?.contains(item.id) ?? true) {
+                    if Task.isCancelled { return .init(issue: .cancelled) }
+                    guard let url = neuralPhotoURLs[item.id] else { continue }
+                    if let vector = await betaProvider.cachedEmbedding(at: url) {
+                        vectors[item.id] = vector
+                    } else if warmupSlots > 0 {
+                        warmupSlots -= 1
+                        if case .prepared = await betaProvider.prepareCachedEmbedding(at: url, permitInference: true),
+                           let vector = await betaProvider.cachedEmbedding(at: url) {
+                            vectors[item.id] = vector
+                        }
+                    }
+                }
+            }
+            let engine = UnifiedStylist(inventory: pieces, request: request, taste: taste, wear: wear,
+                                        pack: pack, bank: bank, embeddings: vectors)
+            let worker = Task.detached(priority: .userInitiated) { engine.run() }
+            let run = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+            #if WEARTHIS_UNIFIED
+            Logger(subsystem: UnifiedRuntime.bundleID, category: "OutfitConstruction").notice(
+                "candidates=\(run.generated.count, privacy: .public) selected=\(run.result.candidates.count, privacy: .public) embeddings=\(vectors.count, privacy: .public) visual=\(run.trace.visualExtensions, privacy: .public) hybrid=\(run.trace.hybridExtensions, privacy: .public)")
+            #endif
+            return run.result
+        }
         let baseKey = request.fingerprint(revision: revision)
         let legacyKey = expertMode == .off ? baseKey : baseKey + ":" + expertMode.rawValue
         let fingerprint = stylistArm == .baseline ? legacyKey : legacyKey + ":pfie21:" + stylistArm.rawValue

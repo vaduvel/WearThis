@@ -106,6 +106,14 @@ struct WearThisApp: App {
             return store
         }
         #endif
+        #if DEBUG && WEARTHIS_UNIFIED
+        if UnifiedRuntime.enabled {
+            return WardrobeStore(directory: URL.applicationSupportDirectory.appending(path: "WearThisUnified", directoryHint: .isDirectory),
+                                 importProvider: FashionCLIPProvider(enabled: false),
+                                 betaProvider: MarqoBetaProvider(expectedBundleIdentifier: UnifiedRuntime.bundleID,
+                                     embeddingCacheDirectory: URL.cachesDirectory.appending(path: "WearThisUnifiedVectors", directoryHint: .isDirectory)))
+        }
+        #endif
         #if WEARTHIS_PRIVATE_BETA
         if Bundle.main.bundleIdentifier == "ro.wearthis.ios.beta" {
             let store = URL.applicationSupportDirectory.appending(path: "WearThisPrivateBeta", directoryHint: .isDirectory)

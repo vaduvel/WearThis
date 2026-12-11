@@ -26,7 +26,7 @@ private struct ScoreRequest: Decodable {
 @main
 struct Project {
     static func main() throws {
-        guard CommandLine.arguments.count == 2, let taxonomy = CanonicalGarmentTaxonomy.shared else {
+        guard [2, 5].contains(CommandLine.arguments.count), let taxonomy = CanonicalGarmentTaxonomy.shared else {
             throw CocoaError(.coderInvalidValue)
         }
         let study = try JSONDecoder().decode(Study.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
@@ -38,6 +38,50 @@ struct Project {
             }
             guard pieces[item.id] == nil else { throw CocoaError(.coderInvalidValue) }
             pieces[item.id] = FashionPiece(garment)
+        }
+        if CommandLine.arguments.count == 5 {
+            let url = URL(fileURLWithPath: CommandLine.arguments[2])
+            guard let bank = UnifiedRetrieval.load(url, checksum: url.deletingPathExtension().appendingPathExtension("sha256")),
+                  let pack = ExpertKnowledgePack.bundled else { throw CocoaError(.coderInvalidValue) }
+            let vectors = try JSONDecoder().decode([String: [Float]].self,
+                from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[3])))
+            let inventory = pieces.values.sorted { $0.garment.name < $1.garment.name }
+            let aliases = Dictionary(uniqueKeysWithValues: pieces.map { ($0.value.id, $0.key) })
+            let embeddings = Dictionary(uniqueKeysWithValues: vectors.compactMap { alias, vector in
+                pieces[alias].map { ($0.id, vector) }
+            })
+            guard embeddings.count == pieces.count, let ceiling = Int(CommandLine.arguments[4]), ceiling > 0 else {
+                throw CocoaError(.coderInvalidValue)
+            }
+            for scene in study.scenarios {
+                var request = RecommendationRequest(context: scene.context)
+                request.requiredIDs = Set(scene.required)
+                request.preferredIDs = Set(scene.previous)
+                if !scene.previous.isEmpty {
+                    request.previous = Outfit(occasion: scene.context.occasion ?? .goingOut, garmentIDs: scene.previous)
+                }
+                request.refinement = scene.refine.flatMap(OutfitRefinement.init(rawValue:))
+                request.intentionalLayering = scene.layering
+                request.operationLimit = ceiling
+                for (arm, models) in [("unified", Optional(bank)), ("unified_context", nil)] {
+                    let start = ContinuousClock.now
+                    let run = UnifiedStylist(inventory: inventory, request: request, taste: .empty, wear: [],
+                                             pack: pack, bank: models, embeddings: embeddings).run()
+                    let elapsed = ContinuousClock.now - start
+                    let candidates: [[String: Any]] = try run.generated.map { row in
+                        ["items": row.pieces.compactMap { aliases[$0.id] },
+                         "placements": row.pieces.compactMap { item in aliases[item.id].map { [$0, item.role.rawValue] } },
+                         "native_score": row.result.score, "severity": row.severity,
+                         "findings": row.findings.sorted(), "evidence": try object(row.evidence)]
+                    }
+                    let selected = run.result.candidates.map { $0.outfit.garmentIDs.compactMap { aliases[$0] } }
+                    try emit(["scenario": scene.id, "arm": arm, "candidates": candidates, "selected": selected,
+                              "trace": try object(run.trace), "operations": run.trace.operations,
+                              "milliseconds": Double(elapsed.components.seconds) * 1_000 + Double(elapsed.components.attoseconds) / 1e15,
+                              "issue": run.result.issue?.title as Any])
+                }
+            }
+            return
         }
         let scenarios = Dictionary(uniqueKeysWithValues: study.scenarios.map { ($0.id, $0) })
         let catalog = pieces.mapValues { piece -> [String: Any] in
@@ -102,6 +146,10 @@ struct Project {
             }
             try emit(["scenario": input.scenario, "rows": rows])
         }
+    }
+
+    private static func object<T: Encodable>(_ value: T) throws -> Any {
+        try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
     }
 
     private static func emit(_ row: [String: Any]) throws {

@@ -127,7 +127,7 @@ final class WardrobeStore: TasteLearning {
     }
     var recommender: OutfitRecommender {
         #if DEBUG && WEARTHIS_PRIVATE_BETA
-        let urls: [UUID: URL] = NeuralAppRuntime.enabled ? Dictionary(uniqueKeysWithValues:
+        let urls: [UUID: URL] = (NeuralAppRuntime.enabled || UnifiedRuntime.enabled) ? Dictionary(uniqueKeysWithValues:
             garments.compactMap { item in photoURL(for: item, thumbnail: false).map { (item.id, $0) } }) : [:]
         return OutfitRecommender(wardrobe: garments, profiles: fashionProfiles, wear: wearHistory, taste: tasteSnapshot,
                                 cache: recommendationCache, revision: recommendationRevision, betaProvider: betaProvider,

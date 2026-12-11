@@ -9,6 +9,19 @@ if [[ -f "$academy" && ! -L "$academy" ]]; then
 elif [[ -f "$resource" ]]; then
   /bin/rm -f "$resource"
 fi
+if [[ "${CONFIGURATION:?}" == UnifiedDebug ]]; then
+  test "${PRODUCT_BUNDLE_IDENTIFIER:?}" = ro.wearthis.ios.unified
+  src="$SRCROOT/.build/beta-assets"
+  dst="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+  /usr/bin/python3 "$SRCROOT/tools/beta/verify-assets.py" "$SRCROOT/tools/beta/model-lock.json" "$src"
+  for name in MarqoFashionSigLIP-FP16.mlmodelc MarqoFashionSigLIP-prototypes.json MarqoColor-v2-candidate.json WearThisModelNotices; do
+    /usr/bin/ditto "$src/$name" "$dst/$name"
+  done
+  for name in UnifiedRetrieval.json UnifiedRetrieval.sha256; do
+    /usr/bin/ditto "$SRCROOT/.build/unified/$name" "$dst/$name"
+  done
+  exit 0
+fi
 case "${CONFIGURATION:?}" in Beta|BetaDebug) ;; *) exit 0 ;; esac
 test "${PRODUCT_BUNDLE_IDENTIFIER:?}" = ro.wearthis.ios.beta
 src="${SRCROOT:?}/.build/beta-assets"

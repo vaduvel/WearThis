@@ -93,6 +93,7 @@ enum RecommendationIssue: Equatable, Sendable {
     case invalidLockCombination
     case needsCategory
     case strictConstraintConflict
+    case weatherOrActivityConflict
     case strictSeasonConflict(WearSeason)
     case searchLimit
     case storageUnavailable
@@ -111,6 +112,7 @@ enum RecommendationIssue: Equatable, Sendable {
         case .invalidLockCombination: return "Piesele păstrate au roluri care se suprapun."
         case .needsCategory: return "Alege categoria piesei în Dulap ca să o poți folosi într-o ținută."
         case .strictConstraintConflict: return "Codul vestimentar strict nu permite o combinație cu selecția curentă."
+        case .weatherOrActivityConflict: return "Piesele disponibile intră în conflict cu vremea sau activitatea aleasă."
         case .strictSeasonConflict(let season): return "Filtrul de \(season.title.lowercased()) exclude o piesă păstrată sau nu lasă o ținută completă."
         case .searchLimit: return "Căutarea s-a oprit la limita de variante. Încearcă altă piesă de pornire."
         case .storageUnavailable: return "Dulapul salvat nu a putut fi deschis."
