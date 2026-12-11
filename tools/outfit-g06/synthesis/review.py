@@ -22,7 +22,7 @@ def signature(row):
             tuple(sorted((code, tuple(actions)) for code, actions in row["wearing"].items())))
 
 
-def render(result, wardrobe, output, proxy_only):
+def render(result, wardrobe, output, proxy_only, scenario_ids=DIAGNOSTIC):
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     images = wardrobe_media(wardrobe)
     prompts = {row["id"]: row for row in records(wardrobe / "protocol/scenarios.jsonl")}
@@ -34,7 +34,7 @@ def render(result, wardrobe, output, proxy_only):
     description = ImageFont.truetype(font_path, 16)
     for row in records(result):
         sid = row["scenario"]
-        if sid not in DIAGNOSTIC:
+        if sid not in scenario_ids:
             continue
         grouped = {}
         for arm, option in row["selections"].items():
@@ -71,14 +71,14 @@ def render(result, wardrobe, output, proxy_only):
                                      + "\n".join(f"- [{sid}]({sid}.jpg) · {prompts[sid]['cerinta']}" for sid in key) + "\n")
 
 
-def aggregate(key_path, scores, output):
+def aggregate(key_path, scores, output, baseline='Context'):
     key, notes = (json.loads(path.read_text()) for path in (key_path, scores))
     assert key.keys() == notes.keys()
     results = {}
     for sid, options in key.items():
         assert options.keys() == notes[sid].keys()
         ratings = {arm: notes[sid][letter] for letter, arms in options.items() for arm in arms}
-        base = ratings["Context"]
+        base = ratings[baseline]
         for arm, score in ratings.items():
             entry = results.setdefault(arm, Counter())
             entry["n"] += 1
@@ -97,10 +97,11 @@ def main():
     parser.add_argument("--key", type=Path)
     parser.add_argument("--scores", type=Path)
     parser.add_argument("--proxy-only", action="store_true")
+    parser.add_argument("--baseline", default="Context")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.key and args.scores:
-        aggregate(args.key, args.scores, args.output)
+        aggregate(args.key, args.scores, args.output, args.baseline)
     else:
         render(args.selections, args.wardrobe, args.output, args.proxy_only)
 
