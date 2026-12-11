@@ -8,6 +8,45 @@ final class HolisticStylistTests: XCTestCase {
         Garment(category: category, color: color, fashionAttributes: .init(subtype: type))
     }
 
+    func testUnifiedSelectionDistinguishesOfficeFromEveningAtSimilarFormality() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let evening = item(.eveningDress, .dress, .black)
+        let business = item(.tailoredDress, .dress, .navy)
+        let shoes = item(.heels, .shoes, .black)
+        var office = context
+        office.conditions.dressCode = .businessFormal
+        office.conditions.strictDressCode = true
+        let inventory = [evening, business, shoes].map { FashionPiece($0) }
+        let request = RecommendationRequest(context: office, requiredIDs: [shoes.id])
+        let run = UnifiedStylist(inventory: inventory, request: request, taste: .empty, wear: [],
+                                pack: pack, bank: nil, embeddings: [:]).run()
+        XCTAssertTrue(run.generated.contains { $0.result.outfit.pieces == [evening.id, shoes.id] && $0.severity == 0 })
+        XCTAssertEqual(run.result.candidates.first?.outfit.pieces, [business.id, shoes.id])
+        XCTAssertTrue(run.result.candidates.contains { $0.outfit.pieces == [evening.id, shoes.id] })
+    }
+
+    func testUnifiedSelectionPreservesConfirmedRainProtectionAndExcludesKnownConflict() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let dress = item(.casualDress, .dress, .black)
+        var jacket = item(.rainShell, .outerwear, .gray)
+        jacket.fashionAttributes?.rainSuitable = true
+        var protected = item(.boots, .shoes, .brown)
+        protected.fashionAttributes?.rainSuitable = true
+        let unknown = item(.ankleBoots, .shoes, .black)
+        var unsuitable = item(.loafers, .shoes, .black)
+        unsuitable.fashionAttributes?.rainSuitable = false
+        var rainy = RecommendationContext(day: context.day, occasion: .errands)
+        rainy.conditions.rain = true
+        rainy.conditions.exposure = .outdoor
+        let request = RecommendationRequest(context: rainy, requiredIDs: [dress.id])
+        let inventory = [dress, jacket, protected, unknown, unsuitable].map { FashionPiece($0) }
+        let run = UnifiedStylist(inventory: inventory, request: request, taste: .empty, wear: [],
+                                pack: pack, bank: nil, embeddings: [:]).run()
+        XCTAssertEqual(run.result.candidates.first?.outfit.pieces, [dress.id, jacket.id, protected.id])
+        XCTAssertTrue(run.result.candidates.contains { $0.outfit.pieces.contains(unknown.id) })
+        XCTAssertFalse(run.result.candidates.contains { $0.outfit.pieces.contains(unsuitable.id) })
+    }
+
     func testWearStyleReferenceDoesNotExcludeOnlyFeasibleOutfit() throws {
         let blouse = item(.blouse, .shirts, .white)
         let pants = item(.tailoredTrousers, .trousers, .gray)

@@ -13,6 +13,19 @@ private struct Study: Decodable {
         let previous: [UUID]
         let layering: Bool
         let refine: String?
+
+        func request(ceiling: Int = FashionRules.operationsLimit) -> RecommendationRequest {
+            var request = RecommendationRequest(context: context)
+            request.requiredIDs = Set(required)
+            request.preferredIDs = Set(previous)
+            if !previous.isEmpty {
+                request.previous = Outfit(occasion: context.occasion ?? .goingOut, garmentIDs: previous)
+            }
+            request.refinement = refine.flatMap(OutfitRefinement.init(rawValue:))
+            request.intentionalLayering = layering
+            request.operationLimit = ceiling
+            return request
+        }
     }
     let wardrobe: [Item]
     let scenarios: [Scenario]
@@ -23,10 +36,17 @@ private struct ScoreRequest: Decodable {
     let candidates: [[[String]]]
 }
 
+private struct SelectionReplay: Decodable {
+    struct Candidate: Decodable { let placements: [[String]] }
+    let scenario: String
+    let arm: String
+    let candidates: [Candidate]
+}
+
 @main
 struct Project {
     static func main() throws {
-        guard [2, 5].contains(CommandLine.arguments.count), let taxonomy = CanonicalGarmentTaxonomy.shared else {
+        guard [2, 3, 5].contains(CommandLine.arguments.count), let taxonomy = CanonicalGarmentTaxonomy.shared else {
             throw CocoaError(.coderInvalidValue)
         }
         let study = try JSONDecoder().decode(Study.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
@@ -54,15 +74,7 @@ struct Project {
                 throw CocoaError(.coderInvalidValue)
             }
             for scene in study.scenarios {
-                var request = RecommendationRequest(context: scene.context)
-                request.requiredIDs = Set(scene.required)
-                request.preferredIDs = Set(scene.previous)
-                if !scene.previous.isEmpty {
-                    request.previous = Outfit(occasion: scene.context.occasion ?? .goingOut, garmentIDs: scene.previous)
-                }
-                request.refinement = scene.refine.flatMap(OutfitRefinement.init(rawValue:))
-                request.intentionalLayering = scene.layering
-                request.operationLimit = ceiling
+                let request = scene.request(ceiling: ceiling)
                 for (arm, models) in [("unified", Optional(bank)), ("unified_context", nil)] {
                     let start = ContinuousClock.now
                     let run = UnifiedStylist(inventory: inventory, request: request, taste: .empty, wear: [],
@@ -84,6 +96,32 @@ struct Project {
             return
         }
         let scenarios = Dictionary(uniqueKeysWithValues: study.scenarios.map { ($0.id, $0) })
+        if CommandLine.arguments.count == 3, CommandLine.arguments[2] == "--replay-selection" {
+            guard let pack = ExpertKnowledgePack.bundled else { throw CocoaError(.coderInvalidValue) }
+            let inventory = Array(pieces.values)
+            let aliases = Dictionary(uniqueKeysWithValues: pieces.map { ($0.value.id, $0.key) })
+            while let line = readLine() {
+                let frozen = try JSONDecoder().decode(SelectionReplay.self, from: Data(line.utf8))
+                guard let scene = scenarios[frozen.scenario] else { throw CocoaError(.coderInvalidValue) }
+                let input = try frozen.candidates.map { row in
+                    try row.placements.map { pair in
+                        guard pair.count == 2, let piece = pieces[pair[0]],
+                              let role = FashionRole(rawValue: pair[1]), StyleLayering.roles(for: piece).contains(role)
+                        else { throw CocoaError(.coderInvalidValue) }
+                        return piece.withRole(role)
+                    }
+                }
+                let stylist = UnifiedStylist(inventory: inventory, request: scene.request(), taste: .empty, wear: [],
+                                             pack: pack, bank: nil, embeddings: [:])
+                let reviewed = stylist.replay(input)
+                let selected = stylist.selectedReviews(reviewed)
+                try emit(["scenario": scene.id, "arm": frozen.arm, "input_count": input.count,
+                          "reviewed_count": reviewed.count, "viable_count": reviewed.filter { $0.severity == 0 }.count,
+                          "selected": selected.map { $0.pieces.compactMap { aliases[$0.id] } },
+                          "selected_evidence": try selected.map { try object($0.evidence) }])
+            }
+            return
+        }
         let catalog = pieces.mapValues { piece -> [String: Any] in
             var values: [String: Any] = [
                 "name": piece.garment.name, "role": piece.role.rawValue, "available": piece.garment.isAvailable,
