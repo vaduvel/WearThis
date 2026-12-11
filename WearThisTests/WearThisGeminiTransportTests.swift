@@ -5,10 +5,10 @@ import Testing
 struct WearThisGeminiTransportTests {
     private let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLjtAAAAABJRU5ErkJggg==")!
 
-    private func transport(_ mode: String) -> WearThisGeminiTransport {
+    private func transport(_ mode: String, photoModel: WearThisGeminiTransport.PhotoModel = .flashLite) -> WearThisGeminiTransport {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [Mock.self]
-        return WearThisGeminiTransport(apiKey: "test-placeholder-" + mode, session: URLSession(configuration: config))
+        return WearThisGeminiTransport(apiKey: "test-placeholder-" + mode, session: URLSession(configuration: config), photoModel: photoModel)
     }
 
     @Test func structuredFlashIgnoresThoughtAndDecodesEmptyAccents() async {
@@ -27,6 +27,13 @@ struct WearThisGeminiTransportTests {
         #expect(decisions["secondary"]?.value == "")
     }
 
+    @Test func unifiedFlashUsesItsOwnDeadlineAndKeepsDecision1() async {
+        let client = transport("unified-flash", photoModel: .flash)
+        #expect(await client.flash(image: png)?.fields["category"] == "shirts")
+        let decisions = await client.decide(image: png, options: ["category": ["shirts", "sweaters"]])
+        #expect(decisions["category"]?.value == "shirts")
+    }
+
     @Test func rateLimitAndTimeoutAreLocalFallbackSignals() async {
         let limited = await transport("limit").flash(image: png)
         #expect(limited?.rateLimited == true)
@@ -42,7 +49,7 @@ struct WearThisGeminiTransportTests {
         override func stopLoading() {}
         override func startLoading() {
             guard let url = request.url, url.host == "generativelanguage.googleapis.com",
-                  request.httpMethod == "POST", request.timeoutInterval <= 2,
+                  request.httpMethod == "POST",
                   let key = request.value(forHTTPHeaderField: "x-goog-api-key"), key.hasPrefix("test-placeholder-"),
                   request.value(forHTTPHeaderField: "Content-Type") == "application/json" else {
                 client?.urlProtocol(self, didFailWithError: URLError(.badURL))
@@ -53,8 +60,11 @@ struct WearThisGeminiTransportTests {
                 client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
                 return
             }
-            let flash = url.path == "/v1beta/models/gemini-3.1-flash-lite:generateContent"
-            let decision = url.path == "/v1beta/decisions"
+            let unified = mode == "unified-flash"
+            let photoModel = unified ? "gemini-3.6-flash" : "gemini-3.1-flash-lite"
+            let flash = url.path == "/v1beta/models/\(photoModel):generateContent"
+                && request.timeoutInterval == (unified ? 12 : 2)
+            let decision = url.path == "/v1beta/decisions" && request.timeoutInterval <= 2
             guard flash || decision else {
                 client?.urlProtocol(self, didFailWithError: URLError(.badURL))
                 return

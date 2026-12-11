@@ -13,7 +13,7 @@ struct WearThisEnhancedImport: Sendable {
         if ProcessInfo.processInfo.arguments.contains("-wearthis-taxonomy-qa-native-marqo") { return nil }
         #endif
         guard let authorization = WearThisEnhancedSettings.snapshot() else { return nil }
-        return .init(recognizer: WearThisGeminiTransport(apiKey: authorization.apiKey),
+        return .init(recognizer: WearThisGeminiTransport(apiKey: authorization.apiKey, photoModel: authorization.photoModel),
                      authorizationIsCurrent: { WearThisEnhancedSettings.isCurrent(authorization) },
                      reserve: { decision in
                          await WearThisEnhancedBudget.shared.reserve(project: authorization.projectID, decision: decision,

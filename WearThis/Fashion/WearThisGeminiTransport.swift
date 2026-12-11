@@ -21,7 +21,14 @@ protocol WearThisCloudRecognition: Sendable {
 struct WearThisGeminiTransport: WearThisCloudRecognition {
     private let apiKey: String
     private let session: URLSession
-    private let timeout: TimeInterval = 2
+    enum PhotoModel: String, Sendable {
+        case flashLite = "gemini-3.1-flash-lite"
+        case flash = "gemini-3.6-flash"
+
+        var deadline: TimeInterval { self == .flash ? 12 : 2 }
+    }
+
+    private let photoModel: PhotoModel
     private let taxonomyShadow: CanonicalGarmentTaxonomy?
 
     private final class NoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
@@ -33,15 +40,16 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
         }
     }
 
-    init(apiKey: String, session: URLSession? = nil,
+    init(apiKey: String, session: URLSession? = nil, photoModel: PhotoModel = .flashLite,
          taxonomyShadow: CanonicalGarmentTaxonomy? = MarqoBetaProvider.taxonomyShadowEnabled ? .shared : nil) {
         self.apiKey = apiKey
+        self.photoModel = photoModel
         self.taxonomyShadow = taxonomyShadow
         if let session { self.session = session }
         else {
             let config = URLSessionConfiguration.ephemeral
-            config.timeoutIntervalForRequest = 2
-            config.timeoutIntervalForResource = 2
+            config.timeoutIntervalForRequest = photoModel.deadline
+            config.timeoutIntervalForResource = photoModel.deadline
             config.urlCache = nil
             config.httpCookieStorage = nil
             config.urlCredentialStorage = nil
@@ -121,7 +129,7 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
                 "responseSchema": ["type": "OBJECT", "properties": properties, "required": required.sorted()]
             ]
         ]
-        switch await post("models/gemini-3.1-flash-lite:generateContent", payload: payload) {
+        switch await post("models/\(photoModel.rawValue):generateContent", payload: payload, timeout: photoModel.deadline) {
         case .rateLimited: return .init(fields: [:], rateLimited: true)
         case .fail: return nil
         case let .body(body):
@@ -218,7 +226,7 @@ struct WearThisGeminiTransport: WearThisCloudRecognition {
         case body([String: Any]), rateLimited, fail
     }
 
-    private func post(_ path: String, payload: [String: Any]) async -> Result {
+    private func post(_ path: String, payload: [String: Any], timeout: TimeInterval = 2) async -> Result {
         guard !Task.isCancelled, !apiKey.isEmpty,
               let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/" + path),
               let body = try? JSONSerialization.data(withJSONObject: payload) else { return .fail }

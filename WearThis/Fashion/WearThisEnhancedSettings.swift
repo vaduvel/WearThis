@@ -21,6 +21,7 @@ enum WearThisEnhancedSettings {
         let projectID: String
         let flashRequestsPerDay: Int
         let decisionRequestsPerDay: Int
+        let photoModel: WearThisGeminiTransport.PhotoModel
         fileprivate let generation: UUID
 
         var debugDescription: String { "WearThis Enhanced authorization (redacted)" }
@@ -33,9 +34,11 @@ enum WearThisEnhancedSettings {
         let projectID: String
         let region: String
         let keySHA256: String
-        let freeTierVerified: Bool
-        let billingDisabledVerified: Bool
+        let freeTierVerified: Bool?
+        let billingDisabledVerified: Bool?
+        let billingEnabledVerified: Bool?
         let imageProcessingPermitted: Bool
+        let modelQuotaVerified: Bool?
         let flashRequestsPerDay: Int
         let decisionRequestsPerDay: Int
         let verifiedAt: Int64
@@ -92,7 +95,8 @@ enum WearThisEnhancedSettings {
               let receipt = verify(config.signedReceipt, apiKey: config.key, issuer: issuer, audience: audience) else { return nil }
         return .init(apiKey: config.key, projectID: receipt.projectID,
                      flashRequestsPerDay: receipt.flashRequestsPerDay,
-                     decisionRequestsPerDay: receipt.decisionRequestsPerDay, generation: config.generation)
+                     decisionRequestsPerDay: receipt.decisionRequestsPerDay,
+                     photoModel: audience == UnifiedRuntime.bundleID ? .flash : .flashLite, generation: config.generation)
     }
 
     static func isCurrent(_ authorization: Authorization) -> Bool {
@@ -138,14 +142,24 @@ enum WearThisEnhancedSettings {
               let key = try? Curve25519.Signing.PublicKey(rawRepresentation: issuer),
               key.isValidSignature(signature, for: payload),
               let result = try? JSONDecoder().decode(Eligibility.self, from: payload),
-              result.version == 1, result.purpose == "google-gemini-free-tier", result.audience == audience,
+              result.version == 1, result.audience == audience,
               result.projectID.range(of: #"^[a-z][a-z0-9-]{4,28}[a-z0-9]$"#, options: .regularExpression) != nil,
               result.region.range(of: #"^[A-Z]{2}$"#, options: .regularExpression) != nil,
               (1...10_000).contains(result.flashRequestsPerDay),
               (1...10_000).contains(result.decisionRequestsPerDay),
-              result.freeTierVerified, result.billingDisabledVerified, result.imageProcessingPermitted,
+              result.imageProcessingPermitted,
               result.keySHA256.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil
         else { return nil }
+        switch audience {
+        case bundleID:
+            guard result.purpose == "google-gemini-free-tier", result.freeTierVerified == true,
+                  result.billingDisabledVerified == true, result.billingEnabledVerified != true else { return nil }
+        case UnifiedRuntime.bundleID:
+            guard result.purpose == "google-gemini-paid", result.billingEnabledVerified == true,
+                  result.billingDisabledVerified != true, result.modelQuotaVerified == true else { return nil }
+        default:
+            return nil
+        }
         let issued = TimeInterval(result.verifiedAt), expires = TimeInterval(result.expiresAt)
         let current = now.timeIntervalSince1970
         guard issued <= current + 60, expires > current, expires > issued, expires - issued <= 7 * 86_400 else { return nil }
@@ -173,7 +187,8 @@ enum WearThisEnhancedSettings {
     }
 
     @MainActor fileprivate static func setEnhanced(_ enable: Bool) async throws {
-        guard let audience = authorizedAudience, await authenticateOwner() else { throw Failure.locked }
+        guard let audience = authorizedAudience else { throw Failure.locked }
+        if audience == bundleID, !(await authenticateOwner()) { throw Failure.locked }
         guard var config = load() else {
             if enable { throw Failure.ineligible }
             return
@@ -292,6 +307,18 @@ struct WearThisEnhancedSettingsCard: View {
                         .foregroundStyle(WearStyle.secondary)
                 }
             } else {
+                if UnifiedRuntime.enabled, state == .ready {
+                    Button("Permite analiza fotografiilor cu Google", systemImage: "sparkles") { consent = true }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("enhanced-consent-open")
+                }
+                if UnifiedRuntime.enabled, hasSavedConsent {
+                    Button("Folosește analiza locală", systemImage: "iphone") {
+                        perform { try await WearThisEnhancedSettings.setEnhanced(false) }
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("enhanced-return-local")
+                }
                 Button("Deblochează configurarea", systemImage: "lock.open") {
                     Task {
                         busy = true
