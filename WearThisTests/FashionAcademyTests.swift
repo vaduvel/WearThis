@@ -96,6 +96,27 @@ struct FashionAcademyTests {
         #expect(correction.generated.contains { $0.result.outfit.pieces == [dress.id, shoes.id, belt.id] })
     }
 
+    @Test func unifiedAdaptsOnlyAnAvailableNeutralRecipeSlot() throws {
+        let pack = try #require(ExpertKnowledgePack.bundled)
+        let academy = try #require(pack.academy)
+        let sweater = garment(.sweater, .sweaters, .brown)
+        let trousers = garment(.tailoredTrousers, .trousers, .navy)
+        let sneakers = garment(.sneakers, .shoes, .gray)
+        let wardrobe = [sweater, trousers, sneakers]
+        let pieces = wardrobe.map { FashionPiece($0) }
+        let context = RecommendationContext(day: Self.context.day, occasion: .office)
+        let mapped = pieces.map(ExpertFeatureAdapter.recipePiece)
+        let formula = "academy-look-ftp-e26-l01-2"
+        #expect(!academy.seeds(available: pieces, mapped: mapped, context: context, intent: nil).contains { $0.0 == formula })
+        let run = UnifiedStylist(inventory: pieces, request: .init(context: context), taste: .empty,
+                                wear: [], pack: pack, bank: nil, embeddings: [:]).run()
+        #expect(run.trace.academyRecipeIDs.contains(formula))
+        #expect(run.result.candidates.first?.outfit.pieces == Set(wardrobe.map(\.id)))
+        let withAccent = [sweater, garment(.tailoredTrousers, .trousers, .red), sneakers].map { FashionPiece($0) }
+        #expect(!academy.seeds(available: withAccent, mapped: withAccent.map(ExpertFeatureAdapter.recipePiece),
+                               context: context, intent: nil, adaptNeutralPalette: true).contains { $0.0 == formula })
+    }
+
     @Test func criticUsesRecordedPrintColorsAndAbstainsWithUnknownColorsOrIntent() throws {
         let baseline = try ExpertKnowledgePack(resourceDirectory: #require(Bundle.main.resourceURL), includeAcademy: false)
         let expanded = try #require(ExpertKnowledgePack.bundled)

@@ -23,6 +23,13 @@ struct StylingIntent {
     let office: Bool
     let allowsSport: Bool
 
+    func officeSportFootwear(_ shoes: FashionPiece) -> Bool {
+        guard office, !allowsSport, shoes.subtype == .sneakers else { return false }
+        let verifiedRunningShoe = shoes.intelligence.canonicalType == "running_shoes"
+        let accent = shoes.garment.color != .other && !shoes.garment.color.isNeutral
+        return verifiedRunningShoe || accent || dressCode == .businessFormal
+    }
+
     func matchesRecipeStyle(_ key: String?) -> Bool {
         switch key {
         case "minimal": return styles.contains(.minimalist)
@@ -97,11 +104,7 @@ struct StylistAssessment {
             let removed = pieces.filter { $0.id != middle.id }
             needsKnit = weather > (FashionScoring.quality(removed, context: context).weather ?? weather) + 0.02
         }
-        let confirmedShoe = shoes?.garment.resolvedOntology
-        let runningShoe = confirmedShoe?.typeSource?.isVerified == true && confirmedShoe?.typeID == "running_shoes"
-        let footwearIsAccent = shoes.map { !$0.garment.color.isNeutral && $0.garment.color != .other } ?? false
-        let officeSport = intent.office && !intent.allowsSport && shoes?.subtype == .sneakers
-            && (footwearIsAccent || runningShoe || intent.dressCode == .businessFormal)
+        let officeSport = shoes.map(intent.officeSportFootwear) ?? false
         let hasIndoorOuter = indoor && outer != nil && (outer?.warmth ?? 0) >= 2
         let competingLayers = duplicateKnit && !needsKnit
         let innerConflict = under?.silhouette == .voluminous && outer?.silhouette == .fitted

@@ -194,10 +194,6 @@ enum FashionPacking {
                     guard let trial, trial.assignments.count == best.assignments.count, trial.items.count < best.items.count else { continue }
                     if let minimum {
                         guard meanQuality(trial) >= minimum else { continue }
-                    } else {
-                        guard best.dailyStyleRanks.allSatisfy({ day, rank in
-                            trial.dailyStyleRanks[day].map { $0 <= rank } ?? false
-                        }) else { continue }
                     }
                     if let current = improvement, !better(trial, current) { continue }
                     improvement = trial
@@ -218,6 +214,11 @@ enum FashionPacking {
         if first.assignments.count != second.assignments.count { return first.assignments.count > second.assignments.count }
         let a = first.dailyStyleRanks.values.sorted(by: >)
         let b = second.dailyStyleRanks.values.sorted(by: >)
+        // The Unified suitability gate runs before packing. Within the feasible
+        // choices, fit the trip into a smaller bag before breaking ties by style.
+        if !a.isEmpty || !b.isEmpty {
+            if first.items.count != second.items.count { return first.items.count < second.items.count }
+        }
         if a != b { return a.lexicographicallyPrecedes(b) }
         if first.score != second.score { return first.score > second.score }
         if first.items.count != second.items.count { return first.items.count < second.items.count }

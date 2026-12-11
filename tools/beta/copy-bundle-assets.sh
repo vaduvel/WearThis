@@ -28,6 +28,13 @@ if [[ "${CONFIGURATION:?}" == UnifiedDebug ]]; then
   for name in UnifiedRetrieval.json UnifiedRetrieval.sha256; do
     /usr/bin/ditto "$SRCROOT/.build/unified/$name" "$dst/$name"
   done
+  shadow="$SRCROOT/.build/taxonomy-shadow"
+  if [[ -f "$shadow/MarqoTaxonomy-v2-shadow.json" ]]; then
+    /usr/bin/python3 "$SRCROOT/tools/beta/verify-assets.py" "$SRCROOT/tools/beta/taxonomy-v2-shadow-lock.json" "$shadow"
+    /usr/bin/ditto "$shadow/MarqoTaxonomy-v2-shadow.json" "$dst/MarqoTaxonomy-v2-shadow.json"
+  else
+    /bin/rm -f "$dst/MarqoTaxonomy-v2-shadow.json"
+  fi
   exit 0
 fi
 case "${CONFIGURATION:?}" in Beta|BetaDebug) ;; *) exit 0 ;; esac

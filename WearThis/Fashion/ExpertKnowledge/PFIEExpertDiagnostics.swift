@@ -374,7 +374,7 @@ enum ExpertFeatureAdapter {
         if let size = detail?.silhouette { result["silhouette"] = size.rawValue }
         if let length = detail?.length { result["length"] = length.rawValue }
         if let material = FashionMaterial.confirmed(by: detail?.material) { result["material"] = String(describing: material) }
-        if let warmth = detail?.warmth, (0...3).contains(warmth) { result["warmth"] = warmth }
+        if let warmth = piece.intelligence.verifiedWarmth { result["warmth"] = warmth }
         if let rain = detail?.rainSuitable { result["rainSuitable"] = rain }
         if let formality = detail?.formality { result["formality"] = (5 * formality.value).rounded() }
 
@@ -403,11 +403,6 @@ enum ExpertFeatureAdapter {
         reconcile("pattern", verifiedChoice("pattern", matching: Set(FashionPattern.allCases.map(\.rawValue))))
         reconcile("silhouette", verifiedChoice("silhouette", matching: Set(FashionSilhouette.allCases.map(\.rawValue))))
         reconcile("length", verifiedChoice("length", matching: Set(FashionLength.allCases.map(\.rawValue))))
-        if case let .level(level)? = PFIETaxonomyBridge.fact("warmth", on: garment)?.value,
-           (0...3).contains(level) {
-            if let old = result["warmth"] as? Int, old != level { result.removeValue(forKey: "warmth") }
-            else { result["warmth"] = level }
-        }
         return result
     }
 

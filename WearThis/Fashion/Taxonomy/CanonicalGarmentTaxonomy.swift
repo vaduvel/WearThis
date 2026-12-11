@@ -26,10 +26,13 @@ struct OntologyEvidenceSource: RawRepresentable, Codable, Equatable, Hashable, S
 
     static let legacyMapping = Self(rawValue: "legacy_mapping")
     static let modelSuggested = Self(rawValue: "model_suggested")
+    static let marqo = Self(rawValue: "marqo_prediction")
+    static let gemini = Self(rawValue: "gemini_prediction")
     static let measured = Self(rawValue: "measured")
     static let userConfirmed = Self(rawValue: "user_confirmed")
 
     var isVerified: Bool { self == .userConfirmed || self == .measured }
+    var isPhotoEstimate: Bool { self == .modelSuggested || self == .marqo || self == .gemini }
 }
 
 enum OntologyAttributeValue: Codable, Equatable, Sendable {
@@ -97,12 +100,34 @@ struct GarmentOntologyMetadata: Codable, Equatable, Sendable {
     var familySource: OntologyEvidenceSource? = nil
     var attributes: [String: OntologyAttributeEvidence] = [:]
     var colors: OntologyColors? = nil
+    var analyzedPhotoID: UUID? = nil
+    var marqoAnalyzedPhotoID: UUID? = nil
+    var cloudAnalyzedPhotoID: UUID? = nil
+    var conflictingPhotoFields: Set<String>? = nil
     /// IDs of independently wearable pieces. A coordinated set cannot itself
     /// fill a real outfit slot. A wardrobe-level caller validates membership.
     var setMemberIDs: [UUID] = []
 
     var hasContent: Bool {
         typeID != nil || familyID != nil || !attributes.isEmpty || colors != nil || !setMemberIDs.isEmpty
+    }
+
+    mutating func discardPhotoEstimates() {
+        if typeSource?.isPhotoEstimate == true { typeID = nil; typeSource = nil }
+        if familySource?.isPhotoEstimate == true { familyID = nil; familySource = nil }
+        attributes = attributes.filter { !$0.value.source.isPhotoEstimate }
+        if var palette = colors {
+            if palette.primary?.source.isPhotoEstimate == true { palette.primary = nil }
+            palette.secondary.removeAll { $0.source.isPhotoEstimate }
+            palette.accent.removeAll { $0.source.isPhotoEstimate }
+            palette.pattern.removeAll { $0.source.isPhotoEstimate }
+            colors = palette.primary == nil && palette.secondary.isEmpty && palette.accent.isEmpty && palette.pattern.isEmpty
+                ? nil : palette
+        }
+        analyzedPhotoID = nil
+        marqoAnalyzedPhotoID = nil
+        cloudAnalyzedPhotoID = nil
+        conflictingPhotoFields = nil
     }
 }
 
@@ -366,6 +391,9 @@ struct CanonicalGarmentTaxonomy: Sendable {
     func resolved(_ garment: Garment) -> GarmentOntologyMetadata? {
         if let stored = garment.ontology, stored.version != 2 { return nil }
         var result = garment.ontology ?? GarmentOntologyMetadata()
+        if let prior = result.analyzedPhotoID, let current = garment.photoID, prior != current {
+            result.discardPhotoEstimates()
+        }
         let storedTypeID = result.typeID
         let storedFamilyID = result.familyID
         let explicitFamily = storedFamilyID.flatMap { family($0, supports: garment.category) ? $0 : nil }
@@ -423,5 +451,97 @@ struct CanonicalGarmentTaxonomy: Sendable {
             result.colors?.primary = known
         }
         return result.hasContent ? result : nil
+    }
+
+    /// Add observable construction and appearance to the current photo revision.
+    /// Category, legacy fields, manually chosen identities and verified facts are
+    /// owned by their original editors and never rewritten by this operation.
+    func mergingPhotoEvidence(for garment: Garment, revision: UUID, local: MarqoBetaObservation?,
+                              cloud: GarmentOntologyMetadata?) -> GarmentOntologyMetadata? {
+        guard garment.category != .unknown, (garment.ontology?.version ?? 2) == 2 else { return nil }
+        var result = garment.ontology ?? GarmentOntologyMetadata()
+        if let prior = result.analyzedPhotoID, prior != revision { result.discardPhotoEstimates() }
+        var legacyGarment = garment
+        legacyGarment.ontology = nil
+        let legacy = resolved(legacyGarment)?.typeID.flatMap(type(id:))
+        func compatible(_ id: String?) -> CanonicalGarmentType? {
+            guard let item = id.flatMap(type(id:)), isCompatible(item, category: garment.category), !item.restricted,
+                  result.familySource?.isVerified != true || result.familyID == item.familyID else { return nil }
+            if let legacy, item.id != legacy.id, item.legacySubtype != garment.fashionAttributes?.subtype { return nil }
+            return item
+        }
+        let localRanks = local?.taxonomyScores ?? []
+        let localType = compatible(MarqoTaxonomyRouting.uniqueWinner(localRanks.filter { $0.group == "taxonomy_type" }))
+        let cloudType = compatible(cloud?.typeID)
+        let stored = compatible(result.typeID)
+        var disagreements = result.conflictingPhotoFields ?? []
+        if let localType, let cloudType {
+            if localType.id != cloudType.id { disagreements.insert("canonical_type") }
+            else { disagreements.remove("canonical_type") }
+        }
+        let manualIdentity = result.typeSource?.isVerified == true || result.attributes.values.contains(where: \.isVerified)
+        if !manualIdentity {
+            let disputed = disagreements.contains("canonical_type")
+            let supportedCloud = disputed ? nil : cloudType
+            let supportedLocal = disputed ? nil : localType
+            if let selected = supportedCloud ?? supportedLocal ?? stored ?? compatible(legacy?.id) {
+                if selected.id != result.typeID { result.attributes.removeAll() }
+                result.typeID = selected.id
+                if let supportedCloud, supportedCloud.id == selected.id { result.typeSource = .gemini }
+                else if supportedLocal?.id == selected.id { result.typeSource = .marqo }
+                else if stored?.id != selected.id || result.typeSource == nil { result.typeSource = .legacyMapping }
+                if result.familySource?.isVerified != true {
+                    result.familyID = selected.familyID
+                    result.familySource = result.typeSource
+                }
+            }
+        }
+        if let identity = result.typeID {
+            let localAttributes = identity == localType?.id ? local?.attributeSuggestions ?? [:] : [:]
+            let cloudAttributes = identity == cloudType?.id ? cloud?.attributes ?? [:] : [:]
+            for key in Set(localAttributes.keys).union(cloudAttributes.keys) where result.attributes[key]?.isVerified != true {
+                let localValue = (MarqoAttributeBank.visibleFields.contains(key) ? localAttributes[key] : nil).flatMap {
+                    validatedAttribute(id: key, evidence: .init(value: .choice($0), source: .marqo), for: identity)
+                }
+                let cloudValue = (WearThisTaxonomyCloudVocabulary.visualAttributeIDs.contains(key) ? cloudAttributes[key] : nil).flatMap {
+                    validatedAttribute(id: key, evidence: .init(value: $0.value, source: .gemini), for: identity)
+                }
+                if let localValue, let cloudValue, localValue.value != cloudValue.value {
+                    disagreements.insert(key)
+                    result.attributes.removeValue(forKey: key)
+                } else if let value = cloudValue ?? localValue {
+                    if localValue != nil && cloudValue != nil { disagreements.remove(key) }
+                    if !disagreements.contains(key) { result.attributes[key] = value }
+                }
+            }
+        }
+        let localShade = MarqoTaxonomyRouting.uniqueWinner(localRanks.filter { $0.group == "taxonomy_shade" })
+        let localPaint = colorFamilies.first { family in
+            legacyColor(for: family.id) == garment.color && family.shades.contains { $0.id == localShade }
+        }.map { OntologyColor(familyID: $0.id, shadeID: localShade, source: .marqo) }
+        let cloudPaint = cloud?.colors?.primary.flatMap { proposal -> OntologyColor? in
+            guard garment.color == .other || legacyColor(for: proposal.familyID) == garment.color else { return nil }
+            return validatedColor(proposal).map {
+                var accepted = $0
+                accepted.source = .gemini
+                return accepted
+            }
+        }
+        if let localPaint, let cloudPaint, localPaint.familyID != cloudPaint.familyID ||
+            (cloudPaint.shadeID != nil && localPaint.shadeID != cloudPaint.shadeID) {
+            disagreements.insert("primary_color")
+        } else if localPaint != nil && cloudPaint != nil { disagreements.remove("primary_color") }
+        if result.colors?.primary?.source.isVerified != true, !disagreements.contains("primary_color"),
+           let proposed = cloudPaint ?? localPaint {
+            var colors = result.colors ?? .init()
+            colors.primary = proposed
+            result.colors = colors
+        }
+        guard result.hasContent else { return nil }
+        result.analyzedPhotoID = revision
+        if local?.taxonomyScores != nil { result.marqoAnalyzedPhotoID = revision }
+        if cloud != nil { result.cloudAnalyzedPhotoID = revision }
+        result.conflictingPhotoFields = disagreements.isEmpty ? nil : disagreements
+        return result
     }
 }

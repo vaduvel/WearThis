@@ -291,7 +291,8 @@ struct GarmentAttributeDraft: Codable, Sendable {
         }
     }
 
-    mutating func applyEnhanced(_ proposal: WearThisEnhancedProposal, revision: UUID, at date: Date = Date()) {
+    mutating func applyEnhanced(_ proposal: WearThisEnhancedProposal, revision: UUID, at date: Date = Date(),
+                                saveCanonicalEvidence: Bool = UnifiedRuntime.enabled) {
         guard !existingGarment, assessment?.evidence.photoRevision == revision,
               garment.category == proposal.baseCategory else { return }
         if proposal.multiple {
@@ -338,7 +339,12 @@ struct GarmentAttributeDraft: Codable, Sendable {
             record(field, source: .enhancedModel, proposal: .init(value: value, source: .enhancedModel,
                 photoRevision: revision, modelVersion: "wearthis-enhanced-v1", categoryScope: garment.category), at: date)
         }
-        if let proposed = proposal.taxonomyEvidence, let taxonomy = CanonicalGarmentTaxonomy.shared {
+        if saveCanonicalEvidence, let taxonomy = CanonicalGarmentTaxonomy.shared {
+            if let enriched = taxonomy.mergingPhotoEvidence(for: garment, revision: revision,
+                    local: assessment?.betaObservation, cloud: proposal.taxonomyEvidence) {
+                garment.ontology = enriched
+            }
+        } else if let proposed = proposal.taxonomyEvidence, let taxonomy = CanonicalGarmentTaxonomy.shared {
             var evidence = proposed
             if protects(.subtype) || garment.ontology?.typeSource?.isVerified == true
                 || proposed.typeID.flatMap(taxonomy.type(id:)).map({ !taxonomy.isCompatible($0, category: garment.category) }) == true {
@@ -373,6 +379,10 @@ struct GarmentAttributeDraft: Codable, Sendable {
 
     mutating func replacePhoto() {
         taxonomyModelEvidence = nil
+        if UnifiedRuntime.enabled, var ontology = garment.ontology {
+            ontology.discardPhotoEstimates()
+            garment.ontology = ontology.hasContent ? ontology : nil
+        }
         if !existingGarment { clearRoutedIdentity() }
         enhancedCategoryResolved = nil
         enhancedMultiple = nil
@@ -385,6 +395,7 @@ struct GarmentAttributeDraft: Codable, Sendable {
         for field in GarmentAttribute.allCases {
             guard var record = garment.attributeProvenance?[field], record.original != nil else { continue }
             if protects(field) {
+                if UnifiedRuntime.enabled && record.source == .userConfirmed && record.original != nil { continue }
                 record.original = nil
                 garment.attributeProvenance?[field] = record
             } else {
@@ -455,7 +466,16 @@ struct GarmentAttributeDraft: Codable, Sendable {
                 garment.attributeProvenance?.removeValue(forKey: field)
             }
         }
-        if !compareOnly { applyLocalTaxonomyRouting() }
+        if !compareOnly {
+            if UnifiedRuntime.enabled, let taxonomy = CanonicalGarmentTaxonomy.shared {
+                if let enriched = taxonomy.mergingPhotoEvidence(for: garment, revision: assessment.evidence.photoRevision,
+                                                                local: assessment.betaObservation, cloud: nil) {
+                    garment.ontology = enriched
+                }
+            } else {
+                applyLocalTaxonomyRouting()
+            }
+        }
     }
 
     private func subtypeMatchesVerifiedFamily(_ value: String) -> Bool {

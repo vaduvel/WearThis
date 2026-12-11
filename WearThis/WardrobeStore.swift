@@ -64,12 +64,24 @@ struct MarqoBackfillCursor: Codable, Equatable, Sendable {
 @MainActor
 @Observable
 final class WardrobeStore: TasteLearning {
-    enum SelectionError: Error { case incomplete, dateUnavailable }
+    enum SelectionError: LocalizedError, Equatable {
+        case incomplete, dateUnavailable
+        case contextual(RecommendationIssue)
+
+        var errorDescription: String? {
+            switch self {
+            case .incomplete: "Ținuta are piese lipsă sau indisponibile."
+            case .dateUnavailable: "Data aleasă este indisponibilă."
+            case .contextual(let issue): issue.title
+            }
+        }
+    }
 
     private(set) var data = WearThisData()
     private(set) var storageUnavailable = false
     private(set) var tasteSnapshot = TasteSnapshot.empty
     private(set) var recommendationRevision: UInt64 = 0
+    private(set) var contextualWardrobeGap: ContextualWardrobeGap?
     private let directory: URL
     private let manifest: URL
     private let tasteArchive: URL
@@ -80,6 +92,9 @@ final class WardrobeStore: TasteLearning {
     @ObservationIgnored private let semanticProvider: FashionCLIPProvider
     @ObservationIgnored private let importProvider: FashionCLIPProvider
     @ObservationIgnored private let betaProvider: MarqoBetaProvider?
+    private(set) var enrichingCanonicalWardrobe = false
+    private(set) var canonicalBackfillReport: CanonicalBackfillReport?
+    private(set) var canonicalBackfillFailed = false
     @ObservationIgnored private let recommendationCache = RecommendationCache()
 
     init(directory: URL = URL.applicationSupportDirectory.appending(path: "WearThis", directoryHint: .isDirectory),
@@ -142,6 +157,13 @@ final class WardrobeStore: TasteLearning {
 
     var canDress: Bool { wardrobeNeed == nil }
 
+    func recordWardrobeGap(_ issue: RecommendationIssue?, in context: RecommendationContext, keeping: Set<UUID>) {
+        guard UnifiedRuntime.enabled else { return }
+        contextualWardrobeGap = issue.flatMap {
+            $0.gapRoles.isEmpty ? nil : .init(issue: $0, context: context, requiredIDs: keeping)
+        }
+    }
+
     var wardrobeNeed: String? {
         let categories = Set(availableGarments.map(\.fashionRole))
         let hasClothes = categories.contains(.onePiece) || (categories.contains(.top) && categories.contains(.bottom))
@@ -184,23 +206,29 @@ final class WardrobeStore: TasteLearning {
 
     func today(_ occasion: Occasion, on day: CalendarDay = .today, conditions: FashionConditions = .init()) -> OutfitSelection? {
         let context = RecommendationContext(day: day, occasion: occasion, conditions: conditions)
-        if let saved = savedToday(occasion, on: day) { return saved }
+        if let saved = savedToday(occasion, on: day),
+           recommender.contextualIssue(for: saved, in: context) == nil { return saved }
         if occasion == .office, let planned = plannedLook(on: day),
            let repaired = recommender.repair(planned.selection, context: context, avoiding: recent) { return repaired }
         return recommender.suggestions(for: occasion, context: context, avoiding: recent, limit: 1).first
             .map { OutfitSelection(outfit: $0) }
     }
 
-    func savedToday(_ occasion: Occasion, on day: CalendarDay) -> OutfitSelection? {
+    func savedLook(_ occasion: Occasion, on day: CalendarDay) -> PlannedLook? {
         if let choice = data.todayChoice, choice.day == day,
            choice.selection.outfit.occasion == occasion, choice.selection.outfit.isComplete(in: garments) {
-            return choice.selection
+            return choice
         }
         if let planned = plannedLook(on: day), planned.selection.outfit.occasion == occasion,
-           planned.selection.outfit.isComplete(in: garments) {
-            return planned.selection
+           planned.selection.outfit.isComplete(in: garments),
+           !UnifiedRuntime.enabled || planned.requiresCategoryReview != true {
+            return planned
         }
         return nil
+    }
+
+    func savedToday(_ occasion: Occasion, on day: CalendarDay) -> OutfitSelection? {
+        savedLook(occasion, on: day)?.selection
     }
 
     func isWearing(_ selection: OutfitSelection, on day: CalendarDay = .today) -> Bool {
@@ -212,10 +240,17 @@ final class WardrobeStore: TasteLearning {
         return WearSummary(days: Set(wearHistory.lazy.filter { $0.outfit.pieces == pieces }.map(\.day)))
     }
 
-    func chooseToday(_ selection: OutfitSelection, on day: CalendarDay = .today, editedFrom original: Outfit? = nil, at timestamp: Date = Date()) throws {
+    func chooseToday(_ selection: OutfitSelection, on day: CalendarDay = .today, editedFrom original: Outfit? = nil,
+                     conditions: FashionConditions? = nil, at timestamp: Date = Date()) throws {
         guard selection.outfit.isComplete(in: garments) else { throw SelectionError.incomplete }
         var updated = data
-        updated.todayChoice = PlannedLook(day: day, selection: selection)
+        let sameLook = data.todayChoice?.day == day && data.todayChoice?.selection.outfit == selection.outfit
+        let savedConditions = conditions ?? (sameLook ? data.todayChoice?.conditions : nil)
+        if UnifiedRuntime.enabled, let issue = recommender.contextualIssue(for: selection,
+            in: .init(day: day, occasion: selection.outfit.occasion, conditions: savedConditions ?? .init())) {
+            throw SelectionError.contextual(issue)
+        }
+        updated.todayChoice = PlannedLook(day: day, selection: selection, conditions: savedConditions)
         let outfit = selection.outfit
         let record = updated.wearHistory.firstIndex { $0.day == day && $0.outfit.pieces == outfit.pieces }
         let previouslyWorn = record.map { updated.wearHistory[$0].outfit }
@@ -236,8 +271,8 @@ final class WardrobeStore: TasteLearning {
         if selection.outfit.occasion == .office,
            let index = updated.plan.firstIndex(where: { $0.day == day }),
            careBlockedGarments(in: updated.plan[index].selection.outfit).isEmpty {
-            let conditions = updated.plan[index].conditions
-            updated.plan[index] = PlannedLook(day: day, selection: selection, conditions: conditions)
+            let planConditions = conditions ?? updated.plan[index].conditions
+            updated.plan[index] = PlannedLook(day: day, selection: selection, conditions: planConditions)
         }
         if updated != data { try commit(updated) }
     }
@@ -347,7 +382,12 @@ final class WardrobeStore: TasteLearning {
     }
 
     func publishableDrafts(today: CalendarDay = .today) -> [PlannedLook] {
-        drafts.filter { $0.day >= today && $0.selection.outfit.isComplete(in: garments) }
+        let engine = recommender
+        return drafts.filter { look in
+            look.day >= today && look.selection.outfit.isComplete(in: garments)
+                && engine.contextualIssue(for: look.selection, in: .init(day: look.day, occasion: look.selection.outfit.occasion,
+                                                                         conditions: look.conditions ?? .init())) == nil
+        }
     }
 
     @discardableResult
@@ -389,9 +429,12 @@ final class WardrobeStore: TasteLearning {
         let calendar = Dictionary(grouping: plan, by: \.day)
         let draftDays = Set(drafts.map(\.day))
         let repeatedDays = Dictionary(grouping: looks, by: \.day).filter { $0.value.count > 1 }.keys
+        let engine = recommender
         return Dictionary(grouping: looks, by: \.day).values.compactMap(\.first).sorted { $0.day < $1.day }.map { look in
             let state: PackingCalendarOutcome.State
-            if look.day < today || !look.selection.outfit.isComplete(in: garments) {
+            if look.day < today || !look.selection.outfit.isComplete(in: garments)
+                || engine.contextualIssue(for: look.selection, in: .init(day: look.day, occasion: look.selection.outfit.occasion,
+                                                                         conditions: look.conditions ?? .init())) != nil {
                 state = .unavailable
             } else if draftDays.contains(look.day) || repeatedDays.contains(look.day) {
                 state = .conflict
@@ -616,9 +659,14 @@ final class WardrobeStore: TasteLearning {
         var updated = data
         updated.classification.clearDerived()
         for index in updated.garments.indices {
+            if UnifiedRuntime.enabled, var ontology = updated.garments[index].ontology {
+                ontology.discardPhotoEstimates()
+                updated.garments[index].ontology = ontology.hasContent ? ontology : nil
+            }
             guard var records = updated.garments[index].attributeProvenance else { continue }
             for (field, record) in records where record.original != nil {
                 if record.source.isUserValue {
+                    if UnifiedRuntime.enabled && record.source == .userConfirmed { continue }
                     records[field]?.original = nil
                 } else {
                     updated.garments[index].setAttribute(field, value: nil)
@@ -763,6 +811,90 @@ final class WardrobeStore: TasteLearning {
         return assessment
     }
 
+    struct CanonicalBackfillReport {
+        var inspected = 0
+        var enriched = 0
+        var enhanced = 0
+        var unavailable = 0
+        var withMarqoEvidence = 0
+        var cloudAvailable = false
+        var alreadyRunning = false
+    }
+
+    /// Backfill the current wardrobe only. Keep the saved garment and its photo
+    /// identity, re-read each item before merging, and publish one revision.
+    func enrichWardrobeFromPhotos(useEnhanced: Bool) async throws -> CanonicalBackfillReport {
+        var report = CanonicalBackfillReport()
+        guard UnifiedRuntime.enabled, !storageUnavailable, let taxonomy = CanonicalGarmentTaxonomy.shared else { return report }
+        guard !enrichingCanonicalWardrobe else {
+            report.alreadyRunning = true
+            return report
+        }
+        enrichingCanonicalWardrobe = true
+        canonicalBackfillReport = nil
+        canonicalBackfillFailed = false
+        defer { enrichingCanonicalWardrobe = false }
+        let runtime = useEnhanced ? WearThisEnhancedImport.configured() : nil
+        report.cloudAvailable = runtime != nil
+        let eligible = garments.filter { item in
+            guard let revision = item.photoID else { return false }
+            return !item.isSold && item.category != .unknown &&
+                ((item.ontology?.marqoAnalyzedPhotoID != revision && betaProvider != nil) ||
+                 item.ontology?.analyzedPhotoID != revision ||
+                 (runtime != nil && item.ontology?.cloudAnalyzedPhotoID != revision))
+        }
+        var observations: [UUID: (UUID, MarqoBetaObservation?, GarmentOntologyMetadata?)] = [:]
+        for item in eligible {
+            if Task.isCancelled { break }
+            guard let revision = item.photoID, let url = photoURL(for: item, thumbnail: false) else { continue }
+            report.inspected += 1
+            let local = await betaProvider?.observe(at: url)
+            var cloud: GarmentOntologyMetadata?
+            if let runtime, item.ontology?.cloudAnalyzedPhotoID != revision, runtime.authorizationIsCurrent() {
+                let worker = Task.detached(priority: .utility) { () -> Data? in
+                    guard let photo = try? GarmentImages.prepare(at: url), !photo.cutoutNeedsReview,
+                          let bytes = photo.cutout else { return nil }
+                    return WearThisEnhancedImport.sanitizedImage(bytes)
+                }
+                let image = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+                if let image, !Task.isCancelled, runtime.authorizationIsCurrent(), await WearThisEnhancedLane.shared.enter() {
+                    if let response = await runtime.flash(image), !response.rateLimited,
+                       let proposal = await runtime.resolve(response, image: image,
+                                                            local: GarmentAttributeDraft(garment: item, existing: true)),
+                       !proposal.multiple {
+                        cloud = proposal.taxonomyEvidence
+                    }
+                    await WearThisEnhancedLane.shared.leave()
+                }
+            }
+            guard !Task.isCancelled else { break }
+            observations[item.id] = (revision, local, cloud)
+        }
+        var next = data
+        let cloudStillAuthorized = runtime?.authorizationIsCurrent() == true
+        for index in next.garments.indices {
+            let item = next.garments[index]
+            guard let (revision, local, cloud) = observations[item.id], item.photoID == revision else { continue }
+            let enhanced = cloudStillAuthorized ? cloud : nil
+            guard let ontology = taxonomy.mergingPhotoEvidence(for: item, revision: revision, local: local, cloud: enhanced)
+            else { report.unavailable += 1; continue }
+            guard ontology != item.ontology else { continue }
+            next.garments[index].ontology = ontology
+            report.enriched += 1
+            if ontology.typeSource == .marqo || ontology.colors?.primary?.source == .marqo
+                || ontology.attributes.values.contains(where: { $0.source == .marqo }) { report.withMarqoEvidence += 1 }
+            if enhanced != nil { report.enhanced += 1 }
+        }
+        do {
+            if next != data { try commit(next) }
+            canonicalBackfillReport = report
+        } catch {
+            canonicalBackfillFailed = true
+            throw error
+        }
+        return report
+    }
+
     func affectedPlannedDates(for garment: Garment) -> [CalendarDay] {
         let wardrobe = garments.map { $0.id == garment.id ? garment : $0 }
         return plan.filter {
@@ -838,6 +970,7 @@ final class WardrobeStore: TasteLearning {
         }
         if let previous, previous.photoID != photoID {
             for (field, record) in updatedGarment.attributeProvenance ?? [:] where record.original?.photoRevision == previous.photoID {
+                if UnifiedRuntime.enabled && record.source == .userConfirmed { continue }
                 updatedGarment.attributeProvenance?[field]?.original = nil
             }
         }

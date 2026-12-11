@@ -26,9 +26,14 @@ struct UnifiedStylist {
         let thermal: ThermalEvidence
         let walkingComfort: Double?
         let contextualPreference: Double?
+        let seasonMismatches: Int
         let conflicts: [String]
         let contextConcerns: [String]
         let unknown: [String]
+
+        var unverifiedFunction: Int {
+            unknown.count { ["rainProtection", "walkingComfort", "thermalProperties", "strictDressCode", "coldFootwear"].contains($0) }
+        }
     }
 
     struct ThermalEvidence: Codable, Equatable, Sendable {
@@ -38,21 +43,20 @@ struct UnifiedStylist {
         let windProtection: Int?
         let incompleteWarmth: Bool
         let guaranteedGap: Int
+        var footCoverage: Int? = nil
+        var footWarmth: Int? = nil
+        var indoorFit: Double? = nil
     }
 
     private func confirmedWarmth(_ piece: FashionPiece) -> Int? {
-        let manual = piece.garment.fashionAttributes?.warmth.flatMap { (0...3).contains($0) ? $0 : nil }
-        return GarmentIntelligence.reconcile(manual, piece.intelligence.level("warmth"))
+        piece.intelligence.verifiedWarmth
     }
 
-    private func rainProtection(_ piece: FashionPiece) -> Int? {
+    private func rainProtection(_ piece: FashionPiece) -> Bool? {
         let manual = piece.garment.fashionAttributes?.rainSuitable
         let level = piece.intelligence.level("rain_protection")
-        if let manual, let level {
-            if manual && level == 0 || !manual && level == 3 { return nil }
-            return manual ? max(2, level) : 0
-        }
-        return manual.map { $0 ? 3 : 0 } ?? level
+        let canonical = level.flatMap { $0 == 0 ? false : ($0 >= 2 ? true : nil) }
+        return GarmentIntelligence.reconcile(manual, canonical)
     }
 
     private func thermalEvidence(_ pieces: [FashionPiece]) -> ThermalEvidence {
@@ -60,11 +64,17 @@ struct UnifiedStylist {
         let legs = pieces.first { $0.role == .bottom || $0.role == .onePiece }
         let footwear = pieces.first { $0.role == .footwear }
         let outer = upper.last { $0.role == .outerwear }
-        guard let temperature = context.effectiveTemperature, !upper.isEmpty else {
-            return .init(fit: nil, coverage: nil, ventilation: nil,
-                         windProtection: outer?.intelligence.level("wind_protection"), incompleteWarmth: false, guaranteedGap: 0)
-        }
         let outside = context.conditions.exposure != .indoor
+        let temperature = context.conditions.currentTemperature
+        let windProtection = outer?.intelligence.level("wind_protection")
+        let footWarmth = footwear.flatMap(confirmedWarmth)
+        let foot = footwear.flatMap(footCoverage)
+        guard let temperature, !upper.isEmpty else {
+            return .init(fit: nil, coverage: nil, ventilation: nil, windProtection: windProtection,
+                         incompleteWarmth: false, guaranteedGap: 0, footCoverage: foot, footWarmth: footWarmth)
+        }
+        // The user-entered temperature describes the exposed part of a mixed
+        // day. A removable coat is not part of its indoor warmth calculation.
         let range = FashionScoring.thermalWarmthRange(temperature)
         let insulating = pieces.filter { $0.role != .footwear && $0.role != .accessory }
         let warmth = insulating.compactMap(confirmedWarmth)
@@ -72,7 +82,9 @@ struct UnifiedStylist {
         let minimum = warmth.reduce(0, +)
         let maximum = minimum + 3 * missing
         let gap = max(0, range.lowerBound - maximum, minimum - range.upperBound)
-        let fit: Double? = missing == 0 || gap > 0 ? FashionRules.clamp(1 - Double(gap) / 4) : nil
+        let coldFeetUnverified = outside && (freezingExposure || winterTransit) && (foot == nil || footWarmth == nil)
+        let fit: Double? = !coldFeetUnverified && (missing == 0 || gap > 0)
+            ? FashionRules.clamp(1 - Double(gap) / 4) : nil
         let torso = upper.compactMap { piece -> Int? in
             if piece.role != .onePiece, let level = piece.intelligence.level("coverage") { return level }
             switch piece.intelligence.choice("sleeve_length") {
@@ -93,25 +105,16 @@ struct UnifiedStylist {
             default: return nil
             }
         }
-        let foot = footwear.flatMap { piece -> Int? in
-            if let level = piece.intelligence.level("coverage") { return level }
-            switch piece.intelligence.choice("shaft_height") {
-            case "ankle": return 1
-            case "mid_calf": return 2
-            case "knee_high", "over_knee": return 3
-            default: return nil
-            }
-        }
-        let coverage = outside && temperature <= 12 ? torso.flatMap { top in leg.flatMap { leg in
-            foot.map { Double(top + leg + $0) / 9 }
-        } } : nil
+        let knownCoverage = [torso, leg, foot].compactMap { $0 }
+        let coverage = outside && temperature <= FashionTemperature.cool.celsius && !knownCoverage.isEmpty
+            ? knownCoverage.min().map { Double($0) / 3 } : nil
         let breathable = upper.compactMap { $0.intelligence.level("breathability") }
         // A known restrictive layer caps ventilation even when other layers are unknown.
         let ventilation = temperature >= 25 && (breathable.count == upper.count || breathable.contains(0))
             ? breathable.min().map { Double($0) / 3 } : nil
-        return .init(fit: fit, coverage: coverage, ventilation: ventilation,
-                     windProtection: outer?.intelligence.level("wind_protection"), incompleteWarmth: missing > 0,
-                     guaranteedGap: gap)
+        return .init(fit: outside ? fit : nil, coverage: coverage, ventilation: ventilation,
+                     windProtection: windProtection, incompleteWarmth: missing > 0 || coldFeetUnverified,
+                     guaranteedGap: gap, footCoverage: foot, footWarmth: footWarmth, indoorFit: outside ? nil : fit)
     }
 
     struct Trace: Codable, Equatable, Sendable {
@@ -135,13 +138,17 @@ struct UnifiedStylist {
         let severity: Int
         let findingCount: Int
         let retained: Int
+        let newCorePieces: Int
         let extraLayers: Int
         let repeatPenalty: Double
         let rotationPenalty: Double
         let pieceCount: Int
 
+        var isEligible: Bool { severity == 0 && !evidence.unknown.contains("coldFootwear") }
+
         var hasPracticalCompromise: Bool {
-            severity > 0 || !evidence.contextConcerns.isEmpty || evidence.thermal.guaranteedGap > 0
+            severity > 0 || evidence.seasonMismatches > 0 || !evidence.contextConcerns.isEmpty
+                || evidence.thermal.guaranteedGap > 0 || evidence.unverifiedFunction > 0
         }
 
         func compare(_ other: Self) -> ComparisonResult {
@@ -152,16 +159,20 @@ struct UnifiedStylist {
             let priority = [
                 smaller(severity, other.severity),
                 smaller(left.thermal.guaranteedGap, right.thermal.guaranteedGap),
+                smaller(left.seasonMismatches, right.seasonMismatches),
                 smaller(left.contextConcerns.count, right.contextConcerns.count),
+                smaller(left.unverifiedFunction, right.unverifiedFunction),
                 UnifiedStylist.compareEvidence(left.function, right.function),
                 UnifiedStylist.compareEvidence(left.walkingComfort, right.walkingComfort),
                 UnifiedStylist.compareEvidence(left.thermal.fit, right.thermal.fit),
                 UnifiedStylist.compareEvidence(left.thermal.coverage, right.thermal.coverage),
                 UnifiedStylist.compareEvidence(left.thermal.ventilation, right.thermal.ventilation),
+                UnifiedStylist.compareEvidence(left.thermal.indoorFit, right.thermal.indoorFit),
                 smaller(other.retained, retained),
                 smaller(repeatPenalty, other.repeatPenalty),
                 UnifiedStylist.compareEvidence(left.contextualPreference, right.contextualPreference),
                 UnifiedStylist.compareEvidence(left.context, right.context),
+                smaller(other.newCorePieces, newCorePieces),
                 smaller(extraLayers, other.extraLayers),
                 smaller(findingCount, other.findingCount),
                 UnifiedStylist.compareEvidence(left.style, right.style),
@@ -209,6 +220,59 @@ struct UnifiedStylist {
     private var context: RecommendationContext { request.context }
     private var needsLayer: Bool { request.intentionalLayering || context.conditions.wantsAdditionalLayer == true }
 
+    private var winterTransit: Bool {
+        context.season == .winter && context.conditions.exposure != .indoor && context.conditions.currentTemperature == nil
+    }
+
+    private var freezingExposure: Bool {
+        context.conditions.exposure != .indoor && context.conditions.currentTemperature.map { $0 <= 0 } == true
+    }
+
+    private func footCoverage(_ piece: FashionPiece) -> Int? {
+        if let coverage = piece.intelligence.level("coverage") { return coverage }
+        switch piece.intelligence.choice("shaft_height") {
+        case "ankle": return 2
+        case "mid_calf", "knee_high", "over_knee": return 3
+        default: break
+        }
+        switch piece.subtype {
+        case .sandals: return 0
+        case .balletFlats: return 1
+        default: return nil
+        }
+    }
+
+    private func footwearConflict(_ item: FashionPiece) -> String? {
+        guard item.role == .footwear else { return nil }
+        if inappropriateSandals(item) { return "exposedFootInWeather" }
+        if freezingExposure {
+            if footCoverage(item).map({ $0 < 2 }) == true { return "exposedFootInWeather" }
+            if confirmedWarmth(item) == 0 { return "lightFootwearInCold" }
+        }
+        return nil
+    }
+
+    private func verifiedFootwear(_ item: FashionPiece) -> Bool {
+        item.role == .footwear && footwearConflict(item) == nil
+            && footCoverage(item).map { $0 >= 2 } == true && confirmedWarmth(item).map { $0 > 0 } == true
+    }
+
+    private func exposedFootwear(_ piece: FashionPiece) -> Bool {
+        if let coverage = piece.intelligence.level("coverage") { return coverage < 2 }
+        return piece.subtype.map { [.sandals, .balletFlats, .heels].contains($0) } ?? false
+    }
+
+    private func inappropriateSandals(_ piece: FashionPiece) -> Bool {
+        guard piece.role == .footwear, piece.subtype == .sandals, context.conditions.exposure != .indoor else { return false }
+        return context.conditions.rain || winterTransit || (context.conditions.currentTemperature.map { $0 <= 12 } ?? false)
+    }
+
+    private func unsupportedPullover(_ pieces: [FashionPiece]) -> Bool {
+        guard pieces.contains(where: { $0.role == .onePiece && $0.subtype == .jumpsuit }) else { return false }
+        return pieces.contains { $0.role == .midLayer && $0.subtype == .sweater
+            && $0.intelligence.choice("opening") != "front" && ($0.intelligence.level("layering_capacity") ?? 0) < 1 }
+    }
+
     private var targetFormality: Double? {
         if context.conditions.dressCode != nil { return context.targetFormality }
         if context.conditions.styleDirection == .formal { return FashionDressCode.event.formality }
@@ -227,10 +291,24 @@ struct UnifiedStylist {
         return FashionRules.clamp(1 - (worst + distances.reduce(0, +) / Double(distances.count)) / 1.5)
     }
 
+    private func warmWinterOuter(_ piece: FashionPiece) -> Bool {
+        (confirmedWarmth(piece) ?? 0) >= 2 && StyleLayering.roles(for: piece).contains(.outerwear)
+    }
+
+    private func compatibleLocks(_ pending: ArraySlice<FashionPiece>, placed: [FashionPiece] = []) -> Bool {
+        guard let item = pending.first else { return true }
+        return StyleLayering.roles(for: item).contains { role in
+            let next = placed + [item.withRole(role)]
+            return FashionTemplate.canKeep(next, stacked: needsLayer)
+                && compatibleLocks(pending.dropFirst(), placed: next)
+        }
+    }
+
     private func plans(scope: [FashionRole: [FashionPiece]], locked: [FashionPiece]) -> [Plan] {
         let mandatoryRoles = locked.map(\.role)
         let protection = context.conditions.exposure != .indoor &&
-            (context.conditions.rain || (context.effectiveTemperature.map { $0 <= 5 } ?? false))
+            (context.conditions.rain || (context.conditions.currentTemperature.map { $0 <= 5 } ?? false))
+        let winterOuterAvailable = winterTransit && (scope[.outerwear] ?? []).contains(where: warmWinterOuter)
         var layerChoices: [[FashionRole]] = [[], [.midLayer], [.outerwear], [.midLayer, .outerwear]]
         if needsLayer, let mids = scope[.midLayer], mids.count >= 2,
            mids.contains(where: { ($0.intelligence.level("layering_capacity") ?? 0) >= 2 }) {
@@ -240,7 +318,8 @@ struct UnifiedStylist {
         var result: [Plan] = []
         for layers in layerChoices {
             if needsLayer && layers.isEmpty { continue }
-            if protection && !(scope[.outerwear] ?? []).isEmpty && !layers.contains(.outerwear) { continue }
+            if (winterOuterAvailable || (protection && !(scope[.outerwear] ?? []).isEmpty))
+                && !layers.contains(.outerwear) { continue }
             // Outer layers are conditional on exposure, core roles on the
             // available wardrobe. The alternative plans are composed from roles.
             for base in FashionTemplate.bases {
@@ -299,18 +378,12 @@ struct UnifiedStylist {
         if needsLayer && !layers { return nil }
         if !layers { return FashionTemplate.isComplete(pieces) ? FashionTemplate.sorted(pieces) : nil }
         let placements = pieces.map { StyleLayering.Placement(garmentID: $0.id, role: $0.role) }
-        guard var placed = StyleLayering.arranged(pieces, placements: placements) else { return nil }
-        var mids = pieces.filter { $0.role == .midLayer }.makeIterator()
-        for index in placed.indices where placed[index].role == .midLayer {
-            if let mid = mids.next() { placed[index] = mid }
-        }
-        return placed
+        return StyleLayering.arranged(pieces, placements: placements)
     }
 
     private func facts(_ pieces: [FashionPiece], quality: FashionQuality, intent: StylingIntent,
                        outfit: Outfit) -> (Int, Evidence) {
         let outdoor = context.conditions.exposure != .indoor
-        let cold = outdoor && (context.effectiveTemperature.map { $0 <= 5 } ?? false)
         let rain = outdoor && context.conditions.rain
         let longWalk = context.conditions.activity == .longWalk || context.conditions.activity == .travel
         let shell = pieces.first { $0.role == .outerwear }
@@ -320,50 +393,96 @@ struct UnifiedStylist {
         let thermal = thermalEvidence(pieces)
         var conflicts = [String]()
         var unknown = [String]()
+        if let season = context.requiredSeason, pieces.contains(where: { !$0.isSeasonal(season) }) {
+            conflicts.append("strictSeason")
+        }
+        if pieces.contains(where: { !FashionEligibility.fitsDressCode($0, in: context) }) {
+            conflicts.append("strictDressCode")
+        }
         if rain {
             for item in [shell, shoes] {
                 let protection = item.flatMap(rainProtection)
-                if item == nil || protection == 0 { conflicts.append("rainProtection") }
+                if item == nil || protection == false { conflicts.append("rainProtection") }
                 else if protection == nil { unknown.append("rainProtection") }
             }
         }
-        if (cold || rain) && shoes?.subtype == .sandals { conflicts.append("exposedFootInWeather") }
-        if cold {
-            if shell == nil { conflicts.append("missingOuterLayer") }
-        }
+        if let conflict = shoes.flatMap(footwearConflict) { conflicts.append(conflict) }
+        if freezingExposure && (shoes.map(verifiedFootwear) != true) { unknown.append("coldFootwear") }
+        if freezingExposure && shell == nil && !pieces.contains(where: {
+            $0.role == .midLayer && $0.intelligence.level("wind_protection").map { $0 >= 2 } == true
+                && confirmedWarmth($0).map { $0 >= 2 } == true
+        }) { conflicts.append("missingColdLayer") }
+        if unsupportedPullover(pieces) { conflicts.append("jumpsuitPulloverFit") }
         if thermal.incompleteWarmth { unknown.append("thermalProperties") }
         if longWalk && shoes?.garment.fashionAttributes?.walkingComfort == false { conflicts.append("walkingComfort") }
         if longWalk && shoes?.garment.fashionAttributes?.walkingComfort == nil { unknown.append("walkingComfort") }
         if pieces.filter({ $0.role == .midLayer || $0.role == .outerwear }).contains(where: {
             PFIETaxonomyBridge.fact("layering_capacity", on: $0.garment)?.value == nil
         }) { unknown.append("physicalLayerFit") }
-        if targetFormality != nil && core.contains(where: { $0.formality == nil }) { unknown.append("dressCode") }
+        if targetFormality != nil && core.contains(where: { $0.formality == nil }) {
+            unknown.append("dressCode")
+            if context.conditions.strictDressCode { unknown.append("strictDressCode") }
+        }
         let stylePieces = core.filter { !$0.styles.isEmpty }
         let style = stylePieces.isEmpty ? nil : Double(stylePieces.filter { !$0.styles.isDisjoint(with: intent.styles) }.count) / Double(stylePieces.count)
         let proportions = inner.flatMap { a in pieces.first { $0.role == .bottom }.flatMap { FashionCompatibility.proportions(a, $0) } }
         let texture = pieces.indices.flatMap { i in pieces.dropFirst(i + 1).compactMap { FashionCompatibility.materials(pieces[i], $0) } }
         let knownColor = pieces.filter { !$0.palette.isEmpty }.count
+        let seasonMismatches = pieces.count { piece in
+            guard let season = context.season, let evidence = piece.intelligence.seasonalEvidence else { return false }
+            return !evidence.contains(season)
+        }
+        if seasonMismatches > 0, freezingExposure, context.requiredSeason == nil, let season = context.season,
+           thermal.fit != 1, pieces.contains(where: { piece in
+               guard let chosen = piece.garment.seasons, !chosen.isEmpty, !chosen.contains(season) else { return false }
+               return !rain || rainProtection(piece) != true
+           }) {
+            conflicts.append("outsideSeasonWithoutEvidence")
+        }
         let features = TasteFeatures(pieces: pieces, wearStyles: outfit.activeWearStyles)
         let preference = taste.personalWeight(in: context) > 0 ? taste.preference(features, in: context) : nil
         let rainLevels = rain ? [shell, shoes].compactMap { $0.flatMap(rainProtection) } : []
         let comfort = longWalk ? shoes?.garment.fashionAttributes?.walkingComfort : nil
-        let functional = rainLevels.count == 2 ? Double(rainLevels.reduce(0, +)) / 6 : nil
+        let functional = rainLevels.count == 2 ? Double(rainLevels.filter { $0 }.count) / 2 : nil
         let color = knownColor >= 2 ? quality.color : nil
-        let evidence = Evidence(context: formalityFit(pieces), function: functional, coherence: quality.complementarity.score,
+        let evidence = Evidence(context: formalityFit(pieces), function: functional, coherence: quality.complementarity.coreCoherence,
                                 proportions: proportions, color: color,
                                 texture: texture.isEmpty ? nil : texture.reduce(0, +) / Double(texture.count), style: style,
                                 preference: preference, thermal: thermal, walkingComfort: comfort.map { $0 ? 1 : 0 },
-                                contextualPreference: taste.contextualPreference(features, in: context), conflicts: conflicts.sorted(), contextConcerns: contextConcerns(pieces),
+                                contextualPreference: taste.contextualPreference(features, in: context),
+                                seasonMismatches: seasonMismatches,
+                                conflicts: conflicts.sorted(), contextConcerns: contextConcerns(pieces, intent: intent),
                                 unknown: Array(Set(unknown)).sorted())
         return (conflicts.count, evidence)
     }
 
     /// Soft deductions for observable construction and use. These do not
     /// turn a category into a claim about dress-code eligibility or weather protection.
-    private func contextConcerns(_ pieces: [FashionPiece]) -> [String] {
+    private func footwearConcerns(_ shoes: FashionPiece, intent: StylingIntent) -> [String] {
+        let outside = context.conditions.exposure != .indoor
+        let cold = outside && (context.conditions.currentTemperature.map { $0 <= 5 } ?? false)
+        let rain = outside && context.conditions.rain
+        let activity = context.conditions.activity
+        let longWalk = activity == .longWalk || activity == .travel
+        let lowShoe = shoes.subtype.map { [.heels, .balletFlats, .loafers].contains($0) } ?? false
+        let coverage = shoes.intelligence.level("coverage")
+        var concerns: [String] = []
+        if intent.officeSportFootwear(shoes) { concerns.append("officeSportFootwear") }
+        if longWalk && shoes.garment.fashionAttributes?.walkingComfort != true && shoes.subtype == .heels {
+            concerns.append("heelsForExtendedWalking")
+        }
+        if (cold && (coverage.map { $0 < 2 } ?? (lowShoe || shoes.subtype == .sneakers)))
+            || (rain && lowShoe && rainProtection(shoes) != true) || (winterTransit && exposedFootwear(shoes)) {
+            concerns.append("lowFootCoverage")
+        }
+        if (cold || winterTransit), confirmedWarmth(shoes) == 0 { concerns.append("lightFootwearInCold") }
+        return concerns
+    }
+
+    private func contextConcerns(_ pieces: [FashionPiece], intent: StylingIntent) -> [String] {
         let conditions = context.conditions
         let outside = conditions.exposure != .indoor
-        let cold = outside && (context.effectiveTemperature.map { $0 <= 5 } ?? false)
+        let cold = outside && (context.conditions.currentTemperature.map { $0 <= 5 } ?? false)
         let rain = outside && conditions.rain
         let longWalk = conditions.activity == .longWalk || conditions.activity == .travel
         let shoes = pieces.first { $0.role == .footwear }
@@ -371,22 +490,27 @@ struct UnifiedStylist {
         let bottom = pieces.first { $0.role == .bottom } ?? base
         let top = pieces.first { $0.role == .top } ?? base
         let layers = pieces.filter { $0.role == .midLayer || $0.role == .outerwear }
-        let coverage = shoes?.intelligence.level("coverage")
-        let lowShoe = shoes?.subtype.map { [.heels, .balletFlats, .loafers].contains($0) } ?? false
-        let lowAnkle = shoes?.subtype == .sneakers
-        let stormReady = (shoes.flatMap(rainProtection) ?? 0) >= 2
-        var concerns: [String] = []
+        var concerns = shoes.map { footwearConcerns($0, intent: intent) } ?? []
         if conditions.dressCode == .businessFormal || (context.occasion == .office && conditions.dressCode == nil),
            base?.subtype == .eveningDress {
             concerns.append("occasionSpecificDress")
         }
-        if longWalk && shoes?.garment.fashionAttributes?.walkingComfort != true && shoes?.subtype == .heels {
-            concerns.append("heelsForExtendedWalking")
-        }
         if longWalk && base?.subtype == .eveningDress { concerns.append("occasionSpecificDress") }
-        if (cold && (coverage.map { $0 < 2 } ?? (lowShoe || lowAnkle))) || (rain && !stormReady && lowShoe) {
-            concerns.append("lowFootCoverage")
+        if winterTransit {
+            let outer = layers.first { $0.role == .outerwear }
+            if let outer {
+                if confirmedWarmth(outer).map({ $0 < 2 }) == true {
+                    concerns.append("winterOuterLayer")
+                }
+            } else if conditions.exposure == .outdoor || inventory.contains(where: {
+                $0.garment.isAvailable && !request.excludedIDs.contains($0.id)
+                    && request.poolIDs?.contains($0.id) != false && FashionEligibility.allows($0, in: context)
+                    && warmWinterOuter($0)
+            }) {
+                concerns.append("winterOuterLayer")
+            }
         }
+        if cold && !layers.contains(where: { $0.role == .outerwear }) { concerns.append("coldOuterLayer") }
         if cold, let bottom {
             if bottom.role == .bottom, confirmedWarmth(bottom) == 0 { concerns.append("lightLowerBodyInCold") }
             let coverage = bottom.intelligence.level("coverage")
@@ -400,17 +524,16 @@ struct UnifiedStylist {
                 concerns.append("lowerBodyCoverageUnverified")
             }
         }
-        if cold, let shoes, confirmedWarmth(shoes) == 0 { concerns.append("lightFootwearInCold") }
         if cold && needsLayer, !layers.contains(where: { $0.role == .midLayer }),
            top.flatMap(confirmedWarmth) == 0 {
             concerns.append("lightBaseUnderOuterwear")
         }
-        if conditions.exposure == .indoor, (context.effectiveTemperature ?? 20) >= 18, layers.contains(where: {
+        if conditions.exposure == .indoor, context.conditions.currentTemperature.map({ $0 >= 18 }) != false, layers.contains(where: {
             $0.role == .outerwear && ($0.subtype == .coat || $0.subtype == .pufferJacket || $0.subtype == .rainShell)
         }) {
             concerns.append("outdoorLayerIndoors")
         }
-        if outside && (context.effectiveTemperature.map { $0 >= 25 } ?? false) {
+        if outside && (context.conditions.currentTemperature.map { $0 >= 25 } ?? false) {
             let requestedLayers = needsLayer || rain ? 1 : 0
             if layers.count > requestedLayers { concerns.append("optionalLayersInHeat") }
             if let top, let warmth = confirmedWarmth(top), warmth >= 2 {
@@ -443,12 +566,37 @@ struct UnifiedStylist {
 
     func rankReviews(_ reviewed: [Reviewed]) -> [Reviewed] {
         var selectedOutfits = Set<Set<UUID>>()
-        return reviewed.filter { $0.severity == 0 }.sorted(by: better)
+        let ranked = reviewed.filter {
+            $0.verdict.isEligible && (request.mode != .regenerate || $0.result.quality.aestheticScore >= request.minimumQuality)
+        }.sorted(by: better)
             .filter { selectedOutfits.insert($0.result.outfit.pieces).inserted }
+        // The season cannot override known thermal requirements. An in-season
+        // alternative can displace an out-of-season one with the same or worse
+        // thermal evidence.
+        guard let bestSeasonal = ranked.first(where: { $0.evidence.seasonMismatches == 0 }) else { return ranked }
+        return ranked.filter {
+            $0.evidence.seasonMismatches == 0 ||
+                $0.evidence.thermal.guaranteedGap < bestSeasonal.evidence.thermal.guaranteedGap
+        }
     }
 
     func selectedReviews(_ reviewed: [Reviewed]) -> [Reviewed] {
-        Array(rankReviews(reviewed).prefix(max(0, min(50, request.limit))))
+        let limit = max(0, min(50, request.limit))
+        let ranked = rankReviews(reviewed)
+        guard request.mode == .packing, limit > 0 else { return Array(ranked.prefix(limit)) }
+        let qualified = ranked.filter { $0.result.meetsQualityFloor(request.minimumQuality) }
+        // A trip needs alternatives with different pieces to respect per-item
+        // use limits. Keep the same verdict order inside the selected pool.
+        var coreItems: Set<UUID> = []
+        var indices: Set<Int> = []
+        for (index, row) in qualified.enumerated() where indices.count < limit {
+            if index == 0 || !row.result.coreIDs.isSubset(of: coreItems) {
+                coreItems.formUnion(row.result.coreIDs)
+                indices.insert(index)
+            }
+        }
+        for index in qualified.indices where indices.count < limit { indices.insert(index) }
+        return indices.sorted().map { qualified[$0] }
     }
 
     private func review(_ input: [FashionPiece], intent: StylingIntent, critic: PFIEExpertExperiment,
@@ -463,6 +611,7 @@ struct UnifiedStylist {
         if pieces.contains(where: { $0.role == .midLayer || $0.role == .outerwear }) {
             outfit.layering = pieces.map { .init(garmentID: $0.id, role: $0.role) }
         }
+        if request.intentionalLayering { outfit.requestedLayering = true }
         if let reference = request.retainedWearStyleSource { outfit.retainWearStyles(from: reference) }
         let diagnostics = critic.diagnostics(pieces, request: request, mode: .verifiedOntologyShadow, wearStyles: outfit.activeWearStyles)
         let hits = diagnostics.filter { $0.state == .hit && $0.id != "academy-critic-styling-actions" }
@@ -480,8 +629,41 @@ struct UnifiedStylist {
             if evidence.conflicts.contains("rainProtection") { reasons.append(.missingRainLayer) }
             else if evidence.function.map({ $0 >= 2.0 / 3.0 }) == true { reasons.append(.suitableRain) }
         }
-        if severity > 0 || !evidence.contextConcerns.isEmpty || evidence.thermal.guaranteedGap > 0 {
-            reasons.append(.limitedMatch)
+        if evidence.conflicts.contains("strictDressCode") {
+            reasons.removeAll { $0 == .suitableFormality }
+            reasons.append(.stylingCompromise(RecommendationIssue.strictConstraintConflict.title))
+        }
+        if evidence.contextConcerns.contains("winterOuterLayer") || evidence.contextConcerns.contains("coldOuterLayer") {
+            reasons.removeAll { $0 == .suitableTemperature }
+        }
+        if evidence.conflicts.contains("walkingComfort") {
+            reasons.append(.stylingCompromise("Încălțămintea este marcată ca nepotrivită pentru mers îndelungat."))
+        }
+        if evidence.conflicts.contains("jumpsuitPulloverFit") {
+            reasons.append(.stylingCompromise("Nu este confirmat că puloverul se poate purta peste această salopetă. Încearcă un strat cu deschidere în față."))
+        }
+        if evidence.conflicts.contains("exposedFootInWeather") {
+            reasons.append(.stylingCompromise("Încălțămintea lasă prea mult din picior descoperit pentru ieșirea în frig sau ploaie."))
+        }
+        if evidence.conflicts.contains("outsideSeasonWithoutEvidence") {
+            reasons.append(.stylingCompromise("Piesele din alt sezon au nevoie de dovezi suplimentare de confort pentru exterior."))
+        }
+        if evidence.contextConcerns.contains("winterOuterLayer") || evidence.contextConcerns.contains("coldOuterLayer") {
+            reasons.removeAll { $0 == .missingColdLayer }
+            reasons.append(.stylingCompromise("Ținuta are nevoie de un strat exterior potrivit pentru condițiile alese."))
+        }
+        if evidence.contextConcerns.contains("lightFootwearInCold") || evidence.conflicts.contains("lightFootwearInCold") {
+            reasons.append(.stylingCompromise("Încălțămintea este marcată ca ușoară. Pentru exterior, verifică dacă ai o pereche mai călduroasă."))
+        }
+        if evidence.contextConcerns.contains("officeSportFootwear") {
+            reasons.append(.stylingCompromise("Pantofii sport dau ținutei de birou o direcție mai relaxată."))
+        }
+        if evidence.thermal.guaranteedGap > 0 || !verdictIsSeasonal(pieces)
+            || evidence.contextConcerns.contains(where: { ["winterOuterLayer", "lightFootwearInCold", "lowFootCoverage"].contains($0) }) {
+            reasons.removeAll {
+                if case .seasonal = $0 { return true }
+                return false
+            }
         }
         if evidence.unknown.contains("dressCode") {
             reasons.removeAll { $0 == .suitableFormality }
@@ -513,20 +695,43 @@ struct UnifiedStylist {
         if evidence.unknown.contains("physicalLayerFit") {
             reasons.append(.stylingCompromise("Verifică libertatea de mișcare când probezi straturile."))
         }
+        if evidence.unknown.contains("coldFootwear") {
+            reasons.append(.stylingCompromise(RecommendationIssue.weatherFootwear(unknown: true).title))
+        }
         let layers = pieces.filter { $0.role == .midLayer || $0.role == .outerwear }.count
         let warmWeather = context.effectiveTemperature.map { $0 >= 18 } ?? false
-        let requestedLayers = needsLayer || context.conditions.rain ? 1 : 0
+        let requestedLayers = needsLayer || context.conditions.rain || winterTransit ? 1 : 0
+        let preferFewerLayers = context.conditions.wantsAdditionalLayer == false
         let verdict = Verdict(evidence: evidence, severity: severity, findingCount: hits.count,
                               retained: ids.intersection(request.preferredIDs).count,
-                              extraLayers: warmWeather ? max(0, layers - requestedLayers) : 0,
+                              newCorePieces: previous.isEmpty || request.refinement != nil ? 0
+                                  : pieces.count { $0.role.isCore && !previous.contains($0.id) },
+                              extraLayers: warmWeather || winterTransit || preferFewerLayers ? max(0, layers - requestedLayers) : 0,
                               repeatPenalty: taste.repeatPenalty(for: outfit, in: context),
-                              rotationPenalty: rotation.penalty(ids), pieceCount: pieces.count)
+                              rotationPenalty: rotation.penalty(ids) + (1 - rotation.score(ids)), pieceCount: pieces.count)
+        if let finding = hits.first { reasons.append(.stylingCompromise(finding.localizedExplanation)) }
+        if verdict.hasPracticalCompromise { reasons.insert(.limitedMatch, at: 0) }
         let result = OutfitCandidate(outfit: outfit, coreIDs: Set(pieces.filter(\.role.isCore).map(\.id)),
                                      quality: quality, score: quality.score, reasons: reasons, unifiedVerdict: verdict)
         return Reviewed(pieces: pieces, result: result, verdict: verdict, findings: Set(hits.map(\.id)), source: source)
     }
 
-    func reviewExisting(_ candidates: [[FashionPiece]]) -> [Reviewed] {
+    private func verdictIsSeasonal(_ pieces: [FashionPiece]) -> Bool {
+        guard let season = context.season else { return true }
+        return pieces.allSatisfy { $0.intelligence.seasonalEvidence?.contains(season) == true }
+    }
+
+    func presentation(_ row: Reviewed) -> OutfitCandidate {
+        let candidate = row.result
+        let suggestions = PFIEExpertExperiment(pack: pack).stylingAlternatives(
+            candidate.outfit, original: row.pieces, wear: wear, request: request, limit: 1
+        )
+        return OutfitCandidate(outfit: candidate.outfit, coreIDs: candidate.coreIDs, quality: candidate.quality,
+                               score: candidate.score, reasons: candidate.reasons + suggestions.map { .styling($0.explanation) },
+                               unifiedVerdict: row.verdict)
+    }
+
+    func reviewExisting(_ candidates: [[FashionPiece]], includingConflicts: Bool = false) -> [Reviewed] {
         let rotation = FashionRotation(records: wear, context: context, avoiding: request.avoiding)
         let previous = request.previous?.pieces ?? []
         let oldPieces = inventory.filter { previous.contains($0.id) }
@@ -536,7 +741,8 @@ struct UnifiedStylist {
         return candidates.compactMap { input in
             guard input.allSatisfy({ item in
                 item.garment.isAvailable && !request.excludedIDs.contains(item.id) &&
-                    (request.poolIDs?.contains(item.id) ?? true) && FashionEligibility.allows(item, in: context)
+                    (request.poolIDs?.contains(item.id) ?? true)
+                    && (includingConflicts || FashionEligibility.allows(item, in: context))
             }) else { return nil }
             return review(input, intent: intent, critic: critic, rotation: rotation,
                           previous: previous, oldPieces: oldPieces, forbidden: forbidden)
@@ -556,13 +762,35 @@ struct UnifiedStylist {
         let locks = usable.filter { request.requiredIDs.contains($0.id) }
         guard locks.count == request.requiredIDs.count else { return empty(.lockedItemUnavailable) }
         guard locks.allSatisfy({ $0.role != .unknown }) else { return empty(.needsCategory) }
+        guard locks.count <= FashionTemplate.capacity,
+              compatibleLocks(locks[...]) else { return empty(.invalidLockCombination) }
         guard locks.allSatisfy({ FashionEligibility.fitsDressCode($0, in: context) }) else { return empty(.strictConstraintConflict) }
         if let season = context.requiredSeason, !locks.allSatisfy({ $0.isSeasonal(season) }) {
             return empty(.strictSeasonConflict(season))
         }
         let classified = usable.filter { $0.role != .unknown }
-        let available = classified.filter { FashionEligibility.allows($0, in: context) }.sorted { itemKey($0) < itemKey($1) }
-        let roles = Set(classified.map(\.role))
+        let eligible = classified.filter { FashionEligibility.allows($0, in: context) }
+        if let shoe = locks.first(where: { $0.role == .footwear }) {
+            if footwearConflict(shoe) != nil {
+                return empty(.lockedContextConflict(piece: shoe.garment.title,
+                    reason: "Încălțămintea nu oferă acoperirea sau protecția cerută pentru exterior."))
+            }
+            if freezingExposure && !verifiedFootwear(shoe) {
+                return empty(.lockedContextConflict(piece: shoe.garment.title,
+                    reason: RecommendationIssue.weatherFootwear(unknown: true).title))
+            }
+        }
+        let footwear = eligible.filter { $0.role == .footwear }
+        if freezingExposure, !footwear.isEmpty, !footwear.contains(where: verifiedFootwear) {
+            return empty(.weatherFootwear(unknown: footwear.contains { footwearConflict($0) == nil }))
+        }
+        if !footwear.isEmpty && footwear.allSatisfy({ footwearConflict($0) != nil }) {
+            return empty(.weatherOrActivityConflict)
+        }
+        let available = eligible.filter {
+            footwearConflict($0) == nil && (!freezingExposure || $0.role != .footwear || verifiedFootwear($0))
+        }.sorted { itemKey($0) < itemKey($1) }
+        let roles = Set(classified.flatMap(StyleLayering.roles(for:)))
         if !FashionTemplate.bases.contains(where: { Set($0).isSubset(of: roles) }) {
             let missing = FashionTemplate.bases.map { $0.filter { !roles.contains($0) } }.min { $0.count < $1.count } ?? []
             return empty(.insufficientWardrobe(missing, season: nil))
@@ -576,6 +804,11 @@ struct UnifiedStylist {
         var scope = [FashionRole: [FashionPiece]]()
         for item in available {
             for role in StyleLayering.roles(for: item) { scope[role, default: []].append(item.withRole(role)) }
+        }
+        let eligibleRoles = Set(scope.keys)
+        if !FashionTemplate.bases.contains(where: { Set($0).isSubset(of: eligibleRoles) }) {
+            if let season = context.requiredSeason { return empty(.strictSeasonConflict(season)) }
+            if context.conditions.strictDressCode { return empty(.strictConstraintConflict) }
         }
         let structures = plans(scope: scope, locked: locks)
         trace.plans = structures.count
@@ -607,7 +840,8 @@ struct UnifiedStylist {
         let academySamples = min(40, generationLimit / 8)
         if pack.academy != nil, academySamples > 0 {
             _ = critic.recipeCandidates(available, context: [:], request: request, taste: taste,
-                                        verifiedOntology: true, intent: intent, academyOnly: true, sampleLimit: academySamples,
+                                        verifiedOntology: true, intent: intent, academyOnly: true, adaptNeutralPalette: true,
+                                        sampleLimit: academySamples,
                                         submit: { id, pieces in
                 guard let row = assess(pieces, source: id) else { return }
                 trace.academyRecipesRated += 1
@@ -630,40 +864,57 @@ struct UnifiedStylist {
             guard minimum <= remaining else { trace.truncated = true; continue }
             let quota = max(minimum, remaining / remainingPlans)
             let planLimit = trace.operations + quota
+            // Use the entire space for small wardrobes. Count every intermediate
+            // extension and the final review before deciding if it fits the quota.
+            var fullCount = 1
+            var fullCost = 0
+            for size in sizes {
+                fullCount = min(quota + 1, fullCount * size)
+                fullCost += fullCount
+            }
+            let exhaustive = fullCost + fullCount <= quota
+            if !exhaustive { trace.truncated = true }
             var beam = [[FashionPiece]()]
             for (step, role) in plan.order.enumerated() {
                 let later = Set(plan.order.dropFirst(step + 1))
                 let options = scope[role] ?? []
                 let futureCost = sizes.dropFirst(step + 1).reduce(1, +)
                 let availableScans = max(1, (planLimit - trace.operations - futureCost) / max(1, options.count))
-                let nextBeam = step + 1 == sizes.count ? min(7, futureCost + quota / 8) : min(7, availableScans)
-                var proposals = [(items: [FashionPiece], priority: Double)]()
-                if beam.count > availableScans { trace.truncated = true }
-                for prefix in beam.prefix(availableScans) {
+                let finalSlot = step + 1 == sizes.count
+                let remainingReviews = max(0, planLimit - trace.operations - options.count * min(beam.count, availableScans))
+                let nextBeam = exhaustive ? fullCount : (finalSlot ? max(1, min(12, remainingReviews)) : min(7, availableScans))
+                var proposals = [(items: [FashionPiece], localRank: Int, prefixRank: Int)]()
+                if !exhaustive && beam.count > availableScans { trace.truncated = true }
+                for (prefixRank, prefix) in beam.prefix(exhaustive ? beam.count : availableScans).enumerated() {
                     let chosen = Set(prefix.map(\.id))
                     let stillLocked = request.requiredIDs.subtracting(chosen)
                     let vectors = modelVectors[plan.lane] ?? [:]
                     let units = unitVectors[plan.lane] ?? [:]
                     let visible = prefix.compactMap { vectors[$0.id] }
                     var queries = [Int: [Float]]()
-                    var extensions = [(item: FashionPiece, neural: Float?, priority: Double)]()
+                    var extensions = [(item: FashionPiece, neural: Float?, seasonal: Bool, practical: Int, priority: Double)]()
                     for option in options where !chosen.contains(option.id) {
                         let needed = stillLocked.subtracting([option.id])
                         let viable = needed.allSatisfy { id in later.contains { future in scope[future]?.contains { $0.id == id } == true } }
-                        guard viable, FashionTemplate.canKeep(prefix + [option], stacked: needsLayer) else { continue }
+                        let proposed = prefix + [option]
+                        guard viable, FashionTemplate.canKeep(proposed, stacked: needsLayer), !unsupportedPullover(proposed) else { continue }
                         trace.screenedExtensions += 1
                         // Compute an item-local, contextual priority over the
                         // full eligible role catalog before choosing expansions.
                         let direction = option.styles.isDisjoint(with: intent.styles) ? 1.0 : 0.0
                         let formality = option.formality.flatMap { v in targetFormality.map { abs($0 - v) } } ?? 0.25
-                        let history = rotation.penalty([option.id])
+                        let history = 1 - rotation.itemRecency(option.id)
                         let kind = UnifiedRetrieval.roleIndex(option)
                         let neural: Float?
                         if visible.count == prefix.count, !visible.isEmpty, let item = units[option.id], let head = bank?.models[plan.lane] {
                             if queries[kind] == nil { queries[kind] = head.query(prefix: visible, role: kind, context: contextVector) }
                             neural = queries[kind].map { vDSP.dot($0, item) }
                         } else { neural = nil }
-                        extensions.append((option, neural, formality + direction + history))
+                        if finalSlot && (chosen.union([option.id]) == previous || forbidden.contains(chosen.union([option.id]))) {
+                            continue
+                        }
+                        let practical = role == .footwear ? footwearConcerns(option, intent: intent).count : 0
+                        extensions.append((option, neural, option.isSeasonal(context.season), practical, formality + direction + history))
                     }
                     // Rank retrieval and contextual proposals in separate
                     // beams. Slots with missing vectors use the contextual lane.
@@ -673,11 +924,13 @@ struct UnifiedStylist {
                     // Do not compare cosine to the contextual priority. An
                     // interleaved shortlist keeps contextual alternatives.
                     let contextual = extensions.sorted {
-                        $0.priority != $1.priority ? $0.priority < $1.priority : itemKey($0.item) < itemKey($1.item)
+                        if $0.practical != $1.practical { return $0.practical < $1.practical }
+                        if $0.seasonal != $1.seasonal { return $0.seasonal }
+                        return $0.priority != $1.priority ? $0.priority < $1.priority : itemKey($0.item) < itemKey($1.item)
                     }
-                    let learned = extensions.compactMap { row -> (item: FashionPiece, neural: Float?, priority: Double)? in
-                        row.neural == nil ? nil : row
-                    }.sorted {
+                    let bestPractical = contextual.first?.practical
+                    let learned = extensions.filter { $0.neural != nil && $0.practical == bestPractical }.sorted {
+                        if $0.seasonal != $1.seasonal { return $0.seasonal }
                         let lhs = $0.neural ?? -.infinity, rhs = $1.neural ?? -.infinity
                         return lhs != rhs ? lhs > rhs : itemKey($0.item) < itemKey($1.item)
                     }
@@ -694,11 +947,12 @@ struct UnifiedStylist {
                             if plan.lane == "visual" { trace.visualExtensions += 1 }
                             if plan.lane == "hybrid" { trace.hybridExtensions += 1 }
                         }
-                        proposals.append((prefix + [option.item], Double(retained)))
+                        proposals.append((prefix + [option.item], retained, prefixRank))
                     }
                 }
                 let ranked = proposals.sorted {
-                    $0.priority != $1.priority ? $0.priority < $1.priority : stableKey($0.items) < stableKey($1.items)
+                    if $0.localRank != $1.localRank { return $0.localRank < $1.localRank }
+                    return $0.prefixRank < $1.prefixRank
                 }
                 if ranked.count > nextBeam { trace.truncated = true }
                 beam = Array(ranked.prefix(nextBeam).map(\.items))
@@ -706,6 +960,30 @@ struct UnifiedStylist {
             }
             for row in beam where row.count == plan.order.count && trace.operations < planLimit {
                 if let row = assess(row, source: plan.lane) { reviewed.append(row) }
+            }
+        }
+        // A pruned first choice can be exhausted by the combinations already
+        // shown. Probe across the full role pools before declaring a search limit.
+        if reviewed.isEmpty && trace.truncated && (!forbidden.isEmpty || !previous.isEmpty) {
+            let contextPlans = structures.filter { $0.lane == "context" }
+            let target = min(limit, trace.operations + 120)
+            for index in 0..<120 where !Task.isCancelled && trace.operations < target && reviewed.count < request.limit {
+                guard !contextPlans.isEmpty else { break }
+                let plan = contextPlans[index % contextPlans.count]
+                let step = index / contextPlans.count
+                var items: [FashionPiece] = []
+                for (offset, role) in plan.order.enumerated() {
+                    let available = (scope[role] ?? []).filter { option in
+                        !items.contains { $0.id == option.id }
+                    }
+                    guard !available.isEmpty else { break }
+                    let needed = request.requiredIDs.subtracting(items.map(\.id))
+                    let locked = available.filter { needed.contains($0.id) }
+                    let choices = locked.isEmpty ? available : locked
+                    let selected = (offset + step * (offset + 1)) % choices.count
+                    items.append(choices[selected])
+                }
+                if items.count == plan.order.count, let row = assess(items, source: "context") { reviewed.append(row) }
             }
         }
         let first = reviewed.sorted(by: better).prefix(5)
@@ -754,28 +1032,25 @@ struct UnifiedStylist {
         }
         guard !Task.isCancelled else { return empty(.cancelled) }
         guard !reviewed.isEmpty else {
-            return empty(request.refinement != nil ? .noRefinementMatch :
-                            (needsLayer ? .noIntentionalLayering : .searchLimit))
+            if request.refinement != nil { return empty(.noRefinementMatch) }
+            if needsLayer { return empty(.noIntentionalLayering) }
+            return empty(!structures.isEmpty && !trace.truncated && (!forbidden.isEmpty || !previous.isEmpty)
+                         ? .exhausted : .searchLimit)
         }
         if trace.operations >= limit { trace.truncated = true }
         let selected = selectedReviews(reviewed)
         if selected.isEmpty {
-            return Run(result: .init(issue: .weatherOrActivityConflict, approximate: trace.truncated, operations: trace.operations,
+            let issue: RecommendationIssue
+            if reviewed.contains(where: { $0.verdict.isEligible }) { issue = .noQualityMatch }
+            else if reviewed.contains(where: { $0.evidence.conflicts.contains("missingColdLayer") }),
+                    reviewed.allSatisfy({ $0.evidence.conflicts.contains("missingColdLayer") }) {
+                issue = .weatherOuterwear
+            } else { issue = .weatherOrActivityConflict }
+            return Run(result: .init(issue: issue, approximate: trace.truncated, operations: trace.operations,
                                      academySeedsRated: trace.academyRecipesRated),
                        generated: reviewed, trace: trace)
         }
-        let displayed = selected.map { row in
-            let candidate = row.result
-            // The documented operations use per-garment construction facts.
-            // Retain user-selected actions and offer a verified new action as
-            // an explanation, without silently setting it on the outfit.
-            let suggestions = critic.stylingAlternatives(candidate.outfit, original: row.pieces, wear: wear, request: request, limit: 1)
-            let evidence = critic.diagnostics(row.pieces, request: request, mode: .verifiedOntologyShadow, wearStyles: candidate.outfit.activeWearStyles)
-            let reason: [FashionReason] = evidence.first(where: { $0.state == .hit }).map { [.stylingCompromise($0.explanation)] } ?? []
-            return OutfitCandidate(outfit: candidate.outfit, coreIDs: candidate.coreIDs, quality: candidate.quality,
-                                   score: candidate.score, reasons: candidate.reasons + reason
-                                   + suggestions.map { .styling($0.explanation) }, unifiedVerdict: row.verdict)
-        }
+        let displayed = selected.map(presentation)
         return Run(result: .init(candidates: displayed, approximate: trace.truncated, operations: trace.operations,
                                  academySeedsRated: trace.academyRecipesRated, neuralTrace: "unified visual=\(trace.visualExtensions) hybrid=\(trace.hybridExtensions)"),
                    generated: reviewed, trace: trace)

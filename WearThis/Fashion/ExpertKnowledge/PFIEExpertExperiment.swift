@@ -280,7 +280,8 @@ struct PFIEExpertExperiment {
 
     func recipeCandidates(_ available: [FashionPiece], context: [String: Any], request: RecommendationRequest,
                                   taste: TasteSnapshot, verifiedOntology: Bool, intent: StylingIntent? = nil,
-                                  academyOnly: Bool = false, sampleLimit: Int = 96, reserveSample: () -> Bool = { true },
+                                  academyOnly: Bool = false, adaptNeutralPalette: Bool = false,
+                                  sampleLimit: Int = 96, reserveSample: () -> Bool = { true },
                                   submit: ((String, [FashionPiece]) -> Void)? = nil, validate: ([FashionPiece]) -> Bool) -> [ExpertRecipeCandidate] {
         let byID = Dictionary(available.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         let locked = available.filter { request.requiredIDs.contains($0.id) }
@@ -318,7 +319,8 @@ struct PFIEExpertExperiment {
             }
         }
         let academySeeds = verifiedOntology
-            ? (pack.academy?.seeds(available: available, mapped: mapped, context: request.context, intent: intent) ?? []) : []
+            ? (pack.academy?.seeds(available: available, mapped: mapped, context: request.context, intent: intent,
+                                 adaptNeutralPalette: adaptNeutralPalette) ?? []) : []
         seeds += advanced.map { ($0.id, $0.slots) }
         seeds += academySeeds
         let context = request.context

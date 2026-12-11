@@ -29,6 +29,51 @@ struct CanonicalGarmentTaxonomyTests {
         try #require(CanonicalGarmentTaxonomy.shared)
     }
 
+    @Test func photoBackfillPreservesConfirmedFactsAndExposesEstimatesSeparately() throws {
+        let catalog = try registry()
+        let revision = UUID()
+        var shirt = Garment(category: .shirts, color: .white, photoID: revision)
+        let changed = shirt.setCanonicalType("dress_shirt", registry: catalog)
+        #expect(changed)
+        let existing = OntologyAttributeEvidence(value: .choice("long"), source: .userConfirmed)
+        shirt.ontology?.attributes["sleeve_length"] = existing
+        let cloud = GarmentOntologyMetadata(typeID: "dress_shirt", typeSource: .modelSuggested, attributes: [
+            "sleeve_length": .init(value: .choice("short"), source: .modelSuggested),
+            "surface_texture": .init(value: .choice("smooth"), source: .modelSuggested),
+            "warmth": .init(value: .level(3), source: .modelSuggested)
+        ])
+        let local = MarqoBetaObservation(modelRevision: "fixture", recognitionScores: [], semanticColorScores: [],
+                                        taxonomyScores: [.init(group: "taxonomy_type", label: "dress_shirt", score: 0.4)])
+        let enriched = try #require(catalog.mergingPhotoEvidence(for: shirt, revision: revision, local: local, cloud: cloud))
+        #expect(enriched.typeSource == .userConfirmed)
+        #expect(enriched.attributes["sleeve_length"] == existing)
+        #expect(enriched.attributes["surface_texture"]?.source == .gemini)
+        #expect(enriched.attributes["warmth"] == nil)
+        #expect(enriched.marqoAnalyzedPhotoID == revision && enriched.cloudAnalyzedPhotoID == revision)
+        shirt.ontology = enriched
+        #expect(FashionPiece(shirt).texture == .smooth)
+        #expect(FashionPiece(shirt).intelligence.verifiedWarmth == nil)
+        shirt.photoID = UUID()
+        #expect(shirt.resolvedOntology?.attributes["surface_texture"] == nil)
+        #expect(shirt.resolvedOntology?.attributes["sleeve_length"] == existing)
+    }
+
+    @Test func conflictingPhotoPredictionsRemainUnknown() throws {
+        let catalog = try registry()
+        let photo = UUID()
+        var shirt = Garment(category: .shirts, color: .white, photoID: photo)
+        let local = MarqoBetaObservation(modelRevision: "fixture", recognitionScores: [], semanticColorScores: [],
+                                        taxonomyScores: [.init(group: "taxonomy_type", label: "dress_shirt", score: 0.4)],
+                                        attributeSuggestions: ["sleeve_length": "long"])
+        let cloud = GarmentOntologyMetadata(typeID: "dress_shirt", typeSource: .modelSuggested, attributes: [
+            "sleeve_length": .init(value: .choice("short"), source: .modelSuggested)
+        ])
+        shirt.ontology = catalog.mergingPhotoEvidence(for: shirt, revision: photo, local: local, cloud: cloud)
+        #expect(shirt.ontology?.conflictingPhotoFields == ["sleeve_length"])
+        #expect(FashionPiece(shirt).intelligence.visualChoice("sleeve_length") == nil)
+        #expect(shirt.ontology?.attributes["sleeve_length"] == nil)
+    }
+
     @Test func appBundlesTheValidatedCanonicalTaxonomy() throws {
         let catalog = try registry()
         #expect(catalog.types.count >= 140)

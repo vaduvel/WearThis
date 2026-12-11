@@ -25,9 +25,9 @@ struct PFIEExpertTests {
 
     @Test func shadowNeverChangesOutfitOrderQualityOrReasons() throws {
         let request = RecommendationRequest(context: Self.context, requiredIDs: [Self.wardrobe[0].id])
-        let a = OutfitRecommender(wardrobe: Self.wardrobe, expertMode: .off).result(for: request)
-        let c = OutfitRecommender(wardrobe: Self.wardrobe, expertMode: .knowledgeShadow).result(for: request)
-        let d = OutfitRecommender(wardrobe: Self.wardrobe, expertMode: .criticRefinerShadow).result(for: request)
+        let a = OutfitRecommender(wardrobe: Self.wardrobe, expertMode: .off, usesUnifiedStylist: false).result(for: request)
+        let c = OutfitRecommender(wardrobe: Self.wardrobe, expertMode: .knowledgeShadow, usesUnifiedStylist: false).result(for: request)
+        let d = OutfitRecommender(wardrobe: Self.wardrobe, expertMode: .criticRefinerShadow, usesUnifiedStylist: false).result(for: request)
         #expect(!a.candidates.isEmpty)
         #expect(a.expertShadow == nil)
         #expect(a.candidates == c.candidates && a.candidates == d.candidates)
@@ -227,8 +227,8 @@ struct PFIEExpertTests {
 
         let wardrobe = [shirt, Self.wardrobe[1], Self.wardrobe[2], coat, belt, scarf]
         let request = RecommendationRequest(context: Self.context, requiredIDs: [shirt.id, coat.id], minimumQuality: 0.1)
-        let baseline = OutfitRecommender(wardrobe: wardrobe, expertMode: .off).result(for: request)
-        let experiment = OutfitRecommender(wardrobe: wardrobe, expertMode: .verifiedOntologyShadow).result(for: request)
+        let baseline = OutfitRecommender(wardrobe: wardrobe, expertMode: .off, usesUnifiedStylist: false).result(for: request)
+        let experiment = OutfitRecommender(wardrobe: wardrobe, expertMode: .verifiedOntologyShadow, usesUnifiedStylist: false).result(for: request)
         #expect(experiment.candidates == baseline.candidates)
         #expect(experiment.operations == baseline.operations)
         let shadow = try #require(experiment.expertShadow)
@@ -246,7 +246,8 @@ struct PFIEExpertTests {
 
         var excluded = request
         excluded.excludedIDs.insert(belt.id)
-        let filtered = OutfitRecommender(wardrobe: wardrobe, expertMode: .verifiedOntologyShadow).result(for: excluded)
+        let filtered = OutfitRecommender(wardrobe: wardrobe, expertMode: .verifiedOntologyShadow,
+                                          usesUnifiedStylist: false).result(for: excluded)
         #expect(filtered.expertShadow?.outfits.first?.verifiedEvidence?["belt_available"] == .unknown)
     }
 

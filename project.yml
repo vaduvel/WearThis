@@ -38,7 +38,9 @@ targets:
       configs:
         UnifiedDebug:
           PRODUCT_BUNDLE_IDENTIFIER: ro.wearthis.ios.unified
+          CURRENT_PROJECT_VERSION: "7"
           INFOPLIST_KEY_CFBundleDisplayName: WearThis Unified
+          INFOPLIST_KEY_NSFaceIDUsageDescription: WearThis folosește Face ID pentru a proteja configurarea privată a inteligenței extinse.
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG WEARTHIS_PRIVATE_BETA WEARTHIS_UNIFIED"
           SWIFT_INCLUDE_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)/include"
           LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/.build/beta-native/$(PLATFORM_NAME)"

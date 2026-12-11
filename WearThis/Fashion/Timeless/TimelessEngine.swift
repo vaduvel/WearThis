@@ -219,6 +219,9 @@ struct TimelessEngine: Sendable {
     static func canWear(_ outfit: Outfit, in recommender: OutfitRecommender,
                         context: RecommendationContext) async -> Bool {
         guard Set(outfit.garmentIDs).count == outfit.garmentIDs.count, !outfit.garmentIDs.isEmpty else { return false }
+        if recommender.usesUnifiedStylist {
+            return recommender.unifiedAssessment(of: outfit, context: context)?.unifiedVerdict?.isEligible == true
+        }
         var request = RecommendationRequest(context: context, requiredIDs: outfit.pieces, poolIDs: outfit.pieces, limit: 1)
         if let layer = outfit.layering {
             let pieces = outfit.garments(in: recommender.wardrobe).map { FashionPiece($0, profile: recommender.profiles[$0.id]) }

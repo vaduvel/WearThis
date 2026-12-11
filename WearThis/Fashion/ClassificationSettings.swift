@@ -10,14 +10,44 @@ struct ClassificationSettings: View {
     @State private var error = false
     @State private var vectorTask: Task<Void, Never>?
     @State private var vectorReport: WardrobeStore.MarqoBackfillReport?
+    @State private var taxonomyTask: Task<Void, Never>?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SmartImportHeading(title: "Clasificare inteligentă")
-                if WearThisEnhancedSettings.availableInBuild,
-                   !UnifiedRuntime.enabled || WearThisEnhancedSettings.hasTrustedIssuer {
+                if WearThisEnhancedSettings.availableInBuild {
                     WearThisEnhancedSettingsCard()
+                }
+                if UnifiedRuntime.enabled {
+                    SmartImportCard {
+                        Text("Detalii din fotografiile dulapului").font(.headline)
+                        Button("Completează detaliile din fotografii", systemImage: "sparkles") {
+                            taxonomyTask = Task {
+                                defer { taxonomyTask = nil }
+                                do { _ = try await store.enrichWardrobeFromPhotos(useEnhanced: true) }
+                                catch { self.error = true }
+                            }
+                        }
+                        .disabled(store.enrichingCanonicalWardrobe)
+                        .accessibilityIdentifier("classification-backfill-taxonomy")
+                        if store.enrichingCanonicalWardrobe {
+                            ProgressView("Analizăm fotografiile pe rând…")
+                            if taxonomyTask != nil { Button("Oprește") { taxonomyTask?.cancel() } }
+                        }
+                        if let report = store.canonicalBackfillReport, report.inspected > 0 {
+                            Text("\(report.enriched) piese actualizate din \(report.inspected) verificate")
+                            Text("\(report.withMarqoEvidence) cu estimări Marqo · \(report.enhanced) cu estimări Gemini")
+                            if report.unavailable > 0 { Text("\(report.unavailable) fără atribute de salvat") }
+                        }
+                        if store.canonicalBackfillFailed {
+                            Text("Atributele noi nu au putut fi salvate.").foregroundStyle(WearStyle.warning)
+                        }
+                        LabeledContent("Taxonomy V2", value: CanonicalGarmentTaxonomy.shared == nil ? "Indisponibilă" : "Încărcată")
+                        LabeledContent("Fashion Academy", value: ExpertKnowledgePack.bundled?.academy == nil ? "Indisponibilă" : "Încărcată")
+                        LabeledContent("Modele de completare", value: UnifiedRuntime.bank == nil ? "Indisponibile" : "Încărcate")
+                        LabeledContent("Gemini", value: WearThisEnhancedSettings.state() == .enhanced ? "Configurat" : "Indisponibil")
+                    }
                 }
                 SmartImportCard {
                     Toggle("Înregistrează corecturile", isOn: Binding {

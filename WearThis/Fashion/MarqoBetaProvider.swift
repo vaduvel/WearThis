@@ -263,7 +263,7 @@ actor MarqoBetaProvider {
 
     static var taxonomyShadowEnabled: Bool {
         #if DEBUG && WEARTHIS_PRIVATE_BETA
-        ProcessInfo.processInfo.arguments.contains("-wearthis-taxonomy-recognition-shadow")
+        UnifiedRuntime.enabled || ProcessInfo.processInfo.arguments.contains("-wearthis-taxonomy-recognition-shadow")
         #else
         false
         #endif

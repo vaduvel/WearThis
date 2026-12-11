@@ -356,7 +356,8 @@ private struct TimelessSavedLookView: View {
                         OutfitWearControl(selection: editable, day: current.day,
                                           choosingWithAI: editingAI || validatedWear != editable.outfit) {
                             guard validatedWear == editable.outfit else { throw WearFailure.noLongerEligible }
-                            try store.chooseToday(editable, on: current.day, editedFrom: look.outfit)
+                            try store.chooseToday(editable, on: current.day, editedFrom: look.outfit,
+                                                  conditions: UnifiedRuntime.enabled ? current.conditions : nil)
                         }
                         .task(id: [editable.outfit.fashionSignature, String(store.recommendationRevision)]) {
                             validatedWear = nil

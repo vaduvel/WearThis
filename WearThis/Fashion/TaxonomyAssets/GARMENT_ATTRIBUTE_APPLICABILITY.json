@@ -2835,6 +2835,7 @@
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -2843,13 +2844,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "running_shoes": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -2858,13 +2862,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "training_shoes": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -2873,13 +2880,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "loafers": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -2888,13 +2898,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "ballet_flats": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -2903,13 +2916,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "mary_janes": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -2918,13 +2934,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "oxford_shoes": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -2933,13 +2952,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "derby_shoes": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -2948,13 +2970,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "brogues": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -2963,13 +2988,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "pumps": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -2978,13 +3006,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "slingbacks": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -2993,13 +3024,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "mules": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3008,13 +3042,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "sandals": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3023,13 +3060,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "espadrilles": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3038,13 +3078,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "wedges": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3053,13 +3096,16 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "ankle_boots": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3068,14 +3114,17 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "shaft_height",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "chelsea_boots": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3084,14 +3133,17 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "shaft_height",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "knee_high_boots": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3100,14 +3152,17 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "shaft_height",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "over_knee_boots": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3116,14 +3171,17 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "shaft_height",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "combat_boots": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3132,14 +3190,17 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "shaft_height",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "hiking_boots": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3148,14 +3209,17 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "shaft_height",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "wellington_boots": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3164,14 +3228,17 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "shaft_height",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "slides": [
       "activity",
       "aesthetic",
       "closure",
+      "coverage",
       "decorations",
       "heel_height_mm",
       "heel_shape",
@@ -3180,8 +3247,10 @@
       "outdoor_suitable",
       "pattern",
       "platform_height_mm",
+      "rain_protection",
       "surface_texture",
-      "toe_shape"
+      "toe_shape",
+      "warmth"
     ],
     "slippers": [
       "activity",

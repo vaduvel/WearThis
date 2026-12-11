@@ -18,6 +18,11 @@ struct GarmentIntelligence: Sendable {
     let canonicalType: String?
     let canonicalFamily: String?
     let facts: [String: OntologyAttributeEvidence]
+    let visualEstimates: [String: OntologyAttributeEvidence]
+    let conflictingFields: Set<String>
+    let verifiedWarmth: Int?
+    let estimatedWarmth: Int?
+    let seasonalEvidence: Set<WearSeason>?
     let colors: OntologyColors?
     let label: GarmentLabelEvidence?
     let measuredPalette: [FashionSwatch]
@@ -43,7 +48,26 @@ struct GarmentIntelligence: Sendable {
                 } else { verifiedFacts["fiber_composition"] = validated }
             }
         }
+        let legacyWarmth = garment.fashionAttributes?.warmth.flatMap { (0...3).contains($0) ? $0 : nil }
+        let warmthRecord = garment.attributeProvenance?[.warmth]
+        let explicitWarmth = warmthRecord == nil || warmthRecord?.source == .userEdited
+            || (warmthRecord?.source == .userConfirmed && warmthRecord?.original == nil)
+        let manuallyKnown = explicitWarmth ? legacyWarmth : nil
+        let canonicalWarmth: Int?
+        if case let .level(value)? = verifiedFacts["warmth"]?.value { canonicalWarmth = value }
+        else { canonicalWarmth = nil }
+        var contradictions = ontology?.conflictingPhotoFields ?? []
+        if let manuallyKnown, let canonicalWarmth, manuallyKnown != canonicalWarmth {
+            contradictions.insert("warmth")
+            verifiedFacts.removeValue(forKey: "warmth")
+        }
+        verifiedWarmth = contradictions.contains("warmth") ? nil : manuallyKnown ?? canonicalWarmth
+        estimatedWarmth = contradictions.contains("warmth") ? nil : legacyWarmth ?? garment.fashionSubtype?.definition.warmth
+        let seasons = garment.seasonProfile(subtype: garment.fashionSubtype)
+        seasonalEvidence = (garment.seasons?.isEmpty == false || seasons != WearSeason.all) ? seasons : nil
         facts = verifiedFacts
+        visualEstimates = (ontology?.attributes ?? [:]).filter { $0.value.source.isPhotoEstimate && !contradictions.contains($0.key) }
+        conflictingFields = contradictions
         if let source = ontology?.colors {
             let verified = OntologyColors(primary: source.primary.flatMap { $0.source.isVerified ? $0 : nil },
                 secondary: source.secondary.filter { $0.source.isVerified },
@@ -62,6 +86,11 @@ struct GarmentIntelligence: Sendable {
 
     func level(_ key: String) -> Int? {
         guard case let .level(value)? = facts[key]?.value else { return nil }
+        return value
+    }
+
+    func visualChoice(_ key: String) -> String? {
+        guard case let .choice(value)? = visualEstimates[key]?.value else { return nil }
         return value
     }
 
@@ -110,10 +139,7 @@ struct FashionPiece: Sendable {
             case .versatile: formality = definition?.formality
             }
         }
-        let manualWarmth = garment.fashionAttributes?.warmth.flatMap { (0...3).contains($0) ? $0 : nil }
-        let canonicalWarmth = evidence.level("warmth")
-        warmth = (manualWarmth != nil || canonicalWarmth != nil)
-            ? GarmentIntelligence.reconcile(manualWarmth, canonicalWarmth) : definition?.warmth
+        warmth = evidence.verifiedWarmth ?? evidence.estimatedWarmth
         if let chosenStyles = garment.fashionAttributes?.styles {
             styles = chosenStyles
         } else if garment.style != .versatile {
@@ -128,7 +154,10 @@ struct FashionPiece: Sendable {
         let fabric = evidence.choice("fabric")
         let canonicalMaterial = (fabric == "denim" || fabric == "satin" || fabric == "knit")
             ? FashionMaterial.confirmed(by: fabric) : nil
-        let legacyMaterial = FashionMaterial.confirmed(by: garment.fashionAttributes?.material)
+        let materialDescription = garment.fashionAttributes?.material
+        let apparentMaterial = garment.attributeProvenance?[.material]?.original?.source == .enhancedModel
+            && garment.attributeProvenance?[.material]?.source != .userEdited
+        let legacyMaterial = apparentMaterial ? nil : FashionMaterial.confirmed(by: materialDescription)
         let material = GarmentIntelligence.reconcile(legacyMaterial, canonicalMaterial)
         self.material = material
         let legacyShape = garment.fashionAttributes?.silhouette ?? FashionSilhouette.confirmed(by: garment.fashionAttributes?.fit)
@@ -140,8 +169,11 @@ struct FashionPiece: Sendable {
         let surface = evidence.choice("surface_texture")
         let canonicalTexture = (surface == "glossy" ? FashionTexture.sheen : surface.flatMap(FashionTexture.init(rawValue:)))
         let legacyTexture = garment.fashionAttributes?.texture
+        let visibleTexture = evidence.visualChoice("surface_texture").flatMap {
+            $0 == "glossy" ? .sheen : FashionTexture(rawValue: $0)
+        } ?? (apparentMaterial && materialDescription == "knit" ? .knit : nil)
         texture = (legacyTexture != nil || canonicalTexture != nil)
-            ? GarmentIntelligence.reconcile(legacyTexture, canonicalTexture) : material?.texture
+            ? GarmentIntelligence.reconcile(legacyTexture, canonicalTexture) : (material?.texture ?? visibleTexture)
         let knownColor = FashionColor.resolvedPalette(for: garment, profile: profile)
         if !knownColor.isEmpty {
             palette = knownColor
@@ -188,6 +220,10 @@ struct FashionQuality: Equatable, Sendable {
     let layering: Double
     let coverage: Double
     let complementarity: FashionCompatibility.Evidence
+
+    var aestheticScore: Double {
+        FashionRules.clamp((0.28 * style + 0.25 * color + 0.10 * layering) / 0.63)
+    }
 
     var score: Double {
         var weighted = 0.28 * style + 0.25 * color + 0.10 * layering
@@ -323,6 +359,8 @@ enum FashionScoring {
         var formalityPairs = 0
         var colorSum = 0.0
         var colorWeight = 0.0
+        var coreCoherence: [Double] = []
+        var connectedCore = Set<UUID>()
         var interactionSum = 0.0
         var interactionWeight = 0.0
         var patterns = 0.0
@@ -341,6 +379,11 @@ enum FashionScoring {
                     }
                 }
                 let relation = FashionCompatibility.pair(first, second, context: context)
+                if first.role.isCore && second.role.isCore,
+                   let observed = relation.score ?? FashionCompatibility.styleAffinity(first.styles, second.styles) {
+                    coreCoherence.append(observed)
+                    connectedCore.formUnion([first.id, second.id])
+                }
                 if let score = relation.score {
                     let weight = accent ? 0.25 : 1.0
                     interactionSum += weight * score
@@ -361,6 +404,9 @@ enum FashionScoring {
         let affinity = stylePairs == 0 ? 0.60 : styleSum / Double(stylePairs)
         let formalityCoherence = formalityPairs == 0 ? 0.60 : coherence / Double(formalityPairs)
         interaction.score = interactionWeight > 0 ? interactionSum / interactionWeight : nil
+        if !coreCoherence.isEmpty && pieces.filter(\.role.isCore).allSatisfy({ connectedCore.contains($0.id) }) {
+            interaction.coreCoherence = coreCoherence.reduce(0, +) / Double(coreCoherence.count)
+        }
         let originalStyle = 0.65 * affinity + 0.35 * formalityCoherence
         let coherenceStyle = FashionRules.clamp(0.67 * originalStyle + 0.33 * (interaction.score ?? originalStyle) - min(0.18, patterns))
         let style = directionAffinity(pieces, context: context).map { 0.75 * coherenceStyle + 0.25 * $0 } ?? coherenceStyle

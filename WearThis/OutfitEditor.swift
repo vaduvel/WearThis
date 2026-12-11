@@ -45,6 +45,10 @@ struct OutfitEditor: View {
     }
 
     var body: some View {
+        let reasons = context.map {
+            store.recommender.explain(selection.outfit, context: $0, keeping: selection.keptIDs)
+        } ?? []
+        let needsReview = UnifiedRuntime.enabled && reasons.contains(.limitedMatch)
         VStack(alignment: .leading, spacing: 16) {
             if editorialBoard {
                 WearOutfitBoard(garments: currentGarments, occasion: selection.outfit.occasion.title,
@@ -58,8 +62,8 @@ struct OutfitEditor: View {
                 .disabled(choosingWithAI || regeneration != nil)
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
-                        WearEyebrow(text: "Aleasă pentru tine")
-                        Text(editorialTitle)
+                        WearEyebrow(text: needsReview ? "Condiții de verificat" : "Aleasă pentru tine")
+                        Text(needsReview ? "Variantă cu compromis" : editorialTitle)
                             .font(WearStyle.title)
                             .foregroundStyle(WearStyle.ink)
                             .accessibilityAddTraits(.isHeader)
@@ -76,11 +80,8 @@ struct OutfitEditor: View {
             if let layering = selection.outfit.layering { layerOrder(layering) }
             if editorialBoard { outfitAlternatives }
             stylingInstructions
-            if let context {
-                let reasons = store.recommender.explain(selection.outfit, context: context, keeping: selection.keptIDs)
-                if !reasons.isEmpty {
-                    reasonSummary(reasons)
-                }
+            if !reasons.isEmpty {
+                reasonSummary(reasons)
             }
             if let context, FashionFeatures.pfieEnabled {
                 OutfitFeedback(outfit: selection.outfit, context: context)
@@ -516,7 +517,8 @@ struct OutfitEditor: View {
                                                       conditions: .init(allSeasons: true))
         let request = RecommendationRequest(context: base, requiredIDs: original.keptIDs,
                                             previous: original.outfit, avoiding: store.recent + avoiding,
-                                            limit: 1, mode: .regenerate, refinement: intent)
+                                            limit: 1, mode: .regenerate, refinement: intent,
+                                            intentionalLayering: UnifiedRuntime.enabled && original.outfit.requiresLayer())
         let engine = store.recommender
         message = nil
         regeneration = Task {
@@ -743,7 +745,7 @@ struct OutfitEditor: View {
         let context = context ?? RecommendationContext(day: .today, occasion: original.outfit.occasion, conditions: .init(allSeasons: true))
         let request = RecommendationRequest(context: context, requiredIDs: original.keptIDs, previous: original.outfit,
                                             avoiding: store.recent + avoiding, shown: shown, mode: .regenerate,
-                                            intentionalLayering: original.outfit.layering != nil)
+                                            intentionalLayering: original.outfit.requiresLayer())
         let engine = store.recommender
         var result = await engine.recommend(request)
         guard !Task.isCancelled, selection == original, engine.revision == store.recommendationRevision else { return nil }
@@ -963,6 +965,8 @@ struct OutfitWearControl: View {
             try onConfirm()
             message = nil
             AccessibilityNotification.Announcement(Self.savedTitle).post()
+        } catch WardrobeStore.SelectionError.contextual(let issue) {
+            message = issue.title
         } catch {
             message = "Alegerea nu a putut fi salvată. Încearcă din nou."
         }

@@ -640,7 +640,15 @@ private struct PlannedLookEditor: View {
     private var expired: Bool { edit.isDraft && edit.look.day < CalendarDay.today }
     private var complete: Bool { selection.outfit.isComplete(in: store.garments) }
     private var changed: Bool { selection != savedSelection || conditions != savedConditions }
-    private var canWearToday: Bool { complete && !edit.isDraft && edit.look.day == CalendarDay.today }
+    private var contextIssue: RecommendationIssue? {
+        guard complete, UnifiedRuntime.enabled else { return nil }
+        return store.recommender.contextualIssue(for: selection, in: context)
+    }
+
+    private var canWearToday: Bool {
+        complete && !edit.isDraft && edit.look.day == CalendarDay.today
+            && (contextIssue == nil || store.isWearing(selection, on: edit.look.day))
+    }
 
     var body: some View {
         NavigationStack {
@@ -651,6 +659,11 @@ private struct PlannedLookEditor: View {
                         Text("Data a trecut. Poți elimina propunerea.")
                             .foregroundStyle(WearStyle.secondary)
                     } else {
+                        if let issue = contextIssue {
+                            Label(issue.title, systemImage: "exclamationmark.circle")
+                                .foregroundStyle(WearStyle.warning)
+                                .accessibilityIdentifier("plan-context-conflict")
+                        }
                         lookControls
                     }
                     if !edit.isDraft, edit.look.day >= CalendarDay.today {
@@ -840,7 +853,8 @@ private struct PlannedLookEditor: View {
     }
 
     private func wear() throws {
-        try store.chooseToday(selection, on: edit.look.day, editedFrom: comparison)
+        try store.chooseToday(selection, on: edit.look.day, editedFrom: comparison,
+                              conditions: UnifiedRuntime.enabled ? conditions : nil)
         comparison = nil
         savedSelection = selection
         message = nil

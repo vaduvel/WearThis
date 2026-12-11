@@ -62,9 +62,9 @@ struct TaxonomyRecognitionShadowTests {
             decisions: [:], local: draft, taxonomy: taxonomy
         )
         #expect(proposal.taxonomyEvidence?.typeID == "sunglasses")
-        draft.applyEnhanced(proposal, revision: UUID())
+        draft.applyEnhanced(proposal, revision: UUID(), saveCanonicalEvidence: false)
         #expect(draft.taxonomyModelEvidence == nil)
-        draft.applyEnhanced(proposal, revision: revision)
+        draft.applyEnhanced(proposal, revision: revision, saveCanonicalEvidence: false)
         #expect(draft.taxonomySuggestedTypeIDs == ["sunglasses"])
         #expect(draft.confirmed().ontology == nil)
         #expect(draft.batchSnapshot().taxonomyModelEvidence == nil)
@@ -129,7 +129,7 @@ struct TaxonomyRecognitionShadowTests {
         draft.updateAssessment(assessment, apply: true)
         #expect(draft.garment.ontology?.familyID == "tops")
         #expect(draft.garment.ontology?.typeID == "tee")
-        #expect(draft.garment.ontology?.familySource == .modelSuggested)
+        #expect(draft.garment.ontology?.familySource == (UnifiedRuntime.enabled ? .marqo : .modelSuggested))
         #expect(draft.garment.fashionAttributes?.subtype == .tee)
         #expect(draft.garment.color == .white)
         var manual = draft.garment

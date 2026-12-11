@@ -6,6 +6,7 @@ enum FashionCompatibility {
         var complementaryRoles = false
         var balancedProportions = false
         var coordinatedMaterials = false
+        var coreCoherence: Double?
     }
 
     private static let complements: [FashionSubtype: [FashionSubtype: Double]] = [
@@ -249,8 +250,16 @@ enum StyleLayering {
             || (userConfirmedOpening && (item.category == .shirts || construction.roles.contains(.midLayer)))
         let outer = saved.map(knownOuters.contains) == true || type.map(canonicalOuters.contains) == true
             || (userConfirmedOpening && construction.roles.contains(.outerwear) && item.category != .shirts)
-        if mid { result.append(.midLayer) }
-        if outer { result.append(.outerwear) }
+        let familyIsConfirmed = PFIETaxonomyBridge.verifiedFamilyID(item) != nil
+        let primary = item.fashionRole
+        let hasMidRole = mid || (primary == .midLayer && familyIsConfirmed)
+        if hasMidRole { result.append(.midLayer) }
+        // A saved outerwear category establishes a position. Fit is checked
+        // separately from the verified shape and capacity of the actual layers.
+        if outer || (item.category == .outerwear && (primary == .outerwear || !hasMidRole))
+            || (primary == .outerwear && familyIsConfirmed) {
+            result.append(.outerwear)
+        }
         return result
     }
 
@@ -283,7 +292,13 @@ enum StyleLayering {
             let warmth = innerToOuter.compactMap(\.warmth)
             if warmth.count >= 2, warmth.reduce(0, +) >= (temperature >= 28 ? 4 : 5) { return nil }
         }
-        return FashionTemplate.sorted(positioned)
+        // Absolute garment IDs must not reorder two verified mid-layers.
+        var ordered = FashionTemplate.sorted(positioned)
+        var verifiedMids = mids.makeIterator()
+        for index in ordered.indices where ordered[index].role == .midLayer {
+            if let mid = verifiedMids.next() { ordered[index] = mid }
+        }
+        return ordered
     }
 
     private static func fits(above inner: FashionPiece, outer: FashionPiece) -> Bool {

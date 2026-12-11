@@ -48,6 +48,150 @@ final class HolisticStylistTests: XCTestCase {
                        Array(repeating: Float(0), count: WearSeason.allCases.count))
     }
 
+    func testUnifiedWinterOfficeUsesClosedFootwearAndSkipsUnverifiedPullover() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let jumpsuit = item(.jumpsuit, .dress, .beige)
+        let sweater = item(.sweater, .sweaters, .brown)
+        let shirt = item(.dressShirt, .shirts, .navy)
+        let trousers = item(.tailoredTrousers, .trousers, .navy)
+        var coat = item(.coat, .outerwear, .black)
+        coat.fashionAttributes?.warmth = 3
+        var flats = item(.balletFlats, .shoes, .brown)
+        flats.seasons = [.spring, .summer, .autumn]
+        flats.fashionAttributes?.warmth = 0
+        var sneakers = item(.sneakers, .shoes, .gray)
+        sneakers.fashionAttributes?.warmth = 0
+
+        var pinkSneakers = item(.sneakers, .shoes, .pink)
+        pinkSneakers.fashionAttributes?.warmth = 0
+        let garments = [jumpsuit, sweater, shirt, trousers, coat, flats, sneakers, pinkSneakers]
+        let office = RecommendationContext(day: context.day, occasion: .office, conditions: .init(seasonOverride: .winter))
+        let engine = OutfitRecommender(wardrobe: garments, expertPack: pack, usesUnifiedStylist: true)
+        let result = engine.result(for: .init(context: office))
+        let first = try XCTUnwrap(result.candidates.first)
+        XCTAssertTrue(first.outfit.pieces.contains(sneakers.id))
+        XCTAssertTrue(first.outfit.pieces.contains(coat.id))
+        XCTAssertTrue(first.limited)
+        XCTAssertFalse(first.reasons.contains(.seasonal(.winter)))
+        XCTAssertFalse(result.candidates.contains { $0.outfit.pieces.contains(flats.id) })
+        XCTAssertFalse(result.candidates.contains { $0.outfit.pieces.isSuperset(of: [jumpsuit.id, sweater.id]) })
+
+        let outfit = Outfit(occasion: .office, garmentIDs: [jumpsuit.id, sweater.id, coat.id, flats.id],
+                            layering: [.init(garmentID: jumpsuit.id, role: .onePiece),
+                                       .init(garmentID: sweater.id, role: .midLayer),
+                                       .init(garmentID: coat.id, role: .outerwear),
+                                       .init(garmentID: flats.id, role: .footwear)])
+        let existing = try XCTUnwrap(engine.unifiedAssessment(of: outfit, context: office))
+        XCTAssertTrue(existing.limited)
+        XCTAssertTrue(existing.reasons.contains(.includesOtherSeason))
+        XCTAssertTrue(existing.unifiedVerdict?.evidence.conflicts.contains("jumpsuitPulloverFit") == true)
+        let repaired = try XCTUnwrap(engine.repair(.init(outfit: outfit, keptIDs: [coat.id]), context: office))
+        XCTAssertTrue(repaired.outfit.pieces.contains(coat.id))
+        XCTAssertFalse(repaired.outfit.pieces.contains(flats.id))
+        XCTAssertFalse(repaired.outfit.pieces.isSuperset(of: [jumpsuit.id, sweater.id]))
+
+        var boots = item(.ankleBoots, .shoes, .black)
+        boots.fashionAttributes?.warmth = 2
+        let populated = OutfitRecommender(wardrobe: garments + [boots], expertPack: pack, usesUnifiedStylist: true)
+        let replaced = populated.replacements(for: sneakers.id, in: .init(outfit: first.outfit), context: office)
+        XCTAssertEqual(replaced.first?.id, boots.id)
+        XCTAssertFalse(replaced.contains { $0.id == flats.id })
+    }
+
+    func testUnifiedFreezingCommuteAndPurchaseUseTheSameFootwearRequirement() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let taxonomy = try XCTUnwrap(CanonicalGarmentTaxonomy.shared)
+        var shirt = item(.dressShirt, .shirts, .white)
+        shirt.fashionAttributes?.warmth = 1
+        var trousers = item(.tailoredTrousers, .trousers, .navy)
+        trousers.fashionAttributes?.warmth = 1
+        var coat = item(.coat, .outerwear, .gray)
+        coat.fashionAttributes?.warmth = 3
+        let flats = item(.balletFlats, .shoes, .brown)
+        var sneakers = item(.sneakers, .shoes, .gray)
+        sneakers.fashionAttributes?.warmth = 0
+        sneakers.attributeProvenance = [.warmth: .init(source: .userConfirmed, updatedAt: Date(),
+            original: .init(value: "0", source: .ruleInference, photoRevision: UUID(), modelVersion: nil))]
+        XCTAssertNil(FashionPiece(sneakers).intelligence.verifiedWarmth)
+        let wardrobe = [shirt, trousers, coat, flats, sneakers]
+        var office = context
+        office.conditions = .init(seasonOverride: .winter, exposure: .mixed, strictSeason: false, temperatureCelsius: -1)
+        let engine = OutfitRecommender(wardrobe: wardrobe, expertPack: pack, usesUnifiedStylist: true)
+        let result = engine.result(for: .init(context: office))
+        XCTAssertTrue(result.candidates.isEmpty)
+        let issue = try XCTUnwrap(result.issue)
+        XCTAssertEqual(issue, .weatherFootwear(unknown: true))
+        let locked = engine.result(for: .init(context: office, requiredIDs: [flats.id]))
+        guard case .lockedContextConflict = locked.issue else { return XCTFail("Expected a reason for the locked piece") }
+        let oldOutfit = Outfit(occasion: .office, garmentIDs: [shirt.id, trousers.id, sneakers.id, coat.id])
+        XCTAssertEqual(engine.contextualIssue(for: .init(outfit: oldOutfit), in: office), issue)
+
+        var boots = item(.ankleBoots, .shoes, .black)
+        XCTAssertTrue(boots.setCanonicalType("ankle_boots", registry: taxonomy))
+        let gap = ContextualWardrobeGap(issue: issue, context: office, requiredIDs: [])
+        let photoOnly = FashionToolbox.assess(boots, palette: [], in: engine, on: office.day, gap: gap)
+        XCTAssertEqual(photoOnly.resolvesGap, false)
+        boots.ontology?.attributes["warmth"] = .init(value: .level(2), source: .userConfirmed)
+        boots.ontology?.attributes["coverage"] = .init(value: .level(2), source: .userConfirmed)
+        let reviewed = FashionToolbox.assess(boots, palette: [], in: engine, on: office.day, gap: gap)
+        XCTAssertEqual(reviewed.resolvesGap, true)
+        let updated = OutfitRecommender(wardrobe: wardrobe + [boots], expertPack: pack, usesUnifiedStylist: true)
+        let best = try XCTUnwrap(updated.result(for: .init(context: office)).candidates.first)
+        XCTAssertTrue(best.outfit.pieces.contains(boots.id))
+        XCTAssertTrue(best.outfit.pieces.contains(coat.id))
+        XCTAssertNil(updated.contextualIssue(for: .init(outfit: best.outfit), in: office))
+    }
+
+    func testUnifiedCoolOutdoorExcludesSandalsButIndoorStillAllowsThem() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let dress = item(.casualDress, .dress, .beige)
+        let sandals = item(.sandals, .shoes, .brown)
+        let shoes = item(.loafers, .shoes, .black)
+        let engine = OutfitRecommender(wardrobe: [dress, sandals, shoes], expertPack: pack, usesUnifiedStylist: true)
+        let outside = RecommendationContext(day: context.day, occasion: .goingOut,
+                                            conditions: .init(allSeasons: true, exposure: .outdoor, temperatureCelsius: 12))
+        let options = engine.result(for: .init(context: outside)).candidates
+        XCTAssertEqual(options.first?.outfit.pieces, [dress.id, shoes.id])
+        XCTAssertFalse(options.contains { $0.outfit.pieces.contains(sandals.id) })
+        let sparse = OutfitRecommender(wardrobe: [dress, sandals], expertPack: pack, usesUnifiedStylist: true)
+        XCTAssertEqual(sparse.result(for: .init(context: outside)).issue, .weatherOrActivityConflict)
+        var indoors = outside
+        indoors.conditions.exposure = .indoor
+        indoors.conditions.temperatureCelsius = 21
+        let indoorOptions = engine.result(for: .init(context: indoors)).candidates
+        XCTAssertTrue(indoorOptions.contains { $0.outfit.pieces.contains(sandals.id) })
+    }
+
+    func testUnifiedCoherenceDescribesTheCoreAndCannotBeEarnedByAnExtraLayer() throws {
+        let sweater = FashionPiece(item(.sweater, .sweaters, .brown)).withRole(.midLayer)
+        let coat = FashionPiece(item(.coat, .outerwear, .black))
+        let dress = FashionPiece(Garment(category: .dress, color: .beige))
+        let shoes = FashionPiece(Garment(category: .shoes, color: .brown))
+        let outfit = [dress, shoes, sweater, coat]
+        let quality = FashionScoring.quality(outfit, context: context)
+        XCTAssertNotNil(quality.complementarity.score)
+        XCTAssertNil(quality.complementarity.coreCoherence)
+    }
+
+    func testUnifiedManualReviewUsesTheSameSeasonAndLayerEvidence() throws {
+        let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
+        let dress = item(.casualDress, .dress, .navy)
+        var flats = item(.balletFlats, .shoes, .brown)
+        flats.seasons = [.summer]
+        let boots = item(.boots, .shoes, .black)
+        var office = context
+        office.conditions.strictSeason = true
+        let engine = OutfitRecommender(wardrobe: [dress, flats, boots], expertPack: pack, usesUnifiedStylist: true)
+        let winning = try XCTUnwrap(engine.result(for: .init(context: office)).candidates.first)
+        XCTAssertEqual(winning.reasons, engine.explain(winning.outfit, context: office))
+        let fromArchive = Outfit(occasion: .office, garmentIDs: [dress.id, flats.id])
+        let oldReview = try XCTUnwrap(engine.unifiedAssessment(of: fromArchive, context: office))
+        XCTAssertTrue(oldReview.limited)
+        XCTAssertTrue(oldReview.reasons.contains(.includesOtherSeason))
+        XCTAssertTrue(oldReview.unifiedVerdict?.evidence.conflicts.contains("strictSeason") == true)
+        XCTAssertFalse(winning.outfit.pieces.contains(flats.id))
+    }
+
     func testUnifiedThermalEvidenceReconcilesConfirmedFactsAcrossLayers() throws {
         let pack = try XCTUnwrap(ExpertKnowledgePack.bundled)
         var top = item(.tee, .shirts, .white)
@@ -154,7 +298,7 @@ final class HolisticStylistTests: XCTestCase {
         let request = RecommendationRequest(context: context, requiredIDs: prior.pieces,
                                             wearStyleReference: prior)
         for arm in StylistArm.allCases {
-            let engine = OutfitRecommender(wardrobe: wardrobe, stylistArm: arm)
+            let engine = OutfitRecommender(wardrobe: wardrobe, stylistArm: arm, usesUnifiedStylist: false)
             let result = try XCTUnwrap(engine.result(for: request).candidates.first)
             XCTAssertEqual(result.outfit.activeWearStyles, prior.activeWearStyles)
             XCTAssertEqual(result.outfit.pieces, prior.pieces)
@@ -207,7 +351,7 @@ final class HolisticStylistTests: XCTestCase {
         let bottoms = item(.wideLegTrousers, .trousers, .gray), shoe = item(.sneakers, .shoes, .pink)
         let coat = item(.coat, .outerwear, .gray)
         let closet = [sweater, knit, coat, bottoms, shoe]
-        let engine = OutfitRecommender(wardrobe: closet, stylistArm: .full)
+        let engine = OutfitRecommender(wardrobe: closet, stylistArm: .full, usesUnifiedStylist: false)
         let request = RecommendationRequest(context: context, requiredIDs: [sweater.id, bottoms.id])
         let first = try XCTUnwrap(engine.result(for: request).candidates.first)
         XCTAssertFalse(first.outfit.pieces.contains(knit.id))
@@ -226,7 +370,7 @@ final class HolisticStylistTests: XCTestCase {
         let trousers = item(.tailoredTrousers, .trousers, .gray)
         let loafer = item(.loafers, .shoes, .black), runner = item(.sneakers, .shoes, .pink)
         let closet = [sweater, knit, trousers, runner, loafer]
-        let engine = OutfitRecommender(wardrobe: closet, stylistArm: .full)
+        let engine = OutfitRecommender(wardrobe: closet, stylistArm: .full, usesUnifiedStylist: false)
         var req = RecommendationRequest(context: context, requiredIDs: [sweater.id, trousers.id])
         XCTAssertTrue(try XCTUnwrap(engine.result(for: req).candidates.first).outfit.pieces.contains(loafer.id))
         req.requiredIDs.insert(runner.id)
@@ -244,7 +388,7 @@ final class HolisticStylistTests: XCTestCase {
         let closet = fashionFixture()
         let req = RecommendationRequest(context: context, requiredIDs: [closet[2].id])
         for arm in StylistArm.allCases {
-            let engine = OutfitRecommender(wardrobe: closet, stylistArm: arm)
+            let engine = OutfitRecommender(wardrobe: closet, stylistArm: arm, usesUnifiedStylist: false)
             let first = engine.result(for: req)
             let ids = try XCTUnwrap(first.candidates.first).outfit.pieces
             XCTAssertEqual(ids, engine.result(for: req).candidates.first?.outfit.pieces)
@@ -282,7 +426,7 @@ final class HolisticStylistTests: XCTestCase {
         pants.unavailable = true
         let shoes = item(.loafers, .shoes, .black)
         let alternate = item(.loafers, .shoes, .brown)
-        let engine = OutfitRecommender(wardrobe: [top, pants, shoes, alternate], stylistArm: .full)
+        let engine = OutfitRecommender(wardrobe: [top, pants, shoes, alternate], stylistArm: .full, usesUnifiedStylist: false)
         let outfit = Outfit(occasion: .office, garmentIDs: [top.id, pants.id, shoes.id])
         XCTAssertTrue(engine.replacements(for: shoes.id, in: OutfitSelection(outfit: outfit), context: context).isEmpty)
     }
@@ -291,7 +435,7 @@ final class HolisticStylistTests: XCTestCase {
         let blouse = item(.blouse, .shirts, .white), red = item(.cardigan, .sweaters, .red)
         let jacket = item(.blazer, .outerwear, .gray), pants = item(.wideLegTrousers, .trousers, .gray)
         let shoe = item(.sneakers, .shoes, .gray)
-        let engine = OutfitRecommender(wardrobe: [blouse, red, jacket, pants, shoe], stylistArm: .full)
+        let engine = OutfitRecommender(wardrobe: [blouse, red, jacket, pants, shoe], stylistArm: .full, usesUnifiedStylist: false)
         let row = try XCTUnwrap(engine.result(for: .init(context: context, requiredIDs: [red.id])).candidates.first)
         XCTAssertTrue(row.outfit.pieces.contains(red.id))
         XCTAssertFalse(row.outfit.pieces.contains(jacket.id))

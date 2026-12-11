@@ -224,6 +224,7 @@ struct WearThisApp: App {
         .task {
             refreshRecurringPlan()
             store.queuePhotoAnalysis()
+            if UnifiedRuntime.enabled { _ = try? await store.enrichWardrobeFromPhotos(useEnhanced: true) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
